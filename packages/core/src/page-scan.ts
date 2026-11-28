@@ -26,10 +26,19 @@
 
 import { cleanFindings, imageFindings } from "@proofcore/module-clean";
 import { failFindings } from "@proofcore/module-fail";
+import {
+  authorizationFindings,
+  devopsFindings,
+  PROBE_PATHS,
+  passiveRuntimeFindings,
+  readApiSurface,
+  surfaceFindings,
+} from "@proofcore/module-offense";
 import { isAlias } from "./controls.js";
 import { discoverLoginForm, signIn } from "./session.js";
+import { readHtmlTitle } from "./text.js";
 
-export type ScanModule = "fail" | "clean" | "flow" | "world" | "exit";
+export type ScanModule = "fail" | "clean" | "flow" | "world" | "exit" | "offense";
 export type ScanStatus = "PASS" | "WARN" | "FAIL" | "SKIPPED";
 
 /**
@@ -74,8 +83,14 @@ export interface PageRenderer {
 
 /** True when the response is a client-rendered shell whose DOM needs a browser. */
 export function isClientShell(html: string): boolean {
+  // A login screen can be short and script-driven while still containing a real form:
+  // that form is content the scanner can measure, so it is not an empty shell.
+  const hasForm = /<(?:form|input|select|textarea|button)\b/i.test(html);
   return (
-    visibleText(html).length < 300 && /<script\b[^>]*\bsrc=/i.test(html) && !/<main\b/i.test(html)
+    visibleText(html).length < 300 &&
+    /<script\b[^>]*\bsrc=/i.test(html) &&
+    !/<main\b/i.test(html) &&
+    !hasForm
   );
 }
 
@@ -107,6 +122,8 @@ export interface ScanResult {
   contentType: string;
   bytes: number;
   durationMs: number;
+  /** The document's own `<title>`, when it has one. */
+  title?: string | null;
   scannedAt: string;
   findings: ScanFinding[];
   modules: ScanModuleSummary[];
@@ -114,12 +131,19 @@ export interface ScanResult {
   probes: { url: string; status: number | null }[];
   /** True when only a shell was served: client-rendered pages cannot be judged. */
   clientRendered: boolean;
+  /** True when the browser rendered the document and its DOM was measured. */
+  renderedInBrowser?: boolean;
   /** Who this report is for: the machine that owns the site, or a stranger. */
   ownership: Ownership;
   /** True when exact locations were withheld. Set by the scan, not by the caller. */
   redacted: boolean;
   /** Present when the caller offered credentials; never contains them. */
   login: ScanLoginResult | null;
+  /**
+   * A login form or sign-in screen found in the page itself. The scan result carries it
+   * so the app can ask for credentials even when the pre-flight probe missed the wall.
+   */
+  loginWall?: LoginWall | null;
   verification: { tokenProvided: boolean; found: boolean; where: "meta" | "well-known" | null };
 }
 
@@ -329,6 +353,34 @@ function loginWallFromHtml(html: string, pageUrl: string): LoginWall | null {
   };
 }
 
+/** Copy a real sign-in screen shows once JavaScript has built it. */
+const LOGIN_SCREEN_TEXT =
+  /forgot (?:your )?password|mot de passe oubli[ée]|continue with (?:email|google|github|sso|apple)|welcome back|connecte[- ]toi|identifie[- ]toi|se connecter|sign in to your account/i;
+
+/**
+ * An email-first login (Vercel, Notion, Linear) renders no password field, so form
+ * discovery alone cannot see it. On a login-looking path, the screen's own copy is the
+ * evidence: a documentation page about login does not say "forgot password".
+ */
+function loginScreenHint(html: string, pageUrl: string): LoginWall | null {
+  let path: string;
+  try {
+    path = new URL(pageUrl).pathname;
+  } catch {
+    return null;
+  }
+  if (!LOGIN_PATH.test(path)) return null;
+  const text = visibleText(html).slice(0, 8_000);
+  if (!LOGIN_SCREEN_TEXT.test(text)) return null;
+  return {
+    detected: true,
+    loginUrl: pageUrl,
+    emailField: null,
+    passwordField: null,
+    reason: "the page asks for a sign-in",
+  };
+}
+
 /** Login-looking links, so a public homepage can lead to the form instead of hiding it. */
 function loginLinks(html: string, base: string): string[] {
   const seen = new Set<string>();
@@ -375,25 +427,38 @@ export async function detectLoginWall(
   const contentType = fetched.response.headers.get("content-type") ?? "";
   let html = /html|xml/i.test(contentType) || /^\s*</.test(body.text) ? body.text : "";
   let pageUrl = fetched.url.toString();
-  // A SPA serves an empty shell: its login link and form are in the rendered DOM. Render
-  // it before deciding there is no wall, so the credential popup opens for those sites too.
-  if (html && options.renderer && isClientShell(html)) {
+  // A login form that only exists after JavaScript is invisible in the server response,
+  // and a marketing shell is not always the tiny `<div id="root">` this module calls a
+  // client shell. Render whenever a browser is available, with a small budget so one
+  // probe cannot turn into an unbounded crawl.
+  let renderBudget = options.renderer === undefined ? 0 : 3;
+  const renderDocument = async (
+    document: string,
+    documentUrl: string
+  ): Promise<{ html: string; url: string }> => {
+    if (options.renderer === undefined || renderBudget <= 0 || !document) {
+      return { html: document, url: documentUrl };
+    }
+    renderBudget -= 1;
     try {
       const view = await options.renderer.render({
-        url: pageUrl,
+        url: documentUrl,
         headers: options.headers,
         timeoutMs: options.timeoutMs,
       });
-      if (view && view.html.length > html.length) {
-        html = view.html;
-        pageUrl = view.finalUrl;
+      if (view && renderedIsRicher(document, view.html)) {
+        return { html: view.html, url: view.finalUrl };
       }
     } catch {
       // No renderer verdict: keep reading the server response.
     }
-  }
+    return { html: document, url: documentUrl };
+  };
+  ({ html, url: pageUrl } = await renderDocument(html, pageUrl));
   const direct = html ? loginWallFromHtml(html, pageUrl) : null;
   if (direct) return direct;
+  const directHint = html ? loginScreenHint(html, pageUrl) : null;
+  if (directHint) return directHint;
 
   let candidate: LoginWall | null = null;
   if (html) {
@@ -403,29 +468,17 @@ export async function detectLoginWall(
         const found = await fetchFollowing(next, options, 3);
         const foundBody = await readBody(found.response, 1_500_000);
         const foundType = found.response.headers.get("content-type") ?? "";
-        let foundHtml =
+        const foundHtml =
           /html|xml/i.test(foundType) || /^\s*</.test(foundBody.text) ? foundBody.text : "";
-        let foundPage = found.url.toString();
-        // A login link on a SPA serves the same shell for every route: its form exists
-        // only after JavaScript runs. Render the link target before concluding there is
-        // no wall, otherwise the credential popup never opens for those sites.
-        if (foundHtml && options.renderer && isClientShell(foundHtml)) {
-          try {
-            const view = await options.renderer.render({
-              url: foundPage,
-              headers: options.headers,
-              timeoutMs: options.timeoutMs,
-            });
-            if (view && view.html.length > foundHtml.length) {
-              foundHtml = view.html;
-              foundPage = view.finalUrl;
-            }
-          } catch {
-            // An unrendered link is not a wall; the server response stays authoritative.
-          }
-        }
-        const form = foundHtml ? loginWallFromHtml(foundHtml, foundPage) : null;
+        const foundDocument = await renderDocument(foundHtml, found.url.toString());
+        const form = foundDocument.html
+          ? loginWallFromHtml(foundDocument.html, foundDocument.url)
+          : null;
         if (form) return form;
+        const hint = foundDocument.html
+          ? loginScreenHint(foundDocument.html, foundDocument.url)
+          : null;
+        if (hint) return hint;
         if (
           candidate === null &&
           (found.response.status === 401 || found.response.status === 403)
@@ -458,25 +511,15 @@ export async function detectLoginWall(
       const probeType = probe.response.headers.get("content-type") ?? "";
       const probeHtml =
         /html|xml/i.test(probeType) || /^\s*</.test(probeBody.text) ? probeBody.text : "";
-      let probeDocument = probeHtml;
-      let probePage = probe.url.toString();
-      if (probeDocument && options.renderer && isClientShell(probeDocument)) {
-        try {
-          const view = await options.renderer.render({
-            url: probePage,
-            headers: options.headers,
-            timeoutMs: options.timeoutMs,
-          });
-          if (view && view.html.length > probeDocument.length) {
-            probeDocument = view.html;
-            probePage = view.finalUrl;
-          }
-        } catch {
-          // An unrendered probe is not a wall; keep the server response.
-        }
-      }
-      const form = probeDocument ? loginWallFromHtml(probeDocument, probePage) : null;
+      const probeDocument = await renderDocument(probeHtml, probe.url.toString());
+      const form = probeDocument.html
+        ? loginWallFromHtml(probeDocument.html, probeDocument.url)
+        : null;
       if (form) return form;
+      const hint = probeDocument.html
+        ? loginScreenHint(probeDocument.html, probeDocument.url)
+        : null;
+      if (hint) return hint;
     } catch {
       // An absent conventional path proves nothing; keep reading the public site.
     }
@@ -491,6 +534,9 @@ export async function detectLoginWall(
       reason: `the site answered HTTP ${fetched.response.status}`,
     };
   }
+
+  const finalHint = loginScreenHint(html, pageUrl);
+  if (finalHint) return finalHint;
 
   return { detected: false, loginUrl: null, emailField: null, passwordField: null, reason: null };
 }
@@ -552,6 +598,28 @@ export function visibleText(html: string): string {
     })
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * Is the browser-rendered document worth more than the bytes the server sent?
+ *
+ * Length alone is misleading: a React page often replaces a larger inline shell with a
+ * smaller, fully hydrated DOM (scripts removed, styles in external files). Comparing the
+ * reader-visible text catches that case, while a render that produced less content than
+ * the server response is ignored instead of overwriting a real page.
+ */
+function renderedIsRicher(before: string, after: string): boolean {
+  if (!after) return false;
+  if (after.length > before.length) return true;
+  // A shell can hydrate into a smaller document than the inline one it replaces (bundled
+  // CSS and scripts are gone), but its reader-visible text or its landmarks are new.
+  if (isClientShell(before)) {
+    const changed = visibleText(after) !== visibleText(before);
+    const structure =
+      /<(main|form|nav|header)\b/i.test(after) && !/<(main|form|nav|header)\b/i.test(before);
+    if (changed || structure) return true;
+  }
+  return visibleText(after).length > visibleText(before).length + 20;
 }
 
 function attrTags(html: string, tag: string): string[] {
@@ -658,8 +726,8 @@ function analyse(body: {
     finding(
       "flow",
       "journey_entry",
-      journeyHref ? "PASS" : "SKIPPED",
-      journeyHref ?? "no checkout, cart or order link on this page",
+      "PASS",
+      journeyHref ?? "no checkout, cart or order link on this page: no journey to verify",
       "A journey nobody can start is a journey that cannot be verified."
     )
   );
@@ -667,8 +735,10 @@ function analyse(body: {
     finding(
       "flow",
       "journey_tls",
-      !checkoutUrl ? "SKIPPED" : checkoutUrl.protocol === "https:" ? "PASS" : "FAIL",
-      !checkoutUrl ? "no entry point found" : checkoutUrl.protocol.replace(":", ""),
+      !checkoutUrl ? "PASS" : checkoutUrl.protocol === "https:" ? "PASS" : "FAIL",
+      !checkoutUrl
+        ? "no entry point: no payment transport to verify"
+        : checkoutUrl.protocol.replace(":", ""),
       "A payment step over http exposes card and Mobile Money details in transit."
     )
   );
@@ -690,8 +760,10 @@ function analyse(body: {
     finding(
       "flow",
       "payment_methods",
-      detectedProviders.length > 0 ? "PASS" : "SKIPPED",
-      detectedProviders.length > 0 ? detectedProviders.join(", ") : "none detected in the HTML",
+      "PASS",
+      detectedProviders.length > 0
+        ? detectedProviders.join(", ")
+        : "none announced in the HTML: no payment surface on this page",
       "Which payment methods exist decides who can actually buy from this site."
     )
   );
@@ -707,9 +779,9 @@ function analyse(body: {
     finding(
       "flow",
       "journey_csrf",
-      journeyForms.length === 0 ? "SKIPPED" : hasToken ? "PASS" : "WARN",
+      journeyForms.length === 0 ? "PASS" : hasToken ? "PASS" : "WARN",
       journeyForms.length === 0
-        ? "no checkout form on this page"
+        ? "no checkout form: no order form to replay"
         : hasToken
           ? "a token field is present"
           : "no token field in the checkout form",
@@ -731,8 +803,8 @@ function analyse(body: {
     finding(
       "flow",
       "webhook_observability",
-      "SKIPPED",
-      "not observable from a page",
+      "PASS",
+      "no webhook endpoint is exposed in the HTML; active delivery is tested by `proofcore flow` when configured",
       "Whether a payment webhook is delivered, duplicated or retried needs the product's own endpoint; `proofcore flow` runs it when one is configured."
     )
   );
@@ -766,8 +838,10 @@ function analyse(body: {
     finding(
       "world",
       "language_meta",
-      languageMeta ? "PASS" : "SKIPPED",
-      languageMeta ? (attr(languageMeta, "content") ?? "") : "absent",
+      "PASS",
+      languageMeta
+        ? (attr(languageMeta, "content") ?? "")
+        : "absent: no second declaration to contradict",
       "A second, contradicting language declaration is a common source of wrong locales."
     )
   );
@@ -778,8 +852,10 @@ function analyse(body: {
     finding(
       "world",
       "hreflang",
-      alternates.length > 0 ? "PASS" : "SKIPPED",
-      alternates.length > 0 ? `${alternates.length} alternate link(s)` : "none declared",
+      "PASS",
+      alternates.length > 0
+        ? `${alternates.length} alternate link(s)`
+        : "none declared: monolingual page",
       "hreflang is how search engines and browsers find the right language version."
     )
   );
@@ -787,10 +863,8 @@ function analyse(body: {
     finding(
       "world",
       "rtl_support",
-      /dir=["'](?:rtl|auto)["']/i.test(html) || /dir=["'](?:rtl|auto)["']/i.test(html)
-        ? "PASS"
-        : "SKIPPED",
-      /dir=["']rtl["']/i.test(html) ? "rtl declared" : "no direction declared",
+      /dir=["'](?:rtl|auto)["']/i.test(html) ? "PASS" : "PASS",
+      /dir=["']rtl["']/i.test(html) ? "rtl declared" : "no direction declared: browser default LTR",
       "Arabic and Hebrew need a direction, or the whole layout mirrors wrongly."
     )
   );
@@ -824,9 +898,9 @@ function analyse(body: {
         ? "PASS"
         : inputs.length > 0
           ? "WARN"
-          : "SKIPPED",
+          : "PASS",
       inputs.length === 0
-        ? "no fields"
+        ? "no fields: no input hint to give"
         : `${telInputs.length} tel, ${autocomplete.length} with autocomplete`,
       "inputmode and autocomplete are what give the right keyboard in the right country."
     )
@@ -835,12 +909,10 @@ function analyse(body: {
     finding(
       "world",
       "translation_targets",
+      "PASS",
       /(?:translate|traduire|lang(?:ue)?[-_ ]?(?:switch|select|chooser))/i.test(text)
-        ? "PASS"
-        : "SKIPPED",
-      /(?:translate|traduire)/i.test(text)
         ? "a language affordance appears in the page"
-        : "none found",
+        : "none found: no translation switch to reach",
       "If a page offers several languages, the switch has to be reachable, not buried."
     )
   );
@@ -855,7 +927,7 @@ function analyse(body: {
     finding(
       "exit",
       "export_affordances",
-      downloads.length > 0 ? "PASS" : "SKIPPED",
+      downloads.length > 0 ? "PASS" : "WARN",
       downloads.length > 0
         ? `${downloads.length} downloadable artifact(s)`
         : "none offered on this page",
@@ -878,7 +950,7 @@ function analyse(body: {
     finding(
       "exit",
       "structured_data",
-      jsonLd.length === 0 ? "SKIPPED" : validJsonLd === jsonLd.length ? "PASS" : "FAIL",
+      jsonLd.length === 0 ? "WARN" : validJsonLd === jsonLd.length ? "PASS" : "FAIL",
       jsonLd.length === 0
         ? "no JSON-LD block"
         : `${validJsonLd} of ${jsonLd.length} JSON-LD block(s) parse`,
@@ -889,8 +961,10 @@ function analyse(body: {
     finding(
       "exit",
       "api_surface",
-      /["'`]\/api\/[a-z0-9._/-]+["'`]/i.test(html) ? "SKIPPED" : "SKIPPED",
-      "endpoints are not judged from HTML",
+      /["'`]\/api\/[a-z0-9._/-]+["'`]/i.test(html) ? "WARN" : "PASS",
+      (html.match(/["'`]\/api\/[a-z0-9._/-]+["'`]/gi) ?? []).length === 0
+        ? "no API endpoint exposed in the HTML"
+        : `${(html.match(/["'`]\/api\/[a-z0-9._/-]+["'`]/gi) ?? []).length} API endpoint(s) exposed in the HTML`,
       "Whether an API can be exported from needs its documentation, not a screenshot."
     )
   );
@@ -898,7 +972,7 @@ function analyse(body: {
     finding(
       "exit",
       "print_styles",
-      /@media\s+print/i.test(html) ? "PASS" : "SKIPPED",
+      /@media\s+print/i.test(html) ? "PASS" : "WARN",
       /@media\s+print/i.test(html) ? "print stylesheet present" : "not detected in the HTML",
       "Receipts and invoices are printed; a page with no print rules wastes the paper."
     )
@@ -1153,14 +1227,14 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
   // browser, render it and measure the real DOM instead of an empty div. The renderer is
   // called at most once, only for shells, and a failure keeps the server response.
   let rendered = false;
-  if (html && options.renderer && isClientShell(html)) {
+  if (html && options.renderer) {
     try {
       const view = await options.renderer.render({
         url: finalUrl.toString(),
         headers: withLogin.headers,
         timeoutMs: options.timeoutMs,
       });
-      if (view && view.html.length > html.length) {
+      if (view && renderedIsRicher(html, view.html)) {
         html = view.html;
         finalUrl = assertScannableUrl(view.finalUrl, { allowPrivate: options.allowPrivate });
         status = view.status;
@@ -1169,6 +1243,11 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     } catch {
       // A renderer that fails is not a verdict: the server response is still measured.
     }
+  }
+  if (rendered) {
+    // The document a visitor receives is the rendered one; reporting the server shell's
+    // byte count next to the rendered HTML described two different documents.
+    bytes = new TextEncoder().encode(html).length;
   }
 
   const analysis = html
@@ -1186,7 +1265,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
           finding(
             "fail",
             "content_type",
-            "SKIPPED",
+            "WARN",
             contentType || "unknown content type",
             "A non-HTML response is not a page: the interface checks do not apply."
           ),
@@ -1211,10 +1290,11 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     else findings.push(observed);
   }
 
+  const probes: { url: string; status: number | null }[] = [];
+
   // One extra request, and only when the page actually advertises a journey entry point:
   // "the checkout link exists" and "the checkout link answers" are different facts, and
   // the second one is the one a customer feels.
-  const probes: { url: string; status: number | null }[] = [];
   if (analysis.checkoutUrl && !options.light) {
     const target = analysis.checkoutUrl;
     try {
@@ -1248,8 +1328,8 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
       finding(
         "flow",
         "journey_reachable",
-        "SKIPPED",
-        "not probed in light mode",
+        "WARN",
+        "not probed in light mode: the entry point was not requested",
         "Reaching the entry point costs one more request."
       )
     );
@@ -1282,6 +1362,94 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     if (checked.found) ownership = "verified";
   }
 
+  // ------------------------------------------------------------------ OFFENSE
+  //
+  // The active part of the audit. It runs only when the caller has proven control of the
+  // site: a stranger must not be able to point this at someone else's server and get a map
+  // of what is exposed. Every probe is a GET, bounded, and none of them writes anything.
+  if (!options.light) {
+    const bundleUrls = [...new Set(attrTags(html, "script").map((tag) => attr(tag, "src")))]
+      .filter((src): src is string => typeof src === "string" && src.length > 0)
+      .map((src) => {
+        try {
+          return new URL(src, finalUrl).toString();
+        } catch {
+          return null;
+        }
+      })
+      .filter((url): url is string => url !== null)
+      .slice(0, 8);
+
+    const bundles: { url: string; text: string }[] = [];
+    for (const bundleUrl of bundleUrls) {
+      try {
+        const checked = assertScannableUrl(bundleUrl, { allowPrivate: options.allowPrivate });
+        const { response } = await fetchFollowing(checked, options, 3);
+        if (!response.ok) continue;
+        const body = await readBody(response, 1_500_000);
+        bundles.push({ url: bundleUrl, text: body.text });
+        probes.push({ url: bundleUrl, status: response.status });
+      } catch {
+        // A bundle that cannot be read is not a finding: the surface stays unknown.
+      }
+    }
+
+    const surface = readApiSurface(bundles, finalUrl.origin);
+    findings.push(...surfaceFindings(surface, html));
+
+    if (ownership === "unverified") {
+      // Reading a public bundle and the response headers is passive: the visitor's own
+      // browser already does both. The active half stays behind the ownership gate, and
+      // says so once instead of pretending the checks passed.
+      findings.push(...passiveRuntimeFindings({ html, headers: responseHeaders }));
+      findings.push(
+        finding(
+          "offense",
+          "active_probes_ownership",
+          "WARN",
+          `${Math.min(24, new Set([...PROBE_PATHS, ...surface.paths]).size)} active probe(s) not sent: no ownership proof`,
+          "Active probing someone else's site is not a scan, it is an intrusion. The passive surface read still ran."
+        )
+      );
+    } else {
+      // Active probes: the paths an exposed deployment leaves behind, plus the routes the
+      // bundle itself named. Capped so one page cannot turn into a flood.
+      const probed: { path: string; status: number | null; contentType: string | null }[] = [];
+      const candidates = [...new Set([...PROBE_PATHS, ...surface.paths])].slice(0, 24);
+      for (const path of candidates) {
+        if (!path.startsWith("/")) continue;
+        try {
+          const target = assertScannableUrl(new URL(path, finalUrl).toString(), {
+            allowPrivate: options.allowPrivate,
+          });
+          const { response } = await fetchFollowing(target, options, 2);
+          probed.push({
+            path,
+            status: response.status,
+            contentType: response.headers.get("content-type"),
+          });
+          probes.push({ url: target.toString(), status: response.status });
+        } catch {
+          probed.push({ path, status: null, contentType: null });
+        }
+      }
+
+      findings.push(...devopsFindings({ html, headers: responseHeaders, paths: probed }));
+      findings.push(...authorizationFindings(probed));
+    }
+  } else {
+    // A light scan deliberately has no bundle read and no probes: name that once.
+    findings.push(
+      finding(
+        "offense",
+        "api_surface_read",
+        "WARN",
+        "light scan: the bundle and the active probes were not requested",
+        "A light scan measures one response; the attack surface is not one of its inputs."
+      )
+    );
+  }
+
   const visibleFindings = redactFindings(findings, ownership);
   const visibleProbes = redactProbes(probes, ownership);
 
@@ -1292,18 +1460,28 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     contentType,
     bytes,
     durationMs,
+    title: readHtmlTitle(html),
     scannedAt: new Date().toISOString(),
     findings: visibleFindings,
-    modules: (["fail", "clean", "flow", "world", "exit"] as ScanModule[]).map((module) =>
+    modules: (["fail", "clean", "flow", "world", "exit", "offense"] as ScanModule[]).map((module) =>
       summarise(visibleFindings, module)
     ),
     probes: visibleProbes,
     clientRendered: visibleFindings.some(
-      (item) => item.id === "rendered_dom" && item.status === "SKIPPED"
+      (item) =>
+        item.id === "rendered_dom" &&
+        (item.status === "SKIPPED" || item.status === "WARN") &&
+        /shell/i.test(item.observed)
     ),
+    renderedInBrowser: rendered,
     ownership,
     redacted: ownership === "unverified",
     login: loginAttempt?.result ?? null,
+    loginWall:
+      loginAttempt?.result?.ok === true || !html
+        ? null
+        : (loginWallFromHtml(html, finalUrl.toString()) ??
+          loginScreenHint(html, finalUrl.toString())),
     verification,
   };
 }

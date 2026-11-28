@@ -14,7 +14,7 @@ let server: Server | null = null;
 const SITE: Record<string, string> = {
   "/": `<html><head><title>Home</title></head><body>
         <a href="/about">About</a> <a href="/pricing">Pricing</a> <a href="/about#team">Team</a>
-        <a href="/broken">Broken</a> <a href="/logout">Log out</a>
+        <a href="/broken">Broken</a> <a href="/logout">Log out</a> <a href="/sso">SSO</a>
         <a href="https://elsewhere.example/x">Elsewhere</a>
       </body></html>`,
   "/about": `<html><head><title>About</title></head><body>
@@ -38,6 +38,17 @@ async function serveSite(): Promise<string> {
       response.end(`<?xml version="1.0"?><urlset>
         <url><loc>http://127.0.0.1:${port}/about</loc></url>
       </urlset>`);
+      return;
+    }
+    if (url.pathname === "/sso") {
+      // Same machine, other origin: a real external redirect without the network.
+      response.writeHead(302, { location: `http://localhost:${port}/external-login` });
+      response.end();
+      return;
+    }
+    if (url.pathname === "/external-login") {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end("<html><title>Provider login</title></html>");
       return;
     }
     if (url.pathname === "/private") {
@@ -103,6 +114,16 @@ describe("parsing", () => {
     expect(external).toEqual(["https://other.example/z"]);
   });
 
+  it("follows a same-origin iframe, where a shell hides its real navigation", () => {
+    const { internal, external } = readLinks(
+      '<iframe src="/app"></iframe><iframe src="https://video.example/embed"></iframe>',
+      "https://site.example/",
+      "https://site.example"
+    );
+    expect(internal).toEqual(["https://site.example/app"]);
+    expect(external).toEqual(["https://video.example/embed"]);
+  });
+
   it("collapses whitespace in titles", () => {
     expect(readTitle("<title>\n  A   page \n</title>")).toBe("A page");
     expect(readTitle("<html></html>")).toBeNull();
@@ -124,12 +145,50 @@ describe("crawling a real site", () => {
     expect(paths.filter((path) => path === "/about")).toHaveLength(1);
   });
 
+  it("has no depth budget by default, so a deep page is still read", async () => {
+    const base = await serveSite();
+    const result = await crawlSite(base, { maxPages: 200 });
+    const paths = result.pages.map((page) => new URL(page.url).pathname);
+    expect(paths).toContain("/deep/page");
+    // The fixture's robots.txt excludes /private, so the crawl is not the whole site;
+    // what matters here is that no *depth* budget stopped it.
+    expect(result.truncatedBy).toBeNull();
+  });
+
   it("never follows a logout link and honours robots.txt", async () => {
     const base = await serveSite();
     const result = await crawlSite(base, { maxDepth: 2, maxPages: 20 });
     const paths = result.pages.map((page) => new URL(page.url).pathname);
     expect(paths).not.toContain("/logout");
     expect(paths).not.toContain("/private");
+  });
+
+  it("does not measure an internal link that redirects to another origin", async () => {
+    const base = await serveSite();
+    const result = await crawlSite(base, { maxDepth: 2, maxPages: 20 });
+    expect(result.pages.map((page) => new URL(page.url).pathname)).not.toContain("/sso");
+    expect(result.skipped).toContainEqual(
+      expect.objectContaining({
+        url: expect.stringContaining("/sso"),
+        reason: expect.stringContaining("redirected outside"),
+      })
+    );
+  });
+
+  it("survives a network error without inventing an HTTP response", async () => {
+    const base = await serveSite();
+    const result = await crawlSite(base, {
+      maxDepth: 0,
+      maxPages: 2,
+      fetchImpl: (async () => {
+        throw new Error("getaddrinfo ENOTFOUND");
+      }) as typeof fetch,
+    });
+    // robots.txt and sitemap.xml fail too; the start page must still be reported as
+    // status 0 with the network reason rather than crashing on an illegal Response.
+    expect(result.pages).toHaveLength(1);
+    expect(result.pages[0]?.status).toBe(0);
+    expect(result.pages[0]?.error).toContain("getaddrinfo");
   });
 
   it("records a broken page as an error instead of dropping it", async () => {
@@ -187,7 +246,9 @@ describe("crawling a real site", () => {
         { url: "https://external.example/steal", reason: "outside crawl origin" },
       ])
     );
+    // maxDepth: 0 really is a depth budget: the sitemap seeds are not read.
     expect(result.truncated).toBe(true);
+    expect(result.truncatedBy).toBe("depth");
   });
 
   it("applies origin and path-prefix boundaries to explicit seeds", async () => {
@@ -215,7 +276,8 @@ describe("crawling a real site", () => {
         { url: "https://external.example/page", reason: "outside crawl origin" },
       ])
     );
-    expect(result.truncated).toBe(true);
+    expect(result.truncated).toBe(false);
+    expect(result.truncatedBy).toBeNull();
   });
 
   it("sends the session cookie of a signed-in crawl", async () => {

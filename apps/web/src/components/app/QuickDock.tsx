@@ -11,12 +11,14 @@ import {
   LayoutDashboard,
   LayoutGrid,
   PackageOpen,
+  Radar,
   Route as RouteIcon,
   ScanLine,
   Settings,
   ShieldAlert,
   Terminal,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { useTheme } from "../../lib/theme.js";
@@ -36,6 +38,20 @@ export function QuickDock() {
   const { locale } = useI18n();
   const { theme } = useTheme();
   const fr = locale === "fr";
+  // On desktop the dock is a left rail, not a floating bottom bar: navigation stays
+  // reachable without covering the report. Phones keep the hamburger sheet.
+  const [position, setPosition] = useState<"left" | "bottom">(() =>
+    typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
+      ? "left"
+      : "bottom"
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const update = () => setPosition(query.matches ? "left" : "bottom");
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   const go = (to: string) => () => navigate(to);
 
@@ -80,6 +96,7 @@ export function QuickDock() {
         { icon: <PackageOpen size={15} />, label: "EXIT", onClick: go("/app/modules/exit") },
         { icon: <ShieldAlert size={15} />, label: "FAIL", onClick: go("/app/modules/fail") },
         { icon: <BadgeCheck size={15} />, label: "CLEAN", onClick: go("/app/modules/clean") },
+        { icon: <Radar size={15} />, label: "OFFENSE", onClick: go("/app/modules/offense") },
         {
           icon: <ScanLine size={15} />,
           label: fr ? "Scanner une adresse" : "Scan an address",
@@ -134,7 +151,7 @@ export function QuickDock() {
   return (
     <Dock
       items={items}
-      position="bottom"
+      position={position}
       theme={theme === "dark" ? "noir" : "paper"}
       accentColor="#e4381f"
       baseItemSize={42}

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 /**
  * ── Assets produit (nouvelle génération) ──────────────────────────────────
  * Deux instruments dessinés en glyphes ASCII, cohérents avec le héros :
- * `NameStrip` — les cinq noms de modules se forment caractère par caractère
+ * `NameStrip` — les six noms de modules se forment caractère par caractère
  * dans une bande-noire ; `ModuleGlyph` — le sceau de chaque module rendu en
  * caractères sur une petite trame. Tout est canvas 2D local : aucun asset
  * bitmap, aucune bibliothèque, et le rendu est recouvert par une trame
@@ -197,7 +197,7 @@ function paintGrid(
 
 /* ── Bande : les noms de modules se forment en glyphes ──────────────────── */
 
-const NAMES = ["WORLD", "FLOW", "EXIT", "FAIL", "CLEAN"] as const;
+const NAMES = ["WORLD", "FLOW", "EXIT", "FAIL", "CLEAN", "OFFENSE"] as const;
 const RESOLVE_AT = NAMES.map((_, i) => 0.9 + i * 0.55);
 
 function nameLayout(w: number, _h: number): { font: number; total: number; gap: number } {
@@ -267,7 +267,7 @@ export function NameStrip({ className = "" }: { className?: string }) {
 
 /* ── Sceaux de modules en glyphes ───────────────────────────────────────── */
 
-export type GlyphKind = "world" | "flow" | "exit" | "fail" | "clean";
+export type GlyphKind = "world" | "flow" | "exit" | "fail" | "clean" | "offense";
 
 function sigil(kind: GlyphKind, t: number): (c: CanvasRenderingContext2D) => void {
   return (c) => {
@@ -326,6 +326,22 @@ function sigil(kind: GlyphKind, t: number): (c: CanvasRenderingContext2D) => voi
         c.lineTo(s, s * 1.34);
         c.stroke();
         c.restore();
+        break;
+      }
+      case "offense": {
+        c.beginPath();
+        c.arc(s, s, s * 0.52, 0, Math.PI * 2);
+        c.stroke();
+        c.beginPath();
+        c.arc(s, s, s * 0.3, -0.6 + Math.sin(t * 0.8) * 0.2, 2.1 + Math.sin(t * 0.8) * 0.2);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(s, s);
+        c.lineTo(s + Math.cos(t * 0.6) * s * 0.6, s + Math.sin(t * 0.6) * s * 0.6);
+        c.stroke();
+        c.beginPath();
+        c.arc(s, s, Math.max(2, s * 0.045), 0, Math.PI * 2);
+        c.fill();
         break;
       }
       case "fail":

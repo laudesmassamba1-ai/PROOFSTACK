@@ -119,8 +119,8 @@ describe("site findings", () => {
       crawl: crawl([page({ url: "https://site.example/" })]),
       pages: [{ url: "https://site.example/", findings: [] }],
     }).find((entry) => entry.id === "pages_without_tls");
-    // No page findings means no measurement: SKIPPED, never FAIL and never PASS.
-    expect(item?.status).toBe("SKIPPED");
+    // No page findings means no measurement: a warning, never FAIL and never PASS.
+    expect(item?.status).toBe("WARN");
   });
 });
 

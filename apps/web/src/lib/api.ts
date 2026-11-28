@@ -118,7 +118,7 @@ export class ApiError extends Error {
 
 export async function apiFetch<T>(
   path: string,
-  init: { method?: string; body?: unknown; timeoutMs?: number } = {}
+  init: { method?: string; body?: unknown; timeoutMs?: number; cache?: RequestCache } = {}
 ): Promise<T> {
   const method = init.method ?? "GET";
   const controller = new AbortController();
@@ -133,6 +133,7 @@ export async function apiFetch<T>(
         ...(token ? { "x-csrf-token": token } : {}),
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      ...(init.cache === undefined ? {} : { cache: init.cache }),
       signal: controller.signal,
       credentials: "include",
     });

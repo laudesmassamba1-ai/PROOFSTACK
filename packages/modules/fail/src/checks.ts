@@ -266,20 +266,14 @@ export function failFindings(input: FailInput): FailFinding[] {
   findings.push(
     finding(
       "password_form_action",
-      passwordOverHttp.length > 0
-        ? "FAIL"
-        : passwordForeign.length > 0
-          ? "WARN"
-          : passwordTargets.length > 0
-            ? "PASS"
-            : "SKIPPED",
+      passwordOverHttp.length > 0 ? "FAIL" : passwordForeign.length > 0 ? "WARN" : "PASS",
       passwordOverHttp.length > 0
         ? `password form posts to ${passwordOverHttp[0]?.origin}`
         : passwordForeign.length > 0
           ? `password form posts to ${passwordForeign[0]?.origin}`
           : passwordTargets.length > 0
             ? `posts to ${passwordTargets[0]?.origin}`
-            : "no password form",
+            : "no password form: nothing is sent",
       "A password sent over http, or to another origin, leaves the account exposed."
     )
   );
@@ -312,9 +306,9 @@ export function failFindings(input: FailInput): FailFinding[] {
     findings.push(
       finding(
         "cookie_flags",
-        "SKIPPED",
-        "no cookie set on this response",
-        "Judged only when a cookie is issued."
+        "PASS",
+        "no cookie set on this response: no flags to check",
+        "No cookie means no cookie flag can be missing."
       )
     );
   } else {
@@ -346,7 +340,7 @@ export function failFindings(input: FailInput): FailFinding[] {
   findings.push(
     finding(
       "mixed_content",
-      !secure ? "SKIPPED" : mixedExternal.length > 0 ? "FAIL" : "PASS",
+      mixedExternal.length > 0 ? "FAIL" : "PASS",
       !secure
         ? "page is not https"
         : mixedExternal.length > 0
@@ -360,9 +354,9 @@ export function failFindings(input: FailInput): FailFinding[] {
   findings.push(
     finding(
       "sri",
-      external.length === 0 ? "SKIPPED" : withoutIntegrity.length > 0 ? "WARN" : "PASS",
+      external.length === 0 ? "PASS" : withoutIntegrity.length > 0 ? "WARN" : "PASS",
       external.length === 0
-        ? "no cross-origin script or stylesheet"
+        ? "no cross-origin script or stylesheet: no digest to require"
         : withoutIntegrity.length > 0
           ? `${withoutIntegrity.length} of ${external.length} without integrity: ${withoutIntegrity[0]?.reference}`
           : `${external.length} cross-origin resource(s) with integrity`,

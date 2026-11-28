@@ -40,6 +40,11 @@ export interface AppConfig {
   /** Master key for encrypting stored AI provider keys (AES-256-GCM, base64 or hex, >= 32 bytes). */
   aiKeysSecret: string | undefined;
   /**
+   * Stable key for HMAC site-ownership tokens. Separate from the AI key so rotating one
+   * does not invalidate the other. Falls back to the AI or n8n secret when unset.
+   */
+  ownershipSecret: string | undefined;
+  /**
    * Outbound e-mail. Without RESEND_API_KEY every message is journalled in
    * `email_outbox` with status `unconfigured` instead of being silently dropped, and
    * the API tells the truth about it. This is the one connection point a deployment
@@ -169,6 +174,8 @@ export function readConfig(env: Env): AppConfig {
     n8nWebhookUrl: env.N8N_WEBHOOK_URL,
     n8nWebhookSecret: env.N8N_WEBHOOK_SECRET,
     aiKeysSecret: env.AI_KEYS_SECRET,
+    ownershipSecret:
+      env.OWNERSHIP_SECRET?.trim() || env.AI_KEYS_SECRET?.trim() || env.N8N_WEBHOOK_SECRET?.trim(),
     resendApiKey: env.RESEND_API_KEY,
     mailFrom: env.MAIL_FROM,
     emailjsServiceId: env.EMAILJS_SERVICE_ID?.trim() || undefined,

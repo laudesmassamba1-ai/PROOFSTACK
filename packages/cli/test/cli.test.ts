@@ -243,7 +243,7 @@ describe("CLI", () => {
     expect(cases.every((testCase) => testCase.id.includes("exit/csv"))).toBe(true);
   });
 
-  it("scan runs the five modules on a URL with no configuration at all", async () => {
+  it("scan runs the six modules on a URL with no configuration at all", async () => {
     // The complaint this answers: testing any of the modules required `init` and a config.
     // `scan` must work in an empty directory, on the developer's own localhost.
     const server = createServer((request, response) => {

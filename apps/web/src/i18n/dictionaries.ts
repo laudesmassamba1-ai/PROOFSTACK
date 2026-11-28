@@ -13,7 +13,7 @@ export const en = {
   "nav.signin": "Sign in",
   "nav.signup": "Start free",
   "nav.modules": "Modules",
-  "nav.modules.lede": "Five questions, one engine",
+  "nav.modules.lede": "Six questions, one engine",
   "nav.cta": "Start free",
   "nav.theme": "Theme",
   "nav.language": "Language",
@@ -36,7 +36,7 @@ export const en = {
   "home.ai.eyebrow": "The AI reading",
   "home.ai.title": "A report tells you what broke. The audit tells you what it costs.",
   "home.ai.lede":
-    "Connect your own model: any OpenAI-compatible endpoint works, a local one included. The assistant reads the real findings of the five modules, ranks them by consequence and writes the fixes in the order to apply them. The key stays encrypted on the server; the model never sees a secret.",
+    "Connect your own model: any OpenAI-compatible endpoint works, a local one included. The assistant reads the real findings of the six modules, ranks them by consequence and writes the fixes in the order to apply them. The key stays encrypted on the server; the model never sees a secret.",
   "home.ai.point.1.t": "Your key, your budget.",
   "home.ai.point.1.d":
     "The audit runs on the model you already pay for. No token markup, no hidden inference bill.",
@@ -73,7 +73,7 @@ export const en = {
   "home.engine.3": "Every finding carries the exact reproduction command.",
   "home.engine.link": "See the architecture",
   "home.modules.eyebrow": "Module identities",
-  "home.modules.title": "One foundation, five distinct lenses",
+  "home.modules.title": "One foundation, six distinct lenses",
   "home.modules.lede":
     "The layout stays consistent. The colour, illustration and evidence change with the question being answered.",
   "home.cli.eyebrow": "Developer experience",
@@ -104,11 +104,12 @@ export const en = {
   "question.exit": "Can users retrieve their information without losing it?",
   "question.fail": "Where does the deployed application leak, expose or mislead?",
   "question.clean": "Is the interface measured, scored and clean, provably?",
-  "modules.eyebrow": "Five questions, one engine",
-  "product.title": "An integrated suite, not five tools in a tab bar",
+  "question.offense": "What does the public surface reveal to an attacker?",
+  "modules.eyebrow": "Six questions, one engine",
+  "product.title": "An integrated suite, not six tools in a tab bar",
   "product.eyebrow": "The product",
   "product.lede":
-    "PROOFCORE validates five independent properties of a product — reach, reliability, reversibility, safety and cleanliness — with shared machinery underneath and a module you can adopt alone.",
+    "PROOFCORE validates six independent properties of a product — reach, reliability, reversibility, safety, cleanliness and attack surface — with shared machinery underneath and a module you can adopt alone.",
   "product.assistant.eyebrow": "The assistant",
   "product.assistant.title": "It works on the machine, not on a screenshot of it",
   "product.assistant.lede":
@@ -137,6 +138,9 @@ export const en = {
   "product.rows.clean.t": "UI quality · score /100",
   "product.rows.clean.d": "Is the interface measured, scored and provably clean?",
   "product.rows.clean.k": "HEADINGS · ALT-TEXT · LABELS · VIEWPORT · WEIGHT",
+  "product.rows.offense.t": "Attack surface · exposed paths",
+  "product.rows.offense.d": "What does the site show before anyone logs in?",
+  "product.rows.offense.k": "ADMIN · CONFIG · API · HEADERS · AUTH CONSISTENCY",
   "product.shared.eyebrow": "Shared by design",
   "product.shared.title": "What the modules refuse to duplicate",
   "product.shared.project.t": "One project system",
@@ -153,7 +157,7 @@ export const en = {
     "Entitlements, usage metering and payment state live server-side. A plan change is enforced, not styled.",
   "modules.title": "WORLD. FLOW. EXIT. FAIL. CLEAN.",
   "modules.lede":
-    "Five modules on one engine, with one CLI and one report. Three run fixture and transaction cases; two audit a live URL. Each works on its own when you only need that one.",
+    "Six modules on one engine, with one CLI and one report. Three run fixture and transaction cases; three audit a live URL. Each works on its own when you only need that one.",
   "modules.world.name": "WORLD",
   "modules.world.tag": "Global compatibility",
   "modules.world.body":
@@ -204,7 +208,7 @@ export const en = {
   "pricing.guarantee":
     "Cancel anytime. Your data stays yours, and nothing is deleted when you downgrade.",
   "pricing.bestValue": "Best value",
-  "pricing.plan.free.desc": "One project, the five modules at basic depth, standard reports.",
+  "pricing.plan.free.desc": "One project, the six modules at basic depth, standard reports.",
   "pricing.plan.developer.desc": "Full module depth, cloud sync from the CLI, AI audits at depth.",
   "pricing.plan.studio.desc": "Team collaboration, shared configurations, CI integrations.",
   "pricing.plan.agency.desc": "Multiple client workspaces, client-facing reports, highest limits.",
@@ -230,7 +234,7 @@ export const en = {
   "footer.status": "Status",
   "footer.rights": "© {year} PROOFCORE. All rights reserved.",
   "footer.notAffiliated":
-    "Five modules, one engine: global compatibility, journey reliability, export integrity, security and interface quality.",
+    "Six modules, one engine: global compatibility, journey reliability, export integrity, security, interface quality and public attack surface.",
   "auth.signin.title": "Sign in to PROOFCORE",
   "auth.signup.title": "Create your account",
   "auth.email": "Email",
@@ -333,7 +337,7 @@ export const fr: Messages = {
   "nav.signin": "Se connecter",
   "nav.signup": "Commencer gratuitement",
   "nav.modules": "Modules",
-  "nav.modules.lede": "Cinq questions, un moteur",
+  "nav.modules.lede": "Six questions, un moteur",
   "nav.cta": "Commencer",
   "nav.theme": "Thème",
   "nav.language": "Langue",
@@ -356,7 +360,7 @@ export const fr: Messages = {
   "home.ai.eyebrow": "La lecture IA",
   "home.ai.title": "Un rapport dit ce qui casse. L'audit dit ce que ça coûte.",
   "home.ai.lede":
-    "Branchez votre propre modèle : n'importe quel point d'accès compatible OpenAI, y compris un modèle local. L'assistant lit les constats réels des cinq modules, les classe par conséquence et écrit les corrections dans l'ordre où les appliquer. La clé reste chiffrée côté serveur ; le modèle ne voit jamais de secret.",
+    "Branchez votre propre modèle : n'importe quel point d'accès compatible OpenAI, y compris un modèle local. L'assistant lit les constats réels des six modules, les classe par conséquence et écrit les corrections dans l'ordre où les appliquer. La clé reste chiffrée côté serveur ; le modèle ne voit jamais de secret.",
   "home.ai.point.1.t": "Votre clé, votre budget.",
   "home.ai.point.1.d":
     "L'audit tourne sur le modèle que vous payez déjà. Aucune marge sur les jetons, aucune facture d'inférence cachée.",
@@ -395,7 +399,7 @@ export const fr: Messages = {
   "home.engine.3": "Chaque constat porte la commande exacte qui le reproduit.",
   "home.engine.link": "Voir l'architecture",
   "home.modules.eyebrow": "Identités des modules",
-  "home.modules.title": "Une fondation, cinq regards distincts",
+  "home.modules.title": "Une fondation, six regards distincts",
   "home.modules.lede":
     "La mise en page reste cohérente. La couleur, l'illustration et la preuve changent selon la question traitée.",
   "home.cli.eyebrow": "Expérience développeur",
@@ -429,11 +433,12 @@ export const fr: Messages = {
   "question.exit": "Les utilisateurs peuvent-ils récupérer leurs informations sans perte ?",
   "question.fail": "Où l'application déployée fuit-elle, s'expose-t-elle, induit-elle en erreur ?",
   "question.clean": "L'interface est-elle mesurée, notée et propre, de façon prouvable ?",
-  "modules.eyebrow": "Cinq questions, un moteur",
-  "product.title": "Une suite intégrée, pas cinq outils dans des onglets",
+  "question.offense": "Que révèle la surface publique à un attaquant ?",
+  "modules.eyebrow": "Six questions, un moteur",
+  "product.title": "Une suite intégrée, pas six outils dans des onglets",
   "product.eyebrow": "Le produit",
   "product.lede":
-    "PROOFCORE valide cinq propriétés indépendantes d'un produit — portée, fiabilité, réversibilité, sécurité et propreté — sur une machinerie partagée, avec un module adoptable seul.",
+    "PROOFCORE valide six propriétés indépendantes d'un produit — portée, fiabilité, réversibilité, sécurité, propreté et surface d'attaque — sur une machinerie partagée, avec un module adoptable seul.",
   "product.assistant.eyebrow": "L'assistant",
   "product.assistant.title": "Il travaille sur la machine, pas sur une capture d'écran",
   "product.assistant.lede":
@@ -464,6 +469,9 @@ export const fr: Messages = {
   "product.rows.clean.t": "Qualité UI · note /100",
   "product.rows.clean.d": "L'interface est-elle mesurée, notée et propre, de façon prouvable ?",
   "product.rows.clean.k": "HEADINGS · ALT-TEXT · LABELS · VIEWPORT · WEIGHT",
+  "product.rows.offense.t": "Surface d'attaque · chemins exposés",
+  "product.rows.offense.d": "Que montre le site avant même la connexion ?",
+  "product.rows.offense.k": "ADMIN · CONFIG · API · EN-TÊTES · COHÉRENCE AUTH",
   "product.shared.eyebrow": "Partagé par construction",
   "product.shared.title": "Ce que les modules refusent de dupliquer",
   "product.shared.project.t": "Un seul système de projet",
@@ -480,7 +488,7 @@ export const fr: Messages = {
     "Entitlements, comptage d'usage et état de paiement vivent côté serveur. Un changement d'offre est appliqué, pas stylisé.",
   "modules.title": "WORLD. FLOW. EXIT. FAIL. CLEAN.",
   "modules.lede":
-    "Cinq modules sur un seul moteur, un seul CLI, un seul rapport. Trois exécutent des cas et des parcours ; deux auditent une URL en ligne. Chacun reste utilisable seul, quand vous n'avez besoin que de lui.",
+    "Six modules sur un seul moteur, un seul CLI, un seul rapport. Trois exécutent des cas et des parcours ; trois auditent une URL en ligne. Chacun reste utilisable seul, quand vous n'avez besoin que de lui.",
   "modules.world.name": "WORLD",
   "modules.world.tag": "Compatibilité mondiale",
   "modules.world.body":
@@ -531,7 +539,7 @@ export const fr: Messages = {
   "pricing.guarantee":
     "Résiliable à tout moment. Vos données restent les vôtres, rien n'est supprimé en cas de rétrogradation.",
   "pricing.bestValue": "Meilleure valeur",
-  "pricing.plan.free.desc": "Un projet, les cinq modules en profondeur de base, rapports standard.",
+  "pricing.plan.free.desc": "Un projet, les six modules en profondeur de base, rapports standard.",
   "pricing.plan.developer.desc":
     "Profondeur complète des modules, synchronisation cloud depuis le CLI, audits IA en profondeur.",
   "pricing.plan.studio.desc": "Collaboration d'équipe, configurations partagées, intégrations CI.",
@@ -559,7 +567,7 @@ export const fr: Messages = {
   "footer.status": "Statut",
   "footer.rights": "© {year} PROOFCORE. Tous droits réservés.",
   "footer.notAffiliated":
-    "Cinq modules, un moteur : compatibilité mondiale, fiabilité des parcours, intégrité des exports, sécurité et qualité d'interface.",
+    "Six modules, un moteur : compatibilité mondiale, fiabilité des parcours, intégrité des exports, sécurité, qualité d'interface et surface d'attaque publique.",
   "auth.signin.title": "Connectez-vous à PROOFCORE",
   "auth.signup.title": "Créez votre compte",
   "auth.email": "E-mail",

@@ -36,6 +36,23 @@ export interface BrowsedPage {
   note?: string;
   headings?: string[];
   links?: { href: string; text: string }[];
+  /**
+   * The forms the rendered DOM actually contained. The Worker renderer rebuilds a
+   * document from these observations; without them a login form that only exists after
+   * JavaScript is invisible, and a protected site looks public.
+   */
+  forms?: BrowsedForm[];
+}
+
+export interface BrowsedFormField {
+  name: string;
+  type: string;
+}
+
+export interface BrowsedForm {
+  action: string | null;
+  method: string;
+  fields: BrowsedFormField[];
 }
 
 const MAX_TEXT_CHARS = 12_000;
@@ -111,6 +128,51 @@ export function extractLinks(html: string, base: string): { href: string; text: 
     if (links.length >= 30) break;
   }
   return links;
+}
+
+function attributeOf(tag: string, name: string): string | null {
+  const pattern = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
+  const match = pattern.exec(tag);
+  return match?.[1] ?? match?.[2] ?? match?.[3] ?? null;
+}
+
+/** The forms a browser actually rendered, reduced to the facts a scan needs. */
+export function extractForms(html: string, base: string): BrowsedForm[] {
+  const forms: BrowsedForm[] = [];
+  for (const form of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+    const attrs = form[1] ?? "";
+    const rawAction = attributeOf(attrs, "action")?.trim() ?? "";
+    let action: string | null = null;
+    if (rawAction) {
+      try {
+        action = new URL(rawAction, base).toString();
+      } catch {
+        action = null;
+      }
+    }
+    const method =
+      (attributeOf(attrs, "method") ?? "get").toLowerCase() === "post" ? "post" : "get";
+    const fields: BrowsedFormField[] = [];
+    for (const field of (form[2] ?? "").matchAll(/<(input|textarea|select)\b([^>]*)>/gi)) {
+      const tag = field[2] ?? "";
+      const type = (
+        attributeOf(tag, "type") ??
+        (field[1]?.toLowerCase() === "input" ? "text" : (field[1]?.toLowerCase() ?? "text"))
+      ).toLowerCase();
+      const rawName =
+        attributeOf(tag, "name") ??
+        attributeOf(tag, "id") ??
+        attributeOf(tag, "placeholder") ??
+        (type === "password" ? "password" : null);
+      const name = rawName?.trim() ?? "";
+      if (!name) continue;
+      fields.push({ name: name.slice(0, 200), type: type.slice(0, 40) });
+      if (fields.length >= 40) break;
+    }
+    if (fields.length > 0) forms.push({ action, method, fields });
+    if (forms.length >= 8) break;
+  }
+  return forms;
 }
 
 export interface BrowseOptions {
@@ -204,6 +266,7 @@ async function renderWithBinding(
       durationMs: Date.now() - started,
       headings: extractHeadings(html),
       links: extractLinks(html, page.url()),
+      forms: extractForms(html, page.url()),
       ...(screenshot ? {} : { note: "screenshot larger than 300 KB: text returned only" }),
     };
   } catch {
@@ -217,6 +280,131 @@ async function renderWithBinding(
 async function launchPuppeteer() {
   const puppeteer = await import("@cloudflare/puppeteer");
   return puppeteer.default.launch({} as never);
+}
+
+export interface BrowserSignInResult {
+  ok: boolean;
+  landedOn: string | null;
+  cookie: string | null;
+  reason: string | null;
+}
+
+/**
+ * Sign in through the rendered page, in the same browser the scan uses.
+ *
+ * A JavaScript login form has no HTTP action to post to (the endpoint may be invented at
+ * runtime, or the session may live in browser storage). Filling the real fields and
+ * clicking the real button is the only honest way to prove the account works, and it
+ * yields the cookies the crawl needs.
+ */
+export async function signInWithBinding(
+  binding: unknown,
+  input: {
+    url: string;
+    email: string;
+    password: string;
+    emailField?: string;
+    passwordField?: string;
+    timeoutMs?: number;
+  }
+): Promise<BrowserSignInResult> {
+  let browser: Awaited<ReturnType<typeof launchPuppeteer>> | undefined;
+  try {
+    const puppeteer = await import("@cloudflare/puppeteer");
+    browser = await puppeteer.default.launch(binding as never);
+    const page = await browser.newPage();
+    await page.goto(input.url, {
+      waitUntil: "networkidle2",
+      timeout: input.timeoutMs ?? 30_000,
+    });
+    const evaluate = (script: string): Promise<unknown> =>
+      (page as unknown as { evaluate(source: string): Promise<unknown> }).evaluate(script);
+    const fillScript = `(() => {
+      const email = ${JSON.stringify(input.email)};
+      const password = ${JSON.stringify(input.password)};
+      const visible = (element) => {
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        return style.display !== "none" && style.visibility !== "hidden" && box.width > 0;
+      };
+      const fields = [...document.querySelectorAll("input")].filter(visible);
+      const emailEl =
+        fields.find((field) => field.type === "email") ??
+        fields.find((field) => /email|mail|identifiant|user/i.test(field.getAttribute("name") || field.id || field.getAttribute("placeholder") || ""));
+      const passwordEl =
+        fields.find((field) => field.type === "password") ??
+        fields.find((field) => /pass|mot de passe/i.test(field.getAttribute("name") || field.id || field.getAttribute("placeholder") || ""));
+      if (!emailEl || !passwordEl) return false;
+      const set = (element, value) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(element, value);
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      set(emailEl, email);
+      set(passwordEl, password);
+      const buttons = [...document.querySelectorAll("button, input[type=submit], [role=button]")].filter(visible);
+      const button = buttons.find((candidate) =>
+        /se connecter|sign in|log in|login|connexion|continue/i.test(
+          (candidate.textContent || "") + " " + (candidate.getAttribute("value") || "")
+        )
+      ) || buttons[0];
+      if (button instanceof HTMLElement) button.click();
+      else if (passwordEl.closest("form")) passwordEl.closest("form").requestSubmit();
+      return true;
+    })()`;
+    const filled = Boolean(await evaluate(fillScript));
+    if (!filled) {
+      return {
+        ok: false,
+        landedOn: page.url(),
+        cookie: null,
+        reason: "the rendered page has no visible email and password fields",
+      };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    const state = (await evaluate(`(() => ({
+      hasPassword: !!document.querySelector('input[type="password"]'),
+      text: (document.body ? document.body.innerText : "").slice(0, 4000),
+      path: location.pathname,
+      storage: (() => {
+        const keys = [];
+        try {
+          for (let i = 0; i < localStorage.length; i += 1) keys.push(localStorage.key(i) || "");
+          for (let i = 0; i < sessionStorage.length; i += 1) keys.push(sessionStorage.key(i) || "");
+        } catch {}
+        return keys;
+      })(),
+    }))()`)) as { hasPassword: boolean; text: string; path: string; storage: string[] };
+    const cookies = await page.cookies().catch(() => []);
+    const cookie = cookies
+      .filter((item) => !/^_ga|^_gid|^_fbp/i.test(item.name))
+      .map((item) => `${item.name}=${item.value}`)
+      .join("; ");
+    const leftLogin = !/\/login|\/signin|\/connexion/i.test(state.path);
+    const dashboard = /dashboard|mon profil|déconnexion|sign out|logout|feed/i.test(state.text);
+    const authStorage = state.storage.some((key) => /firebase|auth|token|session|user/i.test(key));
+    const ok = !state.hasPassword && (leftLogin || dashboard || authStorage || cookies.length > 0);
+    return {
+      ok,
+      landedOn: page.url(),
+      cookie: cookie || null,
+      reason: ok
+        ? null
+        : state.hasPassword
+          ? "the page still shows a password form after submitting: credentials refused or JavaScript auth did not complete"
+          : "no proof of a session: no cookie, no auth storage and the login page did not change",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      landedOn: null,
+      cookie: null,
+      reason: error instanceof Error ? error.message.slice(0, 300) : "browser sign-in failed",
+    };
+  } finally {
+    await browser?.close().catch(() => undefined);
+  }
 }
 
 async function renderWithBrowser(
@@ -267,6 +455,7 @@ async function renderWithBrowser(
       durationMs: Date.now() - started,
       headings: extractHeadings(html),
       links: extractLinks(html, url.toString()),
+      forms: extractForms(html, url.toString()),
       ...(screenshot ? {} : { note: "screenshot larger than 300 KB: text returned only" }),
     };
   } catch {
@@ -302,6 +491,7 @@ async function fetchServerHtml(
     durationMs: Date.now() - started,
     headings: extractHeadings(html),
     links: extractLinks(html, response.url || url.toString()),
+    forms: extractForms(html, response.url || url.toString()),
   };
 }
 

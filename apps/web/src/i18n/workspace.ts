@@ -50,7 +50,7 @@ export const workspaceEn = {
   "ws.overview.noRun.body": "{project} exists, but no uploaded run has arrived yet.",
   "ws.overview.failures.body": "Latest run: {project}, {time}.",
   "ws.overview.anomaly.body": "Across the {count} most recent uploads.",
-  "ws.overview.modules": "The five questions",
+  "ws.overview.modules": "The six questions",
   "ws.overview.next": "Next action",
   "ws.overview.onboard.title": "Three steps to your first verified run",
   "ws.overview.onboard.step1":
@@ -143,6 +143,9 @@ export const workspaceEn = {
   "ws.module.clean.summary": "Is the interface polished and coherent?",
   "ws.module.clean.body":
     "UI quality audits with a score: structure, accessibility basics, semantics, weight, response time. The assistant shows you precisely where it fails and compares against best practices.",
+  "ws.module.offense.summary": "What does the site expose to an attacker?",
+  "ws.module.offense.body":
+    "Visible attack surface: administration paths, exposed configuration files, API endpoints, defensive headers and authentication consistency. Active probes only run when ownership is proven.",
   "ws.module.exit.summary": "Can users retrieve their information without losing it?",
   "ws.module.exit.body":
     "Export formats, schema validity, referential integrity and round-trip fidelity. Nothing runs against production data by default.",
@@ -240,7 +243,7 @@ export const workspaceEn = {
   "ws.cli.noRun.body":
     "The projects exist, but the CLI has not uploaded a run. Create a scoped token, run the checks, then sync.",
   "ws.cli.what.1": "Runs on your machine or in CI, never in the browser or the API.",
-  "ws.cli.what.2": "One engine, one report schema, five modules.",
+  "ws.cli.what.2": "One engine, one report schema, six modules.",
   "ws.cli.what.3": "The cloud stores results you explicitly sync; no silent upload.",
   "ws.cli.what.4": "Every failed finding includes a reproducible command.",
   "ws.cli.copied": "Copied.",
@@ -448,7 +451,7 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
     "{project} existe, mais aucune exécution téléversée n'est encore arrivée.",
   "ws.overview.failures.body": "Dernière exécution : {project}, {time}.",
   "ws.overview.anomaly.body": "Sur les {count} derniers téléversements.",
-  "ws.overview.modules": "Les cinq questions",
+  "ws.overview.modules": "Les six questions",
   "ws.overview.next": "Prochaine action",
   "ws.overview.onboard.title": "Trois étapes vers votre première exécution vérifiée",
   "ws.overview.onboard.step1":
@@ -546,6 +549,9 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "ws.module.clean.summary": "L'interface est-elle soignée et cohérente ?",
   "ws.module.clean.body":
     "Audits qualité d'interface avec score : structure, accessibilité, sémantique, poids, temps de réponse. L'assistant montre précisément où ça coince et compare aux meilleures pratiques.",
+  "ws.module.offense.summary": "Que montre le site à un attaquant ?",
+  "ws.module.offense.body":
+    "Surface d'attaque visible : chemins d'administration, fichiers de configuration exposés, points d'API, en-têtes défensifs et cohérence de l'authentification. Les sondes actives ne partent que si la propriété du site est prouvée.",
   "ws.module.exit.summary":
     "Les utilisateurs peuvent-ils récupérer leurs informations sans les perdre ?",
   "ws.module.exit.body":
@@ -643,7 +649,7 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "ws.cli.noRun.body":
     "Les projets existent, mais la CLI n'a téléversé aucune exécution. Créez un jeton limité, lancez les contrôles, puis synchronisez.",
   "ws.cli.what.1": "Tourne sur votre machine ou en CI, jamais dans le navigateur ni dans l'API.",
-  "ws.cli.what.2": "Un moteur, un schéma de rapport, cinq modules.",
+  "ws.cli.what.2": "Un moteur, un schéma de rapport, six modules.",
   "ws.cli.what.3":
     "Le cloud stocke les résultats que vous synchronisez explicitement ; aucun envoi silencieux.",
   "ws.cli.what.4": "Chaque constat en échec inclut une commande reproductible.",

@@ -3,8 +3,9 @@
  * repository or the ticket) and JSON (the machine truth). Every format is built
  * from the same stored result — no number is recomputed or invented.
  */
-import { Download, FileJson, FileText, Printer } from "lucide-react";
+import { Download, FileDown, FileJson, FileText, Printer } from "lucide-react";
 import { useState } from "react";
+import { downloadPdfReport } from "../../lib/pdf-report.js";
 import {
   buildReportJson,
   buildReportMarkdown,
@@ -76,6 +77,8 @@ export function ReportExport({
   fr: boolean;
 }) {
   const [done, setDone] = useState<string | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const stem = reportFileStem(scan);
   const flash = (what: string): void => {
     setDone(what);
@@ -86,13 +89,39 @@ export function ReportExport({
     <fieldset className="scan-export" aria-label={fr ? "Exporter le rapport" : "Export report"}>
       <button
         type="button"
+        className="app-btn app-btn-primary"
+        disabled={pdfBusy}
+        onClick={async () => {
+          setPdfBusy(true);
+          setPdfError(null);
+          try {
+            await downloadPdfReport(scan, controls, fr);
+            flash("pdf");
+          } catch (error) {
+            setPdfError(error instanceof Error ? error.message : String(error));
+          } finally {
+            setPdfBusy(false);
+          }
+        }}
+      >
+        <FileDown size={13} aria-hidden />{" "}
+        {pdfBusy
+          ? fr
+            ? "Génération du PDF…"
+            : "Generating PDF…"
+          : fr
+            ? "Télécharger le PDF"
+            : "Download PDF"}
+      </button>
+      <button
+        type="button"
         className="app-btn app-btn-ghost"
         onClick={() => {
           openPrintReport(scan, controls, fr);
-          flash("pdf");
+          flash("html");
         }}
       >
-        <Printer size={13} aria-hidden /> {fr ? "Rapport complet HTML" : "Full HTML report"}
+        <Printer size={13} aria-hidden /> {fr ? "HTML imprimable" : "Printable HTML"}
       </button>
       <button
         type="button"
@@ -123,19 +152,26 @@ export function ReportExport({
         <FileJson size={13} aria-hidden /> JSON
       </button>
       <span className="scan-export-hint" aria-live="polite">
-        {done ? (
+        {pdfError ? (
+          <span role="alert">
+            {fr ? "PDF impossible : " : "PDF failed: "}
+            {pdfError}
+          </span>
+        ) : done ? (
           <>
             <Download size={12} aria-hidden />{" "}
             {done === "pdf"
-              ? fr
-                ? "rapport HTML téléchargé · Imprimer → PDF"
-                : "HTML report downloaded · Print → PDF"
-              : `${stem}.${done}`}
+              ? `${stem}.pdf`
+              : done === "html"
+                ? fr
+                  ? "HTML téléchargé · Imprimer → PDF"
+                  : "HTML downloaded · Print → PDF"
+                : `${stem}.${done}`}
           </>
         ) : fr ? (
-          "Rapport complet : synthèse, 5 modules, graphes, couleurs, tableaux, pages, constats, glossaire"
+          "PDF réel, hiérarchie des URL, pages, constats, méthode et glossaire — sans recalcul"
         ) : (
-          "Full report: summary, 5 modules, charts, colors, tables, pages, findings, glossary"
+          "Real PDF, URL hierarchy, pages, findings, method and glossary — nothing recomputed"
         )}
       </span>
     </fieldset>

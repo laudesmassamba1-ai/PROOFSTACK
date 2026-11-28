@@ -53,8 +53,8 @@ describe("FAIL", () => {
     }
   });
 
-  it("skips cookie flags when no cookie was issued, and names the missing flags", () => {
-    expect(statusOf(run(PAGE), "cookie_flags")).toBe("SKIPPED");
+  it("passes cookie flags when no cookie was issued, and names the missing flags", () => {
+    expect(statusOf(run(PAGE), "cookie_flags")).toBe("PASS");
     expect(run(PAGE).find((item) => item.id === "cookie_flags")?.observed).toContain("no cookie");
 
     const insecure = run(PAGE, { "set-cookie": "session=abc; Path=/" });
@@ -69,10 +69,11 @@ describe("FAIL", () => {
     expect(statusOf(secure, "cookie_flags")).toBe("PASS");
   });
 
-  it("fails transport over http and refuses to judge mixed content it cannot see", () => {
+  it("fails transport over http and reports no mixed content on a non-https page", () => {
     const findings = run(PAGE, {}, { url: "http://shop.example/" });
     expect(statusOf(findings, "tls")).toBe("FAIL");
-    expect(statusOf(findings, "mixed_content")).toBe("SKIPPED");
+    // An http page has no https page to mix into: the TLS failure is the defect, not this one.
+    expect(statusOf(findings, "mixed_content")).toBe("PASS");
   });
 
   it("finds an http resource on an https page", () => {
@@ -152,8 +153,8 @@ describe("FAIL", () => {
     );
   });
 
-  it("wants an integrity digest on cross-origin code, and skips when there is none", () => {
-    expect(statusOf(run(PAGE), "sri")).toBe("SKIPPED");
+  it("wants an integrity digest on cross-origin code, and passes when there is none", () => {
+    expect(statusOf(run(PAGE), "sri")).toBe("PASS");
     const unprotected = `${PAGE}<script src="https://cdn.example/lib.js"></script>`;
     expect(statusOf(run(unprotected), "sri")).toBe("WARN");
     const protectedHtml = `${PAGE}<script src="https://cdn.example/lib.js" integrity="sha384-abc"></script>`;

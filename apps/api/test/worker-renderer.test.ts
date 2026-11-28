@@ -8,7 +8,9 @@ import { workerRenderer } from "../src/worker-renderer.js";
  */
 
 const renderedHtml = `<!doctype html><html><head><title>LauriaX World</title></head>
-<body><main><h1>Bienvenue</h1><a href="/login">Connexion</a><a href="/signup">Inscription</a></main></body></html>`;
+<body><main><h1>Bienvenue</h1><a href="/login">Connexion</a><a href="/signup">Inscription</a>
+<form><input id="email" type="email" placeholder="vous@exemple.fr"><input id="pw" type="password"></form>
+</main></body></html>`;
 
 function response(body: string, status = 200) {
   return new Response(body, {
@@ -39,6 +41,11 @@ describe("Worker renderer", () => {
       expect(view?.basis).toBe("rendered_dom");
       expect(view?.html).toContain('href="https://lauriax.com/login"');
       expect(view?.html).toContain("Connexion");
+      // A JavaScript login form has no action: the rebuilt document must still carry its
+      // password field, or login detection concludes the protected site is public.
+      expect(view?.html).toContain('<form method="get">');
+      expect(view?.html).toContain('type="password"');
+      expect(view?.html).toContain('name="pw"');
     } finally {
       globalThis.fetch = original;
     }

@@ -13,6 +13,15 @@
  * field the scan did not measure is written as such.
  */
 import type { ControlCopy } from "../pages/app/Scan.js";
+import {
+  buildResourceTree,
+  buildSiteTree,
+  fileNameOf,
+  flattenResourceTree,
+  flattenSiteTree,
+  type ResourceFolder,
+  resourceTotals,
+} from "./site-structure.js";
 
 interface ScanFinding {
   module: string;
@@ -32,6 +41,8 @@ interface ScanPageRow {
   depth: number;
   measured: boolean;
   error: string | null;
+  /** Files the page links to; older scans simply lack them. */
+  assets?: { kind: string; url: string }[];
   /** Per-page findings are stored by the engine; older scans simply lack them. */
   findings?: ScanFinding[];
 }
@@ -55,7 +66,7 @@ interface ScanSite {
   }[];
 }
 
-interface ScanResultLike {
+export interface ScanResultLike {
   id?: string;
   projectId?: string | null;
   ownership?: string;
@@ -105,6 +116,7 @@ const MODULE_TITLES: Record<string, { fr: string; en: string }> = {
   exit: { fr: "EXIT — Portabilité des données", en: "EXIT — Data portability" },
   fail: { fr: "FAIL — Audit sécurité & défauts", en: "FAIL — Security & defect audit" },
   clean: { fr: "CLEAN — Qualité UI", en: "CLEAN — UI quality" },
+  offense: { fr: "OFFENSE — Surface d'attaque", en: "OFFENSE — Attack surface" },
 };
 
 export function fmtKb(bytes: number): string {
@@ -165,7 +177,7 @@ function mdCode(value: string): string {
   return `\`${value}\``;
 }
 
-const MODULE_ORDER = ["fail", "clean", "flow", "world", "exit"];
+const MODULE_ORDER = ["fail", "clean", "flow", "world", "exit", "offense"];
 
 interface CoverageEntry {
   module: string;
@@ -482,6 +494,27 @@ export function buildReportMarkdown(
     if (site.skipped.length) out.push(`- ${fr ? "Ignorées" : "Skipped"} : ${site.skipped.length}`);
     if (errors.length) out.push(`- ${fr ? "En erreur" : "In error"} : ${errors.length}`);
     out.push("");
+    out.push(`### ${fr ? "Arborescence des URL" : "URL hierarchy"}`);
+    out.push("");
+    out.push(
+      fr
+        ? "Chaque segment de chemin est un dossier, sauf le dernier quand il nomme un document (page.html) ; une ligne avec HTTP est une page réellement lue. La hiérarchie décrit les URL du site, pas les fichiers du serveur."
+        : "Each path segment is a folder, except the last when it names a document (page.html); a line with an HTTP status is a page actually read. This hierarchy describes the site's URLs, not the server's files."
+    );
+    out.push("");
+    out.push("```text");
+    for (const { node, depth } of flattenSiteTree(buildSiteTree(site.pages))) {
+      const indent = "  ".repeat(depth);
+      const marker = node.page
+        ? ` — HTTP ${node.page.status} · ${node.measured} ${fr ? "mesurée(s)" : "measured"}`
+        : ` — ${node.pages} ${fr ? "page(s)" : "page(s)"}`;
+      const label = node.name === "/" ? "/" : node.file ? node.name : `${node.name}/`;
+      out.push(`${indent}${label}${marker}`);
+    }
+    out.push("```");
+    out.push("");
+    out.push(...resourceTreeMarkdown(site, fr));
+    out.push("");
     out.push(`### ${fr ? "Inventaire des pages" : "Page inventory"}`);
     out.push("");
     out.push(
@@ -685,8 +718,8 @@ export function buildReportMarkdown(
   out.push("");
   out.push(
     fr
-      ? "Cinq lectures indépendantes sur un seul moteur : WORLD (locales, RTL, formats), FLOW (parcours critiques), EXIT (exports et portabilité), FAIL (en-têtes de sécurité et défauts), CLEAN (qualité de l'interface). Le crawl lit les pages, puis chaque page répondue est mesurée à partir du document déjà lu : une requête par page, pas deux. Tout s'exécute sur la machine de l'opérateur ; rien n'est envoyé à un service tiers. Les contrôles ignorés sont nommés ; un contrôle non exécuté n'est jamais présenté comme réussi."
-      : "Five independent readings on one engine: WORLD (locales, RTL, formats), FLOW (critical journeys), EXIT (exports and portability), FAIL (security headers and defects), CLEAN (interface quality). The crawl reads the pages, then every answered page is measured from the document already read: one request per page, not two. Everything runs on the operator's machine; nothing is sent to a third party. Skipped controls are named; a control that did not run is never presented as passed."
+      ? "Six lectures indépendantes sur un seul moteur : WORLD (locales, RTL, formats), FLOW (parcours critiques), EXIT (exports et portabilité), FAIL (en-têtes de sécurité et défauts), CLEAN (qualité de l'interface) et OFFENSE (surface d'attaque publique). Le crawl lit les pages, puis chaque page répondue est mesurée à partir du document déjà lu : une requête par page, pas deux. Tout s'exécute sur la machine de l'opérateur ; rien n'est envoyé à un service tiers. Les contrôles non mesurés sont nommés avec leur raison ; un contrôle non exécuté n'est jamais présenté comme réussi."
+      : "Six independent readings on one engine: WORLD (locales, RTL, formats), FLOW (critical journeys), EXIT (exports and portability), FAIL (security headers and defects), CLEAN (interface quality) and OFFENSE (public attack surface). The crawl reads the pages, then every answered page is measured from the document already read: one request per page, not two. Everything runs on the operator's machine; nothing is sent to a third party. Unmeasured controls are named with their reason; a control that did not run is never presented as passed."
   );
   if (result.ownership === "unverified") {
     out.push("");
@@ -929,6 +962,10 @@ const MODULE_NOTES: Record<string, { fr: string; en: string }> = {
     fr: "CLEAN note la qualité de l'interface : hiérarchie des titres, textes alternatifs, étiquettes de champs, adaptation au viewport, poids du HTML. Les échecs typiques : trois h1 sur une page, une image sans description, un champ sans étiquette lu à voix haute comme « zone éditable ».",
     en: "CLEAN grades interface quality: heading hierarchy, alternative texts, field labels, viewport fit, HTML weight. Typical failures: three h1 on a page, an image with no description, a field read aloud as an unnamed edit box.",
   },
+  offense: {
+    fr: "OFFENSE cartographie la surface d'attaque visible : chemins d'administration, fichiers de configuration, points d'API, en-têtes défensifs et cohérence de l'authentification. Les sondes actives ne partent que si la propriété du site est prouvée.",
+    en: "OFFENSE maps the visible attack surface: admin paths, configuration files, API endpoints, defensive headers and authentication consistency. Active probes only run when ownership is proven.",
+  },
 };
 
 function moduleName(module: string, fr: boolean): string {
@@ -1063,7 +1100,120 @@ function controlInventoryHtml(
   return intro + coverageSummaryHtml(coverage, fr) + groups;
 }
 
+const RESOURCE_KINDS: Record<string, { fr: string; en: string }> = {
+  script: { fr: "scripts", en: "scripts" },
+  style: { fr: "styles", en: "styles" },
+  image: { fr: "images", en: "images" },
+  font: { fr: "polices", en: "fonts" },
+};
+
+function resourceKindLabel(kind: string, fr: boolean): string {
+  const label = RESOURCE_KINDS[kind];
+  return label ? (fr ? label.fr : label.en) : kind;
+}
+
+function resourceSummary(totals: ReturnType<typeof resourceTotals>, fr: boolean): string {
+  const kinds = Object.entries(totals.kinds)
+    .map(([kind, count]) => `${count} ${resourceKindLabel(kind, fr)}`)
+    .join(" · ");
+  return fr
+    ? `${totals.files} fichier(s) référencé(s) dans ${totals.folders} dossier(s)` +
+        (kinds ? ` — ${kinds}` : "")
+    : `${totals.files} referenced file(s) in ${totals.folders} folder(s)` +
+        (kinds ? ` — ${kinds}` : "");
+}
+
+/** The files the pages link to, as a directory tree. Never a server path guess. */
+function resourceTreeMarkdown(site: ScanSite, fr: boolean): string[] {
+  const tree = buildResourceTree(site.pages);
+  const totals = resourceTotals(tree);
+  const lines: string[] = [];
+  lines.push(`### ${fr ? "Fichiers et ressources" : "Files and resources"}`);
+  lines.push("");
+  lines.push(resourceSummary(totals, fr));
+  lines.push("");
+  if (totals.files === 0) {
+    lines.push(
+      fr
+        ? "Aucun fichier lié (script, style, image, police) n’a été observé dans le HTML lu."
+        : "No linked file (script, style, image, font) was observed in the HTML that was read."
+    );
+    return lines;
+  }
+  lines.push(
+    fr
+      ? "Cette arborescence liste les fichiers réellement référencés par les pages lues, sous leurs dossiers d’URL. Les fichiers chargés uniquement par JavaScript peuvent manquer."
+      : "This tree lists files the read pages actually reference, under their URL folders. Files loaded only by JavaScript may be missing."
+  );
+  lines.push("");
+  lines.push("```text");
+  lines.push("/");
+  let shown = 0;
+  for (const { node, depth } of flattenResourceTree(tree)) {
+    if (depth > 0) lines.push(`${"  ".repeat(depth)}${node.name}/`);
+    for (const file of node.files) {
+      if (shown >= 300) {
+        lines.push(
+          `${"  ".repeat(depth + 1)}… ${fr ? "liste tronquée à 300 fichiers" : "list truncated at 300 files"}`
+        );
+        lines.push("```");
+        return lines;
+      }
+      lines.push(`${"  ".repeat(depth + 1)}${fileNameOf(file.url)} — ${file.kind}`);
+      shown += 1;
+    }
+  }
+  lines.push("```");
+  return lines;
+}
+
+function resourceTreeHtml(site: ScanSite, fr: boolean): string {
+  const tree = buildResourceTree(site.pages);
+  const totals = resourceTotals(tree);
+  const renderFolder = (folder: ResourceFolder, depth: number): string => {
+    const children = folder.folders.map((child) => renderFolder(child, depth + 1)).join("");
+    const files = folder.files
+      .map(
+        (file) =>
+          `<li class="res-file"><span class="mono">${escapeHtml(fileNameOf(file.url))}</span> <span class="res-kind">${escapeHtml(resourceKindLabel(file.kind, fr))}</span></li>`
+      )
+      .join("");
+    const self =
+      depth > 0
+        ? `<span class="mono">${escapeHtml(folder.name)}/</span>`
+        : `<span class="mono">/</span>`;
+    return `<li>${self}${files ? `<ul>${files}</ul>` : ""}${children ? `<ul>${children}</ul>` : ""}</li>`;
+  };
+  return `<h3>${fr ? "Fichiers et ressources" : "Files and resources"}</h3>
+    <p class="note">${resourceSummary(totals, fr)}. ${fr ? "Cette arborescence liste les fichiers réellement référencés par les pages lues, sous leurs dossiers d’URL. Les fichiers chargés uniquement par JavaScript peuvent manquer." : "This tree lists files the read pages actually reference, under their URL folders. Files loaded only by JavaScript may be missing."}</p>
+    ${totals.files === 0 ? `<p class="note">${fr ? "Aucun fichier lié observé dans le HTML lu." : "No linked file observed in the HTML that was read."}</p>` : `<ul class="file-tree">${renderFolder(tree, 0)}</ul>`}`;
+}
+
 /** The result of each discovered page, with the controls that did not pass. */
+function siteHierarchyHtml(site: ScanSite, fr: boolean): string {
+  const tree = buildSiteTree(site.pages);
+  const render = (node: ReturnType<typeof buildSiteTree>, depth: number): string => {
+    const findings = node.page?.findings ?? [];
+    const fail = findings.filter((finding) => finding.status.toUpperCase() === "FAIL").length;
+    const warn = findings.filter((finding) => finding.status.toUpperCase() === "WARN").length;
+    const status = node.page
+      ? statusChip(node.page.status >= 400 || fail > 0 ? "fail" : warn > 0 ? "warn" : "pass", fr)
+      : "";
+    const label = node.name === "/" ? "/" : node.file ? node.name : `${node.name}/`;
+    const meta = node.page
+      ? `HTTP ${node.page.status} · ${node.measured ? (fr ? "mesurée" : "measured") : fr ? "non mesurée" : "not measured"} · ${fmtKb(node.page.bytes ?? 0)}`
+      : `${node.pages} ${fr ? "page(s)" : "page(s)"} · ${node.measured} ${fr ? "mesurée(s)" : "measured"}`;
+    const children = node.children.map((child) => render(child, depth + 1)).join("");
+    const title = node.page?.title;
+    return `<li><span class="mono">${escapeHtml(label)}</span> <span class="tree-meta">${escapeHtml(meta)}</span> ${status}${
+      title ? `<br><span class="fix">${escapeHtml(title.slice(0, 80))}</span>` : ""
+    }${children ? `<ul>${children}</ul>` : ""}</li>`;
+  };
+  return `<h3>${fr ? "Arborescence des URL" : "URL hierarchy"}</h3>
+    <p class="note">${fr ? "Chaque segment est un dossier d'URL, sauf le dernier quand il nomme un document (page.html) ; une ligne avec HTTP est une page réellement lue. Cette vue décrit les URL, pas les fichiers du serveur." : "Each segment is a URL folder, except the last when it names a document (page.html); a line with HTTP is a page actually read. This view describes URLs, not server files."}</p>
+    <ul class="site-tree">${render(tree, 0)}</ul>`;
+}
+
 function pageDetailsHtml(
   result: ScanResultLike,
   controls: Record<string, ControlCopy>,
@@ -1691,6 +1841,8 @@ export function buildReportHtml(
         .join("")}</tbody></table>`
     : "";
 
+  const treeHtml = site ? siteHierarchyHtml(site, fr) : "";
+  const resourcesHtml = site ? resourceTreeHtml(site, fr) : "";
   const siteSection = site
     ? `<h2>${fr ? "3. Structure du site" : "3. Site structure"}</h2>
     <div class="cards">
@@ -1703,6 +1855,8 @@ export function buildReportHtml(
       ${pageSlices.length ? `<div class="card donut-card">${donut(pageSlices as { label: string; n: number; color: string }[])}<p class="card-l">${fr ? "statuts HTTP" : "HTTP statuses"}</p></div>` : ""}
     </div>
     <p class="note">${fr ? "Une page découverte a été lue. Une page mesurée est passée au jeu de contrôles. La colonne Contrôles donne, pour chaque page, le nombre de réussites, d'avertissements, d'échecs et de contrôles ignorés." : "A discovered page was read. A measured page was run through the control set. The Controls column gives, for each page, the number of passes, warnings, failures and skipped controls."}</p>
+    ${treeHtml}
+    ${resourcesHtml}
     ${pagesTable}
     ${
       site.skipped.length
@@ -1772,6 +1926,14 @@ export function buildReportHtml(
   .page-block { border-top: 1px solid #e3e6e4; padding-top: 12px; margin-top: 16px; }
   .page-block h3 { margin-top: 0; }
   .fix { color: #5b6470; font-size: 10.5px; margin-top: 3px; }
+  .site-tree { list-style: none; padding-left: 0; margin: 8px 0 16px; font-size: 11.5px; }
+  .site-tree ul { list-style: none; padding-left: 18px; border-left: 1px dashed #d5dad8; margin: 2px 0 2px 4px; }
+  .site-tree li { margin: 3px 0; line-height: 1.5; }
+  .tree-meta { color: #6b7280; font-size: 10px; margin-left: 4px; }
+  .file-tree { list-style: none; padding-left: 0; margin: 8px 0 16px; font-size: 11px; }
+  .file-tree ul { list-style: none; padding-left: 16px; border-left: 1px dashed #d5dad8; margin: 2px 0 2px 4px; }
+  .file-tree li { margin: 2px 0; line-height: 1.45; }
+  .res-kind { display: inline-block; margin-left: 5px; padding: 0 5px; border: 1px solid #d5dad8; border-radius: 999px; color: #6b7280; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.06em; }
   .finding { border: 1px solid #e3e6e4; border-left: 3px solid #cbd2d0; border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: #fff; page-break-inside: avoid; }
   .finding.FAIL, .finding.fail { border-left-color: #dc2626; background: #fdf7f6; }
   .finding.WARN, .finding.warn { border-left-color: #b45309; background: #fdfbf5; }
@@ -1844,7 +2006,7 @@ export function buildReportHtml(
   ${glossaryFor(result, fr, 9)}
 
   <footer>
-    ${fr ? "Méthode — cinq lectures indépendantes sur un seul moteur : WORLD (locales, RTL, formats), FLOW (parcours critiques), EXIT (exports), FAIL (en-têtes de sécurité), CLEAN (qualité de l'interface). Exécution locale ; les contrôles ignorés sont nommés ; un contrôle non exécuté n'est jamais présenté comme réussi." : "Method — five independent readings on one engine: WORLD, FLOW, EXIT, FAIL, CLEAN. Local execution; skipped controls are named; a control that did not run is never presented as passed."}
+    ${fr ? "Méthode — six lectures indépendantes sur un seul moteur : WORLD (locales, RTL, formats), FLOW (parcours critiques), EXIT (exports), FAIL (en-têtes de sécurité), CLEAN (qualité de l'interface) et OFFENSE (surface d'attaque). Exécution locale ; les contrôles non mesurés sont nommés avec leur raison ; un contrôle non exécuté n'est jamais présenté comme réussi." : "Method — six independent readings on one engine: WORLD, FLOW, EXIT, FAIL, CLEAN and OFFENSE. Local execution; unmeasured controls are named with their reason; a control that did not run is never presented as passed."}
     ${result.ownership === "unverified" ? (fr ? " · ⚠ Site distant non vérifié." : " · ⚠ Remote, unverified.") : ""}
     <br>${fr ? "Document généré par PROOFCORE" : "Document generated by PROOFCORE"} — ${dateLabel(new Date().toISOString(), fr)}
   </footer>

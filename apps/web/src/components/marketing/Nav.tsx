@@ -10,7 +10,7 @@ import { Wordmark } from "../brand/Logo.js";
  * It used to list all ten destinations inline, which pushed the primary call to action
  * past the right edge of a 1440px window — the one button the page exists for was
  * clipped. Ten equal links also said "here is a sitemap" instead of "here is a product".
- * The five modules now live under one labelled menu, which keeps the bar to five entries
+ * The six modules now live under one labelled menu, which keeps the bar to six entries
  * and lets the two actions breathe at every width from 320px up.
  */
 const LINKS = [

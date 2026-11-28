@@ -7,18 +7,29 @@
  * local Node server. No new infrastructure, no new secret: the binding is the same one the
  * interactive browser and the assistant already use.
  *
- * `browsePage` returns visible text and links, not the full DOM, so the scanner's markup
- * checks still read the server HTML. The renderer's job here is to supply the *links* the
- * crawl needs to discover the site's pages; the report says what was actually measured.
+ * `browsePage` returns visible text, links and form fields, not the full DOM, so the
+ * scanner's markup checks still read the server HTML. The renderer's job here is to supply
+ * the links the crawl needs and the forms the login detection needs; the report says what
+ * was actually measured.
  */
 import type { PageRenderer } from "@proofcore/core";
-import { browsePage } from "./browser-render.js";
+import { browsePage, signInWithBinding } from "./browser-render.js";
 
 export function workerRenderer(
   binding: unknown,
   env: Record<string, string | undefined>
 ): PageRenderer {
   return {
+    // Only expose the browser sign-in when a browser binding exists. Without one the
+    // engine's HTTP ladder still runs; an exposed method that always fails would take
+    // its place and silently turn a real login opportunity into a refusal.
+    ...(binding === undefined
+      ? {}
+      : {
+          async signIn(input) {
+            return signInWithBinding(binding, input);
+          },
+        }),
     async render(input) {
       const page = await browsePage({
         url: new URL(input.url),
@@ -34,7 +45,24 @@ export function workerRenderer(
       const headings = (page.headings ?? [])
         .map((heading) => `<h2>${escapeText(heading)}</h2>`)
         .join("\n");
-      const html = `<!doctype html><html><head><title>${escapeText(page.title ?? "")}</title></head><body><main>${headings}${links}<p>${escapeText(page.text)}</p></main></body></html>`;
+      const forms = (page.forms ?? [])
+        .map((form) => {
+          const attributes = [
+            form.action === null ? "" : `action="${escapeAttribute(form.action)}"`,
+            `method="${form.method === "post" ? "post" : "get"}"`,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const fields = form.fields
+            .map(
+              (field) =>
+                `<input type="${escapeAttribute(field.type)}" name="${escapeAttribute(field.name)}">`
+            )
+            .join("");
+          return `<form ${attributes}>${fields}</form>`;
+        })
+        .join("\n");
+      const html = `<!doctype html><html><head><title>${escapeText(page.title ?? "")}</title></head><body><main>${headings}${links}${forms}<p>${escapeText(page.text)}</p></main></body></html>`;
       return {
         html,
         finalUrl: page.finalUrl,

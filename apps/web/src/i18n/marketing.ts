@@ -21,7 +21,7 @@ export const marketingEn = {
     "Project, environment, suite, case, run, assertion, finding, evidence, report. The same eleven entities carry a locale fixture, a checkout journey and an export round trip — which is why one CLI, one API and one dashboard serve every module.",
   "mkt.engine.core": "core",
   "mkt.wall.foot.kicker": "SHARED ENGINE",
-  "mkt.wall.foot.title": "One engine, five readings",
+  "mkt.wall.foot.title": "One engine, six readings",
   "mkt.wall.foot.body":
     "Project, suite, case, run, assertion, finding, evidence, report: the same entities carry a locale fixture, a checkout journey, an export round trip and a URL audit. A skipped check is never reported as a pass.",
   "mkt.tile.reports": "Reports",
@@ -143,7 +143,7 @@ export const marketingFr: Record<MarketingKey, string> = {
     "Projet, environnement, suite, cas, exécution, assertion, constat, preuve, rapport. Les mêmes onze entités portent un jeu de données localisé, un parcours de paiement et un aller-retour d'export — c'est pourquoi un CLI, une API et un tableau de bord servent tous les modules.",
   "mkt.engine.core": "moteur",
   "mkt.wall.foot.kicker": "MOTEUR PARTAGÉ",
-  "mkt.wall.foot.title": "Un moteur, cinq lectures",
+  "mkt.wall.foot.title": "Un moteur, six lectures",
   "mkt.wall.foot.body":
     "Projet, suite, cas, exécution, assertion, constat, preuve, rapport : les mêmes entités portent un jeu de locales, un parcours de paiement, un aller-retour d'export et un audit d'URL. Un contrôle ignoré n'est jamais présenté comme un succès.",
   "mkt.tile.reports": "Rapports",

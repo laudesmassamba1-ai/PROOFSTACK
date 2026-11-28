@@ -45,6 +45,10 @@ const scan = {
         depth: 0,
         measured: true,
         error: null,
+        assets: [
+          { kind: "script", url: "https://example.com/assets/app.js" },
+          { kind: "image", url: "https://example.com/img/logo.svg" },
+        ],
       },
     ],
     skipped: Array.from({ length: 45 }, (_, index) => ({
@@ -66,6 +70,9 @@ describe("report exports", () => {
     const markdown = buildReportMarkdown(scan, {}, false);
     expect(markdown).toContain("skipped-44");
     expect(markdown).toContain(longValue);
+    expect(markdown).toContain("Files and resources");
+    expect(markdown).toContain("assets/");
+    expect(markdown).toContain("app.js");
   });
 
   it("keeps every skipped page and the full observed evidence in JSON", () => {
@@ -74,7 +81,7 @@ describe("report exports", () => {
     expect(json).toContain(longValue);
   });
 
-  it("builds a self-contained rich document with all five modules, charts and tables", () => {
+  it("builds a self-contained rich document with all modules, charts and tables", () => {
     const html = buildReportHtml(scan, {}, false);
     for (const module of ["WORLD", "FLOW", "EXIT", "FAIL", "CLEAN"]) {
       expect(html).toContain(module);
@@ -85,5 +92,8 @@ describe("report exports", () => {
     expect(html).toContain("Glossary");
     expect(html).toContain(longValue);
     expect(html).toContain("@media print");
+    expect(html).toContain("Files and resources");
+    expect(html).toContain('class="file-tree"');
+    expect(html).toContain("app.js");
   });
 });

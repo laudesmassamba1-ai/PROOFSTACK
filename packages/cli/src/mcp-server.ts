@@ -87,9 +87,10 @@ import { runShell } from "./shell-tools.js";
 export const PROOFCORE_MCP_SERVER_NAME = "proofcore";
 export const PROOFCORE_MCP_SERVER_VERSION = "0.1.0";
 export const PROOFCORE_MCP_INSTRUCTIONS = [
-  "PROOFCORE analyses software quality and reliability through three modules:",
+  "PROOFCORE analyses software quality and reliability through six modules:",
   "WORLD (global compatibility), FLOW (transaction/journey reliability),",
-  "EXIT (data portability and export integrity).",
+  "EXIT (data portability and export integrity), FAIL (security posture),",
+  "CLEAN (interface quality) and OFFENSE (attack surface).",
   "",
   "Analysis protocol:",
   "1. Start with `project_summary` to learn what is configured.",

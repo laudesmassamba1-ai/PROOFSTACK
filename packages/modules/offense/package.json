@@ -1,0 +1,24 @@
+{
+  "name": "@proofcore/module-offense",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "description": "OFFENSE — active, bounded probes on a site the caller owns: exposed paths, API surface read from JavaScript bundles, authorization consistency, and DevOps posture. Never intrusive, never destructive, never run against a site that has not proven ownership.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

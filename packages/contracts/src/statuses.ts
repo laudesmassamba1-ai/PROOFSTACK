@@ -75,7 +75,7 @@ export type Severity = z.infer<typeof severitySchema>;
  * launched by `proofcore audit`, not by `proofcore test`.
  */
 export const ENGINE_MODULE_IDS = ["world", "flow", "exit"] as const;
-export const AUDIT_MODULE_IDS = ["fail", "clean"] as const;
+export const AUDIT_MODULE_IDS = ["fail", "clean", "offense"] as const;
 export const MODULE_IDS = [...ENGINE_MODULE_IDS, ...AUDIT_MODULE_IDS] as const;
 export const moduleIdSchema = z.enum(MODULE_IDS);
 export type ModuleId = z.infer<typeof moduleIdSchema>;
@@ -112,6 +112,10 @@ export const MODULE_LABELS: Record<ModuleId, { name: string; question: string }>
   clean: {
     name: "CLEAN",
     question: "Is the deployed interface structurally sound and accessible?",
+  },
+  offense: {
+    name: "OFFENSE",
+    question: "What does the deployed site expose to an attacker?",
   },
 };
 

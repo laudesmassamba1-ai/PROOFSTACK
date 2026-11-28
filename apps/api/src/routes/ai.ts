@@ -735,7 +735,7 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
   {
     name: "module_status",
     description:
-      "All five modules for one project: enabled, configured, blockers, whether this runtime can launch them, the last stored run, and the exact run command. Call this before claiming a module is ready or missing.",
+      "All six modules for one project: enabled, configured, blockers, whether this runtime can launch them, the last stored run, and the exact run command. Call this before claiming a module is ready or missing.",
     parameters: {
       type: "object",
       properties: {
@@ -931,7 +931,7 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
   {
     name: "site_audit",
     description:
-      "Audit the whole site, not one page: signs in with the account the user provides, crawls within bounds, measures several pages, and returns site-level defects (broken links, duplicate titles, slow or heavy pages, missing TLS/HSTS, exposed source maps, missing robots/sitemap) with the exact pages they are about, plus a computed score and its coverage. Use this whenever the question is about the site rather than one URL. Bounds are fixed by the server: 20 pages maximum, depth 2.",
+      "Audit the whole site, not one page: signs in with the account the user provides, crawls the reachable site without a depth limit, measures every answered page, and returns site-level defects (broken links, duplicate titles, slow or heavy pages, missing TLS/HSTS, exposed source maps, missing robots/sitemap) with the exact pages they are about, plus a computed score and its coverage. Use this whenever the question is about the site rather than one URL. The server keeps one safety bound: 2000 pages maximum.",
     parameters: {
       type: "object",
       properties: {
@@ -939,8 +939,8 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
         maxPages: {
           type: "integer",
           minimum: 1,
-          maximum: 20,
-          description: "Pages to crawl. Default 10. Each page is one request to the server.",
+          maximum: 2000,
+          description: "Pages to crawl. Default 2000. Each page is one request to the server.",
         },
         loginPage: {
           type: "string",
@@ -1302,9 +1302,9 @@ function systemPrompt(
 
   return [
     `You are the PROOFCORE assistant for the "${workspaceName}" workspace.`,
-    "You analyse software quality and reliability across five modules:",
+    "You analyse software quality and reliability across six modules:",
     "WORLD (global compatibility), FLOW (transaction reliability), EXIT (data portability),",
-    "FAIL (security posture) and CLEAN (interface quality).",
+    "FAIL (security posture), CLEAN (interface quality) and OFFENSE (attack surface).",
     "",
     ...memoryBlock,
     "",
@@ -4044,11 +4044,12 @@ async function moduleScan(
  * `site_audit` — the whole site, and optionally behind its login.
  *
  * This is the tool that answers "read my production site". It signs in with the account the
- * user gave, crawls within hard bounds, measures several pages, and returns site-level
- * findings with the pages they are about plus the computed score and its coverage.
+ * user gave, crawls every reachable page without a depth limit, measures each answered
+ * page, and returns site-level findings with the pages they are about plus the computed
+ * score and its coverage.
  *
- * Bounds are not negotiable by the model: 20 pages, depth 2. An assistant that can ask a
- * customer's server for 500 pages is a denial-of-service tool with a chat interface.
+ * The model cannot exceed the server's safety ceiling: 2000 pages. Concurrency, response
+ * time and response size stay bounded, so a large site is read rather than flooded.
  */
 async function siteAudit(args: Record<string, unknown>, workspaceId: string, services: Services) {
   const url = typeof args.url === "string" ? args.url : "";
@@ -4073,8 +4074,8 @@ async function siteAudit(args: Record<string, unknown>, workspaceId: string, ser
         }
       : undefined;
   const maxPages = Math.min(
-    typeof args.maxPages === "number" ? Math.max(1, Math.trunc(args.maxPages)) : 10,
-    20
+    typeof args.maxPages === "number" ? Math.max(1, Math.trunc(args.maxPages)) : 2000,
+    2000
   );
 
   let result: Awaited<ReturnType<typeof auditSite>>;
@@ -4083,7 +4084,8 @@ async function siteAudit(args: Record<string, unknown>, workspaceId: string, ser
       url,
       allowPrivate: false,
       timeoutMs: 15_000,
-      crawl: { maxPages, maxDepth: 2 },
+      ...(services.renderer === undefined ? {} : { renderer: services.renderer }),
+      crawl: { maxPages },
       ...(login === undefined ? {} : { login }),
     });
   } catch (error) {

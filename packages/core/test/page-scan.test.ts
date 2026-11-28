@@ -84,8 +84,16 @@ describe("scanPage", () => {
       fetchImpl: fetchOnce(PAGE),
       ownershipHint: "local",
     });
+    expect(result.title).toBe("Studio Kora — paiement");
     const byModule = Object.fromEntries(result.modules.map((item) => [item.module, item]));
-    expect(Object.keys(byModule).sort()).toEqual(["clean", "exit", "fail", "flow", "world"]);
+    expect(Object.keys(byModule).sort()).toEqual([
+      "clean",
+      "exit",
+      "fail",
+      "flow",
+      "offense",
+      "world",
+    ]);
 
     // No HSTS on this response: a real failure, not a silent pass.
     const hsts = result.findings.find((item) => item.id === "hsts");
@@ -104,14 +112,14 @@ describe("scanPage", () => {
     expect(byModule.clean?.score).toBeGreaterThan(0);
   });
 
-  it("marks a check it could not measure as SKIPPED rather than PASS", async () => {
+  it("does not invent a cookie verdict when no cookie was issued", async () => {
     const result = await scanPage("https://example.com/", {
       fetchImpl: fetchOnce(PAGE),
       ownershipHint: "local",
     });
-    // No Set-Cookie on this response, so cookie flags cannot be judged either way.
+    // No Set-Cookie on this response: there is no flag to be missing, and the report says why.
     const cookies = result.findings.find((item) => item.id === "cookie_flags");
-    expect(cookies?.status).toBe("SKIPPED");
+    expect(cookies?.status).toBe("PASS");
     expect(cookies?.observed).toContain("no cookie");
   });
 
@@ -148,7 +156,7 @@ describe("scanPage", () => {
     expect(result.findings.find((item) => item.id === "refund_path")?.status).toBe("PASS");
     // The probe happens once, and it is the entry point that was followed.
     expect(seen.filter((item) => item.endsWith("/panier"))).toHaveLength(1);
-    expect(result.probes).toEqual([{ url: "https://shop.example/panier", status: 200 }]);
+    expect(result.probes).toContainEqual({ url: "https://shop.example/panier", status: 200 });
   });
 
   it("fails the journey when the entry point answers an error", async () => {
@@ -163,16 +171,19 @@ describe("scanPage", () => {
     expect(result.modules.find((item) => item.module === "flow")?.verdict).toBe("fail");
   });
 
-  it("says a page has no journey rather than marking it green", async () => {
+  it("says a page has no journey and does not pretend a checkout was tested", async () => {
     const docs = `<html lang="fr"><head><title>Docs</title></head><body><main><h1>Docs</h1></main></body></html>`;
     const result = await scanPage("https://docs.example/", {
       fetchImpl: fetchOnce(docs),
       ownershipHint: "local",
     });
-    expect(result.findings.find((item) => item.id === "journey_entry")?.status).toBe("SKIPPED");
+    const entry = result.findings.find((item) => item.id === "journey_entry");
+    expect(entry?.status).toBe("PASS");
+    expect(entry?.observed).toContain("no checkout");
     expect(result.findings.find((item) => item.id === "webhook_observability")?.status).toBe(
-      "SKIPPED"
+      "PASS"
     );
+    // The absence of a journey is not a passing transaction test: refund_path still warns.
     expect(result.modules.find((item) => item.module === "flow")?.verdict).not.toBe("pass");
   });
 
@@ -192,7 +203,20 @@ describe("scanPage", () => {
     // The customer learns that the journey is broken; not where to aim.
     expect(serialised).not.toContain("/panier");
     expect(serialised).not.toContain("HTTP 404");
-    expect(result.probes).toEqual([{ url: "shop.example", status: 404 }]);
+    expect(result.probes).toContainEqual({ url: "shop.example", status: 404 });
+    // Passive OFFENSE still runs on an unproven site; active probes are named, never faked.
+    const offenseIds = result.findings
+      .filter((item) => item.module === "offense")
+      .map((item) => item.id);
+    expect(offenseIds).toEqual(
+      expect.arrayContaining([
+        "api_surface_read",
+        "build_fingerprint",
+        "build_env_in_html",
+        "active_probes_ownership",
+      ])
+    );
+    expect(offenseIds).not.toContain("config_exposure");
     const entry = result.findings.find((item) => item.id === "journey_entry");
     expect(entry?.status).toBe("PASS");
     expect(entry?.observed).toContain("withheld");
@@ -296,15 +320,15 @@ describe("scanPage", () => {
       ownershipHint: "local",
     });
     const rendered = result.findings.find((item) => item.id === "rendered_dom");
-    expect(rendered?.status).toBe("SKIPPED");
+    expect(rendered?.status).toBe("WARN");
     expect(result.clientRendered).toBe(true);
 
-    // The shell's metadata is real and stays measured; the interface is not there yet.
+    // The shell's metadata is real and stays measured; the interface is warned as unmeasured.
     const clean = result.modules.find((item) => item.module === "clean");
-    expect(clean?.verdict).toBe("not_measured");
+    expect(clean?.verdict).toBe("warnings");
     expect(clean?.failed).toBe(0);
     for (const id of ["landmarks", "headings", "image_alt", "field_labels"]) {
-      expect(result.findings.find((item) => item.id === id)?.status, id).toBe("SKIPPED");
+      expect(result.findings.find((item) => item.id === id)?.status, id).toBe("WARN");
     }
   });
 

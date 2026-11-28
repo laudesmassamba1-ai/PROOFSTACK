@@ -9,8 +9,9 @@
  * The rules this crawler keeps:
  *
  *   - **Same origin by default.** A scan must not wander onto other people's sites.
- *   - **Bounded.** Pages, depth, concurrency, bytes and time all have a ceiling, so a crawl
- *     of a 50 000-page site finishes in bounded time and cannot be used to flood a host.
+ *   - **Bounded.** Pages, concurrency, response time and bytes all have a ceiling, so a
+ *     crawl of a 50 000-page site cannot flood a host. Depth itself is not capped: an
+ *     application reachable only through five nested links must still be read.
  *   - **Polite.** `robots.txt` is honoured for our user agent, including `Crawl-delay`, and
  *     a `Disallow: /` stops the crawl with an explanation rather than being ignored.
  *   - **Honest about what it did not read.** A page that timed out, was blocked by robots, or
@@ -18,6 +19,7 @@
  */
 
 import { isClientShell, type PageRenderer } from "./page-scan.js";
+import { readHtmlTitle } from "./text.js";
 
 export interface CrawlPage {
   url: string;
@@ -152,8 +154,13 @@ export async function crawlSite(
 ): Promise<CrawlResult> {
   const doFetch = options.fetchImpl ?? fetch;
   const startedAt = Date.now();
-  const maxPages = options.maxPages ?? 25;
-  const maxDepth = options.maxDepth ?? 3;
+  // A safety ceiling, not a crawl strategy: 2,000 documents is far beyond any normal
+  // marketing site, and a caller that wants fewer says so explicitly.
+  const maxPages = options.maxPages ?? 2000;
+  // Depth is not a budget: a site's navigation is not a tree, and a deep legal page is as
+  // real as the home page. The page budget is the only bound, so a crawl reads every
+  // reachable page it is allowed to read instead of stopping at an arbitrary hop count.
+  const maxDepth = options.maxDepth ?? Number.POSITIVE_INFINITY;
   const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, 10));
   const timeoutMs = options.timeoutMs ?? 12_000;
   const maxBytes = options.maxBytesPerPage ?? 1_500_000;
@@ -179,14 +186,52 @@ export async function crawlSite(
     if (cookie) headers.cookie = cookie;
 
     const began = Date.now();
-    requests += 1;
     let response: Response;
+    let currentUrl = url;
+    let redirects = 0;
     try {
-      response = await doFetch(url, {
-        redirect: "follow",
-        headers,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      // Follow same-origin redirects ourselves so an OAuth/SSO door can be recognised
+      // before the crawler follows it onto Google or GitHub. `redirect: "follow"` hides
+      // that boundary and turns a provider login screen into a fake page of this site.
+      for (;;) {
+        guard(new URL(currentUrl));
+        requests += 1;
+        response = await doFetch(currentUrl, {
+          redirect: "manual",
+          headers,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        const location = response.headers.get("location");
+        if (response.status >= 300 && response.status < 400 && location) {
+          const next = new URL(location, currentUrl);
+          if (next.origin !== origin && !options.allowExternal) {
+            return {
+              page: {
+                url,
+                finalUrl: next.toString(),
+                status: response.status,
+                contentType: "",
+                bytes: 0,
+                durationMs: Date.now() - began,
+                depth,
+                html: "",
+                headers: {},
+                title: null,
+                links: [],
+                externalLinks: [],
+                assets: [],
+                error: null,
+              },
+              response,
+            };
+          }
+          redirects += 1;
+          if (redirects > 5) throw new Error("too many redirects");
+          currentUrl = next.toString();
+          continue;
+        }
+        break;
+      }
     } catch (error) {
       return {
         page: {
@@ -205,7 +250,9 @@ export async function crawlSite(
           assets: [],
           error: error instanceof Error ? error.message : "request failed",
         },
-        response: new Response(null, { status: 0 }),
+        // A Response cannot carry status 0; this placeholder is never read, but it must
+        // still be a legal fetch Response or the whole crawl dies on a DNS error.
+        response: new Response(null, { status: 502 }),
       };
     }
 
@@ -382,6 +429,17 @@ export async function crawlSite(
           return null;
         }
         const fetched = await fetchPage(item.url, item.depth);
+        // An internal path that redirects to another origin (OAuth start, SSO portal,
+        // external help centre) is a door, not a page of this site. Measuring the
+        // provider's login screen as if it were the product would corrupt the report.
+        const landed = safeUrl(fetched.page.finalUrl);
+        if (!options.allowExternal && landed && landed.origin !== origin) {
+          skipped.push({
+            url: item.url,
+            reason: `redirected outside the site to ${landed.origin}`,
+          });
+          return null;
+        }
         return fetched.page;
       })
     );
@@ -439,7 +497,10 @@ export async function crawlSite(
     skipped,
     robots,
     sitemap,
-    truncated: truncatedBy !== null || skipped.length > 0,
+    // "Truncated" is a budget verdict: a page cap or an explicit depth cap. Pages skipped
+    // by robots, a path prefix or an exclusion are listed in `skipped`; they are decisions,
+    // not a limit that a caller could raise.
+    truncated: truncatedBy !== null,
     truncatedBy,
     durationMs: Date.now() - startedAt,
     requests,
@@ -494,8 +555,12 @@ export function readLinks(
 ): { internal: string[]; external: string[] } {
   const internal = new Set<string>();
   const external = new Set<string>();
-  for (const match of html.matchAll(/<a\b([^>]*)>/gi)) {
-    const href = attributeOf(match[1] ?? "", "href");
+  // Same-origin frames are part of the site: a shell that embeds its real navigation in
+  // an <iframe> hides every route from an anchor-only crawl. A frame document is read as
+  // a page of its own, with its own anchors and assets.
+  for (const match of html.matchAll(/<(a|iframe|frame)\b([^>]*)>/gi)) {
+    const tag = (match[1] ?? "a").toLowerCase();
+    const href = attributeOf(match[2] ?? "", tag === "a" ? "href" : "src");
     if (!href) continue;
     const trimmed = href.trim();
     if (
@@ -549,10 +614,7 @@ function readAssets(
 }
 
 export function readTitle(html: string): string | null {
-  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  if (!match) return null;
-  const text = (match[1] ?? "").replace(/\s+/g, " ").trim();
-  return text.length === 0 ? null : text;
+  return readHtmlTitle(html);
 }
 
 function attributeOf(html: string, name: string): string | null {

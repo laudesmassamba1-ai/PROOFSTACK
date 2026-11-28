@@ -128,7 +128,7 @@ function ProductGate() {
   return <Product />;
 }
 
-function ModuleGate({ name }: { name: "world" | "flow" | "exit" | "fail" | "clean" }) {
+function ModuleGate({ name }: { name: "world" | "flow" | "exit" | "fail" | "clean" | "offense" }) {
   return <MarketingModulePage name={name} />;
 }
 
@@ -151,6 +151,7 @@ export function App() {
           <Route path="exit" element={<ModuleGate name="exit" />} />
           <Route path="fail" element={<ModuleGate name="fail" />} />
           <Route path="clean" element={<ModuleGate name="clean" />} />
+          <Route path="offense" element={<ModuleGate name="offense" />} />
           <Route path="pricing" element={<Pricing />} />
           <Route path="download" element={<DownloadPage />} />
           <Route path="docs" element={<Docs />} />

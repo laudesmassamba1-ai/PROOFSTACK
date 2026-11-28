@@ -2622,7 +2622,7 @@ function isLocalTarget(target: string): boolean {
 }
 
 /**
- * `proofcore scan <url>` — the five modules, on one address, with no configuration.
+ * `proofcore scan <url>` — the six modules, on one address, with no configuration.
  *
  * This is the short path the product was missing. `proofcore world` needs a target in a
  * config file, which is correct for a paid product under test but wrong for "look at this
@@ -2730,15 +2730,15 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
       crawl = crawl ?? {};
     } else if (arg === "--max-pages") {
       const value = Number(args[++i] ?? "");
-      if (!Number.isInteger(value) || value < 1 || value > 200) {
-        err(flags, red(flags, "--max-pages expects an integer between 1 and 200"));
+      if (!Number.isInteger(value) || value < 1 || value > 2000) {
+        err(flags, red(flags, "--max-pages expects an integer between 1 and 2000"));
         return 64;
       }
       crawl = { ...(crawl ?? {}), maxPages: value };
     } else if (arg === "--max-depth") {
       const value = Number(args[++i] ?? "");
-      if (!Number.isInteger(value) || value < 0 || value > 6) {
-        err(flags, red(flags, "--max-depth expects an integer between 0 and 6"));
+      if (!Number.isInteger(value) || value < 0) {
+        err(flags, red(flags, "--max-depth expects a non-negative integer"));
         return 64;
       }
       crawl = { ...(crawl ?? {}), maxDepth: value };
@@ -2862,8 +2862,10 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
               },
             }),
         crawl: {
-          maxPages: crawl?.maxPages ?? 25,
-          maxDepth: crawl?.maxDepth ?? 2,
+          // An operator who asked for the site gets the whole site. The page budget is
+          // still a safety bound for an enormous site; depth is not capped at all.
+          maxPages: crawl?.maxPages ?? 2000,
+          maxDepth: crawl?.maxDepth ?? Number.POSITIVE_INFINITY,
           ...(crawl?.pathPrefix === undefined ? {} : { pathPrefix: crawl.pathPrefix }),
         },
         onProgress: (event) => {
@@ -4575,8 +4577,8 @@ function printHelp(flags: GlobalFlags): void {
   w('  --header "Name: value"   Extra request header, repeatable');
   w('  --cookie "name=value"    Cookie sent with the request, repeatable');
   w("  --crawl                  Read the whole site, not just the address");
-  w("  --max-pages <n>          Page limit for --crawl (default 25)");
-  w("  --max-depth <n>          Hops from the start URL (default 2, max 6)");
+  w("  --max-pages <n>          Page limit for --crawl (default 2000)");
+  w("  --max-depth <n>          Hops from the start URL (default: no limit)");
   w("  --path-prefix </path>    Stay under one path, e.g. /app");
   w("  --login-url <url>        Sign in before scanning (use a read-only audit account)");
   w("  --login-email <email>    Account created for the audit");

@@ -84,6 +84,11 @@ export interface SiteAuditOptions {
   }) => void;
 }
 
+export interface SiteAsset {
+  kind: "script" | "style" | "image" | "font";
+  url: string;
+}
+
 export interface MeasuredPage {
   url: string;
   finalUrl: string;
@@ -93,6 +98,8 @@ export interface MeasuredPage {
   durationMs: number;
   depth: number;
   findings: ScanFinding[];
+  /** Files the page actually links to: scripts, styles, images, fonts. */
+  assets: SiteAsset[];
   /** False when the page was crawled but not measured with the control set. */
   measured: boolean;
   error: string | null;
@@ -328,6 +335,11 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
     total: toMeasure.length,
   });
 
+  const rootCrawl = crawl.pages.find(
+    (page) =>
+      normalize(page.url) === normalize(start.toString()) ||
+      normalize(page.finalUrl) === normalize(scan.finalUrl)
+  );
   const measured: MeasuredPage[] = [
     {
       url: start.toString(),
@@ -338,6 +350,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       durationMs: scan.durationMs,
       depth: 0,
       findings: scan.findings,
+      assets: rootCrawl?.assets ?? [],
       measured: true,
       error: null,
     },
@@ -383,6 +396,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           durationMs: page.durationMs,
           depth: page.depth,
           findings: pageScan.findings,
+          assets: page.assets,
           measured: true,
           error: null,
         };
@@ -396,6 +410,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           durationMs: page.durationMs,
           depth: page.depth,
           findings: [],
+          assets: page.assets,
           measured: false,
           error: error instanceof Error ? error.message : "could not be measured",
         };
@@ -418,6 +433,13 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   for (const page of crawl.pages) {
     if (measured.some((entry) => normalize(entry.url) === normalize(page.url))) continue;
     if (normalize(page.url) === normalize(start.toString())) continue;
+    // Two URLs can be the same document (a root that redirects to /login, an alias).
+    // The document was already measured under the first URL: report the alias as
+    // measured with the same evidence instead of a "skipped" line that suggests a
+    // control was ignored when it was actually run.
+    const sameDocument = measured.find(
+      (entry) => entry.measured && normalize(entry.finalUrl) === normalize(page.finalUrl)
+    );
     measured.push({
       url: page.url,
       finalUrl: page.finalUrl,
@@ -426,23 +448,30 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       bytes: page.bytes,
       durationMs: page.durationMs,
       depth: page.depth,
-      findings: [],
-      measured: false,
-      // Name the real reason. "Budget reached" on a page that was never in the budget hides
-      // whether the fix is a bigger crawl or a bigger measurement cap.
+      findings: sameDocument?.findings ?? [],
+      assets: page.assets,
+      measured: sameDocument !== undefined,
       error:
-        page.status === 0
-          ? (page.error ?? "unreachable")
-          : `not measured: the measurement budget covered ${budget} of ${others.length} pages`,
+        sameDocument !== undefined
+          ? null
+          : page.status === 0
+            ? (page.error ?? "unreachable")
+            : `not measured: the measurement budget covered ${budget} of ${others.length} pages`,
     });
   }
 
   // --------------------------------------------------------- site-level checks
   const siteFindings = buildSiteFindings({
     crawl,
-    pages: measured
-      .filter((entry) => entry.measured)
-      .map((entry) => ({ url: entry.url, findings: entry.findings })),
+    // One document, one vote: aliases and redirects that land on the same final URL
+    // must not inflate "N pages" site findings or duplicate a title comparison.
+    pages: [
+      ...new Map(
+        measured
+          .filter((entry) => entry.measured)
+          .map((entry) => [normalize(entry.finalUrl), { url: entry.url, findings: entry.findings }])
+      ).values(),
+    ],
   });
 
   // -------------------------------------------------------------------- score
@@ -521,7 +550,5 @@ function normalize(url: string): string {
 }
 
 function readTitleOf(scan: ScanResult): string | null {
-  const finding = scan.findings.find((item) => item.module === "clean" && item.id === "title");
-  if (!finding) return null;
-  return finding.status === "FAIL" ? null : finding.observed;
+  return scan.title ?? null;
 }

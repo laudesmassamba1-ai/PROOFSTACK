@@ -59,6 +59,13 @@ const MODULES = [
     fr: "Qualité d’interface : structure, contraste, accessibilité.",
     en: "Interface quality: structure, contrast, accessibility.",
   },
+  {
+    id: "offense",
+    label: "OFFENSE",
+    command: "proofcore scan <url>",
+    fr: "Surface d’attaque visible : chemins, API, en-têtes, authentification.",
+    en: "Visible attack surface: paths, APIs, headers, authentication.",
+  },
 ] as const;
 
 export function ModulesIndexPage() {
@@ -113,7 +120,7 @@ export function ModulesIndexPage() {
     <div className="app-page">
       <PageHeader
         eyebrow="PROOFCORE / MODULES"
-        title={fr ? "LES CINQ MODULES." : "THE FIVE MODULES."}
+        title={fr ? "LES SIX MODULES." : "THE SIX MODULES."}
         description={
           fr
             ? "Chaque module vérifie une question précise. Les mêmes commandes tournent dans le CLI, sans ouvrir de navigateur."
@@ -151,7 +158,7 @@ export function ModulesIndexPage() {
               </div>
               <div className="app-object-stage">
                 <ModuleGlyph
-                  kind={module.id as "world" | "flow" | "exit" | "fail" | "clean"}
+                  kind={module.id as "world" | "flow" | "exit" | "fail" | "clean" | "offense"}
                   tone={theme === "dark" ? "dark" : "ink"}
                 />
               </div>

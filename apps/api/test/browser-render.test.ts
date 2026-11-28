@@ -3,6 +3,7 @@ import {
   browsePage,
   browserCredentials,
   describeBrowsedPage,
+  extractForms,
   extractHeadings,
   extractLinks,
   extractTitle,
@@ -49,6 +50,25 @@ describe("html extraction", () => {
     const links = extractLinks(html, "https://proofcore.dev/");
     expect(links.map((link) => link.href)).toContain("https://proofcore.dev/pricing");
     expect(links.map((link) => link.href)).toContain("https://example.com/docs");
+  });
+
+  it("keeps the fields of a rendered login form, including a JS form with no action", () => {
+    const login = `<form><input id="email" type="email" placeholder="vous@exemple.fr">
+      <input id="pw" type="password"><button type="submit">Se connecter</button></form>`;
+    const forms = extractForms(login, "https://devnet.example/login");
+    expect(forms).toHaveLength(1);
+    expect(forms[0]?.action).toBeNull();
+    expect(forms[0]?.fields.map((field) => field.name)).toEqual(["email", "pw"]);
+    expect(forms[0]?.fields.map((field) => field.type)).toEqual(["email", "password"]);
+  });
+
+  it("resolves a relative form action against the rendered page", () => {
+    const forms = extractForms(
+      '<form action="/api/auth/sign-in" method="POST"><input name="mail" type="email"><input name="secret" type="password"></form>',
+      "https://example.com/login"
+    );
+    expect(forms[0]?.action).toBe("https://example.com/api/auth/sign-in");
+    expect(forms[0]?.method).toBe("post");
   });
 
   it("returns null rather than an empty title", () => {

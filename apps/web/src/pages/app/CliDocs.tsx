@@ -19,8 +19,8 @@ const COMMANDS = [
   },
   {
     command: "proofcore test --module world,flow,exit",
-    fr: "Exécute les trois modules locaux.",
-    en: "Runs the three local modules.",
+    fr: "Exécute les trois modules choisis, en local.",
+    en: "Runs the three selected modules locally.",
   },
   {
     command: "proofcore audit fail https://example.com",

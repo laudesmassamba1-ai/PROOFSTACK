@@ -135,6 +135,7 @@ describe("auditing a site behind a login", () => {
     });
 
     // 1. The session is real, proven by a page that requires it.
+    expect(result.site.pages.find((page) => page.depth === 0)?.title).toBe("Dashboard");
     expect(result.login?.ok).toBe(true);
     expect(result.login?.csrf).toBe(true);
     expect(result.login?.method).toBe("form");

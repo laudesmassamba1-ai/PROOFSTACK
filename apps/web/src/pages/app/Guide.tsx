@@ -7,6 +7,7 @@ import {
   Globe2,
   Info,
   PackageOpen,
+  Radar,
   Route as RouteIcon,
   ScanLine,
   ShieldAlert,
@@ -20,7 +21,7 @@ import { PageHeader } from "../../layouts/AppLayout.js";
 /**
  * The in-app guide.
  *
- * The product has five named checks, two execution paths and a CLI. That vocabulary is
+ * The product has six named checks, two execution paths and a CLI. That vocabulary is
  * precise but not self-explanatory. This screen says what each control answers, what the
  * result means, and what the app deliberately does not do — with no demo data and no
  * promise the engine cannot keep.
@@ -110,8 +111,8 @@ const CHECKS: {
       en: "Title, description, language, viewport, headings, alternative text, labels, landmarks, weight and response time.",
     },
     limit: {
-      fr: "Le scan ne dessine pas la page dans un navigateur. Sur une application React, Vue ou Next, les contrôles du DOM sont ignorés et CLEAN est « non mesuré », jamais vert par défaut.",
-      en: "The scan does not draw the page in a browser. On a React, Vue or Next app, DOM checks are skipped and CLEAN is “not measured”, never green by default.",
+      fr: "Le scan rend la page dans un navigateur quand le HTML est une coquille JavaScript, puis mesure le DOM réel. Un contrôle sans observation porte un avertissement et sa raison, jamais un vert par défaut.",
+      en: "The scan renders the page in a browser when the HTML is a JavaScript shell, then measures the real DOM. A control with no observation gets a warning and its reason, never a default green.",
     },
     links: [
       { label: { fr: "Scanner", en: "Scan" }, to: "/app/scan" },
@@ -152,8 +153,8 @@ const CHECKS: {
       en: "Identity, phone, email, address, currency, dates, forms, sorting and collation across country profiles.",
     },
     limit: {
-      fr: "Sans cible ni jeux de données, les cas sont ignorés. Ignoré ne veut pas dire réussi.",
-      en: "Without a target and fixtures, cases are skipped. Skipped does not mean passed.",
+      fr: "Les jeux de données multi-pays demandent une cible configurée. Le scan d'adresse mesure ce que la page publie : langue, formats, sens d'écriture et traductions visibles.",
+      en: "Multi-country datasets need a configured target. An address scan measures what the page publishes: language, formats, writing direction and visible translations.",
     },
     links: [{ label: { fr: "Voir WORLD", en: "See WORLD" }, to: "/app/modules/world" }],
   },
@@ -174,6 +175,27 @@ const CHECKS: {
       en: "Nothing runs against production data by default. It needs an export source and a test dataset.",
     },
     links: [{ label: { fr: "Voir EXIT", en: "See EXIT" }, to: "/app/modules/exit" }],
+  },
+  {
+    id: "offense",
+    name: "OFFENSE",
+    icon: Radar,
+    question: {
+      fr: "Que montre le site à un attaquant ?",
+      en: "What does the site show an attacker?",
+    },
+    what: {
+      fr: "Chemins d’administration, fichiers de configuration exposés, points d’API, en-têtes défensifs et cohérence de l’authentification. Les sondes actives exigent une preuve de propriété.",
+      en: "Administration paths, exposed configuration files, API endpoints, defensive headers and authentication consistency. Active probes require proof of ownership.",
+    },
+    limit: {
+      fr: "Le scan cartographie la surface visible ; il n’exploite aucune faille et ne lance aucune attaque.",
+      en: "The scan maps the visible surface; it exploits no flaw and launches no attack.",
+    },
+    links: [
+      { label: { fr: "Scanner", en: "Scan" }, to: "/app/scan" },
+      { label: { fr: "Ouvrir OFFENSE", en: "Open OFFENSE" }, to: "/app/modules/offense" },
+    ],
   },
 ];
 
@@ -331,8 +353,8 @@ export function GuidePage() {
         title={fr ? "GUIDE PROOFCORE." : "PROOFCORE GUIDE."}
         description={
           fr
-            ? "Cinq contrôles, un verdict honnête et trois façons de commencer. Cette page explique ce que l'app fait, ce qu'elle ne fait pas, et quoi lire en premier."
-            : "Five checks, an honest verdict and three ways to start. This page explains what the app does, what it does not do, and what to read first."
+            ? "Six contrôles, un verdict honnête et trois façons de commencer. Cette page explique ce que l'app fait, ce qu'elle ne fait pas, et quoi lire en premier."
+            : "Six checks, an honest verdict and three ways to start. This page explains what the app does, what it does not do, and what to read first."
         }
         actions={
           <div className="flex flex-wrap gap-2">
@@ -405,7 +427,7 @@ export function GuidePage() {
       <section className="app-section" aria-labelledby="guide-checks-title">
         <div className="app-section-head">
           <div>
-            <p className="app-eyebrow">02 / {fr ? "LES CINQ CONTRÔLES" : "THE FIVE CHECKS"}</p>
+            <p className="app-eyebrow">02 / {fr ? "LES SIX CONTRÔLES" : "THE SIX CHECKS"}</p>
             <h2 id="guide-checks-title" className="app-section-title">
               {fr
                 ? "Chaque module répond à une question simple."

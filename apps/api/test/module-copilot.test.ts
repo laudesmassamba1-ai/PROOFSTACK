@@ -255,7 +255,7 @@ beforeEach(async () => {
 });
 
 describe("module copilot service", () => {
-  it("reports the five modules with honest runtime capability", async () => {
+  it("reports the six modules with honest runtime capability", async () => {
     const { request, signUp, services } = harness;
     const { workspaceId, cookie } = await signUp("modules-status@example.com");
     const created = await request("/api/v1/projects", {

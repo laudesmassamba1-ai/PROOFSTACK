@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useI18n } from "../i18n/index.js";
 import { Section, SectionHeading } from "../layouts/BrandLayout.js";
 
-export type ModuleName = "world" | "flow" | "exit" | "fail" | "clean";
+export type ModuleName = "world" | "flow" | "exit" | "fail" | "clean" | "offense";
 
 export interface ModuleContent {
   name: ModuleName;
@@ -243,6 +243,50 @@ score 61/100  ·  4 fail · 2 warn · 5 pass
     reproduce proofcore audit clean https://app.example.com`,
     command: "proofcore audit clean https://app.example.com",
   },
+  offense: {
+    name: "offense",
+    tag: "Attack surface",
+    headline: "See what the site shows before an attacker maps it",
+    lede: "OFFENSE reads the public surface: privileged routes, exposed configuration, API entry points, defensive headers and authentication consistency. It maps what is visible and reports it with evidence, without exploiting anything.",
+    checks: [
+      {
+        label: "Privileged routes",
+        detail:
+          "Admin, dashboard, debug and internal paths are requested once and classified: protected, absent, or reachable without a session. A reachable admin page is a fact, not a guess.",
+      },
+      {
+        label: "Exposed configuration",
+        detail:
+          "Common leaks are tested by path: .env, .git/config, backups, source maps and environment values inlined in the HTML. Each result names the exact URL and the status observed.",
+      },
+      {
+        label: "API surface",
+        detail:
+          "Links and forms that target an API are listed with their methods and whether the response reveals a schema, a stack trace or an unauthenticated read.",
+      },
+      {
+        label: "Defensive posture",
+        detail:
+          "Security headers, cookie flags, version banners and error wording are compared across pages so an inconsistency between two routes becomes visible.",
+      },
+    ],
+    implemented: [
+      "Passive cartography of privileged routes, configuration paths and API entry points",
+      "Consistency checks across pages: headers, cookies, error wording and auth responses",
+      "Ownership gate before any active probe; the public scan stays passive",
+    ],
+    pending: [
+      "Authenticated surface mapping once a site owner supplies a dedicated audit account",
+      "Framework-specific route discovery from source maps when the site publishes them",
+    ],
+    sample: `offense/config_exposure  PASSED   no .env, .git or backup exposed
+  offense/privileged_routes PASSED  /admin and /dashboard redirect to /login
+  offense/api_surface_read  WARN    12 API routes seen, no rate-limit signal
+  offense/server_banner     WARN    nginx/1.24.0   version banner exposed
+  score 72/100  ·  0 fail · 2 warn · 5 pass
+    reproduce proofcore audit offense https://app.example.com`,
+    command: "proofcore audit offense https://app.example.com",
+  },
 };
 
 export const CONTENT_FR: Record<ModuleName, ModuleContent> = {
@@ -470,6 +514,50 @@ score 61/100  ·  4 fail · 2 warn · 5 pass
   score 84/100  ·  1 fail · 1 warn · 8 pass
     reproduce proofcore audit clean https://app.example.com`,
     command: "proofcore audit clean https://app.example.com",
+  },
+  offense: {
+    name: "offense",
+    tag: "Surface d'attaque",
+    headline: "Voir ce que le site montre avant qu'un attaquant ne le cartographie",
+    lede: "OFFENSE lit la surface publique : routes privilégiées, configuration exposée, points d'entrée API, en-têtes défensifs et cohérence de l'authentification. Elle cartographie le visible et le prouve, sans rien exploiter.",
+    checks: [
+      {
+        label: "Routes privilégiées",
+        detail:
+          "Les chemins admin, tableau de bord, debug et internes sont demandés une fois puis classés : protégés, absents, ou joignables sans session. Une page admin accessible est un fait, pas une supposition.",
+      },
+      {
+        label: "Configuration exposée",
+        detail:
+          "Les fuites classiques sont testées par chemin : .env, .git/config, sauvegardes, source maps et valeurs d'environnement dans le HTML. Chaque résultat nomme l'URL exacte et le statut observé.",
+      },
+      {
+        label: "Surface API",
+        detail:
+          "Les liens et formulaires qui visent une API sont listés avec leur méthode et si la réponse révèle un schéma, une trace ou une lecture sans authentification.",
+      },
+      {
+        label: "Posture défensive",
+        detail:
+          "En-têtes de sécurité, attributs de cookies, bannières de version et formulation des erreurs sont comparés entre les pages : une incohérence entre deux routes devient visible.",
+      },
+    ],
+    implemented: [
+      "Cartographie passive des routes privilégiées, chemins de configuration et points d'entrée API",
+      "Contrôles de cohérence entre pages : en-têtes, cookies, erreurs et réponses d'authentification",
+      "Preuve de propriété exigée avant toute sonde active ; le scan public reste passif",
+    ],
+    pending: [
+      "Cartographie authentifiée dès qu'un propriétaire fournit un compte d'audit dédié",
+      "Découverte de routes propre au framework depuis les source maps publiées",
+    ],
+    sample: `offense/config_exposure  PASSED   aucun .env, .git ou sauvegarde exposé
+  offense/privileged_routes PASSED  /admin et /dashboard redirigent vers /login
+  offense/api_surface_read  WARN    12 routes API vues, aucun signal de limitation
+  offense/server_banner     WARN    nginx/1.24.0   bannière de version exposée
+  score 72/100  ·  0 fail · 2 warn · 5 pass
+    reproduce proofcore audit offense https://app.example.com`,
+    command: "proofcore audit offense https://app.example.com",
   },
 };
 

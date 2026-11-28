@@ -6,6 +6,7 @@ import {
   Globe2,
   MessageSquare,
   PackageOpen,
+  Radar,
   Route as RouteIcon,
   ScanLine,
   ShieldAlert,
@@ -63,6 +64,13 @@ const MODULES = {
     body: "ws.module.clean.body",
     command: "proofcore audit clean <url>",
   },
+  offense: {
+    name: "OFFENSE",
+    icon: Radar,
+    summary: "ws.module.offense.summary",
+    body: "ws.module.offense.body",
+    command: "proofcore scan <url>",
+  },
 } as const;
 
 type ModuleId = keyof typeof MODULES;
@@ -107,7 +115,8 @@ export function ModulePage() {
     requested === "flow" ||
     requested === "exit" ||
     requested === "fail" ||
-    requested === "clean"
+    requested === "clean" ||
+    requested === "offense"
       ? requested
       : null
   ) as ModuleId | null;
@@ -146,8 +155,8 @@ export function ModulePage() {
         title={fr ? "Module inconnu" : "Unknown module"}
         body={
           fr
-            ? "PROOFCORE a cinq modules : WORLD, FLOW, EXIT, FAIL et CLEAN."
-            : "PROOFCORE has five modules: WORLD, FLOW, EXIT, FAIL and CLEAN."
+            ? "PROOFCORE a six modules : WORLD, FLOW, EXIT, FAIL, CLEAN et OFFENSE."
+            : "PROOFCORE has six modules: WORLD, FLOW, EXIT, FAIL, CLEAN and OFFENSE."
         }
         tester="lost"
       />

@@ -25,10 +25,10 @@ const RENDERED = `<!doctype html><html lang="en"><head><title>App</title></head>
 <input name="password" type="password"><button>Sign in</button></form>
 </main></body></html>`;
 
-async function serve(): Promise<string> {
+async function serve(html: string = SHELL): Promise<string> {
   server = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(SHELL);
+    response.end(html);
   });
   await new Promise<void>((resolve) => server?.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -64,6 +64,12 @@ describe("browser rendering for client-side sites", () => {
   it("recognises a shell that needs a browser", () => {
     expect(isClientShell(SHELL)).toBe(true);
     expect(isClientShell(RENDERED)).toBe(false);
+    // A short login screen with a real form is content, not an empty shell.
+    expect(
+      isClientShell(
+        `<html><head><title>Sign in</title><script src="/app.js"></script></head><body><form><input type="email"><input type="password"><button>Sign in</button></form></body></html>`
+      )
+    ).toBe(false);
   });
 
   it("measures the rendered DOM instead of the empty shell", async () => {
@@ -80,6 +86,23 @@ describe("browser rendering for client-side sites", () => {
     expect(dom?.observed).toContain("JavaScript-rendered");
     // The rendered form is a real journey entry point, not an empty page.
     expect(result.findings.some((item) => item.module === "flow")).toBe(true);
+  });
+
+  it("keeps a rendered DOM that is shorter than a heavy inline shell but has real content", async () => {
+    // React hydration can replace a large inline shell with a smaller DOM: markup length is
+    // not a measure of content, and ignoring the render would leave the page unmeasured.
+    const heavyShell = `<!doctype html><html lang="en"><head><title>App</title><style>${".x{color:#123456}".repeat(400)}</style><script src="/app.js"></script></head><body><div id="root">Loading the application</div></body></html>`;
+    expect(heavyShell.length).toBeGreaterThan(RENDERED.length);
+    const base = await serve(heavyShell);
+    const calls: string[] = [];
+    const result = await scanPage(`${base}/`, {
+      allowPrivate: true,
+      renderer: renderer(RENDERED, calls),
+    });
+    expect(calls).toHaveLength(1);
+    const dom = result.findings.find((item) => item.id === "rendered_dom");
+    expect(dom?.status).toBe("PASS");
+    expect(result.findings.find((item) => item.id === "headings")?.status).toBe("PASS");
   });
 
   it("crawls the links that only exist in the rendered DOM", async () => {
@@ -166,6 +189,6 @@ describe("browser rendering for client-side sites", () => {
     const result = await scanPage(`${base}/`, { allowPrivate: true });
     expect(result.clientRendered).toBe(true);
     const dom = result.findings.find((item) => item.id === "rendered_dom");
-    expect(dom?.status).toBe("SKIPPED");
+    expect(dom?.status).toBe("WARN");
   });
 });

@@ -61,7 +61,7 @@ export const HUB_COMMANDS: {
     group: "Modules",
     command: "/modules",
     args: "",
-    description: "list the five modules, wiring and commands",
+    description: "list the six modules, wiring and commands",
   },
   {
     group: "Modules",

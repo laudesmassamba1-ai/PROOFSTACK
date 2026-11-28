@@ -145,6 +145,39 @@ describe("login wall detection", () => {
     const wall = await detectLoginWall(`${base}/login`, { allowPrivate: true });
     expect(wall.detected).toBe(false);
   });
+
+  it("renders a JavaScript shell and finds the login form the server response hides", async () => {
+    const base = await serve((_request, response) => {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end('<div id="root"></div><script src="/app.js"></script>');
+    });
+    const wall = await detectLoginWall(base, {
+      allowPrivate: true,
+      renderer: {
+        render: async () => ({
+          html: `<!doctype html><html><body><h1>Connexion</h1>
+            <form><input id="email" type="email"><input id="pw" type="password">
+            <button type="submit">Se connecter</button></form></body></html>`,
+          finalUrl: `${base}/login`,
+          status: 200,
+          basis: "rendered_dom" as const,
+        }),
+      },
+    });
+    expect(wall.detected).toBe(true);
+    expect(wall.emailField).toBe("email");
+    expect(wall.passwordField).toBe("pw");
+  });
+
+  it("recognises an email-first login screen with no password field", async () => {
+    const base = await serve((_request, response) => {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end("<h1>Connexion</h1><p>Mot de passe oublié ?</p><p>Continuer avec Google</p>");
+    });
+    const wall = await detectLoginWall(`${base}/login`, { allowPrivate: true });
+    expect(wall.detected).toBe(true);
+    expect(wall.emailField).toBeNull();
+  });
 });
 describe("cookie jar", () => {
   const jar = new CookieJar();

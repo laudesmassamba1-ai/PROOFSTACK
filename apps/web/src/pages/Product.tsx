@@ -10,12 +10,16 @@ import { Section, SectionHeading } from "../layouts/BrandLayout.js";
  * rangées à filets au lieu de cartes, et l'assistant comme un seul panneau.
  * Rien de décoratif : chaque ligne est un fait du produit.
  */
-const ROWS: { key: "world" | "flow" | "exit" | "fail" | "clean"; kind: GlyphKind }[] = [
+const ROWS: {
+  key: "world" | "flow" | "exit" | "fail" | "clean" | "offense";
+  kind: GlyphKind;
+}[] = [
   { key: "world", kind: "world" },
   { key: "flow", kind: "flow" },
   { key: "exit", kind: "exit" },
   { key: "fail", kind: "fail" },
   { key: "clean", kind: "clean" },
+  { key: "offense", kind: "offense" },
 ];
 
 const ASSISTANT = ["browser", "terminal", "tools"] as const;
@@ -37,7 +41,7 @@ export function Product() {
         </div>
       </Section>
 
-      {/* ---------- les cinq modules : rangées à filets, sceaux en glyphes ---------- */}
+      {/* ---------- les six modules : rangées à filets, sceaux en glyphes ---------- */}
       <Section>
         <SectionHeading eyebrow={t("modules.eyebrow")} title={t("modules.title")} />
         <div data-reveal className="mt-9 border-t border-white/8">

@@ -107,6 +107,22 @@ async function tab(): Promise<SharedTab> {
   return shared;
 }
 
+/**
+ * One tab means one navigation at a time. The crawl measures five pages in parallel; on a
+ * shared tab those navigations used to overwrite each other, and four pages out of five
+ * were measured as the shell of whichever navigation won. Serialising browser work costs
+ * wall-clock time but makes every page the page it claims to be.
+ */
+let browserWork: Promise<unknown> = Promise.resolve();
+function serialize<T>(work: () => Promise<T>): Promise<T> {
+  const next = browserWork.then(work, work);
+  browserWork = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
 /** Releases the shared tab once the audit is over. */
 export async function closeRendererTab(): Promise<void> {
   if (!shared) return;
@@ -117,81 +133,84 @@ export async function closeRendererTab(): Promise<void> {
 
 /** The renderer injected into the scanner by the local Node server. */
 export const localRenderer: PageRenderer = {
-  async render(input) {
-    const current = await tab();
-    const state = await current.page.navigate(input.url, {
-      timeoutMs: input.timeoutMs ?? 20_000,
-      settle: true,
+  render(input) {
+    return serialize(async () => {
+      const current = await tab();
+      const state = await current.page.navigate(input.url, {
+        timeoutMs: input.timeoutMs ?? 20_000,
+        settle: true,
+      });
+      await settle(current.page);
+      const raw = (await current.page.evaluateScript(RENDERED_DOM_SCRIPT)) as {
+        html?: string;
+        url?: string;
+      };
+      const html = typeof raw.html === "string" ? raw.html : "";
+      if (!html) return null;
+      return {
+        html,
+        finalUrl: typeof raw.url === "string" && raw.url ? raw.url : (state.url ?? input.url),
+        status: state.status ?? 200,
+        basis: "rendered_dom" as const,
+      };
     });
-    await settle(current.page);
-    const raw = (await current.page.evaluateScript(RENDERED_DOM_SCRIPT)) as {
-      html?: string;
-      url?: string;
-    };
-    const html = typeof raw.html === "string" ? raw.html : "";
-    if (!html) return null;
-    return {
-      html,
-      finalUrl: typeof raw.url === "string" && raw.url ? raw.url : (state.url ?? input.url),
-      status: state.status ?? 200,
-      basis: "rendered_dom",
-    };
   },
 
-  async signIn(input) {
-    const current = await tab();
-    await current.page.navigate(input.url, {
-      timeoutMs: input.timeoutMs ?? 20_000,
-      settle: true,
-    });
-    await settle(current.page);
-    const snapshot = (await current.page.snapshot({ maxElements: 200 })) as {
-      elements?: { selector: string; type?: string; name: string; role: string }[];
-    };
-    const elements = snapshot.elements ?? [];
-    const email =
-      elements.find((field) => field.type === "email") ??
-      elements.find((field) => /email|identifiant|mail/i.test(field.name));
-    const password =
-      elements.find((field) => field.type === "password") ??
-      elements.find((field) => /mot de passe|password/i.test(field.name));
-    if (!email || !password) {
-      return {
-        ok: false,
-        landedOn: current.page.url,
-        cookie: null,
-        reason: "no email/password field in the rendered form",
+  signIn(input) {
+    return serialize(async () => {
+      const current = await tab();
+      await current.page.navigate(input.url, {
+        timeoutMs: input.timeoutMs ?? 20_000,
+        settle: true,
+      });
+      await settle(current.page);
+      const snapshot = (await current.page.snapshot({ maxElements: 200 })) as {
+        elements?: { selector: string; type?: string; name: string; role: string }[];
       };
-    }
-    await current.page.evaluateScript(
-      buildSetValueExpression({ selector: email.selector, value: input.email })
-    );
-    await current.page.evaluateScript(
-      buildSetValueExpression({ selector: password.selector, value: input.password })
-    );
-    const submit =
-      elements.find(
-        (element) =>
-          element.role === "button" && /se connecter|sign in|login|connexion/i.test(element.name)
-      ) ?? elements.find((element) => element.role === "button");
-    if (!submit) {
-      return {
-        ok: false,
-        landedOn: current.page.url,
-        cookie: null,
-        reason: "no submit button in the rendered form",
-      };
-    }
-    await current.page.click({ selector: submit.selector });
-    await delay(3_000);
-    const landedOn = current.page.url;
-    const cookies = await current.page.cookies().catch(() => []);
-    const cookie = cookies
-      .filter((item) => !/^_ga|^_gid|^_fbp/i.test(item.name))
-      .map((item) => `${item.name}=${item.value}`)
-      .join("; ");
-    const after = (await current.page.evaluateScript(
-      `(() => ({
+      const elements = snapshot.elements ?? [];
+      const email =
+        elements.find((field) => field.type === "email") ??
+        elements.find((field) => /email|identifiant|mail/i.test(field.name));
+      const password =
+        elements.find((field) => field.type === "password") ??
+        elements.find((field) => /mot de passe|password/i.test(field.name));
+      if (!email || !password) {
+        return {
+          ok: false,
+          landedOn: current.page.url,
+          cookie: null,
+          reason: "no email/password field in the rendered form",
+        };
+      }
+      await current.page.evaluateScript(
+        buildSetValueExpression({ selector: email.selector, value: input.email })
+      );
+      await current.page.evaluateScript(
+        buildSetValueExpression({ selector: password.selector, value: input.password })
+      );
+      const submit =
+        elements.find(
+          (element) =>
+            element.role === "button" && /se connecter|sign in|login|connexion/i.test(element.name)
+        ) ?? elements.find((element) => element.role === "button");
+      if (!submit) {
+        return {
+          ok: false,
+          landedOn: current.page.url,
+          cookie: null,
+          reason: "no submit button in the rendered form",
+        };
+      }
+      await current.page.click({ selector: submit.selector });
+      await delay(3_000);
+      const landedOn = current.page.url;
+      const cookies = await current.page.cookies().catch(() => []);
+      const cookie = cookies
+        .filter((item) => !/^_ga|^_gid|^_fbp/i.test(item.name))
+        .map((item) => `${item.name}=${item.value}`)
+        .join("; ");
+      const after = (await current.page.evaluateScript(
+        `(() => ({
         hasPassword: !!document.querySelector('input[type=password]'),
         text: (document.body ? document.body.innerText : '').slice(0, 4000),
         storage: (() => {
@@ -201,24 +220,28 @@ export const localRenderer: PageRenderer = {
           return out;
         })(),
       }))()`
-    )) as { hasPassword: boolean; text: string; storage: string[] };
-    // Firebase and other JavaScript auth providers keep the session in browser storage,
-    // not in an HTTP cookie. A cookie is one proof among three, not a requirement: a
-    // password form that disappeared, a dashboard that appeared, or an auth token in
-    // storage each proves the visitor is signed in.
-    const leftLogin = !/\/login|\/signin|\/connexion/i.test(new URL(landedOn).pathname);
-    const dashboard = /dashboard|mon profil|d\u00e9connexion|sign out|logout/i.test(after.text);
-    const authStorage = after.storage.some((key) => /firebase|auth|token|session|user/i.test(key));
-    const ok = !after.hasPassword && (leftLogin || dashboard || authStorage || cookies.length > 0);
-    return {
-      ok,
-      landedOn,
-      cookie: cookie || null,
-      reason: ok
-        ? null
-        : after.hasPassword
-          ? "the page still shows a password form after submitting: credentials refused or JavaScript auth did not complete"
-          : "no proof of a session: no cookie, no auth storage and the login page did not change",
-    };
+      )) as { hasPassword: boolean; text: string; storage: string[] };
+      // Firebase and other JavaScript auth providers keep the session in browser storage,
+      // not in an HTTP cookie. A cookie is one proof among three, not a requirement: a
+      // password form that disappeared, a dashboard that appeared, or an auth token in
+      // storage each proves the visitor is signed in.
+      const leftLogin = !/\/login|\/signin|\/connexion/i.test(new URL(landedOn).pathname);
+      const dashboard = /dashboard|mon profil|d\u00e9connexion|sign out|logout/i.test(after.text);
+      const authStorage = after.storage.some((key) =>
+        /firebase|auth|token|session|user/i.test(key)
+      );
+      const ok =
+        !after.hasPassword && (leftLogin || dashboard || authStorage || cookies.length > 0);
+      return {
+        ok,
+        landedOn,
+        cookie: cookie || null,
+        reason: ok
+          ? null
+          : after.hasPassword
+            ? "the page still shows a password form after submitting: credentials refused or JavaScript auth did not complete"
+            : "no proof of a session: no cookie, no auth storage and the login page did not change",
+      };
+    });
   },
 };

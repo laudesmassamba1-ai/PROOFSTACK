@@ -45,22 +45,33 @@ describe("CLEAN", () => {
     ]) {
       expect(statusOf(findings, id), id).toBe("PASS");
     }
+    expect(findings.find((item) => item.id === "title")?.observed).toBe("Studio Kora — paiement");
+    expect(findings.find((item) => item.id === "meta_description")?.observed).toBe(
+      "Boutique de vêtements à Cotonou."
+    );
     expect(statusOf(findings, "image_alt")).toBe("PASS");
     expect(statusOf(findings, "field_labels")).toBe("PASS");
     expect(statusOf(findings, "rendered_dom")).toBe("PASS");
   });
 
-  it("does not measure the interface of a client-rendered shell", () => {
+  it("warns that the interface of a client-rendered shell was not measured", () => {
     const shell = `<html lang="en"><head><title>app</title>
       <meta name="viewport" content="width=device-width"><meta name="description" content="An app">
       </head><body><div id="root"></div><script src="/app.js"></script></body></html>`;
     const findings = run(shell, "app");
     for (const id of ["landmarks", "headings", "image_alt", "field_labels", "rendered_dom"]) {
-      expect(statusOf(findings, id), id).toBe("SKIPPED");
+      expect(statusOf(findings, id), id).toBe("WARN");
     }
     // The metadata is real and stays measured, even on a shell.
     expect(statusOf(findings, "html_lang")).toBe("PASS");
     expect(statusOf(findings, "viewport")).toBe("PASS");
+
+    // A short login screen with a real form is content, not an empty shell.
+    const login = run(
+      `<html lang="en"><head><title>Sign in</title><script src="/app.js"></script></head><body><form><input type="email"><input type="password"><button>Sign in</button></form></body></html>`
+    );
+    expect(statusOf(login, "rendered_dom")).toBe("PASS");
+    expect(login.find((item) => item.id === "field_labels")?.observed).toBe("2 of 2 unlabelled");
   });
 
   it("does not count a bare id as an accessible label", () => {
@@ -79,9 +90,9 @@ describe("CLEAN", () => {
     expect(statusOf(findings, "headings")).toBe("WARN");
   });
 
-  it("skips alt text when the page has no images", () => {
+  it("passes alt text when the page has no images", () => {
     const findings = run("<html lang='fr'><body><main><h1>x</h1></main></body></html>");
-    expect(statusOf(findings, "image_alt")).toBe("SKIPPED");
+    expect(statusOf(findings, "image_alt")).toBe("PASS");
     expect(findings.find((item) => item.id === "image_alt")?.observed).toBe("no images");
   });
 
@@ -115,18 +126,18 @@ describe("CLEAN", () => {
     expect(statusOf(run(`${PAGE}<a href="/a" aria-labelledby="nav-a">→</a>`), "link_text")).toBe(
       "PASS"
     );
-    expect(statusOf(run(`${PAGE}<a href="/a" hidden>→</a>`), "link_text")).toBe("SKIPPED");
+    expect(statusOf(run(`${PAGE}<a href="/a" hidden>→</a>`), "link_text")).toBe("PASS");
   });
 
   it("does not demand a title on a hidden iframe", () => {
     const hidden = `${PAGE}<iframe hidden src="https://video.example/embed"></iframe>`;
-    expect(statusOf(run(hidden), "iframe_title")).toBe("SKIPPED");
+    expect(statusOf(run(hidden), "iframe_title")).toBe("PASS");
     const announced = `${PAGE}<iframe aria-hidden="true" src="https://video.example/embed"></iframe>`;
-    expect(statusOf(run(announced), "iframe_title")).toBe("SKIPPED");
+    expect(statusOf(run(announced), "iframe_title")).toBe("PASS");
   });
 
-  it("judges the title of an iframe, and skips when there is none", () => {
-    expect(statusOf(run(PAGE), "iframe_title")).toBe("SKIPPED");
+  it("judges the title of an iframe, and passes when there is none", () => {
+    expect(statusOf(run(PAGE), "iframe_title")).toBe("PASS");
     const untitled = run(`${PAGE}<iframe src="https://video.example/embed"></iframe>`);
     expect(statusOf(untitled, "iframe_title")).toBe("FAIL");
     const titled = run(

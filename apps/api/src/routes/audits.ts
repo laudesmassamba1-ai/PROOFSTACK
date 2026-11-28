@@ -123,8 +123,10 @@ const loginSchema = z
 
 const crawlSchema = z
   .object({
-    maxPages: z.number().int().min(1).max(200).optional(),
-    maxDepth: z.number().int().min(0).max(6).optional(),
+    maxPages: z.number().int().min(1).max(2000).optional(),
+    // Optional on purpose: no depth budget means "read the site's reachable pages",
+    // bounded by maxPages rather than by an arbitrary number of link hops.
+    maxDepth: z.number().int().min(0).optional(),
     pathPrefix: z.string().max(200).optional(),
     allowExternal: z.boolean().optional(),
   })
@@ -224,9 +226,10 @@ async function runScan(
     crawl: {
       // Without an explicit crawl request the engine still reads the site's own declarations
       // (robots, sitemap) but does not roam: one page, no depth.
-      maxPages: body.crawl?.maxPages ?? (body.crawl ? 25 : 1),
-      // every page the crawl reaches gets measured with the control set
-      maxDepth: body.crawl?.maxDepth ?? (body.crawl ? 2 : 0),
+      maxPages: body.crawl?.maxPages ?? (body.crawl ? 2000 : 1),
+      // every page the crawl reaches gets measured with the control set. No crawl
+      // request means one page; a crawl request has no depth cap.
+      maxDepth: body.crawl?.maxDepth ?? (body.crawl ? Number.POSITIVE_INFINITY : 0),
       ...(body.crawl?.pathPrefix === undefined ? {} : { pathPrefix: body.crawl.pathPrefix }),
       ...(body.crawl?.allowExternal === undefined
         ? {}
@@ -422,17 +425,28 @@ function compareScans(
  * request and from every instance without a table, and nobody without the deployment
  * secret can compute the token of a workspace whose id they only saw in a URL.
  *
- * The secret is the one already deployed for AI key encryption: verification must not add
- * a *required* environment variable to an installation that already runs without it. When
- * it is absent the endpoint says so instead of answering a token derived from public data
- * — a forgeable token would be worse than no verification at all.
+ * `OWNERSHIP_SECRET` is the explicit name; `AI_KEYS_SECRET` remains accepted as the legacy
+ * name so an installation that already carries it needs no new variable. A local checkout
+ * uses a labelled development key; a deployment without a real secret refuses to mint a
+ * token instead of deriving one from public data — a forgeable token would be worse than no
+ * verification at all.
  */
 const VERIFICATION_LABEL = "proofcore-site-verification/v1";
 const MIN_SECRET_LENGTH = 32;
 
 function verificationSecret(config: AppConfig): string | null {
-  for (const candidate of [config.aiKeysSecret, config.n8nWebhookSecret]) {
-    if (typeof candidate === "string" && candidate.length >= MIN_SECRET_LENGTH) return candidate;
+  if (
+    typeof config.ownershipSecret === "string" &&
+    config.ownershipSecret.length >= MIN_SECRET_LENGTH
+  ) {
+    return config.ownershipSecret;
+  }
+  // A local checkout has no secret store. A deterministic, clearly-labelled development
+  // key keeps site verification testable on loopback, while a deployment (https origin)
+  // still refuses to mint a token. A forgeable production token would be worse than none.
+  const loopback = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(config.apiOrigin);
+  if (config.environment === "development" && loopback) {
+    return "proofcore-local-development-ownership-secret";
   }
   return null;
 }
@@ -821,7 +835,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       try {
         const scanStartedAt = services.clock().toISOString();
         await step("request", "Demande validée et quota réservé", "done");
-        const fetchLabel = `Lecture de ${target.hostname} et analyse des cinq familles`;
+        const fetchLabel = `Lecture de ${target.hostname} et analyse des six familles`;
         await step("fetch", fetchLabel, "running");
         // Each phase below is emitted when the engine actually reaches it: a crawl that takes
         // four seconds shows four seconds of real work, not a timer filling the gap.
@@ -1025,7 +1039,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         503,
         "verification_unavailable",
-        "La vérification de propriété n'est pas configurée sur ce serveur. Un opérateur doit définir AI_KEYS_SECRET (32 caractères minimum)."
+        "La vérification de propriété n'est pas configurée sur ce serveur. Un opérateur doit définir OWNERSHIP_SECRET (32 caractères minimum). AI_KEYS_SECRET reste accepté comme ancien nom."
       );
     }
     const token = await verificationToken(secret, workspace.id);

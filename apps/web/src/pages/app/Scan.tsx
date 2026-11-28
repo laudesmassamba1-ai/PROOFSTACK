@@ -14,6 +14,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { ReportExport } from "../../components/app/ReportExport.js";
+import { SiteResources } from "../../components/app/SiteResources.js";
+import { SiteTree } from "../../components/app/SiteTree.js";
 import { Card, ErrorState } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
@@ -24,7 +26,7 @@ import { useSession } from "../../lib/session.js";
 /**
  * Scanning a URL from the app.
  *
- * The five families, on one address, without configuration. FLOW is a page-level reading of
+ * The six families, on one address, without configuration. FLOW is a page-level reading of
  * the journey (does an entry point exist, does it answer, how would it be paid) — not the
  * engine's full checkout walk, and the findings say so.
  *
@@ -62,7 +64,7 @@ export interface ControlCopy {
 }
 
 interface ScanFinding {
-  module: "fail" | "clean" | "flow" | "world" | "exit";
+  module: "fail" | "clean" | "flow" | "world" | "exit" | "offense";
   id: string;
   status: ScanStatus;
   observed: string;
@@ -70,7 +72,7 @@ interface ScanFinding {
 }
 
 export interface ScanModuleSummary {
-  module: "fail" | "clean" | "flow" | "world" | "exit";
+  module: "fail" | "clean" | "flow" | "world" | "exit" | "offense";
   passed: number;
   warnings: number;
   failed: number;
@@ -85,9 +87,17 @@ interface ScanResult {
   ownership?: "local" | "verified" | "unverified";
   redacted?: boolean;
   login?: { attempted: boolean; ok: boolean; status: number | null; reason?: string } | null;
+  loginWall?: {
+    detected: boolean;
+    loginUrl: string | null;
+    emailField: string | null;
+    passwordField: string | null;
+    reason: string | null;
+  } | null;
   verification?: { tokenProvided: boolean; found: boolean; where: "meta" | "well-known" | null };
   url: string;
   finalUrl: string;
+  title?: string | null;
   status: number;
   bytes: number;
   durationMs: number;
@@ -95,6 +105,7 @@ interface ScanResult {
   findings: ScanFinding[];
   modules: ScanModuleSummary[];
   clientRendered: boolean;
+  renderedInBrowser?: boolean;
   /** Present only when the run read the site, not just the address. */
   site?: ScanSite;
   scores?: { module: string; score: number; verdict: string; coverage: number }[];
@@ -112,12 +123,13 @@ interface ScanSite {
     depth: number;
     measured: boolean;
     error: string | null;
+    assets?: { kind: string; url: string }[];
   }[];
   skipped: { url: string; reason: string }[];
   robots: { found: boolean } | null;
   sitemap: { found: boolean } | null;
   truncated: boolean;
-  truncatedBy: "pages" | "depth" | "time" | "bytes" | null;
+  truncatedBy: "pages" | "depth" | null;
   requests: number;
   durationMs: number;
   findings: {
@@ -211,7 +223,7 @@ const CORRECTION_LABELS: Record<CorrectionState, { fr: string; en: string }> = {
  * so an opened audit never crashes on a missing array. */
 function moduleSummaries(scan: ScanResult): ScanModuleSummary[] {
   if (scan.modules?.length) return scan.modules;
-  const order = ["world", "flow", "exit", "fail", "clean"] as const;
+  const order = ["world", "flow", "exit", "fail", "clean", "offense"] as const;
   return order
     .map((module) => {
       const items = scan.findings.filter((f) => f.module === module);
@@ -278,7 +290,7 @@ async function streamScan(
   comparison: ScanComparison | null;
   preview: ScanPreview | null;
 }> {
-  // A site audit can measure 200 pages. A fixed 60 s timer aborted a scan that was
+  // A site audit can measure up to 2000 pages. A fixed 60 s timer aborted a scan that was
   // still sending real progress, so the app reported a failure for work the server
   // completed. The server owns the scan budget; the browser only lets the user stop.
   const controller = new AbortController();
@@ -367,6 +379,7 @@ const MODULE_LABELS: Record<string, { fr: string; en: string }> = {
   flow: { fr: "Parcours", en: "Journey" },
   world: { fr: "International", en: "Global" },
   exit: { fr: "Données", en: "Data" },
+  offense: { fr: "Surface d'attaque", en: "Attack surface" },
 };
 
 const STATUS_STYLE: Record<ScanStatus, string> = {
@@ -396,11 +409,13 @@ export function ScanPage(): React.ReactElement {
   const [url, setUrl] = useState("https://");
   const [cookie, setCookie] = useState("");
   const [showAuth, setShowAuth] = useState(false);
+  /** A dismissed login wall must not reopen on the next click for the same target. */
+  const [dismissedWallFor, setDismissedWallFor] = useState<string | null>(null);
   /** A site usually offers an account, not a cookie jar: that is the default path. */
   const [authMode, setAuthMode] = useState<"account" | "cookie">("account");
   /** Read the site, not just the address. Off by default: it costs the target requests. */
-  const [readSite, setReadSite] = useState(false);
-  const [maxPages, setMaxPages] = useState(200);
+  const [readSite, setReadSite] = useState(true);
+  const [maxPages, setMaxPages] = useState(2000);
   /** Overrides for sites whose form cannot be read from the page. */
   const [loginEndpoint, setLoginEndpoint] = useState("");
   const [loginVerify, setLoginVerify] = useState("");
@@ -554,11 +569,13 @@ export function ScanPage(): React.ReactElement {
   }, [session.workspaceId]);
 
   useEffect(() => {
-    // The catalogue is the explanation. One request per language, cached by the browser for
-    // a day; a failure leaves the findings readable with their raw observation only.
+    // The catalogue is the explanation. Revalidate it instead of trusting a day-old
+    // HTTP copy: a deploy must not leave the app quoting yesterday's control text in a
+    // PDF. A failure leaves the findings readable with their raw observation only.
     let cancelled = false;
     void apiFetch<{ items: (ControlCopy & { module: string; id: string })[] }>(
-      `/api/v1/controls?locale=${locale}`
+      `/api/v1/controls?locale=${locale}`,
+      { cache: "no-cache" }
     )
       .then((body) => {
         if (cancelled) return;
@@ -627,7 +644,7 @@ export function ScanPage(): React.ReactElement {
       }>("/api/v1/audits/login-check", {
         method: "POST",
         body: { workspaceId: session.workspaceId, url: target },
-        timeoutMs: 20_000,
+        timeoutMs: 60_000,
       });
       return body.login;
     } catch {
@@ -687,7 +704,7 @@ export function ScanPage(): React.ReactElement {
     // No credentials yet: read the target once and ask before spending a scan on a page
     // that will only show the login form. A detected wall also turns on the site crawl,
     // because the point of signing in is to reach what is behind it.
-    if (authMode === "account" && !(email.trim() && password)) {
+    if (authMode === "account" && !(email.trim() && password) && dismissedWallFor !== target) {
       setBusy(true);
       const wall = await detectLogin(target);
       setBusy(false);
@@ -739,7 +756,7 @@ export function ScanPage(): React.ReactElement {
           url: target,
           ...(scanProjectId ? { projectId: scanProjectId } : {}),
           ...(authMode === "cookie" && cookie.trim() ? { headers: { cookie: cookie.trim() } } : {}),
-          ...(effectiveReadSite ? { crawl: { maxPages, maxDepth: 2 } } : {}),
+          ...(effectiveReadSite ? { crawl: { maxPages } } : {}),
           ...(authMode === "account" && email.trim() && password
             ? {
                 login: {
@@ -766,6 +783,24 @@ export function ScanPage(): React.ReactElement {
       setAuditId(body.audit.id);
       const project = body.audit.projectId ?? scanProjectId;
       if (project) setScanProjectId(project);
+      // The pre-flight probe can miss a wall a JavaScript application draws late. The
+      // scan itself saw the form; ask now instead of presenting the public surface as
+      // the whole application.
+      let wallPrompted = false;
+      if (!body.audit.login?.attempted && body.audit.loginWall?.detected) {
+        wallPrompted = true;
+        if (body.audit.loginWall.loginUrl) setLoginUrl(body.audit.loginWall.loginUrl);
+        if (body.audit.loginWall.emailField) setEmailField(body.audit.loginWall.emailField);
+        if (body.audit.loginWall.passwordField)
+          setPasswordField(body.audit.loginWall.passwordField);
+        setReadSite(true);
+        setLoginNotice(
+          fr
+            ? "Cette page contient un formulaire de connexion. L'analyse n'a lu que la partie publique : saisis tes identifiants pour parcourir l'application derrière le formulaire."
+            : "This page contains a login form. The scan read the public part only: enter your credentials to walk the application behind the form."
+        );
+        setShowAuth(true);
+      }
       const login = body.audit.login;
       if (login?.ok === false) {
         // The scan ran, but only over the public surface. Say it and ask again instead of
@@ -776,7 +811,7 @@ export function ScanPage(): React.ReactElement {
             : `Sign-in failed: the site only showed its public pages.${login.reason ? ` Reason: ${login.reason}` : ""} Check the login page URL and the credentials, then try again.`
         );
         setShowAuth(true);
-      } else {
+      } else if (!wallPrompted) {
         // The password exists to be used once; a failed attempt keeps it so a typo can be
         // corrected without retyping the whole form.
         setPassword("");
@@ -941,11 +976,11 @@ export function ScanPage(): React.ReactElement {
     <div className="app-page">
       <PageHeader
         eyebrow={fr ? "SCAN / SANS CONFIGURATION" : "SCAN / NO SETUP"}
-        title={fr ? "UNE ADRESSE, CINQ MODULES." : "ONE ADDRESS, FIVE MODULES."}
+        title={fr ? "UNE ADRESSE, SIX MODULES." : "ONE ADDRESS, SIX MODULES."}
         description={
           fr
-            ? "FAIL, CLEAN, FLOW, WORLD et EXIT sur une adresse, sans configuration. Pour tester localhost, lance la même chose depuis le CLI : proofcore scan http://localhost:3000"
-            : "FAIL, CLEAN, FLOW, WORLD and EXIT on one address, with no setup. To test localhost, run the same thing from the CLI: proofcore scan http://localhost:3000"
+            ? "FAIL, CLEAN, FLOW, WORLD, EXIT et OFFENSE sur une adresse, sans configuration. Pour tester localhost, lance la même chose depuis le CLI : proofcore scan http://localhost:3000"
+            : "FAIL, CLEAN, FLOW, WORLD, EXIT and OFFENSE on one address, with no setup. To test localhost, run the same thing from the CLI: proofcore scan http://localhost:3000"
         }
       />
 
@@ -981,9 +1016,10 @@ export function ScanPage(): React.ReactElement {
               aria-label={fr ? "Nombre de pages" : "Number of pages"}
               className="scan-crawl-pages"
             >
-              {[10, 25, 50, 100, 200].map((value) => (
+              {[10, 25, 50, 100, 200, 500, 1000, 2000].map((value) => (
                 <option key={value} value={value}>
                   {value} {fr ? "pages" : "pages"}
+                  {value === 2000 ? (fr ? " (maximum)" : " (maximum)") : ""}
                 </option>
               ))}
             </select>
@@ -1005,7 +1041,10 @@ export function ScanPage(): React.ReactElement {
         <button
           type="button"
           className="app-btn app-btn-sm"
-          onClick={() => setShowAuth((value) => !value)}
+          onClick={() => {
+            setDismissedWallFor(null);
+            setShowAuth((value) => !value);
+          }}
           aria-expanded={showAuth}
         >
           {fr ? "Page protégée" : "Page behind a login"}
@@ -1048,6 +1087,7 @@ export function ScanPage(): React.ReactElement {
                       className="scan-auth-close"
                       aria-label={fr ? "Fermer" : "Close"}
                       onClick={() => {
+                        setDismissedWallFor(url.trim());
                         setShowAuth(false);
                         setLoginNotice(null);
                         setPassword("");
@@ -1253,6 +1293,7 @@ export function ScanPage(): React.ReactElement {
                       type="button"
                       className="app-btn app-btn-sm"
                       onClick={() => {
+                        setDismissedWallFor(url.trim());
                         setShowAuth(false);
                         setLoginNotice(null);
                         setPassword("");
@@ -1493,7 +1534,7 @@ export function ScanPage(): React.ReactElement {
             </div>
           ) : null}
 
-          {scan.clientRendered ? (
+          {scan.clientRendered && !scan.renderedInBrowser ? (
             <p className="scan-notice">
               <Eye size={13} aria-hidden />
               {fr
@@ -1543,7 +1584,8 @@ export function ScanPage(): React.ReactElement {
                       <strong>{scan.score.score}</strong>
                       <span>/100</span>
                       <span className="scan-site-coverage">
-                        {fr ? "couverture" : "coverage"} {Math.round(scan.score.coverage * 100)} %
+                        {fr ? "couverture des contrôles" : "control coverage"}{" "}
+                        {Math.round(scan.score.coverage * 100)} %
                         {scan.score.provisional ? (fr ? " · provisoire" : " · provisional") : ""}
                       </span>
                     </p>
@@ -1551,8 +1593,8 @@ export function ScanPage(): React.ReactElement {
                   {scan.score ? (
                     <p className="scan-auth-hint">
                       {fr
-                        ? "Note = borne basse de Wilson sur le taux de réussite pondéré par le risque de chaque contrôle, × la couverture (0,5 + 0,5 × pages lues / pages découvertes). Recalculable à la main."
-                        : "Score = Wilson lower bound on the risk-weighted pass rate, × coverage (0.5 + 0.5 × pages read / pages discovered). Recomputable by hand."}
+                        ? "Note = borne basse de Wilson sur le taux de réussite pondéré par le risque de chaque contrôle, × la couverture des contrôles (mesurés / applicables). Le nombre de pages lues est indiqué séparément. Recalculable à la main."
+                        : "Score = Wilson lower bound on the risk-weighted pass rate, × control coverage (measured / applicable). Pages read are reported separately. Recomputable by hand."}
                     </p>
                   ) : null}
                 </div>
@@ -1563,13 +1605,7 @@ export function ScanPage(): React.ReactElement {
                   <AlertTriangle size={13} aria-hidden />
                   {fr
                     ? `Lecture interrompue par la limite de ${
-                        scan.site.truncatedBy === "depth"
-                          ? "profondeur"
-                          : scan.site.truncatedBy === "time"
-                            ? "temps"
-                            : scan.site.truncatedBy === "bytes"
-                              ? "octets"
-                              : "pages"
+                        scan.site.truncatedBy === "depth" ? "profondeur" : "pages"
                       } : ce rapport ne couvre qu'une partie du site, et la note le dit.`
                     : `Reading stopped at the ${
                         scan.site.truncatedBy ?? "page"
@@ -1603,6 +1639,9 @@ export function ScanPage(): React.ReactElement {
                   </li>
                 ) : null}
               </ul>
+
+              <SiteTree pages={scan.site.pages} fr={fr} />
+              <SiteResources pages={scan.site.pages} fr={fr} />
 
               {scan.site.skipped.length > 0 ? (
                 <details className="scan-site-skipped">
@@ -1909,7 +1948,7 @@ export function ScanPage(): React.ReactElement {
             </p>
           )}
 
-          {(["fail", "clean", "flow", "world", "exit"] as const).map((module) => {
+          {(["fail", "clean", "flow", "world", "exit", "offense"] as const).map((module) => {
             const items = grouped(module);
             if (items.length === 0) return null;
             return (

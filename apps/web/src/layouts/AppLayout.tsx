@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   PackageOpen,
+  Radar,
   RotateCw,
   Route as RouteIcon,
   Search,
@@ -304,6 +305,7 @@ export function AppLayout() {
       ["EXIT", "/app/modules/exit", <PackageOpen key="exit" size={15} />],
       ["FAIL", "/app/modules/fail", <ShieldAlert key="fail" size={15} />],
       ["CLEAN", "/app/modules/clean", <BadgeCheck key="clean" size={15} />],
+      ["OFFENSE", "/app/modules/offense", <Radar key="offense" size={15} />],
       [t("ws.nav.cli"), "/app/cli", <Terminal key="cli" size={15} />],
       [t("ws.nav.ai"), "/app/ai", <Brain key="ai" size={15} />],
       [t("ws.nav.billing"), "/app/billing", <CreditCard key="billing" size={15} />],
@@ -660,7 +662,7 @@ export function AppLayout() {
 
         <footer className="app-footer">
           <span>PROOFCORE / {workspace?.name ?? (locale === "fr" ? "espace" : "workspace")}</span>
-          <span>WORLD · FLOW · EXIT · FAIL · CLEAN</span>
+          <span>WORLD · FLOW · EXIT · FAIL · CLEAN · OFFENSE</span>
         </footer>
       </div>
 

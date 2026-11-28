@@ -55,7 +55,12 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   const findings: CleanFinding[] = [];
 
   const shellOnly =
-    text.length < 300 && /<script\b[^>]*\bsrc=/i.test(html) && !/<main\b/i.test(html);
+    text.length < 300 &&
+    /<script\b[^>]*\bsrc=/i.test(html) &&
+    !/<main\b/i.test(html) &&
+    // A login screen can be short and script-driven while still holding a real form:
+    // that form is content, and calling it a shell would ignore every interface check.
+    !/<(?:form|input|select|textarea|button)\b/i.test(html);
   const shellObservation = "client-rendered shell; this requires a browser to measure";
   // Without a doctype the browser renders in quirks mode, which silently changes box
   // sizing and can break the layout on the very browsers the site supports.
@@ -63,7 +68,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "doctype",
-      shellOnly ? "SKIPPED" : doctype ? "PASS" : "FAIL",
+      shellOnly ? "WARN" : doctype ? "PASS" : "FAIL",
       shellOnly ? shellObservation : doctype ? "html5 doctype" : "missing",
       "Without it the browser renders in quirks mode and layout rules change."
     )
@@ -85,8 +90,8 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     finding(
       "title",
       title.length === 0 ? "FAIL" : title.length < 10 || title.length > 65 ? "WARN" : "PASS",
-      title.length === 0 ? "missing" : `${title.length} characters`,
-      "The title is what a tab, a search result and a bookmark show."
+      title.length === 0 ? "missing" : title.length > 90 ? `${title.slice(0, 90)}...` : title,
+      "The title is what a tab, a search result and a bookmark show; aim for 10 to 65 characters."
     )
   );
   const description =
@@ -98,7 +103,11 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     finding(
       "meta_description",
       descriptionContent.length > 0 ? "PASS" : "WARN",
-      descriptionContent ? `${descriptionContent.length} characters` : "missing",
+      descriptionContent
+        ? descriptionContent.length > 140
+          ? `${descriptionContent.slice(0, 140)}...`
+          : descriptionContent
+        : "missing",
       "Search engines and link previews use it to describe the page."
     )
   );
@@ -130,7 +139,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "landmarks",
-      shellOnly ? "SKIPPED" : landmarks.length >= 3 ? "PASS" : "WARN",
+      shellOnly ? "WARN" : landmarks.length >= 3 ? "PASS" : "WARN",
       shellOnly ? shellObservation : landmarks.length > 0 ? landmarks.join(", ") : "none",
       "Landmarks are how a screen-reader user jumps between regions."
     )
@@ -141,9 +150,9 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     finding(
       "image_alt",
       shellOnly
-        ? "SKIPPED"
+        ? "WARN"
         : images.length === 0
-          ? "SKIPPED"
+          ? "PASS"
           : withoutAlt === 0
             ? "PASS"
             : withoutAlt <= images.length / 4
@@ -162,7 +171,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "headings",
-      shellOnly ? "SKIPPED" : h1 === 0 ? "FAIL" : h1 > 1 ? "WARN" : "PASS",
+      shellOnly ? "WARN" : h1 === 0 ? "FAIL" : h1 > 1 ? "WARN" : "PASS",
       shellOnly ? shellObservation : `${h1} h1, ${headings.length} heading(s)`,
       "One h1 and an ordered outline is how the page is navigated without a mouse."
     )
@@ -174,7 +183,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "heading_order",
-      shellOnly ? "SKIPPED" : headingJump > 0 ? "WARN" : "PASS",
+      shellOnly ? "WARN" : headingJump > 0 ? "WARN" : "PASS",
       shellOnly
         ? shellObservation
         : headingJump > 0
@@ -228,9 +237,9 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     finding(
       "field_labels",
       shellOnly
-        ? "SKIPPED"
+        ? "WARN"
         : inputs.length === 0
-          ? "SKIPPED"
+          ? "PASS"
           : labelled === inputs.length
             ? "PASS"
             : labelled >= inputs.length / 2
@@ -253,7 +262,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "duplicate_ids",
-      shellOnly ? "SKIPPED" : duplicateIds.length > 0 ? "WARN" : "PASS",
+      shellOnly ? "WARN" : duplicateIds.length > 0 ? "WARN" : "PASS",
       shellOnly
         ? shellObservation
         : duplicateIds.length > 0
@@ -312,9 +321,9 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     finding(
       "link_text",
       shellOnly
-        ? "SKIPPED"
+        ? "WARN"
         : anchors.length === 0
-          ? "SKIPPED"
+          ? "PASS"
           : unnamedLinks > 0
             ? "FAIL"
             : genericLinks > 0
@@ -338,9 +347,9 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     finding(
       "iframe_title",
       shellOnly
-        ? "SKIPPED"
+        ? "WARN"
         : iframes.length === 0
-          ? "SKIPPED"
+          ? "PASS"
           : untitledIframes.length > 0
             ? "FAIL"
             : "PASS",
@@ -355,7 +364,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "rendered_dom",
-      shellOnly ? "SKIPPED" : "PASS",
+      shellOnly ? "WARN" : "PASS",
       shellOnly ? "the response is a client-rendered shell" : "content present in the HTML",
       "Checks about text and layout cannot judge a page that only draws itself in a browser."
     )

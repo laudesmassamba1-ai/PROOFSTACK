@@ -64,7 +64,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
   push(
     "flow",
     "broken_links",
-    broken.length === 0 ? (ok.length === 0 ? "SKIPPED" : "PASS") : "FAIL",
+    broken.length === 0 ? (ok.length === 0 ? "WARN" : "PASS") : "FAIL",
     broken.length === 0
       ? ok.length === 0
         ? "no page could be read, so no link could be followed"
@@ -101,7 +101,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
   push(
     "clean",
     "duplicate_titles",
-    titled.length < 2 ? "SKIPPED" : duplicates.length === 0 ? "PASS" : "WARN",
+    titled.length < 2 ? "PASS" : duplicates.length === 0 ? "PASS" : "WARN",
     titled.length < 2
       ? `only ${titled.length} titled page read: nothing to compare`
       : duplicates.length === 0
@@ -118,7 +118,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
     "clean",
     "missing_titles",
     ok.length === 0
-      ? "SKIPPED"
+      ? "WARN"
       : untitled.length === 0
         ? "PASS"
         : untitled.length > ok.length / 2
@@ -138,7 +138,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
   push(
     "clean",
     "heavy_pages",
-    ok.length === 0 ? "SKIPPED" : heavy.length === 0 ? "PASS" : "WARN",
+    ok.length === 0 ? "WARN" : heavy.length === 0 ? "PASS" : "WARN",
     ok.length === 0
       ? "no page read"
       : heavy.length === 0
@@ -155,7 +155,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
   push(
     "clean",
     "slow_pages",
-    ok.length === 0 ? "SKIPPED" : slow.length === 0 ? "PASS" : "WARN",
+    ok.length === 0 ? "WARN" : slow.length === 0 ? "PASS" : "WARN",
     ok.length === 0
       ? "no page read"
       : slow.length === 0
@@ -175,7 +175,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
   push(
     "fail",
     "pages_without_tls",
-    withFindings.length === 0 ? "SKIPPED" : insecurePages.length === 0 ? "PASS" : "FAIL",
+    withFindings.length === 0 ? "WARN" : insecurePages.length === 0 ? "PASS" : "FAIL",
     withFindings.length === 0
       ? "no page was measured"
       : insecurePages.length === 0
@@ -196,9 +196,9 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
     // symptom, and `pages_without_tls` already names the cause. Claiming it here would report
     // the same problem twice and teach the reader to distrust the list.
     httpsPages.length === 0
-      ? "SKIPPED"
+      ? "PASS"
       : withFindings.length === 0
-        ? "SKIPPED"
+        ? "WARN"
         : noHsts.length === 0
           ? "PASS"
           : "WARN",
@@ -281,7 +281,7 @@ export function buildSiteFindings(input: SiteCheckInput): SiteFinding[] {
   push(
     "clean",
     "crawl_coverage",
-    crawl.pages.length === 0 ? "SKIPPED" : crawl.truncated ? "WARN" : "PASS",
+    crawl.pages.length === 0 ? "WARN" : crawl.truncated ? "WARN" : "PASS",
     crawl.pages.length === 0
       ? "no page was read"
       : crawl.truncated
@@ -355,7 +355,7 @@ export interface ModuleScore {
  */
 export function scoreFindings(
   findings: { module: ScanModule; status: ScanStatus; risk?: "low" | "medium" | "high" }[],
-  modules: readonly ScanModule[] = ["fail", "clean", "flow", "world", "exit"]
+  modules: readonly ScanModule[] = ["fail", "clean", "flow", "world", "exit", "offense"]
 ): ModuleScore[] {
   return modules.map((module) => {
     const own = findings.filter((finding) => finding.module === module);

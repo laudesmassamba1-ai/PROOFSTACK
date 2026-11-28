@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@proofcore/module-clean": "workspace:*",
-    "@proofcore/module-fail": "workspace:*"
+    "@proofcore/module-fail": "workspace:*",
+    "@proofcore/module-offense": "workspace:*"
   }
 }

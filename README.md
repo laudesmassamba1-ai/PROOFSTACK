@@ -22,7 +22,7 @@ the reason instead of reporting it as passed.
 
 ## Status
 
-Implemented and tested: the shared engine and all five families, the CLI with JSON/
+Implemented and tested: the shared engine and all six families, the CLI with JSON/
 JUnit/HTML reports, the SaaS API (auth, workspaces, projects, run ingestion, API keys,
 billing, webhooks), the authenticated workspace and the terminal console. `pnpm test`
 runs the full Vitest suite; `pnpm lint`, `pnpm typecheck` and `pnpm build` pass.
@@ -38,7 +38,7 @@ with `/api/*`, `/v1/*` and `/health` proxied to the
 cookies stay same-origin. The Worker uses D1 (`proofcore`), migrations applied.
 
 The marketing shell, home page, pricing and account forms are bilingual. The workspace
-shell, Overview, Projects, the five control families (WORLD, FLOW, EXIT, FAIL, CLEAN),
+shell, Overview, Projects, the six control families (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE),
 CLI, Billing and Settings are FR/EN. The
 creator operations console (`/app/admin`) keeps English operational copy and is not part
 of the customer workspace language switch.
@@ -288,7 +288,7 @@ apps/api        Hono API: Cloudflare Worker (D1) and Node 22 (SQLite)
 packages/core   money, text/Unicode, time, hashing, errors + the page/site scan engine
 packages/contracts  shared Zod schemas (config, engine, API, billing)
 packages/engine shared execution engine and reporting model
-packages/modules/world|flow|exit|fail|clean  the five control modules
+packages/modules/world|flow|exit|fail|clean|offense  the six control modules
 packages/adapters/payments  SasPay + sandbox provider adapters
 packages/adapters/reporting JSON / JUnit / HTML / text renderers
 packages/adapters/ai        MCP / AI provider configuration (optional)

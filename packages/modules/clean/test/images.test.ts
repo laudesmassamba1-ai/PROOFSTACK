@@ -30,9 +30,9 @@ describe("image audit", () => {
     });
   });
 
-  it("skips every image check when the page has no image", () => {
+  it("passes every image check when the page has no image", () => {
     const findings = imageFindings({ html: page("<h1>Texte seul</h1>") });
-    expect(statusOf(findings, "image_quality")).toBe("SKIPPED");
+    expect(statusOf(findings, "image_quality")).toBe("PASS");
   });
 
   it("fails a page where most images have no alt", () => {
@@ -71,15 +71,15 @@ describe("image audit", () => {
     expect(statusOf(findings, "image_dimensions")).toBe("FAIL");
   });
 
-  it("skips lazy-loading advice on a page with few images", () => {
+  it("does not demand lazy loading on a page with few images", () => {
     const html = page('<img src="/a.png" alt="a" width="1" height="1">');
-    expect(statusOf(imageFindings({ html }), "image_loading")).toBe("SKIPPED");
+    expect(statusOf(imageFindings({ html }), "image_loading")).toBe("PASS");
   });
 
-  it("skips network checks when nothing was probed", () => {
+  it("warns that network checks did not run when nothing was probed", () => {
     const html = page('<img src="/a.png" alt="a" width="10" height="10">');
     const findings = imageFindings({ html });
-    expect(statusOf(findings, "image_reachable")).toBe("SKIPPED");
+    expect(statusOf(findings, "image_reachable")).toBe("WARN");
   });
 
   it("reports broken, empty, tracking and non-image responses from the probes", () => {

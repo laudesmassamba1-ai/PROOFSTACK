@@ -1225,6 +1225,10 @@ p {
   --module-accent: #a3e635;
 }
 
+.module-offense {
+  --module-accent: #e4381f;
+}
+
 .module-accent-text {
   color: var(--module-accent);
 }
@@ -2652,9 +2656,9 @@ p {
 }
 
 .app-page-title {
-  max-width: 18ch;
+  max-width: 30ch;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4.6vw, 3.6rem);
+  font-size: clamp(2.2rem, 4.1vw, 3.3rem);
   font-weight: 640;
   line-height: 1.04;
   letter-spacing: -0.025em;
@@ -6755,6 +6759,26 @@ p {
   font-size: 0.8rem;
 }
 
+/* Les exports sont une rangée d'actions ; la phrase qui les explique reste
+   dessous, sur toute la largeur, au lieu de se casser au milieu d'un mot. */
+.scan-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.scan-export-hint {
+  flex: 1 1 100%;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
 /* ---------- /app/start: what is actually being analysed ---------- */
 
 .start-targets {
@@ -7275,6 +7299,166 @@ p {
   white-space: nowrap;
 }
 
+.scan-site-tree {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.scan-site-tree > summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.scan-resources {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.scan-resources > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.scan-resources > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.scan-resources-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.scan-resources > p {
+  margin: 8px 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.scan-resource-tree,
+.scan-resource-tree ul {
+  list-style: none;
+  margin: 3px 0 0;
+  padding: 0;
+}
+
+.scan-resource-tree ul {
+  border-left: 1px dashed var(--border);
+  margin-left: 7px;
+  padding-left: 9px;
+}
+
+.scan-resource-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.scan-resource-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding-left: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-primary);
+}
+
+.scan-resource-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-resource-kind {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.scan-tree,
+.scan-tree-children {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.scan-tree-children {
+  border-left: 1px dashed var(--border);
+  margin-left: 8px;
+}
+
+.scan-tree-node {
+  margin: 2px 0;
+}
+
+.scan-tree-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+}
+
+.scan-tree-mark {
+  display: inline-flex;
+  width: 14px;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.scan-tree-folder {
+  opacity: 0.55;
+}
+
+.scan-tree-name {
+  color: var(--text-primary);
+}
+
+.scan-tree-meta {
+  color: var(--muted);
+  font-size: 0.64rem;
+}
+
+.scan-tree-title {
+  display: block;
+  color: var(--muted);
+  font-size: 0.65rem;
+  margin-top: -2px;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .scan-site-skipped summary,
 .scan-site-defects summary,
 .scan-auth-advanced summary {
@@ -7361,8 +7545,20 @@ p {
 .scan-modules {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 14px;
+}
+
+@media (min-width: 1200px) {
+  .scan-modules {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .scan-modules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .scan-module {
@@ -10381,15 +10577,28 @@ hairline,
   z-index: 60;
 }
 
-/* le contenu garde la place du dock : rien ne se cachera derrière lui */
-.app-shell {
-  padding-bottom: 92px;
+/* sur ordinateur, le dock est un rail vertical : il ne recouvre plus le bas
+   du rapport, et le contenu lui réserve une gouttière à gauche. */
+@media (min-width: 1024px) {
+  .app-shell .quick-dock.dock--left {
+    position: fixed;
+    left: 14px;
+    z-index: 60;
+  }
+
+  .app-shell {
+    padding-bottom: 0;
+  }
+
+  .app-main {
+    padding-left: calc(clamp(18px, 3vw, 38px) + 66px);
+  }
 }
 
 /* sous 1024px, la navigation revient à la feuille mobile (hamburger) :
    pas de dock, pas de réservation d'espace */
 @media (max-width: 1023px) {
-  .app-shell .quick-dock.dock--bottom {
+  .app-shell .quick-dock {
     display: none;
   }
 

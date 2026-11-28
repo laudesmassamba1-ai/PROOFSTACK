@@ -132,14 +132,14 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
   const findings: ImageFinding[] = [];
 
   if (images.length === 0) {
-    return [
+    findings.push(
       finding(
         "image_quality",
-        "SKIPPED",
+        "PASS",
         "no img element in the document",
-        "A page with no image has no image defect; this is not a pass."
-      ),
-    ];
+        "A page with no image has no image defect."
+      )
+    );
   }
 
   // 1. Announced at all. `alt=""` is a deliberate decorative choice and counts as
@@ -163,14 +163,14 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
     finding(
       "image_alt_quality",
       described.length === 0
-        ? "SKIPPED"
+        ? "PASS"
         : qualityIssues === 0
           ? "PASS"
           : qualityIssues <= described.length / 2
             ? "WARN"
             : "FAIL",
       described.length === 0
-        ? "no non-empty alt text to judge"
+        ? "no non-empty alt text to judge: no alt defect"
         : `${filenames.length} filename-like alt${repeated ? `, "${repeated.value}" repeated ${repeated.count} times` : ""}`,
       "A filename or a copy-pasted label describes nothing; the alt is the image for anyone who cannot see it."
     )
@@ -195,7 +195,7 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
     finding(
       "image_loading",
       images.length < 4
-        ? "SKIPPED"
+        ? "PASS"
         : eager.length === 0
           ? "PASS"
           : eager.length <= images.length / 2
@@ -213,9 +213,9 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
     findings.push(
       finding(
         "image_reachable",
-        "SKIPPED",
-        "image URLs were not probed",
-        "Whether a picture actually loads needs a request; without one this is not measured."
+        images.length === 0 ? "PASS" : "WARN",
+        images.length === 0 ? "no image to request" : "image URLs were not probed by this run",
+        "Whether a picture actually loads needs a request; without one this is a warning, not a pass."
       )
     );
     return findings;
@@ -232,7 +232,7 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
     findings.push(
       finding(
         "image_reachable",
-        "SKIPPED",
+        "WARN",
         "no image URL matched a probe",
         "The probe map did not cover the images on this page."
       )

@@ -43,9 +43,10 @@ export function controlRoutes(): Hono<AppEnv> {
         };
       });
 
-    // The catalogue changes only when the product ships, so a day of caching is honest
-    // and keeps a scan page from re-downloading 46 entries on every render.
-    c.header("Cache-Control", "public, max-age=86400");
+    // The catalogue changes when the product ships — and a deploy must not leave the app
+    // quoting yesterday's control text in a PDF. It is small, so revalidate every time
+    // instead of serving a stale copy for a day.
+    c.header("Cache-Control", "no-cache");
     return c.json({ locale, count: items.length, items });
   });
 

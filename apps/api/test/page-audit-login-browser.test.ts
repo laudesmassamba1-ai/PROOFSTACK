@@ -1,0 +1,110 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { browsers, findChromium } from "@proofcore/adapter-browser";
+import { auditSite } from "@proofcore/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { localRenderer } from "../src/local-renderer.js";
+
+/**
+ * Signing in has to work through the real form, not only through an injected stub.
+ *
+ * The fixture is a normal site: the home page is public, the login form posts JSON with
+ * fetch, the server answers with a session cookie, and the dashboard links to a settings
+ * page that a signed-out visitor cannot see. A successful audit therefore proves three
+ * things at once — Chromium filled the fields, the session survived the navigation, and
+ * the crawl carried the cookie into the private pages.
+ */
+let hasChromium = true;
+try {
+  findChromium({});
+} catch {
+  hasChromium = false;
+}
+
+const page = (title: string, body: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width"><meta name="description" content="${title} fixture"></head><body><main>${body}</main></body></html>`;
+
+const server = createServer((request, response) => {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  const cookie = request.headers.cookie ?? "";
+  if (url.pathname === "/api/login") {
+    let raw = "";
+    request.on("data", (chunk) => (raw += chunk));
+    request.on("end", () => {
+      const body = JSON.parse(raw || "{}") as { email?: string; password?: string };
+      if (body.email === "qa@example.com" && body.password === "correct horse") {
+        response.writeHead(200, {
+          "content-type": "application/json",
+          "set-cookie": "sid=ok; Path=/; HttpOnly; SameSite=Lax",
+        });
+        response.end(JSON.stringify({ ok: true }));
+        return;
+      }
+      response.writeHead(401, { "content-type": "application/json" });
+      response.end(JSON.stringify({ ok: false }));
+    });
+    return;
+  }
+  if (url.pathname === "/login") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(
+      page(
+        "Sign in",
+        `<h1>Sign in</h1><form id="f"><label>Email <input type="email" name="email"></label><label>Password <input type="password" name="password"></label><button type="submit">Se connecter</button></form><script>f.addEventListener("submit", async (event) => { event.preventDefault(); const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: f.email.value, password: f.password.value }) }); if (r.ok) { localStorage.setItem("auth", "ok"); location.href = "/dashboard"; } });</script>`
+      )
+    );
+    return;
+  }
+  if (!cookie.includes("sid=ok")) {
+    response.writeHead(302, { location: "/login" });
+    response.end();
+    return;
+  }
+  if (url.pathname === "/" || url.pathname === "/dashboard") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(page("Dashboard", `<h1>Dashboard</h1><a href="/settings">Settings</a>`));
+    return;
+  }
+  if (url.pathname === "/settings") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(page("Settings", `<h1>Settings</h1>`));
+    return;
+  }
+  response.writeHead(404, { "content-type": "text/html" });
+  response.end(page("Missing", `<h1>Missing</h1>`));
+});
+
+describe.skipIf(!hasChromium)("audit sign-in in a real browser", () => {
+  let origin = "";
+
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    // Chromium keeps its sockets alive; close them so the fixture server can stop.
+    await browsers.dispose().catch(() => undefined);
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }, 30_000);
+
+  it("fills the form, keeps the session and crawls the private pages", async () => {
+    const result = await auditSite({
+      url: origin,
+      allowPrivate: true,
+      renderer: localRenderer,
+      crawl: { maxPages: 10 },
+      login: {
+        loginPageUrl: `${origin}/login`,
+        email: "qa@example.com",
+        password: "correct horse",
+      },
+    });
+    expect(result.login?.ok).toBe(true);
+    expect(result.login?.landedOn).toBe(`${origin}/dashboard`);
+    const paths = result.site.pages.map((entry) => new URL(entry.url).pathname);
+    expect(paths).toEqual(expect.arrayContaining(["/", "/dashboard", "/settings"]));
+    expect(result.site.truncated).toBe(false);
+  }, 60_000);
+});

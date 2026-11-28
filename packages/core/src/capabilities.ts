@@ -771,9 +771,9 @@ export const ANALYSIS_PROFILES: readonly AnalysisProfile[] = Object.freeze([
     id: "full",
     fr: {
       name: "Analyse complète",
-      description: "Les cinq familles, sur tout le site atteignable.",
+      description: "Les six familles, sur tout le site atteignable.",
     },
-    en: { name: "Full analysis", description: "All five families, across the reachable site." },
+    en: { name: "Full analysis", description: "All six families, across the reachable site." },
     targetType: "SITE",
     modules: ["world", "flow", "exit", "fail", "clean"],
     capabilities: [

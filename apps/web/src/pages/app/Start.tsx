@@ -65,7 +65,7 @@ interface ScanSite {
   }[];
   skipped: { url: string; reason: string }[];
   truncated: boolean;
-  truncatedBy: "pages" | "depth" | "time" | "bytes" | null;
+  truncatedBy: "pages" | "depth" | null;
   requests: number;
 }
 
@@ -81,6 +81,7 @@ interface GuidedScan {
   /** Absent on a free analysis: module scores would reveal the withheld 40 %. */
   modules?: GuidedModule[];
   clientRendered: boolean;
+  renderedInBrowser?: boolean;
   site?: ScanSite;
 }
 
@@ -205,7 +206,7 @@ export function StartPage(): React.ReactElement {
   const [url, setUrl] = useState(() => search.get("target") ?? "");
   const [choice, setChoice] = useState<TargetChoice>("page");
   /** A crawl asks the target for several pages: the budget is chosen, not guessed. */
-  const [maxPages, setMaxPages] = useState(200);
+  const [maxPages, setMaxPages] = useState(2000);
   const [scan, setScan] = useState<GuidedScan | null>(null);
   const [preview, setPreview] = useState<ScanPreview | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
@@ -399,10 +400,10 @@ export function StartPage(): React.ReactElement {
                 id="start-max-pages"
                 type="number"
                 min={1}
-                max={200}
+                max={2000}
                 value={maxPages}
                 onChange={(event) =>
-                  setMaxPages(Math.max(1, Math.min(200, Number(event.target.value) || 1)))
+                  setMaxPages(Math.max(1, Math.min(2000, Number(event.target.value) || 1)))
                 }
                 className="app-input start-budget-input"
               />
@@ -609,7 +610,7 @@ export function StartPage(): React.ReactElement {
               <div className="flex items-start gap-2 rounded-[var(--radius)] border border-black/10 bg-surface-alt px-3 py-2">
                 <Info size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden />
                 <p className="text-xs leading-relaxed text-muted">
-                  {scan.clientRendered
+                  {scan.clientRendered && !scan.renderedInBrowser
                     ? fr
                       ? "Cette page se construit dans le navigateur. Les contrôles de contenu et de mise en page sont marqués « non mesurés », pas réussis. Le rapport complet liste ce qui n'a pas pu être lu."
                       : "This page is built in the browser. Content and layout checks are marked “not measured”, not passed. The full report lists what could not be read."

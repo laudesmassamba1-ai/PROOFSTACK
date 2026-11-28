@@ -2050,8 +2050,9 @@ const controls: Control[] = [
     },
     complexity: "high",
     risk: "low",
-    method: "Non jugée depuis le HTML : exige la documentation de l'API.",
-    result: "Toujours `SKIPPED` en scan de page",
+    method:
+      "Lecture des références `/api/` dans le HTML ; la documentation complète exige un test actif.",
+    result: "« no API endpoint exposed in the HTML », ou le nombre de points d'accès visibles",
     fixes: [
       { stack: "OpenAPI", code: "openapi: 3.1.0\ninfo:\n  title: Acme API\n  version: 1.0.0" },
       { stack: "Express", code: 'app.get("/api-docs", swaggerUi.serve, swaggerUi.setup(spec));' },
@@ -2474,7 +2475,7 @@ const controls: Control[] = [
       objective: "Établit combien de pages ont été lues, et si une limite a arrêté le parcours.",
       consequence:
         "Un verdict sur un site ne vaut que les pages qu'il couvre ; le reste doit être annoncé comme non lu, jamais comme conforme.",
-      fix: "Si la limite de pages est atteinte, relancer avec une limite plus haute ; si la profondeur bloque, l'augmenter aussi.",
+      fix: "Si la limite de pages est atteinte, relancer avec une limite plus haute. La profondeur n'est pas plafonnée par défaut.",
       verify:
         "Le crawl se termine sans limite atteinte, et le rapport indique le nombre de pages lues.",
     },
@@ -2483,7 +2484,7 @@ const controls: Control[] = [
       objective: "Establishes how many pages were read, and whether a limit stopped the walk.",
       consequence:
         "A verdict about a site is worth the pages it covers; the rest must be reported as not read, never as compliant.",
-      fix: "If the page limit was hit, run again with a higher one; if depth stopped the walk, raise that too.",
+      fix: "If the page limit was hit, run again with a higher one. Depth is not capped by default.",
       verify:
         "The crawl finishes with no limit reached, and the report states how many pages were read.",
     },
@@ -2494,12 +2495,312 @@ const controls: Control[] = [
     fixes: [
       {
         stack: "CLI",
-        code: "proofcore scan https://site.example --crawl --max-pages 80 --max-depth 4",
+        code: "proofcore scan https://site.example --crawl --max-pages 2000",
       },
       {
         stack: "API",
-        code: '{ "url": "https://site.example", "crawl": { "maxPages": 80, "maxDepth": 4 } }',
+        code: '{ "url": "https://site.example", "crawl": { "maxPages": 2000 } }',
       },
+    ],
+  },
+  {
+    id: "api_surface_read",
+    module: "offense",
+    fr: {
+      title: "Lecture de la surface d'API",
+      objective: "Établit si le bundle JavaScript a pu être lu pour inventorier les routes.",
+      consequence:
+        "Sans lecture du bundle, la surface d'API reste inconnue : l'absence de preuve n'est pas une preuve d'absence.",
+      fix: "Vérifier que les bundles sont accessibles et non bloqués par le serveur, puis relancer la lecture passive.",
+      verify: "Le rapport indique le nombre de routes lues dans les bundles.",
+    },
+    en: {
+      title: "API surface read",
+      objective: "Establishes whether the JavaScript bundle could be read to inventory routes.",
+      consequence:
+        "Without reading the bundle, the API surface stays unknown: absence of evidence is not evidence of absence.",
+      fix: "Check that bundles are reachable and not blocked by the server, then run the passive read again.",
+      verify: "The report states how many routes were read from the bundles.",
+    },
+    complexity: "medium",
+    risk: "low",
+    method: "Lecture passive des bundles publics et extraction des chemins.",
+    result: "Nombre de routes, d'hôtes tiers et de bundles lus",
+    fixes: [
+      {
+        stack: "HTTP",
+        code: "GET /assets/index-*.js 200 text/javascript",
+      },
+    ],
+  },
+  {
+    id: "auth_consistency",
+    module: "offense",
+    fr: {
+      title: "Cohérence d'autorisation",
+      objective: "Compare le statut de routes de même famille pour repérer une garde oubliée.",
+      consequence:
+        "Une route de la même famille qui répond 200 là où sa voisine répond 401 est le signe d'une autorisation appliquée à moitié.",
+      fix: "Appliquer la même garde à toutes les routes de la famille, et couvrir le cas par un test d'autorisation.",
+      verify:
+        "Toutes les routes de la famille répondent 401 ou 403 sans session, et 200 avec les droits requis.",
+    },
+    en: {
+      title: "Authorization consistency",
+      objective: "Compares statuses across routes of one family to spot a forgotten guard.",
+      consequence:
+        "A route answering 200 where its neighbour answers 401 is the signature of a half-applied authorization.",
+      fix: "Apply the same guard to every route in the family and cover it with an authorization test.",
+      verify:
+        "Every route in the family answers 401 or 403 without a session, and 200 with the required rights.",
+    },
+    complexity: "high",
+    risk: "high",
+    method: "Comparaison des statuts de sondes authentifiées de même famille.",
+    result: "Routes gardées et routes ouvertes, ou l'absence de réponse",
+    fixes: [
+      {
+        stack: "Hono",
+        code: 'app.use("/api/admin/*", requireRole("admin"));',
+      },
+    ],
+  },
+  {
+    id: "privileged_routes",
+    module: "offense",
+    fr: {
+      title: "Routes privilégiées non liées",
+      objective:
+        "Établit si le bundle nomme des routes d'administration, d'export ou de facturation que la page ne mentionne jamais.",
+      consequence:
+        "Une route privilégiée que l'interface n'expose pas est une route que personne n'a relue depuis l'extérieur.",
+      fix: "Vérifier chaque route privilégiée côté serveur, la couvrir par un test d'autorisation et la retirer du bundle public si elle n'est pas nécessaire.",
+      verify:
+        "Chaque route privilégiée refuse une requête anonyme et figure dans un test d'autorisation.",
+    },
+    en: {
+      title: "Unlinked privileged routes",
+      objective:
+        "Establishes whether the bundle names admin, export or billing routes that the page never mentions.",
+      consequence:
+        "A privileged endpoint the interface never mentions is one nobody reviewed from the outside.",
+      fix: "Check every privileged route server-side, cover it with an authorization test, and remove it from the public bundle when it is not needed.",
+      verify:
+        "Every privileged route refuses an anonymous request and is covered by an authorization test.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Comparaison des chemins privilégiés lus dans les bundles avec le HTML rendu.",
+    result: "Routes privilégiées, dont celles absentes de la page",
+    fixes: [{ stack: "Hono", code: 'app.use("/api/admin/*", requireRole("admin"));' }],
+  },
+  {
+    id: "third_party_surface",
+    module: "offense",
+    fr: {
+      title: "Hôtes tiers dans le bundle",
+      objective: "Établit à quels domaines tiers le JavaScript de la page parle.",
+      consequence:
+        "Chaque hôte tiers voit vos visiteurs et peut changer le code qui s'exécute chez eux.",
+      fix: "Retirer les hôtes inutiles, restreindre chacun par CSP et documenter ceux qui restent.",
+      verify: "La liste des hôtes tiers correspond à la politique CSP et à la revue de sécurité.",
+    },
+    en: {
+      title: "Third-party hosts in the bundle",
+      objective: "Establishes which third-party domains the page's JavaScript talks to.",
+      consequence:
+        "Every third-party host sees your visitors and can change what runs on their device.",
+      fix: "Remove unnecessary hosts, constrain each one with CSP, and document the ones that remain.",
+      verify: "The third-party host list matches the CSP policy and the security review.",
+    },
+    complexity: "medium",
+    risk: "medium",
+    method:
+      "Extraction des URL absolues des bundles et exclusion des domaines de polices et de schémas.",
+    result: "Nombre et noms des hôtes tiers",
+    fixes: [{ stack: "CSP", code: "script-src 'self' https://trusted.example;" }],
+  },
+  {
+    id: "source_maps",
+    module: "offense",
+    fr: {
+      title: "Source maps publiées",
+      objective: "Établit si un fichier .map est servi publiquement.",
+      consequence:
+        "Une source map livre le code original, les commentaires et les noms internes à quiconque la demande.",
+      fix: "Ne pas publier les source maps en production, ou les protéger par authentification.",
+      verify: "Une requête anonyme sur chaque .map référencé répond 404 ou 401.",
+    },
+    en: {
+      title: "Published source maps",
+      objective: "Establishes whether a .map file is served publicly.",
+      consequence:
+        "A source map hands the original source, comments and internal names to anyone who asks.",
+      fix: "Do not publish source maps in production, or protect them behind authentication.",
+      verify: "An anonymous request for every referenced .map answers 404 or 401.",
+    },
+    complexity: "low",
+    risk: "medium",
+    method: "Sonde GET bornée des chemins .map connus et réponses HTTP observées.",
+    result: "Source maps accessibles et leur statut",
+    fixes: [{ stack: "Vite", code: "build: { sourcemap: false }" }],
+  },
+  {
+    id: "debug_endpoints",
+    module: "offense",
+    fr: {
+      title: "Points d'entrée de débogage",
+      objective: "Établit si un point d'entrée de débogage connu répond en production.",
+      consequence:
+        "Un point d'entrée de débogage expose la configuration, les requêtes et parfois un shell.",
+      fix: "Désactiver les outils de débogage en production et les protéger par authentification en préproduction.",
+      verify: "Chaque chemin de débogage connu répond 404 ou 401 en production.",
+    },
+    en: {
+      title: "Debug endpoints",
+      objective: "Establishes whether a known debug endpoint answers in production.",
+      consequence: "A debug endpoint exposes configuration, queries and sometimes a shell.",
+      fix: "Disable debugging tools in production and protect them behind authentication in staging.",
+      verify: "Every known debug path answers 404 or 401 in production.",
+    },
+    complexity: "low",
+    risk: "high",
+    method: "Sonde GET bornée de chemins de débogage connus.",
+    result: "Chemins de débogage interrogés et statuts",
+    fixes: [{ stack: "Production", code: "APP_DEBUG=false" }],
+  },
+  {
+    id: "config_exposure",
+    module: "offense",
+    fr: {
+      title: "Fichiers de configuration exposés",
+      objective: "Établit si un fichier de configuration ou de secrets est servi publiquement.",
+      consequence:
+        "Un .env ou un .git servi, ce sont toutes les credentials du projet en une requête.",
+      fix: "Bloquer ces chemins au niveau du serveur ou du CDN et faire tourner les secrets exposés.",
+      verify: "Chaque chemin de configuration sensible répond 404 ou 403.",
+    },
+    en: {
+      title: "Exposed configuration files",
+      objective: "Establishes whether a configuration or secrets file is served publicly.",
+      consequence: "A served .env or .git is every credential in the project, in one request.",
+      fix: "Block these paths at the server or CDN and rotate any exposed secret.",
+      verify: "Every sensitive configuration path answers 404 or 403.",
+    },
+    complexity: "low",
+    risk: "high",
+    method: "Sonde GET bornée de chemins de configuration connus.",
+    result: "Fichiers de configuration interrogés et statuts",
+    fixes: [{ stack: "Nginx", code: "location ~ /.(env|git) { deny all; }" }],
+  },
+  {
+    id: "build_fingerprint",
+    module: "offense",
+    fr: {
+      title: "Empreinte de build",
+      objective: "Établit quels en-têtes révèlent la plateforme, le serveur ou la version.",
+      consequence:
+        "Une version précise indique à un attaquant quel défaut connu s'applique avant même d'essayer.",
+      fix: "Retirer les en-têtes de version non nécessaires et garder la plateforme à jour.",
+      verify: "Les en-têtes de réponse ne nomment plus de version exploitable.",
+    },
+    en: {
+      title: "Build fingerprint",
+      objective: "Establishes which headers reveal the platform, server or version.",
+      consequence:
+        "A precise version tells an attacker which known defect applies before they try anything.",
+      fix: "Remove unnecessary version headers and keep the platform patched.",
+      verify: "Response headers no longer name an exploitable version.",
+    },
+    complexity: "low",
+    risk: "low",
+    method: "Lecture des en-têtes de réponse (x-vercel-id, server, x-powered-by, etc.).",
+    result: "En-têtes d'empreinte présents",
+    fixes: [{ stack: "Node", code: 'app.disable("x-powered-by");' }],
+  },
+  {
+    id: "build_env_in_html",
+    module: "offense",
+    fr: {
+      title: "Variables d'environnement dans le HTML",
+      objective: "Établit si le HTML contient des noms et valeurs de variables de build.",
+      consequence:
+        "Un build qui inline son environnement publie chaque valeur reçue, secrets compris.",
+      fix: "Ne jamais préfixer un secret avec VITE_, NEXT_PUBLIC_ ou REACT_APP_, et reconstruire sans la valeur exposée.",
+      verify: "Le HTML ne contient plus de variable d'environnement inlinée.",
+    },
+    en: {
+      title: "Environment variables in HTML",
+      objective: "Establishes whether the HTML contains build-variable names and values.",
+      consequence:
+        "A build that inlines its environment publishes every value it was given, secrets included.",
+      fix: "Never prefix a secret with VITE_, NEXT_PUBLIC_ or REACT_APP_, and rebuild without the exposed value.",
+      verify: "The HTML no longer contains an inlined environment variable.",
+    },
+    complexity: "low",
+    risk: "high",
+    method: "Recherche de motifs NODE_ENV, VITE_, NEXT_PUBLIC_ et REACT_APP_ dans le HTML.",
+    result: "Présence de variables inlinées",
+    fixes: [{ stack: "Vite", code: "// only expose values that are public by design" }],
+  },
+  {
+    id: "error_consistency",
+    module: "offense",
+    fr: {
+      title: "Cohérence des erreurs",
+      objective: "Établit si une route non authentifiée répond par une erreur serveur.",
+      consequence:
+        "Un 500 sur une requête anonyme signifie souvent que le gestionnaire s'est exécuté avant la garde.",
+      fix: "Traiter l'absence de session avant toute logique métier et couvrir le cas par un test.",
+      verify: "Aucune route interrogée ne répond 5xx sans session.",
+    },
+    en: {
+      title: "Error consistency",
+      objective: "Establishes whether an unauthenticated route answers with a server error.",
+      consequence: "A 500 on an anonymous request often means the handler ran before the gate.",
+      fix: "Handle the missing session before any business logic and cover it with a test.",
+      verify: "No probed route answers 5xx without a session.",
+    },
+    complexity: "medium",
+    risk: "medium",
+    method: "Comparaison des statuts 5xx des sondes anonymes.",
+    result: "Routes en erreur serveur",
+    fixes: [
+      {
+        stack: "Hono",
+        code: 'app.use("*", async (c, next) => { if (!c.get("user")) return c.json({ error: "unauthorized" }, 401); await next(); });',
+      },
+    ],
+  },
+  {
+    id: "active_probes_ownership",
+    module: "offense",
+    fr: {
+      title: "Sondes actives sans preuve de propriété",
+      objective:
+        "Établit si les sondes actives ont pu être envoyées, ce qui exige une preuve de propriété du site.",
+      consequence:
+        "Sonder le site d'un tiers sans autorisation n'est pas un audit : c'est une intrusion. Les contrôles passifs restent exécutés.",
+      fix: "Publier le jeton de vérification PROOFCORE sur le site, puis relancer l'analyse pour débloquer les sondes actives.",
+      verify:
+        "Le rapport indique une propriété vérifiée et les sondes actives sont listées avec leurs statuts.",
+    },
+    en: {
+      title: "Active probes without ownership proof",
+      objective:
+        "Establishes whether active probes could run, which requires proof of site ownership.",
+      consequence:
+        "Probing someone else's site without authorization is not an audit, it is an intrusion. Passive controls still run.",
+      fix: "Publish the PROOFCORE verification token on the site, then rerun the analysis to unlock active probes.",
+      verify: "The report states verified ownership and lists active probes with their statuses.",
+    },
+    complexity: "low",
+    risk: "medium",
+    method:
+      "Vérification de la propriété avant toute sonde active ; les lectures passives restent autorisées.",
+    result: "Nombre de sondes actives non envoyées et motif",
+    fixes: [
+      { stack: "PROOFCORE", code: "Publish the verification meta tag, then rerun the scan." },
     ],
   },
 ];

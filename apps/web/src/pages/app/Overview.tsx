@@ -83,8 +83,8 @@ interface Overview {
   };
 }
 
-type ModuleId = "world" | "flow" | "exit" | "fail" | "clean";
-const MODULE_IDS: ModuleId[] = ["world", "flow", "exit", "fail", "clean"];
+type ModuleId = "world" | "flow" | "exit" | "fail" | "clean" | "offense";
+const MODULE_IDS: ModuleId[] = ["world", "flow", "exit", "fail", "clean", "offense"];
 
 const MODULE_QUESTIONS: Record<ModuleId, { fr: string; en: string }> = {
   world: {
@@ -106,6 +106,10 @@ const MODULE_QUESTIONS: Record<ModuleId, { fr: string; en: string }> = {
   clean: {
     fr: "L'interface est-elle structurée ?",
     en: "Is the interface structured?",
+  },
+  offense: {
+    fr: "Que montre le site à un attaquant ?",
+    en: "What does the site show an attacker?",
   },
 };
 
@@ -463,7 +467,7 @@ export function Overview() {
             >
               <span className="app-eyebrow">04</span>
               <h3 className="mt-1 text-base font-semibold">
-                {fr ? "Comprendre les cinq contrôles" : "Understand the five checks"}
+                {fr ? "Comprendre les six contrôles" : "Understand the six checks"}
               </h3>
               <p className="mt-1 text-sm text-muted">
                 {fr
@@ -584,7 +588,7 @@ export function Overview() {
                 </div>
                 <div className="app-object-stage">
                   <ModuleGlyph
-                    kind={module as "world" | "flow" | "exit" | "fail" | "clean"}
+                    kind={module as "world" | "flow" | "exit" | "fail" | "clean" | "offense"}
                     tone={theme === "dark" ? "dark" : "ink"}
                   />
                 </div>
@@ -619,11 +623,11 @@ export function Overview() {
               <Stack
                 ariaLabel={
                   fr
-                    ? "Les cinq questions — cliquez la pile pour déplier"
-                    : "The five questions — click the pile to deal it out"
+                    ? "Les six questions — cliquez la pile pour déplier"
+                    : "The six questions — click the pile to deal it out"
                 }
                 layout="fan"
-                visible={5}
+                visible={6}
                 spread={0.5}
                 depth={0.5}
                 radius={20}

@@ -170,6 +170,14 @@ export function suspiciousHomoglyphs(value: string): string[] {
   return out;
 }
 
+/** The document's own title, whitespace-collapsed. Null when absent or empty. */
+export function readHtmlTitle(html: string): string | null {
+  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (!match) return null;
+  const text = (match[1] ?? "").replace(/\s+/g, " ").trim();
+  return text.length === 0 ? null : text;
+}
+
 /** Strip the characters that must never reach a database or a CSV cell. */
 export function sanitizeControlChars(value: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: the pattern's purpose is to detect control characters

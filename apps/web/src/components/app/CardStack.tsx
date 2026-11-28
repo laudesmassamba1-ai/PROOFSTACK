@@ -526,7 +526,7 @@ export function Stack({
   // ---- is reachable, then the pile folds back on top card, outside click or
   // ---- Escape. Desktop deals a row across the section; a narrow page deals
   // ---- the cards downward, each showing its lower strip (where the name is).
-  // The dealt row shrinks every card so all five stay readable side by side;
+  // The dealt row shrinks every card so all six stay readable side by side;
   // the fan's bottom-right transform origin shifts a scaled card, so the x/y
   // targets compensate for it (0.9 is the fan origin factor).
   const dealtRow = (

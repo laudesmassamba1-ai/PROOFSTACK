@@ -4,7 +4,7 @@ import { useReveal } from "../../lib/useReveal.js";
 
 /**
  * Quiet stats strip under the hero. Every number is a structural fact the site
- * already states elsewhere — five modules, three commands from init to report,
+ * already states elsewhere — six modules, three commands from init to report,
  * the eleven shared entities behind the engine, four report formats — so the
  * strip adds no new claim, it just counts them up once when it first enters
  * the viewport.
