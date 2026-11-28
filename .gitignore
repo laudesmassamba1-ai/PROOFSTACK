@@ -29,6 +29,7 @@ packages/cli/release/
 __pycache__/
 .cache/
 tmp/
+.tmp/
 .artifacts/
 *.log
 npm-debug.log*
