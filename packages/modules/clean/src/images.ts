@@ -163,14 +163,18 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
     finding(
       "image_alt_quality",
       described.length === 0
-        ? "PASS"
+        ? images.length === 0
+          ? "SKIPPED"
+          : "FAIL"
         : qualityIssues === 0
           ? "PASS"
           : qualityIssues <= described.length / 2
             ? "WARN"
             : "FAIL",
       described.length === 0
-        ? "no non-empty alt text to judge: no alt defect"
+        ? images.length === 0
+          ? "no images to judge"
+          : `all ${images.length} image(s) have an empty or missing alt: nothing describes them`
         : `${filenames.length} filename-like alt${repeated ? `, "${repeated.value}" repeated ${repeated.count} times` : ""}`,
       "A filename or a copy-pasted label describes nothing; the alt is the image for anyone who cannot see it."
     )

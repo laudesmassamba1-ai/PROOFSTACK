@@ -79,6 +79,20 @@ export interface PageRenderer {
     cookie: string | null;
     reason: string | null;
   }>;
+  /**
+   * Screens that exist only behind an in-app control.
+   *
+   * Some applications have no address for their member pages: a bottom bar switches the
+   * panel in place, and the URL never changes. Crawling their links cannot find those
+   * pages, so the report would describe the sign-in landing and call it the product. A
+   * renderer that can click implements this; the engine measures what it returns and
+   * labels each screen with the control that opened it.
+   */
+  explore?(input: {
+    url: string;
+    headers?: Record<string, string>;
+    timeoutMs?: number;
+  }): Promise<{ name: string; url: string; html: string; status: number }[]>;
 }
 
 /** True when the response is a client-rendered shell whose DOM needs a browser. */
@@ -1381,6 +1395,14 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
       .slice(0, 8);
 
     const bundles: { url: string; text: string }[] = [];
+    // A static site can ship all its JavaScript inline. Reading only external bundles
+    // would report "no bundle read" and hide the entire API surface from the audit.
+    for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+      const text = match[1] ?? "";
+      if (text.trim().length >= 200) {
+        bundles.push({ url: `${finalUrl}#inline-${bundles.length + 1}`, text });
+      }
+    }
     for (const bundleUrl of bundleUrls) {
       try {
         const checked = assertScannableUrl(bundleUrl, { allowPrivate: options.allowPrivate });

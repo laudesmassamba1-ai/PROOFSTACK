@@ -1244,15 +1244,11 @@ function pageDetailsHtml(
             ? "détail non enregistré"
             : "detail not stored"
           : [
-              plural(findings.length, fr ? "contrôle" : "control", fr ? "contrôles" : "controls"),
-              plural(counts.pass, fr ? "réussi" : "passed", fr ? "réussis" : "passed"),
-              plural(
-                counts.warn,
-                fr ? "avertissement" : "warning",
-                fr ? "avertissements" : "warnings"
-              ),
-              plural(counts.fail, fr ? "échec" : "failed", fr ? "échecs" : "failed"),
-              plural(counts.skipped, fr ? "ignoré" : "skipped", fr ? "ignorés" : "skipped"),
+              `${findings.length} ${plural(findings.length, fr ? "contrôle" : "control", fr ? "contrôles" : "controls")}`,
+              `${counts.pass} ${plural(counts.pass, fr ? "réussi" : "passed", fr ? "réussis" : "passed")}`,
+              `${counts.warn} ${plural(counts.warn, fr ? "avertissement" : "warning", fr ? "avertissements" : "warnings")}`,
+              `${counts.fail} ${plural(counts.fail, fr ? "échec" : "failed", fr ? "échecs" : "failed")}`,
+              `${counts.skipped} ${plural(counts.skipped, fr ? "ignoré" : "skipped", fr ? "ignorés" : "skipped")}`,
             ].join(" · ");
       const header =
         "<h3>" +

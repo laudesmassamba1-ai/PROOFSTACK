@@ -319,6 +319,40 @@ export async function signInWithBinding(
     });
     const evaluate = (script: string): Promise<unknown> =>
       (page as unknown as { evaluate(source: string): Promise<unknown> }).evaluate(script);
+    const hasForm = Boolean(
+      await evaluate(`(() => {
+        const visible = (element) => {
+          const style = getComputedStyle(element);
+          return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
+        };
+        return [...document.querySelectorAll("input")].some(
+          (field) => visible(field) && (field.type === "email" || field.type === "password")
+        );
+      })()`)
+    );
+    if (!hasForm) {
+      // A welcome screen can hide the form behind its own "Sign in" control.
+      // Click that control first; the form is rendered by the site's JavaScript.
+      const revealed = Boolean(
+        await evaluate(`(() => {
+          const visible = (element) => {
+            const style = getComputedStyle(element);
+            return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
+          };
+          const trigger = [...document.querySelectorAll("button, a, [role=button]")].find(
+            (candidate) =>
+              visible(candidate) &&
+              /^(se connecter|s'identifier|sign in|log in|login|connexion)\b/i.test(
+                (candidate.textContent || "").trim()
+              )
+          );
+          if (!(trigger instanceof HTMLElement)) return false;
+          trigger.click();
+          return true;
+        })()`)
+      );
+      if (revealed) await new Promise((resolve) => setTimeout(resolve, 1_000));
+    }
     const fillScript = `(() => {
       const email = ${JSON.stringify(input.email)};
       const password = ${JSON.stringify(input.password)};
@@ -343,7 +377,8 @@ export async function signInWithBinding(
       };
       set(emailEl, email);
       set(passwordEl, password);
-      const buttons = [...document.querySelectorAll("button, input[type=submit], [role=button]")].filter(visible);
+      const scope = passwordEl.closest("form") ?? document;
+      const buttons = [...scope.querySelectorAll("button, input[type=submit], [role=button]")].filter(visible);
       const button = buttons.find((candidate) =>
         /se connecter|sign in|log in|login|connexion|continue/i.test(
           (candidate.textContent || "") + " " + (candidate.getAttribute("value") || "")
@@ -362,9 +397,14 @@ export async function signInWithBinding(
         reason: "the rendered page has no visible email and password fields",
       };
     }
-    await new Promise((resolve) => setTimeout(resolve, 3_500));
-    const state = (await evaluate(`(() => ({
-      hasPassword: !!document.querySelector('input[type="password"]'),
+    const readState = async () =>
+      (await evaluate(`(() => ({
+      hasPassword: (() => {
+        const field = document.querySelector('input[type="password"]');
+        if (!field) return false;
+        const style = getComputedStyle(field);
+        return style.display !== "none" && style.visibility !== "hidden" && field.getClientRects().length > 0;
+      })(),
       text: (document.body ? document.body.innerText : "").slice(0, 4000),
       path: location.pathname,
       storage: (() => {
@@ -376,6 +416,14 @@ export async function signInWithBinding(
         return keys;
       })(),
     }))()`)) as { hasPassword: boolean; text: string; path: string; storage: string[] };
+    // The provider may need a real network round-trip after the click. Wait
+    // for the password form to disappear instead of sampling once at 3.5s.
+    let state = await readState();
+    const deadline = Date.now() + 15_000;
+    while (state.hasPassword && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      state = await readState();
+    }
     const cookies = await page.cookies().catch(() => []);
     const cookie = cookies
       .filter((item) => !/^_ga|^_gid|^_fbp/i.test(item.name))

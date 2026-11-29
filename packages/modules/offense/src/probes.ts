@@ -41,8 +41,10 @@ export interface ApiSurface {
   paths: string[];
   /** Absolute URLs on the same origin. */
   absolute: string[];
-  /** Third-party hosts the bundle talks to (analytics, auth, payments). */
+  /** Third-party hosts the bundle actually calls (analytics, auth, payments). */
   thirdParty: string[];
+  /** URLs that appear as content (catalogue links, docs) — not network calls. */
+  contentHosts: string[];
   /** How many bundles were read. */
   bundles: number;
 }
@@ -50,6 +52,9 @@ export interface ApiSurface {
 const API_PATH =
   /["'`](\/(?:api|v\d+|graphql|rest|internal|admin|auth|users?|accounts?|orders?|payments?|invoices?|webhooks?)(?:\/[A-Za-z0-9_\-{}$:.]*)*)["'`]/g;
 const ABSOLUTE_URL = /["'`](https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^"'`\s]*)?)["'`]/g;
+/** An absolute URL is a network call only in a call/load position. */
+const RUNTIME_URL =
+  /(?:fetch\s*\(|axios\.(?:get|post)\s*\(|new\s+WebSocket\s*\(|src\s*=|href\s*=)\s*["'`]?(https?:\/\/[A-Za-z0-9.-]+)/gi;
 
 /**
  * Reads the API surface out of one or more JavaScript bundles.
@@ -65,6 +70,7 @@ export function readApiSurface(
   const paths = new Set<string>();
   const absolute = new Set<string>();
   const thirdParty = new Set<string>();
+  const contentHosts = new Set<string>();
   let ownOrigin: string | null = null;
   try {
     ownOrigin = new URL(origin).origin;
@@ -84,12 +90,28 @@ export function readApiSurface(
       if (!raw) continue;
       try {
         const url = new URL(raw);
-        if (ownOrigin && url.origin === ownOrigin) absolute.add(url.pathname + url.search);
-        else if (!/fonts\.googleapis|fonts\.gstatic|w3\.org|schema\.org/i.test(url.host)) {
-          thirdParty.add(url.host);
+        if (ownOrigin && url.origin === ownOrigin) {
+          absolute.add(url.pathname + url.search);
+        } else if (!/fonts\.googleapis|fonts\.gstatic|w3\.org|schema\.org/i.test(url.host)) {
+          contentHosts.add(url.host);
         }
       } catch {
         // A malformed literal is not a route.
+      }
+    }
+  }
+  for (const bundle of bundles) {
+    for (const match of bundle.text.matchAll(RUNTIME_URL)) {
+      const raw = match[1];
+      if (!raw) continue;
+      try {
+        const url = new URL(raw);
+        if (ownOrigin && url.origin === ownOrigin) continue;
+        if (/fonts\.googleapis|fonts\.gstatic|w3\.org|schema\.org/i.test(url.host)) continue;
+        thirdParty.add(url.host);
+        contentHosts.delete(url.host);
+      } catch {
+        // A malformed literal is not a call.
       }
     }
   }
@@ -97,6 +119,7 @@ export function readApiSurface(
     paths: [...paths].sort(),
     absolute: [...absolute].sort(),
     thirdParty: [...thirdParty].sort(),
+    contentHosts: [...contentHosts].sort(),
     bundles: bundles.length,
   };
 }

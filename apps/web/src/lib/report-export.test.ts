@@ -45,6 +45,11 @@ const scan = {
         depth: 0,
         measured: true,
         error: null,
+        findings: [
+          { module: "fail", id: "tls", status: "PASS", observed: "https", why: "transport" },
+          { module: "fail", id: "hsts", status: "WARN", observed: "absent", why: "downgrade" },
+          { module: "fail", id: "csp", status: "FAIL", observed: "absent", why: "injection" },
+        ],
         assets: [
           { kind: "script", url: "https://example.com/assets/app.js" },
           { kind: "image", url: "https://example.com/img/logo.svg" },
@@ -95,5 +100,6 @@ describe("report exports", () => {
     expect(html).toContain("Files and resources");
     expect(html).toContain('class="file-tree"');
     expect(html).toContain("app.js");
+    expect(html).toContain("3 controls · 1 passed · 1 warning · 1 failed · 0 skipped");
   });
 });

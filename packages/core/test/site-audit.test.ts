@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
+import type { PageRenderer } from "../src/page-scan.js";
 import { auditSite } from "../src/site-audit.js";
 
 /**
@@ -240,5 +241,84 @@ describe("auditing a site behind a login", () => {
     const sitemap = result.site.findings.find((finding) => finding.id === "sitemap");
     expect(sitemap?.status).toBe("WARN");
     expect(sitemap?.observed).toContain("no sitemap.xml");
+  });
+
+  it("opens and measures the member screens hidden behind in-app controls", async () => {
+    const base = await serve();
+    const explored: { url: string; cookie: string | undefined }[] = [];
+    const renderer: PageRenderer = {
+      async render() {
+        return null;
+      },
+      async signIn() {
+        return { ok: true, landedOn: `${base}/dashboard`, cookie: "sid=ok", reason: null };
+      },
+      async explore(input) {
+        explored.push({ url: input.url, cookie: input.headers?.cookie });
+        return [
+          {
+            name: "messages",
+            url: `${base}/dashboard#screen=messages`,
+            html: app("<p>Messages</p>", "Messages"),
+            status: 200,
+          },
+          {
+            name: "profil",
+            url: `${base}/dashboard#screen=profil`,
+            html: app("<p>Profil</p>", "Profil"),
+            status: 200,
+          },
+        ];
+      },
+    };
+
+    const result = await auditSite({
+      url: `${base}/dashboard`,
+      allowPrivate: true,
+      crawl: { maxPages: 10, maxDepth: 2 },
+      renderer,
+      login: {
+        loginPageUrl: `${base}/login`,
+        verifyUrl: `${base}/dashboard`,
+        email: "qa@example.com",
+        password: "correct horse",
+      },
+    });
+
+    // The signed-in session is what opens the controls: exploring anonymously would
+    // measure the login screen once per button.
+    expect(explored).toHaveLength(1);
+    expect(explored[0]?.cookie).toBe("sid=ok");
+
+    const screens = result.site.pages.filter((page) => page.url.includes("#screen="));
+    expect(screens.map((page) => new URL(page.url).hash)).toEqual([
+      "#screen=messages",
+      "#screen=profil",
+    ]);
+    expect(screens.every((page) => page.measured)).toBe(true);
+    expect(screens.every((page) => page.findings.length > 0)).toBe(true);
+  });
+
+  it("does not click through an application it has no session for", async () => {
+    const base = await serve();
+    let explored = 0;
+    const result = await auditSite({
+      url: `${base}/dashboard`,
+      allowPrivate: true,
+      crawl: { maxPages: 4, maxDepth: 1 },
+      headers: { cookie: "sid=ok" },
+      renderer: {
+        async render() {
+          return null;
+        },
+        async explore() {
+          explored += 1;
+          return [];
+        },
+      },
+    });
+
+    expect(explored).toBe(0);
+    expect(result.site.pages.some((page) => page.url.includes("#screen="))).toBe(false);
   });
 });

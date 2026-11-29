@@ -65,6 +65,16 @@ export interface CrawlOptions {
   expandSeeds?: boolean;
   /** Only URLs matching this path prefix are crawled. */
   pathPrefix?: string;
+  /**
+   * Follow in-document routes (`#/profil`, `#!/messages`).
+   *
+   * A hash-routed single-page application keeps every screen behind the fragment: the
+   * server serves one document, and the member pages exist only once the browser has
+   * rendered that fragment. Ignoring the fragment reads the front page and reports a
+   * site of one page. Plain `#section` anchors are never followed; only routes are.
+   * On by default; turn it off when the fragments are not screens.
+   */
+  hashRoutes?: boolean;
   /** URLs matching any of these patterns are skipped (logout, delete, …). */
   exclude?: RegExp[];
   /** Read `robots.txt` and `sitemap.xml`. On by default. */
@@ -164,6 +174,7 @@ export async function crawlSite(
   const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, 10));
   const timeoutMs = options.timeoutMs ?? 12_000;
   const maxBytes = options.maxBytesPerPage ?? 1_500_000;
+  const followHashRoutes = options.hashRoutes !== false;
 
   const start = new URL(startUrl);
   const guard = options.guard ?? (() => undefined);
@@ -277,17 +288,21 @@ export async function crawlSite(
     };
     if (isHtml) {
       let documentHtml = text;
+      // A route lives in the fragment: the server answers the same document for every
+      // screen, so only a browser can show what `/profil` contains. Rendering is what
+      // turns the fragment into a page the crawl can measure.
+      const hashRoute = /^#!?\//.test(new URL(url).hash);
       // A single-page application serves the same shell for every route and keeps its
       // links in the JavaScript-rendered DOM. Without a browser the crawl sees no link
       // and stops at one page; with one, read the real document and follow its routes.
-      if (options.renderer && isClientShell(text)) {
+      if (options.renderer && (hashRoute || isClientShell(text))) {
         try {
           const view = await options.renderer.render({
             url: response.url || url,
             headers,
             timeoutMs,
           });
-          if (view && view.html.length > text.length) {
+          if (view && (hashRoute || view.html.length > text.length)) {
             documentHtml = view.html;
             page.html = view.html;
             page.finalUrl = view.finalUrl;
@@ -303,7 +318,12 @@ export async function crawlSite(
           // A renderer failure keeps the server document; the crawl stays honest.
         }
       }
-      const { internal, external } = readLinks(documentHtml, page.finalUrl, origin);
+      const { internal, external } = readLinks(
+        documentHtml,
+        page.finalUrl,
+        origin,
+        followHashRoutes
+      );
       page.links = internal;
       page.externalLinks = external;
     }
@@ -515,11 +535,12 @@ function delay(ms: number): Promise<void> {
 export function normalizeUrl(raw: string): string {
   try {
     const url = new URL(raw);
-    url.hash = "";
+    // A route fragment identifies a different screen; an ordinary anchor does not.
+    if (!/^#!?\//.test(url.hash)) url.hash = "";
     url.searchParams.sort();
     const trailing = url.pathname.length > 1 && url.pathname.endsWith("/");
     const path = trailing ? url.pathname.slice(0, -1) : url.pathname;
-    return `${url.origin}${path}${url.search}`;
+    return `${url.origin}${path}${url.search}${url.hash}`;
   } catch {
     return raw;
   }
@@ -551,7 +572,8 @@ function safeUrl(value: string): URL | null {
 export function readLinks(
   html: string,
   pageUrl: string,
-  origin: string
+  origin: string,
+  hashRoutes = true
 ): { internal: string[]; external: string[] } {
   const internal = new Set<string>();
   const external = new Set<string>();
@@ -563,17 +585,21 @@ export function readLinks(
     const href = attributeOf(match[2] ?? "", tag === "a" ? "href" : "src");
     if (!href) continue;
     const trimmed = href.trim();
-    if (
-      trimmed.length === 0 ||
-      trimmed.startsWith("#") ||
-      /^(?:mailto|tel|javascript|data|sms|whatsapp):/i.test(trimmed)
-    ) {
+    if (trimmed.length === 0 || /^(?:mailto|tel|javascript|data|sms|whatsapp):/i.test(trimmed)) {
+      continue;
+    }
+    // `#section` points inside the current document; `#/messages` is a screen of a
+    // hash-routed application, and the only way to read it is to navigate there.
+    if (trimmed.startsWith("#")) {
+      if (!hashRoutes || !/^#!?\//.test(trimmed)) continue;
+      const resolved = safeUrl(new URL(trimmed, pageUrl).toString());
+      if (resolved && resolved.origin === origin) internal.add(resolved.toString());
       continue;
     }
     const resolved = safeUrl(new URL(trimmed, pageUrl).toString());
     if (!resolved) continue;
     if (resolved.protocol !== "http:" && resolved.protocol !== "https:") continue;
-    const target = `${resolved.origin}${resolved.pathname}${resolved.search}`;
+    const target = `${resolved.origin}${resolved.pathname}${resolved.search}${resolved.hash}`;
     if (resolved.origin === origin) internal.add(target);
     else external.add(target);
   }

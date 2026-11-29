@@ -65,6 +65,15 @@ describe("image audit", () => {
     expect(statusOf(findings, "image_alt_quality")).toBe("FAIL");
   });
 
+  it("does not pass alt quality when every image has an empty alt", () => {
+    const html = page('<img src="/a.png" alt=""><img src="/b.png" alt="">');
+    const findings = imageFindings({ html });
+    expect(statusOf(findings, "image_alt_quality")).toBe("FAIL");
+    expect(findings.find((item) => item.id === "image_alt_quality")?.observed).toContain(
+      "2 image(s)"
+    );
+  });
+
   it("fails images that declare no dimensions", () => {
     const html = page('<img src="/a.png" alt="a"><img src="/b.png" alt="b">');
     const findings = imageFindings({ html });

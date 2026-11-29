@@ -429,6 +429,62 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, toMeasure.length) }, worker));
   measured.push(...results.filter((entry): entry is MeasuredPage => entry !== undefined));
 
+  // ------------------------------------------- member screens behind a control
+  // A signed-in application can hide its pages behind buttons instead of URLs: clicking
+  // "Messages" swaps the panel without navigating, so no link ever points there. When the
+  // renderer can click, each control is opened and its document measured, with the control
+  // name as the evidence — never as a page the crawl claimed to have read.
+  if (options.renderer?.explore && options.login !== undefined) {
+    const screens = await options.renderer
+      .explore({
+        url: start.toString(),
+        headers: headersFor(start.toString()),
+        timeoutMs: options.timeoutMs,
+      })
+      .catch(() => []);
+    for (const screen of screens) {
+      if (measured.some((entry) => normalize(entry.url) === normalize(screen.url))) continue;
+      const bytes = Buffer.byteLength(screen.html, "utf8");
+      let findings: ScanFinding[] = [];
+      try {
+        const pageScan = await scanPage(screen.url, {
+          fetchImpl: doFetch,
+          allowPrivate: options.allowPrivate,
+          ownershipHint: options.allowPrivate ? "local" : "remote",
+          light: true,
+          document: {
+            html: screen.html,
+            headers: new Headers(),
+            url: screen.url,
+            status: screen.status,
+            bytes,
+            durationMs: 0,
+            contentType: "text/html",
+          },
+        });
+        findings = pageScan.findings;
+      } catch {
+        // A screen that cannot be measured stays in the report as unmeasured.
+      }
+      measured.push({
+        url: screen.url,
+        finalUrl: screen.url,
+        status: screen.status,
+        title: null,
+        bytes,
+        durationMs: 0,
+        depth: 1,
+        findings,
+        assets: [],
+        measured: findings.length > 0,
+        error:
+          findings.length > 0
+            ? null
+            : `not measured: the "${screen.name}" screen returned no document`,
+      });
+    }
+  }
+
   // Pages that were crawled but not measured stay in the report, marked as such.
   for (const page of crawl.pages) {
     if (measured.some((entry) => normalize(entry.url) === normalize(page.url))) continue;
@@ -542,8 +598,10 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
 function normalize(url: string): string {
   try {
     const parsed = new URL(url);
-    parsed.hash = "";
-    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "") || "/"}`;
+    // An in-app screen keeps its fragment: `#screen=messages` and the landing page are
+    // two different documents, and folding them together would hide a real measurement.
+    if (!/^#!?\//.test(parsed.hash) && !/^#screen=/.test(parsed.hash)) parsed.hash = "";
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "") || "/"}${parsed.hash}`;
   } catch {
     return url;
   }

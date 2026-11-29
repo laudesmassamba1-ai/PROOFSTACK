@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { crawlSite, normalizeUrl, parseRobots, readLinks, readTitle } from "../src/crawl.js";
+import type { PageRenderer } from "../src/page-scan.js";
 
 /**
  * The crawler against a real multi-page server.
@@ -104,6 +105,28 @@ describe("parsing", () => {
     expect(normalizeUrl("https://x.example/")).toBe("https://x.example/");
   });
 
+  it("keeps a route fragment but folds an ordinary anchor", () => {
+    expect(normalizeUrl("https://x.example/#/messages")).toBe("https://x.example/#/messages");
+    expect(normalizeUrl("https://x.example/#!/messages")).toBe("https://x.example/#!/messages");
+    expect(normalizeUrl("https://x.example/page#team")).toBe("https://x.example/page");
+  });
+
+  it("follows #/ links as screens and never follows a #section anchor", () => {
+    const { internal } = readLinks(
+      '<a href="#/messages">m</a><a href="#/profil">p</a><a href="#team">t</a>',
+      "https://spa.example/",
+      "https://spa.example"
+    );
+    expect(internal).toEqual(["https://spa.example/#/messages", "https://spa.example/#/profil"]);
+    const off = readLinks(
+      '<a href="#/messages">m</a>',
+      "https://spa.example/",
+      "https://spa.example",
+      false
+    );
+    expect(off.internal).toEqual([]);
+  });
+
   it("splits internal and external links and drops non-http schemes", () => {
     const { internal, external } = readLinks(
       `<a href="/a">a</a><a href="#x">x</a><a href="mailto:a@b.c">m</a><a href="https://other.example/z">z</a>`,
@@ -127,6 +150,72 @@ describe("parsing", () => {
   it("collapses whitespace in titles", () => {
     expect(readTitle("<title>\n  A   page \n</title>")).toBe("A page");
     expect(readTitle("<html></html>")).toBeNull();
+  });
+});
+
+/**
+ * A hash-routed application: the server answers one document for every screen, and the
+ * member pages exist only once the fragment has been rendered.
+ */
+const APP_SHELL = (extra = "") =>
+  `<!doctype html><html><head><title>App</title></head><body>
+    <nav><a href="#/messages">Messages</a><a href="#/profil">Profil</a>
+    <a href="#team">Team</a><a href="#!/reglages">Réglages</a></nav>
+    <main>${extra}</main></body></html>`;
+
+const spaFetch = (async (input: RequestInfo | URL) => {
+  const url = String(input);
+  if (url.endsWith("/robots.txt") || url.endsWith("/sitemap.xml")) {
+    return new Response("", { status: 404 });
+  }
+  return new Response(APP_SHELL(), {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}) as typeof fetch;
+
+const routeRenderer: PageRenderer = {
+  async render(input) {
+    const hash = new URL(input.url).hash || "#/";
+    return {
+      html: APP_SHELL(`<h1>${hash}</h1>`),
+      finalUrl: input.url,
+      status: 200,
+      basis: "rendered_dom",
+    };
+  },
+};
+
+describe("in-document routes", () => {
+  it("crawls the screens a hash-routed site only shows through the fragment", async () => {
+    const result = await crawlSite("https://spa.example/", {
+      fetchImpl: spaFetch,
+      renderer: routeRenderer,
+      maxPages: 10,
+    });
+    const hashes = result.pages.map((page) => new URL(page.url).hash);
+    expect(hashes).toContain("#/messages");
+    expect(hashes).toContain("#/profil");
+    expect(hashes).toContain("#!/reglages");
+    // A plain anchor is a position in the same document, not a screen to measure.
+    expect(hashes).not.toContain("#team");
+    // Each screen is measured from its own rendered document, not the shared shell.
+    expect(result.pages.find((page) => page.url.endsWith("#/messages"))?.html).toContain(
+      "<h1>#/messages</h1>"
+    );
+    expect(result.pages.find((page) => page.url.endsWith("#/profil"))?.html).toContain(
+      "<h1>#/profil</h1>"
+    );
+  });
+
+  it("reads one page when the caller says fragments are not screens", async () => {
+    const result = await crawlSite("https://spa.example/", {
+      fetchImpl: spaFetch,
+      renderer: routeRenderer,
+      hashRoutes: false,
+      maxPages: 10,
+    });
+    expect(result.pages.map((page) => new URL(page.url).hash)).toEqual([""]);
   });
 });
 

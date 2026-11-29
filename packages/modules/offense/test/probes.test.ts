@@ -13,7 +13,7 @@ describe("offense probes", () => {
       [
         {
           url: "https://site.test/app.js",
-          text: 'fetch("/api/users"); fetch("/api/admin/export"); const g="https://fonts.googleapis.com/css"; const a="https://analytics.example/collect";',
+          text: 'fetch("/api/users"); fetch("/api/admin/export"); const g="https://fonts.googleapis.com/css"; fetch("https://analytics.example/collect");',
         },
       ],
       "https://site.test"
@@ -22,6 +22,21 @@ describe("offense probes", () => {
     expect(surface.paths).toContain("/api/admin/export");
     expect(surface.thirdParty).toEqual(["analytics.example"]);
     expect(surface.bundles).toBe(1);
+  });
+
+  it("keeps catalogue links out of the third-party call surface", () => {
+    const surface = readApiSurface(
+      [
+        {
+          url: "https://site.test/app.js",
+          text: 'const films = ["https://www.netflix.com/title/1", "https://www.youtube.com/watch?v=abc"]; fetch("https://auth.example/session");',
+        },
+      ],
+      "https://site.test"
+    );
+    expect(surface.thirdParty).toEqual(["auth.example"]);
+    expect(surface.contentHosts).toContain("www.netflix.com");
+    expect(surface.contentHosts).toContain("www.youtube.com");
   });
 
   it("marks an unreadable bundle as a warning, never a pass", () => {
