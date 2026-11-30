@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld("proofcoreDesktop", {
     onWarning: (callback) => subscribe("proofcore:browser-warning", callback),
     onFocusAddress: (callback) => subscribe("proofcore:browser-focus-address", callback),
     onFocusFind: (callback) => subscribe("proofcore:browser-focus-find", callback),
+    onAutoOpen: (callback) => subscribe("proofcore:browser-auto-open", callback),
   },
   isDesktop: true,
 });

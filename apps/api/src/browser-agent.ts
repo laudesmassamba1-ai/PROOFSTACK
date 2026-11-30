@@ -26,6 +26,8 @@ export interface AgentElement {
   selector: string;
 }
 
+export type AgentController = "ai" | "user";
+
 export interface AgentView {
   sessionId: string;
   url: string;
@@ -33,20 +35,36 @@ export interface AgentView {
   text: string;
   elements: AgentElement[];
   screenshot?: string;
-  engine: "cloudflare" | "local-chromium";
+  engine: "cloudflare" | "local-chromium" | "desktop-native";
+  /** Who acted last: the assistant or the person. */
+  controller: AgentController;
 }
 
 export type AgentAction =
   | { kind: "navigate"; url: string }
-  | { kind: "click"; selector: string }
-  | { kind: "type"; selector: string; text: string; submit?: boolean }
+  | { kind: "click"; selector?: string; x?: number; y?: number }
+  | { kind: "type"; selector?: string; text: string; submit?: boolean }
   | { kind: "press"; key: string }
-  | { kind: "scroll"; dy: number };
+  | { kind: "scroll"; dy: number }
+  | { kind: "back" }
+  | { kind: "forward" }
+  | { kind: "reload" };
 
 export interface BrowserAgent {
-  open(input: { userId: string; workspaceId: string; url: string }): Promise<AgentView>;
-  act(input: { userId: string; sessionId: string; action: AgentAction }): Promise<AgentView>;
+  open(input: {
+    userId: string;
+    workspaceId: string;
+    url: string;
+    controller?: AgentController;
+  }): Promise<AgentView>;
+  act(input: {
+    userId: string;
+    sessionId: string;
+    action: AgentAction;
+    actor?: AgentController;
+  }): Promise<AgentView>;
   read(input: { userId: string; sessionId: string }): Promise<AgentView>;
+  control(input: { userId: string; sessionId: string; controller: AgentController }): Promise<void>;
   close(input: { userId: string; sessionId: string }): Promise<void>;
 }
 
@@ -104,6 +122,7 @@ function normalise(
   raw: RawSnapshot,
   sessionId: string,
   engine: AgentView["engine"],
+  controller: AgentController,
   screenshot?: string
 ): AgentView {
   return {
@@ -119,6 +138,7 @@ function normalise(
     })),
     ...(screenshot ? { screenshot } : {}),
     engine,
+    controller,
   };
 }
 
@@ -130,8 +150,14 @@ interface CloudflarePage {
   screenshot: (options: Record<string, unknown>) => Promise<string | Uint8Array>;
   click: (selector: string) => Promise<void>;
   type: (selector: string, text: string, options?: Record<string, unknown>) => Promise<void>;
-  keyboard: { press: (key: string) => Promise<void> };
-  mouse: { wheel: (options: { deltaY: number }) => Promise<void> };
+  keyboard: { press: (key: string) => Promise<void>; type: (text: string) => Promise<void> };
+  mouse: {
+    click: (x: number, y: number) => Promise<void>;
+    wheel: (options: { deltaY: number }) => Promise<void>;
+  };
+  goBack?: (options?: Record<string, unknown>) => Promise<unknown>;
+  goForward?: (options?: Record<string, unknown>) => Promise<unknown>;
+  reload?: (options?: Record<string, unknown>) => Promise<unknown>;
   waitForNetworkIdle?: (options?: { timeout?: number }) => Promise<void>;
   setViewport?: (viewport: { width: number; height: number }) => Promise<void>;
 }
@@ -157,7 +183,11 @@ async function puppeteerModule(): Promise<{
   return module.default;
 }
 
-async function cloudflareView(page: CloudflarePage, sessionId: string): Promise<AgentView> {
+async function cloudflareView(
+  page: CloudflarePage,
+  sessionId: string,
+  controller: AgentController
+): Promise<AgentView> {
   const raw = await page.evaluate<RawSnapshot>(SNAPSHOT_SCRIPT);
   const shot = await page.screenshot({ type: "jpeg", quality: 60, encoding: "base64" });
   const base64 = typeof shot === "string" ? shot : Buffer.from(shot).toString("base64");
@@ -166,6 +196,7 @@ async function cloudflareView(page: CloudflarePage, sessionId: string): Promise<
     raw,
     sessionId,
     "cloudflare",
+    controller,
     bytes <= 180_000 ? `data:image/jpeg;base64,${base64}` : undefined
   );
 }
@@ -191,8 +222,16 @@ export function createCloudflareAgent(binding: unknown, store: AppStore): Browse
     return { browser, page, record };
   };
 
+  const handoff = (): ProofCoreError =>
+    new ProofCoreError({
+      message:
+        "The person took control of this browser. Wait for them to hand it back to the assistant, or ask them to do it.",
+      category: "VALIDATION",
+      code: "browser_control_user",
+    });
+
   return {
-    async open({ userId, workspaceId, url }) {
+    async open({ userId, workspaceId, url, controller }) {
       const puppeteer = await puppeteerModule();
       const browser = await puppeteer.launch(binding, {
         keep_alive: KEEP_ALIVE_MS,
@@ -212,39 +251,31 @@ export function createCloudflareAgent(binding: unknown, store: AppStore): Browse
           code: "browser_session_failed",
         });
       }
+      const owner = controller ?? "ai";
       await store.createBrowserSession({
         id: sessionId,
         userId,
         workspaceId,
         targetSessionId,
         url,
+        controller: owner,
       });
-      const view = await cloudflareView(page, sessionId);
+      const view = await cloudflareView(page, sessionId, owner);
       await browser.disconnect?.();
       return view;
     },
 
-    async act({ userId, sessionId, action }) {
-      const { browser, page } = await connect(userId, sessionId);
+    async act({ userId, sessionId, action, actor }) {
+      const { browser, page, record } = await connect(userId, sessionId);
+      const who = actor ?? "ai";
       try {
-        if (action.kind === "navigate") {
-          await page.goto(action.url, {
-            waitUntil: "domcontentloaded",
-            timeout: NAVIGATION_TIMEOUT_MS,
-          });
-        } else if (action.kind === "click") {
-          await page.click(action.selector);
-        } else if (action.kind === "type") {
-          await page.click(action.selector);
-          await page.type(action.selector, action.text);
-          if (action.submit) await page.keyboard.press("Enter");
-        } else if (action.kind === "press") {
-          await page.keyboard.press(action.key);
-        } else {
-          await page.mouse.wheel({ deltaY: action.dy });
+        if (who === "ai" && record.controller === "user") throw handoff();
+        if (who === "user" && record.controller !== "user") {
+          await store.setBrowserController(userId, sessionId, "user");
         }
+        await applyCloudflareAction(page, action);
         await settle(page);
-        const view = await cloudflareView(page, sessionId);
+        const view = await cloudflareView(page, sessionId, who);
         await store.touchBrowserSession(userId, sessionId, view.url);
         return view;
       } finally {
@@ -253,12 +284,24 @@ export function createCloudflareAgent(binding: unknown, store: AppStore): Browse
     },
 
     async read({ userId, sessionId }) {
-      const { browser, page } = await connect(userId, sessionId);
+      const { browser, page, record } = await connect(userId, sessionId);
       try {
-        return await cloudflareView(page, sessionId);
+        return await cloudflareView(page, sessionId, record.controller);
       } finally {
         await browser.disconnect?.();
       }
+    },
+
+    async control({ userId, sessionId, controller }) {
+      const record = await store.getBrowserSession(userId, sessionId);
+      if (!record) {
+        throw new ProofCoreError({
+          message: "Browser session not found. Open the page again.",
+          category: "VALIDATION",
+          code: "browser_session_not_found",
+        });
+      }
+      await store.setBrowserController(userId, sessionId, controller);
     },
 
     async close({ userId, sessionId }) {
@@ -271,4 +314,50 @@ export function createCloudflareAgent(binding: unknown, store: AppStore): Browse
       await store.deleteBrowserSession(userId, sessionId);
     },
   };
+}
+
+async function applyCloudflareAction(page: CloudflarePage, action: AgentAction): Promise<void> {
+  switch (action.kind) {
+    case "navigate":
+      await page.goto(action.url, {
+        waitUntil: "domcontentloaded",
+        timeout: NAVIGATION_TIMEOUT_MS,
+      });
+      return;
+    case "click":
+      if (action.selector) await page.click(action.selector);
+      else if (typeof action.x === "number" && typeof action.y === "number") {
+        await page.mouse.click(action.x, action.y);
+      } else {
+        throw new ProofCoreError({
+          message: "A click needs a selector or a point.",
+          category: "VALIDATION",
+          code: "browser_click_target",
+        });
+      }
+      return;
+    case "type":
+      if (action.selector) {
+        await page.click(action.selector);
+        await page.type(action.selector, action.text);
+      } else {
+        await page.keyboard.type(action.text);
+      }
+      if (action.submit) await page.keyboard.press("Enter");
+      return;
+    case "press":
+      await page.keyboard.press(action.key);
+      return;
+    case "scroll":
+      await page.mouse.wheel({ deltaY: action.dy });
+      return;
+    case "back":
+      await page.goBack?.({ timeout: NAVIGATION_TIMEOUT_MS }).catch(() => undefined);
+      return;
+    case "forward":
+      await page.goForward?.({ timeout: NAVIGATION_TIMEOUT_MS }).catch(() => undefined);
+      return;
+    case "reload":
+      await page.reload?.({ timeout: NAVIGATION_TIMEOUT_MS }).catch(() => undefined);
+  }
 }

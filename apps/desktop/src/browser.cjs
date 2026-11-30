@@ -577,7 +577,13 @@ function createBrowserHost({ app, WebContentsView, shell, session, getWindow, se
     });
   });
 
-  return { register, destroy, state };
+  return {
+    register,
+    destroy,
+    state,
+    /** Opens a native tab for the local engine; the renderer shows the panel on the event. */
+    open: (url) => addTab(url),
+  };
 }
 
 module.exports = { createBrowserHost, normalizeUrl, PARTITION, DEFAULT_URL };

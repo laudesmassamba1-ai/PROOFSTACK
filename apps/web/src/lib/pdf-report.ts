@@ -233,7 +233,7 @@ function row(
   ctx.y -= lineHeight;
 }
 
-function tableHeader(ctx: Ctx, columns: { label: string; width: number }[], fr: boolean): void {
+function tableHeader(ctx: Ctx, columns: { label: string; width: number }[], _fr: boolean): void {
   ensure(ctx, 20);
   const size = 7.2;
   let x = MARGIN;

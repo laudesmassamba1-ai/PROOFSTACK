@@ -68,6 +68,32 @@ function finding(id: string, status: ImageStatus, observed: string, why: string)
   return { module: "clean", id, status, observed, why };
 }
 
+/** Checks that cannot answer without requesting each image URL. */
+const NETWORK_IMAGE_CHECKS = [
+  ["image_not_empty", "zero-byte responses"],
+  ["image_tracking_pixels", "tracking pixels"],
+  ["image_weight", "image weight"],
+  ["image_content_type", "image content types"],
+] as const;
+
+/** Name the network checks as skipped instead of leaving them silently absent. */
+function addUnprobedNetworkChecks(
+  findings: ImageFinding[],
+  imageCount: number,
+  observed: string
+): void {
+  for (const [id, subject] of NETWORK_IMAGE_CHECKS) {
+    findings.push(
+      finding(
+        id,
+        imageCount === 0 ? "PASS" : "SKIPPED",
+        imageCount === 0 ? "no image to request" : observed,
+        `Checking ${subject} requires an image request.`
+      )
+    );
+  }
+}
+
 /** A filename is not a description: `IMG_2043.jpg` tells a screen reader nothing. */
 function looksLikeFilename(alt: string): boolean {
   const value = alt.trim();
@@ -222,6 +248,7 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
         "Whether a picture actually loads needs a request; without one this is a warning, not a pass."
       )
     );
+    addUnprobedNetworkChecks(findings, images.length, "not probed: no image URL was requested");
     return findings;
   }
 
@@ -241,6 +268,7 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
         "The probe map did not cover the images on this page."
       )
     );
+    addUnprobedNetworkChecks(findings, images.length, "not probed: no image URL matched a probe");
     return findings;
   }
 

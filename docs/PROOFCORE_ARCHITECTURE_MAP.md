@@ -60,3 +60,18 @@ D1/SQLite dans `apps/api/src/db/`.
 - **FLOW** : validation partagée et CRUD/exécution de scénarios dans `apps/api/src/routes/flow-studio.ts`; la vraie exécution requiert un navigateur compatible, sinon la route retourne un état d'erreur explicite.
 - **CLI** : package `packages/cli`, commande `proofcore`; smoke et commandes réelles n'ont pas été exécutés pendant cette session.
 - **Tests** : le nombre de cas varie selon fichiers et commit; utiliser les sorties datées dans `docs/PROOFCORE_VERIFICATION_LOG.md`, pas des chiffres permanents.
+
+## Mise à jour du 29 novembre 2026
+
+- Crawl : `packages/core/src/crawl.ts` suit les routes `#/` (`hashRoutes`) et délègue
+  chaque écran au renderer ; `PageRenderer.explore?()` ouvre les contrôles déclarés.
+- Audit local : `apps/api/src/local-renderer.ts` implémente `render`, `signIn` et
+  `explore` sur un onglet partagé ; `apps/api/src/browser-render.ts` fait de même avec
+  Cloudflare Browser Rendering.
+- API : `apps/api/src/routes/audits.ts` (audits de site), `analyses.ts` (ressource
+  canonique), `ai.ts` (outils), `remediations.ts` (vérification), `capabilities.ts`
+  (registre exposé).
+- Versionnement : `tooling/scripts/check-versions.mjs`, appelé par
+  `pnpm versions:check` et par l'étape CI « Version consistency ».
+- Limites inchangées : graphe exhaustif UI → endpoint non établi ; miroir Neon et
+  production Cloudflare non re-testés dans cette passe.

@@ -137,9 +137,19 @@ function dateLabel(iso: string, fr: boolean): string {
 function pagePath(url: string): string {
   try {
     const u = new URL(url);
-    return u.pathname + u.search;
+    return u.pathname + u.search + u.hash;
   } catch {
     return url;
+  }
+}
+
+/** A report names the host, not an anonymous path: /dashboard alone is ambiguous. */
+function reportTitle(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${pagePath(url)}`;
+  } catch {
+    return pagePath(url) || url;
   }
 }
 
@@ -397,7 +407,7 @@ export function buildReportMarkdown(
   const out: string[] = [];
 
   out.push(
-    `# ${fr ? "Rapport de vérification" : "Verification report"} — ${pagePath(result.finalUrl) || result.finalUrl}`
+    `# ${fr ? "Rapport de vérification" : "Verification report"} — ${reportTitle(result.finalUrl)}`
   );
   out.push("");
   const auditLabel = result.id ? ` · audit ${result.id}` : "";
@@ -1135,15 +1145,15 @@ function resourceTreeMarkdown(site: ScanSite, fr: boolean): string[] {
   if (totals.files === 0) {
     lines.push(
       fr
-        ? "Aucun fichier lié (script, style, image, police) n’a été observé dans le HTML lu."
-        : "No linked file (script, style, image, font) was observed in the HTML that was read."
+        ? "Aucun fichier externe lié (script, style, image, police) n’a été observé dans le HTML lu. Les ressources intégrées ne sont pas listées."
+        : "No external linked file (script, style, image, font) was observed in the HTML that was read. Inline resources are not listed."
     );
     return lines;
   }
   lines.push(
     fr
-      ? "Cette arborescence liste les fichiers réellement référencés par les pages lues, sous leurs dossiers d’URL. Les fichiers chargés uniquement par JavaScript peuvent manquer."
-      : "This tree lists files the read pages actually reference, under their URL folders. Files loaded only by JavaScript may be missing."
+      ? "Cette arborescence liste les fichiers externes réellement référencés par les pages lues, sous leurs dossiers d’URL. Les ressources intégrées et les fichiers chargés uniquement par JavaScript peuvent manquer."
+      : "This tree lists external files the read pages actually reference, under their URL folders. Inline resources and files loaded only by JavaScript may be missing."
   );
   lines.push("");
   lines.push("```text");
@@ -1185,8 +1195,8 @@ function resourceTreeHtml(site: ScanSite, fr: boolean): string {
     return `<li>${self}${files ? `<ul>${files}</ul>` : ""}${children ? `<ul>${children}</ul>` : ""}</li>`;
   };
   return `<h3>${fr ? "Fichiers et ressources" : "Files and resources"}</h3>
-    <p class="note">${resourceSummary(totals, fr)}. ${fr ? "Cette arborescence liste les fichiers réellement référencés par les pages lues, sous leurs dossiers d’URL. Les fichiers chargés uniquement par JavaScript peuvent manquer." : "This tree lists files the read pages actually reference, under their URL folders. Files loaded only by JavaScript may be missing."}</p>
-    ${totals.files === 0 ? `<p class="note">${fr ? "Aucun fichier lié observé dans le HTML lu." : "No linked file observed in the HTML that was read."}</p>` : `<ul class="file-tree">${renderFolder(tree, 0)}</ul>`}`;
+    <p class="note">${resourceSummary(totals, fr)}. ${fr ? "Cette arborescence liste les fichiers externes réellement référencés par les pages lues, sous leurs dossiers d’URL. Les ressources intégrées et les fichiers chargés uniquement par JavaScript peuvent manquer." : "This tree lists external files the read pages actually reference, under their URL folders. Inline resources and files loaded only by JavaScript may be missing."}</p>
+    ${totals.files === 0 ? `<p class="note">${fr ? "Aucun fichier externe lié observé dans le HTML lu ; les ressources intégrées ne sont pas listées." : "No external linked file observed in the HTML that was read; inline resources are not listed."}</p>` : `<ul class="file-tree">${renderFolder(tree, 0)}</ul>`}`;
 }
 
 /** The result of each discovered page, with the controls that did not pass. */
@@ -1967,7 +1977,7 @@ export function buildReportHtml(
   <div class="cover">
     <div class="score-badge"><b>${score !== null ? score : "—"}</b><span>${fr ? "score global" : "overall score"}</span></div>
     <p class="brand">P<i>●</i> ROOFCORE</p>
-    <h1>${fr ? "Rapport de vérification" : "Verification report"} — ${escapeHtml(pagePath(result.finalUrl) || result.finalUrl)}</h1>
+    <h1>${fr ? "Rapport de vérification" : "Verification report"} — ${escapeHtml(reportTitle(result.finalUrl))}</h1>
     <p class="meta">${escapeHtml(result.finalUrl)}<br>
     HTTP ${result.status} · ${fmtKb(result.bytes)} · ${result.durationMs} ms<br>
     ${fr ? "Scanné" : "Scanned"} ${dateLabel(result.scannedAt, fr)}${result.id ? ` · audit ${escapeHtml(result.id)}` : ""}<br>

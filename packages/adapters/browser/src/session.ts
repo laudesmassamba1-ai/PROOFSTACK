@@ -130,11 +130,20 @@ export class BrowserPage {
   private viewport = { width: 1280, height: 800 };
   private unsubscribe: (() => void) | undefined;
   private closed = false;
+  private readonly closeTarget: boolean;
 
-  constructor(connection: CdpConnection, targetId: string, sessionId: string) {
+  constructor(
+    connection: CdpConnection,
+    targetId: string,
+    sessionId: string,
+    options: { closeTarget?: boolean } = {}
+  ) {
     this.connection = connection;
     this.targetId = targetId;
     this.sessionId = sessionId;
+    // An attached tab belongs to the person (the desktop's native browser). Closing the
+    // agent's handle must detach, never close their tab.
+    this.closeTarget = options.closeTarget ?? true;
   }
 
   async init(): Promise<void> {
@@ -878,6 +887,12 @@ export class BrowserPage {
     if (this.closed) return;
     this.closed = true;
     this.unsubscribe?.();
+    if (!this.closeTarget) {
+      await this.connection
+        .send("Target.detachFromTarget", { sessionId: this.sessionId }, undefined, 5_000)
+        .catch(() => undefined);
+      return;
+    }
     await this.connection
       .send("Target.closeTarget", { targetId: this.targetId }, undefined, 5_000)
       .catch(() => undefined);

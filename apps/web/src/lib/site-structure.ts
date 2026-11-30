@@ -135,7 +135,7 @@ export function buildResourceTree(pages: AssetPageLike[]): ResourceFolder {
   }
   for (const page of [...pages].sort((a, b) => pathOf(a.url).localeCompare(pathOf(b.url)))) {
     for (const asset of page.assets ?? []) {
-      const key = asset.kind + ":" + asset.url;
+      const key = `${asset.kind}:${asset.url}`;
       if (seen.has(key)) continue;
       seen.add(key);
       let pathname: string;
@@ -152,7 +152,7 @@ export function buildResourceTree(pages: AssetPageLike[]): ResourceFolder {
       let node = root;
       let prefix = "";
       for (const segment of segments.slice(0, -1)) {
-        prefix += "/" + segment;
+        prefix += `/${segment}`;
         let child = node.folders.find((candidate) => candidate.name === segment);
         if (!child) {
           child = { name: segment, path: prefix, folders: [], files: [] };

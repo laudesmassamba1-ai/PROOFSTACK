@@ -176,3 +176,28 @@ exécution CI distante non rejouée, chemin Cloudflare `BROWSER` du Worker non e
 livraison e-mail non vérifiée, et les phases 2 à 9 de la mission (architecture Analysis déjà
 livrée, mais registre de capacités unifié, moteurs FAIL/CLEAN hors `packages/modules/`,
 reconstruction Studio, IA orchestrateur étendu et remédiation de bout en bout restent à faire).
+
+## Mise à jour du 29 novembre 2026 — état exécuté
+
+- HEAD déployé : `858aa61`. CI du commit : run `46235357844`, **succès** (9 min 12 s) ;
+  jobs `lint · typecheck · test · build` et `e2e (desktop + mobile)` tous deux verts.
+  Les runs « cancelled » des 28–29 sont l'annulation de concurrence lors d'un nouveau
+  push, pas des échecs.
+- Vérifications locales du jour : `pnpm typecheck` et `pnpm build:packages` OK ;
+  `packages/modules/fail` 17/17 ; `packages/core` crawl 22/22, page-scan 21/21,
+  site-audit 7/7 ; navigateur réel (connexion + exploration) 3/3.
+- Déploiement du jour : Worker `/health` → `status: ok`, `database: ok` ; smoke Pages
+  (8 contrôles) passé.
+- Versionnement : `tooling/scripts/check-versions.mjs` vérifie CLI = desktop et
+  manifeste de release = version CLI ; branché dans `pnpm versions:check` et la CI.
+  État au 29 : CLI/desktop 0.6.3, SaaS 0.1.0, manifeste v0.6.3. npm public reste 0.6.0
+  (R16).
+- Marque : aucune occurrence de `PROOFSTACK`/`PROFFCORE` dans `apps/web/src` ; le slug
+  historique n'apparaît que dans les URLs et les explications.
+- OtakuLink (hors dépôt, `artifacts/`) : `field_labels` corrigé et vérifié sur 9 pages ;
+  le contrôle `csp` lit désormais une politique `<meta>` (WARN, en-tête préférable).
+  Ce correctif moteur est **non commité** au 29.
+- Phases 2 à 9 : partielles. L'existant (Analysis canonique 0021, registre de
+  capacités, outils IA, remédiations) est décrit dans les trois autres documents. Cette
+  passe ajoute l'outil IA de lecture `analysis_details` (test d'exécution fournisseur
+  simulé) ; aucune refonte d'interface ni consolidation des parcours n'a été réalisée.

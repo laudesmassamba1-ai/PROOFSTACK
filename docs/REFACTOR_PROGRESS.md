@@ -164,3 +164,19 @@ round trip, live-charge refusal, malformed URL, unknown project and the CORS pre
 - **Identity**: the product is called **PROOFCORE** everywhere in the web UI again. The
   GitHub repository slug and the existing deployment hostnames keep their historical
   `PROOFSTACK` spelling: renaming those would break releases, links and CORS.
+
+## Update — 2026-11-29, AI orchestrator (workstream 2), web side
+
+Status: **PARTIEL, not finished.** Evidence in `docs/PROOFCORE_VERIFICATION_LOG.md`, section "Workstream 2".
+
+| Item                                                        | State                | Evidence                                                                                                                                                                                   |
+| ----------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Monthly AI usage ledger (calls and tokens, no money)        | Available (API)      | `ai_usage_ledger` (migration 0026), `GET /api/v1/ai/usage`; `apps/api/test/ai.test.ts` 42/42 on 2026-11-29.                                                                                |
+| Per-project memory                                          | Available (API)      | `workspace_memory.project_id`, `GET/POST /api/v1/ai/memory?projectId=`; scope test passes, mutation fails without the fix.                                                                 |
+| Answer split: facts (tool outputs) / interpretation (model) | Partial              | API `answer.facts` / `answer.interpretation`; facts are tool summaries, not verified claims. Web e2e `tests/e2e/ai-scope.spec.ts` passes on desktop and mobile (Chromium, mocked network). |
+| Project selector and usage view in the assistant            | Partial              | `apps/web/src/pages/app/AiChat.tsx`, `aiScope.ts`; unit tests 8/8 on 2026-11-29.                                                                                                           |
+| Token quota                                                 | Not done             | Managed quota counts calls (`MANAGED_AI_CALLS_PER_MONTH`, 300). A token limit needs a value from the owner.                                                                                |
+| Money / prices per token                                    | Not done, by design  | `pricing: "non tarifé"`. No per-token price in `@proofcore/billing`.                                                                                                                       |
+| Live provider call with a real key                          | **NON VÉRIFIÉ**      | No provider credentials in this environment.                                                                                                                                               |
+| Production                                                  | **NON VÉRIFIÉ**      | Not deployed or checked.                                                                                                                                                                   |
+| R11 (AI key storage)                                        | Deferred to the user | Decision open in `docs/PROOFCORE_RISK_REGISTER.md`; `apps/api/src/ai-crypto.ts` and `ai_profiles` untouched.                                                                               |

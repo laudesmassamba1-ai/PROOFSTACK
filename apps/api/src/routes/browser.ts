@@ -1,6 +1,7 @@
 import { ProofCoreError, shortId } from "@proofcore/core";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
+import type { AgentAction } from "../browser-agent.js";
 import { executeBrowserScenario } from "../browser-scenario.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
@@ -58,6 +59,13 @@ const actionSchema = z
   .strict();
 
 const closeSchema = z.object({ sessionId: z.string().min(1).max(120) }).strict();
+const readSchema = z.object({ sessionId: z.string().min(1).max(120) }).strict();
+const controlSchema = z
+  .object({
+    sessionId: z.string().min(1).max(120),
+    controller: z.enum(["ai", "user"]),
+  })
+  .strict();
 
 interface BrowserState {
   url: string;
@@ -65,6 +73,7 @@ interface BrowserState {
   screenshot?: string;
   console: { type: string; text: string }[];
   viewport: { width: number; height: number };
+  controller: "ai" | "user";
 }
 
 /** Minimal shape of the parts of Puppeteer this route uses. */
@@ -177,7 +186,8 @@ export function mapClick(
 
 async function capture(
   page: PageLike,
-  logs: { type: string; text: string }[]
+  logs: { type: string; text: string }[],
+  controller: "ai" | "user" = "user"
 ): Promise<BrowserState> {
   const shot = await page.screenshot({ type: "jpeg", quality: 60, encoding: "base64" });
   const bytes = typeof shot === "string" ? Buffer.byteLength(shot, "base64") : shot.byteLength;
@@ -188,7 +198,60 @@ async function capture(
     ...(bytes <= MAX_SCREENSHOT_BYTES ? { screenshot: `data:image/jpeg;base64,${base64}` } : {}),
     console: logs.slice(-MAX_LOG_ENTRIES),
     viewport: VIEWPORT,
+    controller,
   };
+}
+
+/** The panel's shape, from either engine's agent view. */
+function stateFromView(view: {
+  sessionId: string;
+  url: string;
+  title: string;
+  screenshot?: string;
+  controller: "ai" | "user";
+}): BrowserState {
+  return {
+    url: view.url,
+    title: view.title,
+    ...(view.screenshot ? { screenshot: view.screenshot } : {}),
+    console: [],
+    viewport: VIEWPORT,
+    controller: view.controller,
+  };
+}
+
+/** The Node server's local Chromium is a real agent and can own a panel session too. */
+function localAgent(services: Services): NonNullable<Services["browserAgent"]> | null {
+  return services.browserAgent ?? null;
+}
+
+function panelAction(action: {
+  kind: "navigate" | "click" | "type" | "key" | "scroll" | "back" | "forward" | "reload";
+  url?: string;
+  x?: number;
+  y?: number;
+  text?: string;
+  key?: string;
+  dy?: number;
+}): AgentAction {
+  switch (action.kind) {
+    case "navigate":
+      return { kind: "navigate", url: action.url ?? "" };
+    case "click":
+      return { kind: "click", x: action.x ?? 0, y: action.y ?? 0 };
+    case "type":
+      return { kind: "type", text: action.text ?? "" };
+    case "key":
+      return { kind: "press", key: action.key ?? "Enter" };
+    case "scroll":
+      return { kind: "scroll", dy: action.dy ?? 0 };
+    case "back":
+      return { kind: "back" };
+    case "forward":
+      return { kind: "forward" };
+    case "reload":
+      return { kind: "reload" };
+  }
 }
 
 /** A scenario runs many actions in one request; keep it bounded and explicit. */
@@ -225,8 +288,7 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   // Each action is a round trip to a Chromium: keep it deliberate, not unlimited.
   const limiter = new RateLimiter(600, 60 * 60_000);
-
-  app.use("*", async (c, next) => {
+  const limit = async (c: Context<AppEnv>, next: () => Promise<void>) => {
     const user = c.get("user");
     const address = clientAddress({ get: (name) => c.req.header(name) });
     const limited = limiter.check(`${address}|${user.id}`);
@@ -239,12 +301,86 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
       );
     }
     await next();
+  };
+  // Reads and attaches are progress polls: they must never count as actions, or a live
+  // panel would rate-limit itself after a few minutes. Mutations stay bounded.
+  for (const route of ["/session", "/action", "/control", "/close", "/scenario"]) {
+    app.use(route, limit);
+  }
+
+  const readSession = async (
+    userId: string,
+    sessionId: string,
+    binding: unknown
+  ): Promise<BrowserState> => {
+    const record = await services.store.getBrowserSession(userId, sessionId);
+    if (!record) {
+      const agent = localAgent(services);
+      if (agent) {
+        return stateFromView(await agent.read({ userId, sessionId }));
+      }
+      throw new HttpError(404, "session_not_found", "Cette session navigateur a expiré.");
+    }
+    if (!binding)
+      throw new HttpError(503, "browser_unavailable", "Pas de navigateur sur ce déploiement.");
+    const puppeteer = await puppeteerModule();
+    const browser = await puppeteer.connect(binding, record.targetSessionId);
+    try {
+      const page = (await browser.pages())[0] ?? (await browser.newPage());
+      await page.setViewport({ width: VIEWPORT.width, height: VIEWPORT.height });
+      const logs: { type: string; text: string }[] = [];
+      page.on("console", (message) => {
+        const entry = message as { type?: () => string; text?: () => string };
+        logs.push({ type: entry.type?.() ?? "log", text: (entry.text?.() ?? "").slice(0, 500) });
+      });
+      return await capture(page, logs, record.controller);
+    } finally {
+      await browser.disconnect?.().catch(() => undefined);
+    }
+  };
+
+  /** Attach an existing assistant session to the panel, without opening a second browser. */
+  app.post("/attach", async (c) => {
+    const user = c.get("user");
+    const body = await readBody(c, readSchema);
+    const state = await readSession(user.id, body.sessionId, c.env?.BROWSER);
+    return c.json({ sessionId: body.sessionId, ...state });
+  });
+
+  /** Poll the shared page. Read-only, so it is deliberately outside the action limiter. */
+  app.post("/read", async (c) => {
+    const user = c.get("user");
+    const body = await readBody(c, readSchema);
+    const state = await readSession(user.id, body.sessionId, c.env?.BROWSER);
+    return c.json({ sessionId: body.sessionId, ...state });
+  });
+
+  /** Give the page back to the assistant after the person took it. */
+  app.post("/control", async (c) => {
+    const user = c.get("user");
+    const body = await readBody(c, controlSchema);
+    const record = await services.store.getBrowserSession(user.id, body.sessionId);
+    if (record) {
+      await services.store.setBrowserController(user.id, body.sessionId, body.controller);
+      return c.json({ sessionId: body.sessionId, controller: body.controller });
+    }
+    const agent = localAgent(services);
+    if (agent) {
+      await agent.control({
+        userId: user.id,
+        sessionId: body.sessionId,
+        controller: body.controller,
+      });
+      return c.json({ sessionId: body.sessionId, controller: body.controller });
+    }
+    throw new HttpError(404, "session_not_found", "Cette session navigateur a expiré.");
   });
 
   app.post("/session", async (c) => {
     const user = c.get("user");
     const binding = c.env?.BROWSER;
-    if (!binding) {
+    const agent = localAgent(services);
+    if (!binding && !agent) {
       throw new HttpError(
         503,
         "browser_unavailable",
@@ -253,6 +389,16 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
     }
     const body = await readBody(c, startSchema);
     const target = assertPublicUrl(normalizeUrl(body.url ?? "https://example.com"));
+
+    if (agent) {
+      const view = await agent.open({
+        userId: user.id,
+        workspaceId: body.workspaceId,
+        url: target.toString(),
+        controller: "user",
+      });
+      return c.json({ sessionId: view.sessionId, ...stateFromView(view) });
+    }
 
     const puppeteer = await puppeteerModule();
 
@@ -265,7 +411,9 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
     // surfaced as an error the user cannot act on.
     try {
       for (const stale of await services.store.listBrowserSessions(user.id)) {
-        if (!stale.targetSessionId) continue;
+        // AI sessions are not the panel's to close. Touching them here used to kill the
+        // assistant's browser as soon as the person opened the panel on the same page.
+        if (!stale.id.startsWith("bws_") || !stale.targetSessionId) continue;
         try {
           const previous = await puppeteer.connect(binding, stale.targetSessionId);
           await previous.close();
@@ -314,7 +462,7 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
     });
 
     await page.goto(target.toString(), { waitUntil: "networkidle2", timeout: ACTION_TIMEOUT_MS });
-    const state = await capture(page, logs);
+    const state = await capture(page, logs, "user");
 
     const id = `bws_${shortId(20)}`;
     await services.store.createBrowserSession({
@@ -323,6 +471,7 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
       workspaceId: body.workspaceId,
       targetSessionId: sessionId,
       url: state.url,
+      controller: "user",
     });
 
     return c.json({ sessionId: id, targetSessionId: sessionId, ...state });
@@ -331,14 +480,31 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
   app.post("/action", async (c) => {
     const user = c.get("user");
     const binding = c.env?.BROWSER;
-    if (!binding)
-      throw new HttpError(503, "browser_unavailable", "Pas de navigateur sur ce déploiement.");
+    const agent = localAgent(services);
     const body = await readBody(c, actionSchema);
 
     // Ownership check: the row decides, never the client's claim.
     const record = await services.store.getBrowserSession(user.id, body.sessionId);
-    if (!record)
+    if (!record) {
+      if (agent) {
+        const view = await agent.act({
+          userId: user.id,
+          sessionId: body.sessionId,
+          action: panelAction(body.action),
+          actor: "user",
+        });
+        return c.json({ sessionId: body.sessionId, ...stateFromView(view) });
+      }
       throw new HttpError(404, "session_not_found", "Cette session navigateur a expiré.");
+    }
+    if (!binding)
+      throw new HttpError(503, "browser_unavailable", "Pas de navigateur sur ce déploiement.");
+
+    // The person touching the page takes the hand from the assistant. The assistant's
+    // next action is refused with browser_control_user, instead of both fighting.
+    if (record.controller !== "user") {
+      await services.store.setBrowserController(user.id, body.sessionId, "user");
+    }
 
     const puppeteer = await puppeteerModule();
     const browser = await puppeteer.connect(binding, record.targetSessionId);
@@ -387,7 +553,7 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
 
       // A click often starts a navigation that finishes after the click returns.
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 700));
-      const state = await capture(page, logs);
+      const state = await capture(page, logs, "user");
       await services.store.touchBrowserSession(user.id, body.sessionId, state.url);
       return c.json({ sessionId: body.sessionId, ...state });
     } finally {
@@ -440,6 +606,11 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
         await browser?.close().catch(() => undefined);
       }
       await services.store.deleteBrowserSession(user.id, body.sessionId);
+      return c.json({ closed: true });
+    }
+    const agent = localAgent(services);
+    if (agent) {
+      await agent.close({ userId: user.id, sessionId: body.sessionId });
     }
     return c.json({ closed: true });
   });

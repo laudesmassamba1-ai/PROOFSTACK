@@ -106,3 +106,24 @@ ou NON VÉRIFIÉ, et ne deviennent pas « opérationnels » par la seule présen
 La commande `pnpm build` est arrivée à `✔ build complete` dans la sortie de la session;
 aucun code de sortie explicite n'a été capturé, donc résultat noté PARTIEL plutôt que déclaré
 validé. Aucun site tiers ni production n'a été sollicité.
+
+## Mise à jour du 29 novembre 2026
+
+- **Routes hash `#/` et écrans internes** — VÉRIFIÉ : tests `crawl` 22/22 et
+  `site-audit` 7/7 ; audit OtakuLink sur 9 pages. Limite : dépend du renderer ; seuls
+  les contrôles `data-go`/`data-screen`/`data-route` sont suivis, plafonnés à 10.
+- **Exploration navigateur réelle** — VÉRIFIÉ : test navigateur 3/3 (10 écrans,
+  filtre des noms destructifs, URL `#screen=<nom>`). Limite : Chromium local ; le
+  chemin Cloudflare Browser Rendering n'a pas été exécuté ici.
+- **`field_labels`** — VÉRIFIÉ : audit OtakuLink, 0 champ sans nom sur les 9 pages.
+  Limite : dépend du DOM chargé (12 à 14 champs selon le fil).
+- **`csp` en `<meta>`** — VÉRIFIÉ : `packages/modules/fail` 17/17 ; une politique
+  meta donne `WARN` avec la mention « header preferred ». Limite : `'unsafe-inline'`
+  reste nécessaire aux gestionnaires `onclick` d'OtakuLink.
+- **Assistant IA — détails d'analyse** — VÉRIFIÉ : outil `analysis_details` (lecture)
+  renvoyant source, scope, modules demandés/applicables, moteur, environnement,
+  couverture, durée et identifiants de corrélation ; test d'exécution avec fournisseur
+  simulé, catalogue 6/6. Limite : outil en lecture, aucune analyse lancée.
+- **Cohérence des versions** — VÉRIFIÉ : `pnpm versions:check` réussit sur l'état
+  courant et échoue sur deux dérives simulées (desktop ≠ CLI, manifeste ≠ CLI).
+  Limite : le paquet npm public reste en 0.6.0, la publication n'est pas autorisée ici.

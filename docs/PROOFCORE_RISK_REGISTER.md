@@ -34,3 +34,31 @@ sur les artefacts cités.
 | R20 | API machine (`/v1/*`) sans limitation de débit ; `psk_` devinables sans plafond | Corrigé (phase 9) : `apps/api/src/routes/machine.ts` `authenticate` applique `checkDistributedRateLimit` par clé (`MACHINE_RATE_LIMIT_PER_MINUTE`, défaut 120) et par adresse pour les échecs d'authentification (`MACHINE_AUTH_FAILURES_PER_MINUTE`, défaut 20) ; 429 `rate_limited` + `Retry-After`. `apps/api/test/machine-rate-limit.test.ts` : 3/3 échouaient avant le correctif (200/401 au lieu de 429), 3/3 réussis après. Suite `apps/api/test` : 48 fichiers, 377 tests réussis. Limite : le repli mémoire est signalé `degraded` ; les budgets sont par processus si la base tombe.                                                                                                        | Moyenne             | CORRIGÉ (test ciblé et suite API) ; PARTIEL en production (non vérifié en déploiement)      |
 | R21 | CSRF : écritures de compte sans jeton acceptées                                 | `apps/api/src/app.ts` : garde `Origin`/`Sec-Fetch-Site` existante, plus double-submit `ps_csrf` (cookie lisible) → `x-csrf-token` sur `/api/account/*` et `/api/auth/sign-out`, appliqué seulement si les deux cookies sont présents. Le client Web envoie le jeton (`apps/web/src/lib/api.ts`) ; CLI/machine utilisent `Authorization` et restent hors du champ. Rotation du jeton avec la session (mot de passe). `apps/api/test/csrf.test.ts` : 6/6 ; `tests/e2e/csrf.spec.ts` : 2/2 (desktop + mobile, 27 nov.). Limite : scan et routes IA restent protégés par `Origin` seul (migration séparée et visible) ; une session antérieure reçoit `ps_csrf` à la prochaine sonde `/api/auth/session`. | Faible              | CORRIGÉ (API + E2E) — périmètre account/sign-out                                            |
 | R18 | Fail/CLEAN vivaient hors de `packages/modules/`                                 | Corrigé le 26 nov. : `packages/modules/fail` et `packages/modules/clean` portent `failFindings` / `cleanFindings` et leurs 16 tests ; `page-scan.ts` les compose. `scanPage` garde les mêmes identifiants et le même ordre ; les 21 tests de `page-scan` et les 974 tests de la suite restent verts.                                                                                                                                                                                                                                                                                                                                                                                                  | Faible (structurel) | CORRIGÉ (26 nov.)                                                                           |
+
+## Mise à jour du 29 novembre 2026
+
+- **R5** (statut CI) → **CORRIGÉ pour le HEAD** : run `46235357844` vert, jobs
+  `lint · typecheck · test · build` et `e2e (desktop + mobile)`.
+- **R8** (modifications non commitées) → **RÉDUIT** : arbre = correctif `csp`
+  (2 fichiers) et garde-fou de versions (3 fichiers) ; aucun fichier tiers.
+- **R16** (npm 0.6.0 vs 0.6.3) → **OUVERT**, revérifié le 29 (`npm view` → 0.6.0).
+- **R22** (politique CSP en `<meta>` comptée comme absente) → **CORRIGÉ** : le
+  contrôle lit la balise, classe `WARN` et documente « header preferred » ; 17/17.
+  Limite : la politique OtakuLink conserve `'unsafe-inline'`.
+- **R23** (exploration d'écrans non testée) → **CORRIGÉ** : tests core et navigateur
+  réel (10 écrans, filtre destructif).
+- **R24** (dérive de version CLI/desktop/manifeste) → **CORRIGÉ** : garde-fou
+  `pnpm versions:check` et étape CI dédiée.
+- **R11** (clés IA chiffrées en base vs AGENTS.md) → **OUVERT, DÉCISION DIFFÉRÉE**
+  (workstream 2, 29 nov. 2026). Hors périmètre : `apps/api/src/ai-crypto.ts`, la
+  table `ai_profiles` et `apps/api/test/ai.test.ts:132-159` ne sont pas modifiés.
+  **Question à l'utilisateur :** choisir entre (a) clé chiffrée en base (état actuel,
+  à conserver tel quel et à documenter comme dérogation à AGENTS.md) ou (b) clé lue
+  uniquement depuis une variable d'environnement, conforme à AGENTS.md, avec migration
+  des profils existants à définir.
+- **Workstream 2 (orchestrateur IA)** : quotas et coûts persistés (migration 0026,
+  table `ai_usage_ledger`, `GET /api/v1/ai/usage`, sans montant : « non tarifé »),
+  mémoire par projet (`workspace_memory.project_id`), réponse structurée
+  `answer.facts` / `answer.interpretation`. **Limite :** `answer.facts` est dérivé
+  des résumés d'outils, pas d'affirmations vérifiées. `checkManagedAiQuota` compte
+  toujours des appels, pas des tokens.

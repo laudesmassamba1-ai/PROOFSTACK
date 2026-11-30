@@ -557,6 +557,100 @@ describe("ai chat", () => {
     expect(firstBody.max_tokens).toBe(1600); // deep
   });
 
+  it("reads one analysis's source, scope and coverage through a read-only tool", async () => {
+    const { request, signUp } = harness;
+    const { cookie, workspaceId } = await signUp("ai-analysis-details@example.com");
+    const created = await request("/api/v1/analyses", {
+      method: "POST",
+      cookie,
+      body: JSON.stringify({
+        workspaceId,
+        source: "API",
+        targetType: "PAGE",
+        target: "https://shop.example/checkout",
+        requestedModules: ["fail"],
+        environment: "staging",
+      }),
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    const analysis = (await created.json()) as { analysis: { id: string } };
+
+    await request("/api/v1/ai/profile", {
+      method: "PUT",
+      cookie,
+      body: JSON.stringify({
+        providerId: "custom",
+        baseUrl: upstreamBase,
+        model: "test-model",
+        apiKey: "sk-details-key-789",
+      }),
+    });
+
+    upstreamState.respond = (attempt, body) => {
+      const parsed = body as { messages: { role: string; content: string }[] };
+      if (attempt === 1) {
+        return {
+          status: 200,
+          body: {
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: "call_details",
+                      type: "function",
+                      function: {
+                        name: "analysis_details",
+                        arguments: JSON.stringify({ analysisId: analysis.analysis.id }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        };
+      }
+      const content = parsed.messages.find((message) => message.role === "tool")?.content ?? "";
+      if (
+        !content.includes('"source": "API"') ||
+        !content.includes('"scope"') ||
+        !content.includes('"coverage"')
+      ) {
+        return { status: 500, body: {} };
+      }
+      return {
+        status: 200,
+        body: {
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: "This API analysis measured the FAIL module on /checkout.",
+              },
+            },
+          ],
+        },
+      };
+    };
+
+    const chat = await request("/api/v1/ai/chat", {
+      method: "POST",
+      cookie,
+      body: JSON.stringify({
+        workspaceId,
+        message: "What did this analysis measure?",
+        effort: "deep",
+      }),
+    });
+    expect(chat.status, await chat.clone().text()).toBe(200);
+    const body = (await chat.json()) as { message: string; trace: { tool: string }[] };
+    expect(body.trace.map((entry) => entry.tool)).toEqual(["analysis_details"]);
+    expect(body.message).toContain("FAIL");
+  });
+
   it("stops re-sending the tool catalogue in quick mode once a tool has answered", async () => {
     const { request, signUp } = harness;
     const { cookie, workspaceId } = await signUp("ai-quick-wire@example.com");
@@ -1666,6 +1760,269 @@ describe("token accounting and browser tools", () => {
       input: 1000 * upstreamState.requests.length,
       output: 250 * upstreamState.requests.length,
     });
+  });
+
+  it("writes the turn to the usage ledger, summed per month, without the key", async () => {
+    const { request, signUp } = harness;
+    const { cookie, workspaceId } = await signUp("ai-ledger@example.com");
+    await request("/api/v1/ai/profile", {
+      method: "PUT",
+      cookie,
+      body: JSON.stringify({
+        providerId: "custom",
+        baseUrl: upstreamBase,
+        model: "test-model",
+        apiKey: "sk-ledger-key",
+      }),
+    });
+    upstreamState.respond = () => ({
+      status: 200,
+      body: {
+        choices: [{ message: { role: "assistant", content: "Counted answer." } }],
+        usage: { prompt_tokens: 1000, completion_tokens: 250 },
+      },
+    });
+    const before = upstreamState.requests.length;
+
+    const chat = await request("/api/v1/ai/chat", {
+      method: "POST",
+      cookie,
+      body: JSON.stringify({ workspaceId, message: "Ledger me.", effort: "balanced" }),
+    });
+    expect(chat.status, await chat.clone().text()).toBe(200);
+    const turn = (await chat.json()) as {
+      message: string;
+      answer: { interpretation: string; facts: unknown[] };
+    };
+    // The structured answer keeps the prose as the interpretation and adds the facts list.
+    expect(turn.answer.interpretation).toBe(turn.message);
+    expect(Array.isArray(turn.answer.facts)).toBe(true);
+
+    const calls = upstreamState.requests.length - before;
+    expect(calls).toBeGreaterThan(1);
+
+    const usage = await request(`/api/v1/ai/usage?workspaceId=${workspaceId}`, { cookie });
+    expect(usage.status, await usage.clone().text()).toBe(200);
+    const text = await usage.text();
+    expect(text).not.toContain("sk-ledger-key");
+    const report = JSON.parse(text) as {
+      personal: { calls: number; input: number; output: number; turns: number };
+      managed: { calls: number };
+      pricing: string;
+    };
+    // Counts of this account's calls since the month started; the test runs in the same month
+    // as the ledger rows, so every call made above is included.
+    expect(report.personal.calls).toBe(calls);
+    expect(report.personal.input).toBe(1000 * calls);
+    expect(report.personal.output).toBe(250 * calls);
+    expect(report.personal.turns).toBe(1);
+    expect(report.managed.calls).toBe(0);
+    // No per-token price exists in the plan catalogue, so no money figure is invented.
+    expect(report.pricing).toBe("non tarifé");
+  });
+
+  it("keeps project memory with its project and shows workspace facts to all", async () => {
+    const { request, signUp, services } = harness;
+    const { cookie, workspaceId } = await signUp("ai-scope@example.com");
+    // The free plan allows one project; this test needs two, so seed a paid subscription
+    // through the real billing store, as page-audits.test.ts does.
+    const now = new Date();
+    await services.billing.saveCustomer({
+      id: "cus_test_ai-scope",
+      email: "ai-scope@example.com",
+      emailNormalized: "ai-scope@example.com",
+      name: "Tester",
+      country: null,
+      createdAt: now.toISOString(),
+    });
+    await services.billing.saveSubscription({
+      id: "sub_test_ai-scope",
+      workspaceId,
+      customerId: "cus_test_ai-scope",
+      planKey: "developer",
+      currency: "USD",
+      period: "monthly",
+      state: "ACTIVE",
+      currentPeriodStart: now.toISOString(),
+      currentPeriodEnd: new Date(now.getTime() + 30 * 86_400_000).toISOString(),
+      cancelAtPeriodEnd: false,
+      trialEndsAt: null,
+      provider: "sandbox",
+      pendingPlanKey: null,
+      fundedByIntentIds: [],
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    });
+    await request("/api/v1/ai/profile", {
+      method: "PUT",
+      cookie,
+      body: JSON.stringify({
+        providerId: "custom",
+        baseUrl: upstreamBase,
+        model: "test-model",
+        apiKey: "sk-scope-key",
+      }),
+    });
+    upstreamState.respond = () => ({
+      status: 200,
+      body: {
+        choices: [{ message: { role: "assistant", content: "Scoped answer." } }],
+        usage: { prompt_tokens: 10, completion_tokens: 5 },
+      },
+    });
+    const alpha = (await (
+      await request("/api/v1/projects", {
+        method: "POST",
+        cookie,
+        body: JSON.stringify({
+          workspaceId,
+          name: "Alpha",
+          baseUrl: "https://alpha.example",
+          environment: "staging",
+        }),
+      })
+    ).json()) as { project: { id: string } };
+    const beta = (await (
+      await request("/api/v1/projects", {
+        method: "POST",
+        cookie,
+        body: JSON.stringify({
+          workspaceId,
+          name: "Beta",
+          baseUrl: "https://beta.example",
+          environment: "staging",
+        }),
+      })
+    ).json()) as { project: { id: string } };
+
+    const remember = (text: string, projectId?: string) =>
+      request("/api/v1/ai/memory", {
+        method: "POST",
+        cookie,
+        body: JSON.stringify({
+          workspaceId,
+          kind: "stack",
+          text,
+          ...(projectId ? { projectId } : {}),
+        }),
+      });
+    expect((await remember("Shared rule: amounts are XOF.")).status).toBe(201);
+    expect((await remember("Alphaonly checkout uses one gateway.", alpha.project.id)).status).toBe(
+      201
+    );
+
+    const ask = async (projectId?: string) => {
+      const before = upstreamState.requests.length;
+      const res = await request("/api/v1/ai/chat", {
+        method: "POST",
+        cookie,
+        body: JSON.stringify({
+          workspaceId,
+          message: "Where do we stand?",
+          effort: "balanced",
+          ...(projectId ? { projectId } : {}),
+        }),
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      return upstreamState.requests
+        .slice(before)
+        .map((call) => call.body)
+        .join("\n");
+    };
+
+    const inAlpha = await ask(alpha.project.id);
+    expect(inAlpha).toContain("Alphaonly checkout uses one gateway.");
+    expect(inAlpha).toContain("Shared rule: amounts are XOF.");
+
+    const inBeta = await ask(beta.project.id);
+    expect(inBeta).not.toContain("Alphaonly checkout uses one gateway.");
+    expect(inBeta).toContain("Shared rule: amounts are XOF.");
+
+    // A chat that names no project reads only the workspace-wide facts.
+    const noProject = await ask();
+    expect(noProject).not.toContain("Alphaonly checkout uses one gateway.");
+    expect(noProject).toContain("Shared rule: amounts are XOF.");
+
+    const betaFacts = (await (
+      await request(`/api/v1/ai/memory?workspaceId=${workspaceId}&projectId=${beta.project.id}`, {
+        cookie,
+      })
+    ).json()) as { facts: { text: string }[] };
+    expect(betaFacts.facts.map((fact) => fact.text)).toEqual(["Shared rule: amounts are XOF."]);
+
+    const everything = (await (
+      await request(`/api/v1/ai/memory?workspaceId=${workspaceId}`, { cookie })
+    ).json()) as { facts: { text: string }[] };
+    expect(everything.facts.map((fact) => fact.text).sort()).toEqual(
+      ["Alphaonly checkout uses one gateway.", "Shared rule: amounts are XOF."].sort()
+    );
+  });
+
+  it("refuses a project that is not in the workspace, with project_not_found", async () => {
+    const { request, signUp } = harness;
+    const owner = await signUp("ai-project-owner@example.com");
+    const other = await signUp("ai-project-other@example.com");
+    const project = (await (
+      await request("/api/v1/projects", {
+        method: "POST",
+        cookie: owner.cookie,
+        body: JSON.stringify({
+          workspaceId: owner.workspaceId,
+          name: "Private",
+          baseUrl: "https://private.example",
+          environment: "staging",
+        }),
+      })
+    ).json()) as { project: { id: string } };
+
+    const missing = await request("/api/v1/ai/chat", {
+      method: "POST",
+      cookie: owner.cookie,
+      body: JSON.stringify({
+        workspaceId: owner.workspaceId,
+        message: "Hello?",
+        effort: "balanced",
+        projectId: "prj_does_not_exist",
+      }),
+    });
+    expect(missing.status).toBe(404);
+    expect(((await missing.json()) as { error: { code: string } }).error.code).toBe(
+      "project_not_found"
+    );
+
+    // Another tenant's project id, used in the other workspace: same answer, nothing leaks.
+    const crossTenant = await request("/api/v1/ai/chat", {
+      method: "POST",
+      cookie: other.cookie,
+      body: JSON.stringify({
+        workspaceId: other.workspaceId,
+        message: "Hello?",
+        effort: "balanced",
+        projectId: project.project.id,
+      }),
+    });
+    expect(crossTenant.status).toBe(404);
+    expect(((await crossTenant.json()) as { error: { code: string } }).error.code).toBe(
+      "project_not_found"
+    );
+
+    const memoryRead = await request(
+      `/api/v1/ai/memory?workspaceId=${other.workspaceId}&projectId=${project.project.id}`,
+      { cookie: other.cookie }
+    );
+    expect(memoryRead.status).toBe(404);
+
+    const memoryWrite = await request("/api/v1/ai/memory", {
+      method: "POST",
+      cookie: other.cookie,
+      body: JSON.stringify({
+        workspaceId: other.workspaceId,
+        kind: "decision",
+        text: "Written into a project I do not own.",
+        projectId: project.project.id,
+      }),
+    });
+    expect(memoryWrite.status).toBe(404);
   });
 
   it("drives an injected browser through open, act and close", async () => {

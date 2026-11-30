@@ -32,6 +32,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # The CLI, the desktop app and the release manifest advertise a version. Check it
+      # before the build, so a drifted release is caught in seconds instead of at publish.
+      - name: Version consistency
+        run: pnpm versions:check
+
       - name: Lint
         run: pnpm lint
 

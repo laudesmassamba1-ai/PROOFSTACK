@@ -53,6 +53,7 @@ import {
   MAX_TOTAL,
 } from "../../lib/attachments.js";
 import { useSession } from "../../lib/session.js";
+import { type AnswerFact, memoryQuery, splitAnswer, usageLine } from "./aiScope.js";
 import "../../styles/chat-browser.css";
 
 interface EffortLevel {
@@ -96,6 +97,8 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   usage?: TurnUsage;
+  /** What tools observed this turn. Shown apart from `content`, which is the model's reading. */
+  facts?: AnswerFact[];
   trace?: AgentTraceStep[];
   /** Reviewer notes as the server reported them, failures included. */
   reviews?: { id: string; label: string; ok: boolean; note: string }[];
@@ -203,7 +206,7 @@ function BrowserView({
 }: {
   view: NonNullable<AgentTraceStep["view"]>;
   fr: boolean;
-  onOpen?: (url: string) => void;
+  onOpen?: (url: string, sessionId?: string) => void;
 }) {
   const [open, setOpen] = useState(true);
   return (
@@ -234,7 +237,11 @@ function BrowserView({
           </button>
         )}
         {onOpen && (
-          <button type="button" className="chat-browser-open" onClick={() => onOpen(view.url)}>
+          <button
+            type="button"
+            className="chat-browser-open"
+            onClick={() => onOpen(view.url, view.sessionId)}
+          >
             {fr ? "ouvrir le navigateur" : "open the browser"}
           </button>
         )}
@@ -1126,6 +1133,19 @@ export function AiChatPage(): React.ReactElement {
   >([]);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [memoryDraft, setMemoryDraft] = useState("");
+  /**
+   * Project the assistant is scoped to. It starts on the project the person opened from
+   * the URL and can be changed here. The server re-checks it inside the workspace.
+   */
+  const [scopeProjectId, setScopeProjectId] = useState<string | null>(() =>
+    pageContext?.context.kind === "project" ? pageContext.context.projectId || null : null
+  );
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  /** Usage of the current month, as the server counted it. Null until loaded. */
+  const [usageInfo, setUsageInfo] = useState<{
+    managed: { calls: number; callsPerMonth: number | null };
+    personal: { calls: number };
+  } | null>(null);
   /** What the assistant decided to keep after the last turn, shown once. */
   const [memoryNotice, setMemoryNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1139,6 +1159,19 @@ export function AiChatPage(): React.ReactElement {
   const [catalogue, setCatalogue] = useState<ChatTool[]>(CHAT_TOOLS);
   const [immersive, setImmersive] = useState(false);
   const [browserUrl, setBrowserUrl] = useState<string | undefined>(undefined);
+  // When the trace came from a real browser session, the panel joins that same page
+  // instead of opening a second browser the assistant cannot see.
+  const [browserSessionId, setBrowserSessionId] = useState<string | undefined>(undefined);
+
+  // A native tab opened by the assistant from another page arrives as ?browser=1. Open
+  // the panel so the person sees the page the assistant is driving, not a hidden view.
+  useEffect(() => {
+    if (search.get("browser") !== "1") return;
+    const url = search.get("url");
+    if (url) setBrowserUrl(url);
+    setBrowserSessionId(undefined);
+    setBrowserOpen(true);
+  }, [search]);
   // On a phone the history is an overlay, not a column: opening it by default would
   // hide the conversation the user came for. It starts closed below 900px and opens
   // only on request.
@@ -1324,19 +1357,64 @@ export function AiChatPage(): React.ReactElement {
   const loadMemory = useCallback(async () => {
     if (!activeWorkspaceId) return;
     const response = await fetch(
-      `/api/v1/ai/memory?workspaceId=${encodeURIComponent(activeWorkspaceId)}`,
-      { credentials: "include" }
+      `/api/v1/ai/memory?${memoryQuery(activeWorkspaceId, scopeProjectId)}`,
+      {
+        credentials: "include",
+      }
     );
     if (!response.ok) return;
     const body = (await response.json()) as {
       facts?: { id: string; kind: string; text: string; source: string }[];
     };
     setMemory(Array.isArray(body.facts) ? body.facts : []);
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, scopeProjectId]);
 
   useEffect(() => {
     void loadMemory();
   }, [loadMemory]);
+
+  useEffect(() => {
+    if (!activeWorkspaceId) return;
+    let cancelled = false;
+    void (async () => {
+      const response = await fetch(
+        `/api/v1/projects?workspaceId=${encodeURIComponent(activeWorkspaceId)}`,
+        { credentials: "include" }
+      ).catch(() => null);
+      if (!response?.ok || cancelled) return;
+      const body = (await response.json()) as { items?: { id: string; name?: string }[] };
+      if (!cancelled && Array.isArray(body.items)) {
+        setProjects(body.items.map((item) => ({ id: item.id, name: item.name ?? item.id })));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkspaceId]);
+
+  const loadUsage = useCallback(async () => {
+    if (!activeWorkspaceId) return;
+    const response = await fetch(
+      `/api/v1/ai/usage?workspaceId=${encodeURIComponent(activeWorkspaceId)}`,
+      { credentials: "include" }
+    ).catch(() => null);
+    if (!response?.ok) return;
+    const body = (await response.json()) as {
+      managed?: { calls?: number; callsPerMonth?: number | null };
+      personal?: { calls?: number };
+    };
+    setUsageInfo({
+      managed: {
+        calls: body.managed?.calls ?? 0,
+        callsPerMonth: body.managed?.callsPerMonth ?? null,
+      },
+      personal: { calls: body.personal?.calls ?? 0 },
+    });
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    void loadUsage();
+  }, [loadUsage]);
 
   const rememberFact = useCallback(async () => {
     const text = memoryDraft.trim();
@@ -1345,13 +1423,19 @@ export function AiChatPage(): React.ReactElement {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ workspaceId: activeWorkspaceId, kind: "convention", text }),
+      body: JSON.stringify({
+        workspaceId: activeWorkspaceId,
+        kind: "convention",
+        text,
+        // A fact added while a project is chosen belongs to that project only.
+        ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
+      }),
     });
     if (response.ok) {
       setMemoryDraft("");
       await loadMemory();
     }
-  }, [memoryDraft, activeWorkspaceId, loadMemory]);
+  }, [memoryDraft, activeWorkspaceId, scopeProjectId, loadMemory]);
 
   const forgetFact = useCallback(
     async (id: string) => {
@@ -1750,6 +1834,7 @@ export function AiChatPage(): React.ReactElement {
           message: outgoing,
           effort,
           ...(pageContext ? { context: pageContext.context } : {}),
+          ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
         }),
       });
       const raw = await response.text();
@@ -1765,6 +1850,7 @@ export function AiChatPage(): React.ReactElement {
           added?: { kind: string; text: string; created: boolean }[];
         };
         usage?: TurnUsage;
+        answer?: unknown;
         error?: { code?: string; message?: string; details?: Record<string, unknown> };
       } = {};
       try {
@@ -1787,7 +1873,8 @@ export function AiChatPage(): React.ReactElement {
           item.id === pendingId
             ? {
                 ...item,
-                content: data.message ?? "",
+                content: splitAnswer(data.answer).interpretation ?? data.message ?? "",
+                facts: splitAnswer(data.answer).facts,
                 trace: data.trace,
                 reviews: data.subagents,
                 skippedReviews: data.skippedSubagents,
@@ -1803,6 +1890,7 @@ export function AiChatPage(): React.ReactElement {
         written.length > 0 ? written.map((fact) => `${fact.kind} · ${fact.text}`).join(" — ") : null
       );
       void loadMemory();
+      void loadUsage();
       if (!activeId) {
         setConversations((items) => [
           {
@@ -1835,7 +1923,9 @@ export function AiChatPage(): React.ReactElement {
     effort,
     fr,
     loadMemory,
+    loadUsage,
     pageContext,
+    scopeProjectId,
   ]);
 
   /** Reads each dropped/selected file, keeps successes, surfaces failures honestly. */
@@ -1982,6 +2072,39 @@ export function AiChatPage(): React.ReactElement {
               noun={fr ? "conversations" : "conversations"}
               label={fr ? "Charger 50 de plus" : "Load 50 more"}
             />
+          ) : null}
+        </div>
+
+        <div className="chat-scope">
+          <label>
+            <span>{fr ? "Projet" : "Project"}</span>
+            <select
+              aria-label={fr ? "Projet" : "Project"}
+              value={scopeProjectId ?? ""}
+              onChange={(event) => setScopeProjectId(event.target.value || null)}
+            >
+              <option value="">{fr ? "Tout l'espace de travail" : "Whole workspace"}</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {usageInfo ? (
+            <p className="chat-usage">
+              <span>
+                {fr ? "IA gérée : " : "Managed AI: "}
+                {usageLine(usageInfo.managed.calls, usageInfo.managed.callsPerMonth, fr)}
+              </span>
+              <span>
+                {fr ? "Clé personnelle : " : "Personal key: "}
+                {usageInfo.personal.calls} {fr ? "appel(s)" : "call(s)"}
+              </span>
+              <span className="chat-usage-pricing">
+                {fr ? "Coût : non tarifé" : "Cost: not priced"}
+              </span>
+            </p>
           ) : null}
         </div>
 
@@ -2259,8 +2382,9 @@ export function AiChatPage(): React.ReactElement {
                                   fr={fr}
                                   onOpen={
                                     step.view?.openInBrowser
-                                      ? (url) => {
+                                      ? (url, sessionId) => {
                                           setBrowserUrl(url);
+                                          setBrowserSessionId(sessionId);
                                           setBrowserOpen(true);
                                         }
                                       : undefined
@@ -2278,6 +2402,29 @@ export function AiChatPage(): React.ReactElement {
                               <div className="chat-error">{message.error}</div>
                             ) : message.content ? (
                               <>
+                                {message.facts && message.facts.length > 0 ? (
+                                  <section
+                                    className="chat-facts"
+                                    aria-label={fr ? "Faits observés" : "Observed facts"}
+                                  >
+                                    <h4>
+                                      {fr ? "Faits (sorties d'outils)" : "Facts (tool outputs)"}
+                                    </h4>
+                                    <ul>
+                                      {message.facts.map((fact, index) => (
+                                        // Facts are a static, ordered list per message: position is a stable key.
+                                        // biome-ignore lint/suspicious/noArrayIndexKey: static ordered list per message
+                                        <li key={index}>
+                                          <span>{fact.text}</span>
+                                          {fact.source ? <code>{fact.source}</code> : null}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </section>
+                                ) : null}
+                                <h4 className="chat-interpretation-label">
+                                  {fr ? "Interprétation (modèle)" : "Interpretation (model)"}
+                                </h4>
                                 <ChatMarkdown text={message.content} />
                                 <MessageActions text={message.content} fr={fr} />
                                 {message.usage ? (
@@ -2355,9 +2502,13 @@ export function AiChatPage(): React.ReactElement {
             <BrowserPanel
               workspaceId={activeWorkspaceId}
               {...(browserUrl ? { initialUrl: browserUrl } : {})}
+              {...(browserSessionId ? { attachSessionId: browserSessionId } : {})}
               fr={fr}
               hidden={settingsOpen}
-              onClose={() => setBrowserOpen(false)}
+              onClose={() => {
+                setBrowserOpen(false);
+                setBrowserSessionId(undefined);
+              }}
             />
           )}
         </div>

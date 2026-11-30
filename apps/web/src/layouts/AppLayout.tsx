@@ -77,6 +77,27 @@ export function AppLayout() {
   const mobileRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
 
+  // The local engine can open a native tab before the panel exists (the assistant started
+  // browsing from another page). Bring the person to the chat and let its panel attach to
+  // that tab, instead of driving a hidden page.
+  useEffect(() => {
+    const api = (
+      window as {
+        proofcoreDesktop?: {
+          browser?: {
+            onAutoOpen?: (callback: (payload: { tabId?: string }) => void) => () => void;
+          };
+        };
+      }
+    ).proofcoreDesktop?.browser;
+    if (!api?.onAutoOpen) return;
+    return api.onAutoOpen((payload) => {
+      const params = new URLSearchParams({ browser: "1" });
+      if (payload.tabId) params.set("tab", payload.tabId);
+      navigate(`/app/ai?${params.toString()}`);
+    });
+  }, [navigate]);
+
   useEffect(() => {
     // Read through a local so `noUncheckedIndexedAccess` is satisfied honestly: an empty
     // list has nothing to select, and we do nothing rather than assert a value exists.

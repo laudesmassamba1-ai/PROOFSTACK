@@ -65,7 +65,7 @@ describe("site structure", () => {
         assets: [{ kind: "script", url: "https://example.com/assets/app.js" }],
       },
     ]);
-    expect(flattenResourceTree(tree).map(({ node, depth }) => depth + ":" + node.path)).toEqual([
+    expect(flattenResourceTree(tree).map(({ node, depth }) => `${depth}:${node.path}`)).toEqual([
       "0:/",
       "1:/assets",
       "1:/fonts",

@@ -278,11 +278,21 @@ export interface AiConversationRecord {
 export interface WorkspaceMemoryRecord {
   id: string;
   workspaceId: string;
+  /** Null for a workspace-wide fact; otherwise the only project the fact is injected into. */
+  projectId: string | null;
   kind: string;
   text: string;
   source: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AiUsageTotals {
+  mode: "personal" | "managed";
+  calls: number;
+  input: number;
+  output: number;
+  turns: number;
 }
 
 export interface AiProfileRecord {
@@ -1092,29 +1102,64 @@ export class AppStore {
     workspaceId: string;
     targetSessionId: string;
     url: string;
+    controller?: "ai" | "user";
   }): Promise<void> {
     const now = iso(this.clock());
     await this.db
       .prepare(
-        `INSERT INTO browser_sessions (id, user_id, workspace_id, target_session_id, url, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO browser_sessions
+           (id, user_id, workspace_id, target_session_id, url, controller, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .bind(input.id, input.userId, input.workspaceId, input.targetSessionId, input.url, now, now)
+      .bind(
+        input.id,
+        input.userId,
+        input.workspaceId,
+        input.targetSessionId,
+        input.url,
+        input.controller ?? "ai",
+        now,
+        now
+      )
       .run();
   }
 
   async getBrowserSession(
     userId: string,
     id: string
-  ): Promise<{ id: string; targetSessionId: string; url: string } | null> {
+  ): Promise<{
+    id: string;
+    targetSessionId: string;
+    url: string;
+    controller: "ai" | "user";
+  } | null> {
     const row = await this.db
       .prepare(
-        "SELECT id, target_session_id, url FROM browser_sessions WHERE id = ? AND user_id = ?"
+        "SELECT id, target_session_id, url, controller FROM browser_sessions WHERE id = ? AND user_id = ?"
       )
       .bind(id, userId)
-      .first<{ id: string; target_session_id: string; url: string }>();
+      .first<{
+        id: string;
+        target_session_id: string;
+        url: string;
+        controller: string | null;
+      }>();
     if (!row) return null;
-    return { id: row.id, targetSessionId: row.target_session_id, url: row.url };
+    return {
+      id: row.id,
+      targetSessionId: row.target_session_id,
+      url: row.url,
+      controller: row.controller === "user" ? "user" : "ai",
+    };
+  }
+
+  async setBrowserController(userId: string, id: string, controller: "ai" | "user"): Promise<void> {
+    await this.db
+      .prepare(
+        "UPDATE browser_sessions SET controller = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+      )
+      .bind(controller, iso(this.clock()), id, userId)
+      .run();
   }
 
   async listBrowserSessions(userId: string): Promise<{ id: string; targetSessionId: string }[]> {
@@ -1235,16 +1280,99 @@ export class AppStore {
 
   // ------------------------------------------------------------------ memory
 
-  /** Everything the assistant is allowed to remember about this workspace. */
-  async listWorkspaceMemory(workspaceId: string, limit = 100): Promise<WorkspaceMemoryRecord[]> {
+  /**
+   * Facts the assistant may read, by scope:
+   *  - `undefined`: every fact in the workspace (the memory screen);
+   *  - `null`: workspace-wide facts only (a chat with no project in view);
+   *  - a project id: workspace-wide facts plus that project's own facts.
+   * Another project's facts never reach the prompt of this one.
+   */
+  async listWorkspaceMemory(
+    workspaceId: string,
+    limit = 100,
+    projectId?: string | null
+  ): Promise<WorkspaceMemoryRecord[]> {
+    if (projectId === undefined) {
+      const rows = await this.db
+        .prepare(
+          `SELECT * FROM workspace_memory WHERE workspace_id = ?
+           ORDER BY updated_at DESC LIMIT ?`
+        )
+        .bind(workspaceId, limit)
+        .all<Row>();
+      return rows.map(mapWorkspaceMemory);
+    }
     const rows = await this.db
       .prepare(
         `SELECT * FROM workspace_memory WHERE workspace_id = ?
+           AND (project_id IS NULL OR project_id = ?)
          ORDER BY updated_at DESC LIMIT ?`
       )
-      .bind(workspaceId, limit)
+      .bind(workspaceId, projectId ?? "", limit)
       .all<Row>();
     return rows.map(mapWorkspaceMemory);
+  }
+
+  /** One row per chat turn: the provider's own token counts and who paid for them. */
+  async recordAiUsage(input: {
+    workspaceId: string;
+    userId: string;
+    conversationId: string | null;
+    projectId: string | null;
+    mode: "personal" | "managed";
+    provider: string;
+    model: string;
+    calls: number;
+    input: number;
+    output: number;
+  }): Promise<void> {
+    const id = `aiu_${uuid().replaceAll("-", "").slice(0, 20)}`;
+    await this.db
+      .prepare(
+        `INSERT INTO ai_usage_ledger (id, workspace_id, user_id, conversation_id, project_id, mode,
+           provider, model, calls, input_tokens, output_tokens, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        input.workspaceId,
+        input.userId,
+        input.conversationId,
+        input.projectId,
+        input.mode,
+        input.provider,
+        input.model,
+        input.calls,
+        input.input,
+        input.output,
+        iso(this.clock())
+      )
+      .run();
+  }
+
+  /** What one person spent in one workspace since `sinceIso`, split by who paid. */
+  async sumAiUsage(
+    workspaceId: string,
+    userId: string,
+    sinceIso: string
+  ): Promise<AiUsageTotals[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT mode, COUNT(*) AS turns, SUM(calls) AS calls,
+           SUM(input_tokens) AS input, SUM(output_tokens) AS output
+         FROM ai_usage_ledger
+         WHERE workspace_id = ? AND user_id = ? AND created_at >= ?
+         GROUP BY mode ORDER BY mode`
+      )
+      .bind(workspaceId, userId, sinceIso)
+      .all<Row>();
+    return rows.map((row) => ({
+      mode: str(row, "mode") === "managed" ? "managed" : "personal",
+      calls: num(row, "calls"),
+      input: num(row, "input"),
+      output: num(row, "output"),
+      turns: num(row, "turns"),
+    }));
   }
 
   /**
@@ -1260,13 +1388,19 @@ export class AppStore {
     kind: string;
     text: string;
     source?: string;
+    projectId?: string | null;
   }): Promise<{ record: WorkspaceMemoryRecord; created: boolean }> {
     const now = iso(this.clock());
     const text = input.text.trim().replace(/\s+/g, " ").slice(0, 400);
-    const dedupeKey = text
-      .toLowerCase()
-      .replace(/[.!\s]+$/g, "")
-      .replace(/\s+/g, " ");
+    const projectId = input.projectId ?? null;
+    // The project is part of the identity: the same sentence can be true of two projects
+    // and must not collapse into one row that disappears from the other.
+    const dedupeKey =
+      (projectId ? `project:${projectId}|` : "") +
+      text
+        .toLowerCase()
+        .replace(/[.!\s]+$/g, "")
+        .replace(/\s+/g, " ");
     const existing = await this.db
       .prepare("SELECT * FROM workspace_memory WHERE workspace_id = ? AND dedupe_key = ?")
       .bind(input.workspaceId, dedupeKey)
@@ -1285,8 +1419,8 @@ export class AppStore {
     const id = `mem_${uuid().replaceAll("-", "").slice(0, 20)}`;
     await this.db
       .prepare(
-        `INSERT INTO workspace_memory (id, workspace_id, kind, text, source, dedupe_key, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO workspace_memory (id, workspace_id, kind, text, source, dedupe_key, created_at, updated_at, project_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id,
@@ -1296,7 +1430,8 @@ export class AppStore {
         input.source ?? "assistant",
         dedupeKey,
         now,
-        now
+        now,
+        projectId
       )
       .run();
     return {
@@ -1306,6 +1441,7 @@ export class AppStore {
         kind: input.kind,
         text,
         source: input.source ?? "assistant",
+        projectId,
         createdAt: now,
         updatedAt: now,
       },
@@ -1982,6 +2118,8 @@ export class AppStore {
       "workspace_invitations",
       "page_audits",
       "workspace_memory",
+      // Spend history is tenant data too: it names who used the assistant and how much.
+      "ai_usage_ledger",
       "audit_finding_states",
       "notifications",
     ];
@@ -3500,9 +3638,11 @@ function mapUser(row: Row): UserRecord {
 }
 
 function mapWorkspaceMemory(row: Row): WorkspaceMemoryRecord {
+  const projectId = row.project_id;
   return {
     id: str(row, "id"),
     workspaceId: str(row, "workspace_id"),
+    projectId: typeof projectId === "string" && projectId.length > 0 ? projectId : null,
     kind: str(row, "kind"),
     text: str(row, "text"),
     source: str(row, "source"),

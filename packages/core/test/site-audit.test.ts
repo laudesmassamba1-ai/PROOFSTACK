@@ -43,7 +43,13 @@ async function serve(): Promise<string> {
       const body = Buffer.concat(chunks).toString();
       const signedIn = (request.headers.cookie ?? "").includes("sid=ok");
       const send = (status: number, html: string, headers: Record<string, string> = {}) => {
-        response.writeHead(status, { "content-type": "text/html; charset=utf-8", ...headers });
+        response.writeHead(status, {
+          "content-type": "text/html; charset=utf-8",
+          // HSTS is per response. Every screen of this app shares the response below,
+          // so a screen reader must not report it as a separate unprotected page.
+          "strict-transport-security": "max-age=31536000",
+          ...headers,
+        });
         response.end(html);
       };
 
@@ -297,6 +303,11 @@ describe("auditing a site behind a login", () => {
     ]);
     expect(screens.every((page) => page.measured)).toBe(true);
     expect(screens.every((page) => page.findings.length > 0)).toBe(true);
+
+    // A fragment is a view of the root response, not a second response. Inheriting an
+    // empty header set made every screen look like a page without HSTS.
+    const hsts = result.site.findings.find((finding) => finding.id === "pages_without_hsts");
+    expect(hsts?.status).toBe("PASS");
   });
 
   it("does not click through an application it has no session for", async () => {

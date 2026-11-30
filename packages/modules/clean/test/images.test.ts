@@ -74,6 +74,19 @@ describe("image audit", () => {
     );
   });
 
+  it("names the network-only checks as skipped when no image was requested", () => {
+    const html = page('<img src="/a.png" alt="a"><img src="/b.png" alt="b">');
+    const findings = imageFindings({ html });
+    for (const id of [
+      "image_not_empty",
+      "image_tracking_pixels",
+      "image_weight",
+      "image_content_type",
+    ]) {
+      expect(statusOf(findings, id), id).toBe("SKIPPED");
+    }
+  });
+
   it("fails images that declare no dimensions", () => {
     const html = page('<img src="/a.png" alt="a"><img src="/b.png" alt="b">');
     const findings = imageFindings({ html });

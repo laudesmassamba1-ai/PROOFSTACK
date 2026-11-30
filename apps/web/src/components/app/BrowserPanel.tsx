@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Brain,
   ExternalLink,
   Globe,
   Minus,
@@ -72,6 +73,7 @@ interface NativeBrowserApi {
   onDownload: (callback: (payload: { filename: string; state: string }) => void) => () => void;
   onFocusAddress: (callback: () => void) => () => void;
   onFocusFind: (callback: () => void) => () => void;
+  onAutoOpen?: (callback: (payload: { tabId?: string }) => void) => () => void;
 }
 
 /** A first page that belongs to the product rather than to example.com. */
@@ -174,7 +176,13 @@ function NativeBrowser({
       }),
     ];
     void api
-      .create({ url: initialUrl ?? startPage(fr) })
+      .state()
+      .then((existing) => {
+        // The assistant may already have opened a native tab (auto-open bridge). Reuse it:
+        // creating another tab would show a blank page while the agent drives the first.
+        if (existing.tabs.length > 0) return existing;
+        return api.create({ url: initialUrl ?? startPage(fr) });
+      })
       .then((next) => {
         if (!alive) return;
         setState(next);
@@ -186,7 +194,9 @@ function NativeBrowser({
     return () => {
       alive = false;
       for (const off of offs) off();
-      void api.destroy();
+      // Hide, do not destroy: the assistant may still be driving one of these tabs. The
+      // tab's own close button remains the way to end a page.
+      void api.setVisible(false);
     };
     // The browser is created from the URL the panel was opened with; later navigations go
     // through the address bar, not through a remount. `initialUrl` and `fr` are read at
@@ -481,6 +491,7 @@ interface RemoteBrowserState {
   title: string;
   screenshot?: string;
   console: { type: string; text: string }[];
+  controller: "ai" | "user";
 }
 
 const MAX_ADDRESS_LENGTH = 2048;
@@ -495,19 +506,25 @@ const MAX_ADDRESS_LENGTH = 2048;
 function RemoteBrowser({
   workspaceId,
   initialUrl,
+  attachSessionId,
   fr,
   onClose,
 }: {
   workspaceId: string;
   initialUrl?: string;
+  /** AI session to join instead of opening a new browser. */
+  attachSessionId?: string;
   fr: boolean;
   onClose: () => void;
 }) {
   const [state, setState] = useState<RemoteBrowserState | null>(null);
+  const attached = Boolean(attachSessionId);
+  const [ready, setReady] = useState(false);
   const [address, setAddress] = useState(initialUrl ?? "https://example.com");
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const addressRef = useRef<HTMLInputElement | null>(null);
   const startedRef = useRef(false);
   const initialUrlRef = useRef(initialUrl);
   initialUrlRef.current = initialUrl;
@@ -547,6 +564,7 @@ function RemoteBrowser({
         sessionIdRef.current = result.sessionId;
         setState(result);
         setAddress(result.url);
+        setReady(true);
         setStatus("idle");
       } catch (cause) {
         if (generation !== actionSequenceRef.current) return;
@@ -558,6 +576,33 @@ function RemoteBrowser({
     },
     [workspaceId]
   );
+
+  const attach = useCallback(async (id: string) => {
+    if (!mountedRef.current) return;
+    const generation = ++actionSequenceRef.current;
+    pendingRef.current = true;
+    setStatus("loading");
+    setError(null);
+    try {
+      const result = await postJson<RemoteBrowserState>(
+        "/api/v1/browser/attach",
+        { sessionId: id },
+        ACTION_TIMEOUT_MS
+      );
+      if (!mountedRef.current || generation !== actionSequenceRef.current) return;
+      sessionIdRef.current = result.sessionId;
+      setState(result);
+      setAddress(result.url);
+      setReady(true);
+      setStatus("idle");
+    } catch (cause) {
+      if (generation !== actionSequenceRef.current) return;
+      setStatus("error");
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      if (generation === actionSequenceRef.current) pendingRef.current = false;
+    }
+  }, []);
 
   const act = useCallback(async (action: Record<string, unknown>) => {
     const activeSessionId = sessionIdRef.current;
@@ -585,22 +630,79 @@ function RemoteBrowser({
     }
   }, []);
 
+  const giveBack = useCallback(async () => {
+    const activeSessionId = sessionIdRef.current;
+    if (!activeSessionId) return;
+    try {
+      await postJson(
+        "/api/v1/browser/control",
+        { sessionId: activeSessionId, controller: "ai" },
+        ACTION_TIMEOUT_MS
+      );
+      setState((current) => (current ? { ...current, controller: "ai" } : current));
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     if (startedRef.current) return;
     startedRef.current = true;
-    void start(initialUrlRef.current ?? "https://example.com");
+    if (attachSessionId) void attach(attachSessionId);
+    else void start(initialUrlRef.current ?? "https://example.com");
     return () => {
       mountedRef.current = false;
       pendingRef.current = false;
       actionSequenceRef.current += 1;
       const sessionId = sessionIdRef.current;
       sessionIdRef.current = null;
-      if (sessionId) {
+      // Closing the tab of a shared session is a detach, not a kill: the assistant keeps
+      // its browser and can continue the task the person was watching.
+      if (sessionId && !attached) {
         void postJson("/api/v1/browser/close", { sessionId }).catch(() => undefined);
       }
     };
-  }, [start]);
+  }, [attach, attachSessionId, attached, start]);
+
+  // The shared page is polled, not pushed: a 1.5 s read keeps the viewport and the
+  // controller badge current while the assistant is working in the same session. Reads
+  // are outside the action limiter on the server.
+  useEffect(() => {
+    if (!attached || !ready) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      if (cancelled) return;
+      if (document.visibilityState === "visible" && !pendingRef.current) {
+        const sessionId = sessionIdRef.current;
+        if (sessionId) {
+          try {
+            const result = await postJson<RemoteBrowserState>(
+              "/api/v1/browser/read",
+              { sessionId },
+              ACTION_TIMEOUT_MS
+            );
+            if (!cancelled) {
+              setState(result);
+              if (document.activeElement !== addressRef.current) setAddress(result.url);
+              setError(null);
+              setStatus("idle");
+            }
+          } catch (cause) {
+            if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause));
+          }
+        }
+      }
+      if (!cancelled) timer = setTimeout(tick, 1_500);
+    };
+    timer = setTimeout(tick, 1_000);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [attached, ready]);
 
   const clickAt = (event: React.MouseEvent<HTMLImageElement>) => {
     const image = imageRef.current;
@@ -661,6 +763,7 @@ function RemoteBrowser({
           }}
         >
           <input
+            ref={addressRef}
             value={address}
             onChange={(event) => setAddress(event.target.value.slice(0, MAX_ADDRESS_LENGTH))}
             maxLength={MAX_ADDRESS_LENGTH}
@@ -673,9 +776,37 @@ function RemoteBrowser({
             <ArrowRight size={13} />
           </button>
         </form>
+        {attached && state && (
+          <span
+            className={`pc-browser-controller${state.controller === "ai" ? " is-ai" : " is-user"}`}
+            title={
+              state.controller === "ai"
+                ? fr
+                  ? "L'assistant pilote cette page"
+                  : "The assistant is driving this page"
+                : fr
+                  ? "Vous pilotez cette page"
+                  : "You are driving this page"
+            }
+          >
+            <Brain size={11} />
+            {state.controller === "ai"
+              ? fr
+                ? "IA pilote"
+                : "AI drives"
+              : fr
+                ? "Vous pilotez"
+                : "You drive"}
+          </span>
+        )}
+        {attached && state?.controller === "user" && (
+          <button type="button" className="pc-browser-handback" onClick={() => void giveBack()}>
+            {fr ? "Rendre à l'IA" : "Give back to AI"}
+          </button>
+        )}
         <span
           className="pc-browser-live"
-          title={fr ? "Chromium distant interactif" : "Interactive remote Chromium"}
+          title={fr ? "Session partagée avec l'assistant" : "Shared session with the assistant"}
         >
           <Monitor size={11} /> {fr ? "navigateur" : "browser"}
         </span>
@@ -738,19 +869,26 @@ function RemoteBrowser({
 export function BrowserPanel({
   workspaceId,
   initialUrl,
+  attachSessionId,
   fr,
   hidden,
   onClose,
 }: {
   workspaceId: string;
   initialUrl?: string;
+  /** Join the assistant's live browser session instead of opening a new one. */
+  attachSessionId?: string;
   fr: boolean;
   /** Hide the native view while a dialog is open above the interface. */
   hidden?: boolean;
   onClose: () => void;
 }) {
   const native = (window.proofcoreDesktop as { browser?: NativeBrowserApi } | undefined)?.browser;
-  if (native) {
+  // A shared session lives on the server. On Desktop the native WebContentsView is a
+  // different surface, so joining the assistant means the remote view until the native
+  // bridge (CDP) is available; opening a native tab here would be a second browser, not
+  // the one the assistant is driving.
+  if (native && !attachSessionId) {
     return (
       <NativeBrowser
         {...(initialUrl ? { initialUrl } : {})}
@@ -764,6 +902,7 @@ export function BrowserPanel({
     <RemoteBrowser
       workspaceId={workspaceId}
       {...(initialUrl ? { initialUrl } : {})}
+      {...(attachSessionId ? { attachSessionId } : {})}
       fr={fr}
       onClose={onClose}
     />

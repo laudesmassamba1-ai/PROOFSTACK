@@ -308,6 +308,44 @@
     padding: 2px 7px;
     white-space: nowrap;
   }
+  .pc-browser-controller {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 2px 7px;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+  }
+  .pc-browser-controller.is-ai {
+    color: var(--accent, #a78bfa);
+    border-color: color-mix(in oklab, var(--accent, #a78bfa) 45%, var(--border));
+    background: color-mix(in oklab, var(--accent, #a78bfa) 10%, transparent);
+  }
+  .pc-browser-controller.is-user {
+    color: var(--foreground);
+    background: var(--surface-2, var(--surface-1));
+  }
+  .pc-browser-handback {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    color: var(--accent, #a78bfa);
+    background: transparent;
+    border: 1px solid color-mix(in oklab, var(--accent, #a78bfa) 40%, var(--border));
+    border-radius: 999px;
+    padding: 2px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pc-browser-handback:hover {
+    background: color-mix(in oklab, var(--accent, #a78bfa) 14%, transparent);
+  }
   .pc-browser-error {
     padding: 8px 10px;
     font-size: 12px;

@@ -207,6 +207,11 @@ const chatRequestSchema = z
     effort: z.enum(EFFORTS).default("balanced"),
     message: z.string().min(1).max(16_000),
     title: z.string().max(120).optional(),
+    /**
+     * The project the conversation is about. Its memory is read in addition to the
+     * workspace's; another project's memory is never read. Checked against the workspace.
+     */
+    projectId: z.string().min(1).optional(),
     /** The page the person was looking at, resolved inside the workspace. */
     context: aiContextSchema.optional(),
   })
@@ -370,6 +375,23 @@ async function loadAiConnection(
   };
 }
 
+/**
+ * A project named in a request must belong to the workspace the caller was checked
+ * against. Without this, a project id from another workspace would read that project's
+ * memory. Returns `undefined` when the request named no project.
+ */
+async function requireProjectInWorkspace(
+  services: Services,
+  workspaceId: string,
+  projectId: string | undefined
+): Promise<string | undefined> {
+  if (!projectId) return undefined;
+  const project = await services.store.getProject(workspaceId, projectId);
+  if (!project)
+    throw new HttpError(404, "project_not_found", "Project not found in this workspace.");
+  return project.id;
+}
+
 /** The managed key is the deployment's money: cap it per account and month. */
 async function checkManagedAiQuota(
   c: Context<AppEnv>,
@@ -410,6 +432,8 @@ async function checkManagedAiQuota(
 interface TokenUsage {
   input: number;
   output: number;
+  /** Provider calls made this turn, counted whether or not the provider sent `usage`. */
+  calls: number;
 }
 
 /**
@@ -417,7 +441,7 @@ interface TokenUsage {
  * estimated after the fact. A provider that omits `usage` reports zero rather than
  * a plausible-looking guess.
  */
-const EMPTY_USAGE = (): TokenUsage => ({ input: 0, output: 0 });
+const EMPTY_USAGE = (): TokenUsage => ({ input: 0, output: 0, calls: 0 });
 
 /** Conservative context estimate used only to decide what to trim before a call. */
 export function estimateTokens(text: string): number {
@@ -427,7 +451,8 @@ export function estimateTokens(text: string): number {
 interface ProviderTurn {
   text: string;
   toolCalls: UpstreamToolCall[];
-  usage: TokenUsage;
+  /** This one call's counts; the turn-level total lives in the caller's TokenUsage. */
+  usage: { input: number; output: number };
   /** Exactly what to append to the internal history as the assistant message. */
   historyEntry: Record<string, unknown>;
 }
@@ -650,6 +675,7 @@ async function callUpstream(input: {
     if (input.usage) {
       input.usage.input += used.input;
       input.usage.output += used.output;
+      input.usage.calls += 1;
     }
     return {
       text,
@@ -687,6 +713,7 @@ async function callUpstream(input: {
   if (input.usage) {
     input.usage.input += used.input;
     input.usage.output += used.output;
+    input.usage.calls += 1;
   }
   return {
     text: choice?.content ?? "",
@@ -1116,6 +1143,19 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
         },
         limit: { type: "number", minimum: 1, maximum: 20 },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "analysis_details",
+    description:
+      "One analysis record in full: source, target type and scope, requested and applicable modules, engine and version, environment, status, coverage, start/end/duration, error and correlation/run ids. Use it to explain what was actually run and how much was covered; the report body stays in get_report.",
+    parameters: {
+      type: "object",
+      properties: {
+        analysisId: { type: "string" },
+      },
+      required: ["analysisId"],
       additionalProperties: false,
     },
   },
@@ -1806,6 +1846,7 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
 
     const body = await readBody(c, chatRequestSchema);
     const { workspace } = await requireWorkspace(c, services, body.workspaceId);
+    const projectId = await requireProjectInWorkspace(services, workspace.id, body.projectId);
 
     // Provider: a stored personal profile wins; otherwise the deployment's managed
     // provider, if the operator configured one. Both keys stay server-side — the request
@@ -1869,7 +1910,9 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
 
     // Memory is read once per turn and injected into the system prompt: it is what makes
     // a brand-new model behave like it has been on this project for weeks.
-    const memory = await services.store.listWorkspaceMemory(workspace.id, 40);
+    // `?? null`, not `undefined`: undefined means "every fact", which would leak other
+    // projects' memory into a chat that named none.
+    const memory = await services.store.listWorkspaceMemory(workspace.id, 40, projectId ?? null);
     const memoryForPrompt = memory.map((fact) => ({ kind: fact.kind, text: fact.text }));
     const pageContext = body.context
       ? await buildAiPageContext(services, workspace.id, body.context)
@@ -2181,6 +2224,8 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
             kind,
             text,
             source: "assistant",
+            // A fact learned inside a project's chat stays with that project.
+            projectId: projectId ?? null,
           });
           remembered.push({ kind, text: saved.record.text, created: saved.created });
         }
@@ -2189,6 +2234,27 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
         // the answer the user is waiting for. Nothing is stored on a failure.
         remembered = [];
       }
+    }
+
+    // ---- usage ledger ---------------------------------------------------------
+    //
+    // The provider's own counts for this turn, written once per turn, whether or not the
+    // turn ended well. This is the record the monthly view sums: the message-level copy
+    // above is not a ledger, since it cannot be added up across conversations.
+    // Only counts and identifiers are stored, never the key.
+    if (usage.calls > 0) {
+      await services.store.recordAiUsage({
+        workspaceId: workspace.id,
+        userId: user.id,
+        conversationId,
+        projectId: projectId ?? null,
+        mode: connection.mode,
+        provider: connection.provider,
+        model: connection.providerModel,
+        calls: usage.calls,
+        input: usage.input,
+        output: usage.output,
+      });
     }
 
     // Bounded history: a conversation that grows without limit eventually hits the
@@ -2235,6 +2301,15 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
       conversationId: updated.id,
       title: updated.title,
       message: finalContent,
+      // Two kinds of statement, kept apart so the reader can tell what was measured from
+      // what was concluded. `facts` are the results the tools returned this turn, each
+      // tagged with the tool that produced it. `interpretation` is the model's own
+      // reading of them, always the free-text answer; the model is not asked to label
+      // its own sentences, so nothing here claims a sentence is a verified fact.
+      answer: {
+        facts: trace.map((item) => ({ text: item.summary, source: item.tool })),
+        interpretation: finalContent,
+      },
       trace,
       effort,
       // Who actually answered, and under which key. A managed answer and a personal one
@@ -2502,7 +2577,13 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
    */
   app.get("/memory", async (c) => {
     const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
-    const facts = await services.store.listWorkspaceMemory(workspace.id, 200);
+    // With a project: that project's facts plus the workspace-wide ones. Without: all.
+    const projectId = await requireProjectInWorkspace(
+      services,
+      workspace.id,
+      c.req.query("projectId") || undefined
+    );
+    const facts = await services.store.listWorkspaceMemory(workspace.id, 200, projectId);
     return c.json({
       facts,
       // One line the UI can show without counting rows in a template.
@@ -2523,6 +2604,8 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
           workspaceId: z.string().min(1),
           kind: z.enum(["decision", "convention", "stack", "goal", "lesson"]),
           text: z.string().min(4).max(400),
+          /** Omit for a workspace-wide fact. */
+          projectId: z.string().min(1).optional(),
         })
         .strict()
     );
@@ -2534,14 +2617,51 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
         "Un lecteur ne peut pas modifier la mémoire du projet."
       );
     }
+    const projectId = await requireProjectInWorkspace(services, workspace.id, body.projectId);
     const saved = await services.store.rememberWorkspaceFact({
       workspaceId: workspace.id,
       kind: body.kind,
       text: body.text,
       source: "user",
+      projectId: projectId ?? null,
     });
     void user;
     return c.json({ fact: saved.record, created: saved.created }, saved.created ? 201 : 200);
+  });
+
+  /**
+   * The caller's own AI spend in this workspace since the start of the UTC month.
+   *
+   * Tokens are reported as the provider counted them, split by who paid (`personal` key
+   * or `managed` deployment key). No money figure is returned: the plan catalogue has no
+   * per-token price, so there is nothing honest to multiply by.
+   */
+  app.get("/usage", async (c) => {
+    const user = c.get("user");
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const rows = await services.store.sumAiUsage(workspace.id, user.id, monthStart.toISOString());
+    const managed = rows.find((row) => row.mode === "managed");
+    const personal = rows.find((row) => row.mode === "personal");
+    const managedLimit = services.config.managedAi?.callsPerMonth ?? null;
+    return c.json({
+      period: { from: monthStart.toISOString(), to: now.toISOString() },
+      managed: {
+        calls: managed?.calls ?? 0,
+        input: managed?.input ?? 0,
+        output: managed?.output ?? 0,
+        turns: managed?.turns ?? 0,
+        callsPerMonth: managedLimit,
+      },
+      personal: {
+        calls: personal?.calls ?? 0,
+        input: personal?.input ?? 0,
+        output: personal?.output ?? 0,
+        turns: personal?.turns ?? 0,
+      },
+      pricing: "non tarifé",
+    });
   });
 
   /** Forgetting is a hard delete: an AI that cannot forget is one you cannot correct. */
@@ -2729,6 +2849,56 @@ async function executeTool(
             2
           ),
           summary: `${total} analyse(s)`,
+        };
+      }
+      case "analysis_details": {
+        const analysisId = typeof args.analysisId === "string" ? args.analysisId : "";
+        if (!analysisId) {
+          return {
+            content: stableStringify({ error: "analysisId is required" }),
+            summary: "invalid request",
+          };
+        }
+        const analysis = await services.store.getAnalysis(workspaceId, analysisId);
+        if (!analysis) {
+          return {
+            content: stableStringify({
+              error: "analysis_not_found",
+              hint: "Call list_analyses to get a real id.",
+            }),
+            summary: "analyse introuvable",
+          };
+        }
+        return {
+          content: stableStringify(
+            {
+              id: analysis.id,
+              projectId: analysis.projectId,
+              source: analysis.source,
+              targetType: analysis.targetType,
+              target: analysis.target,
+              scope: analysis.scope,
+              requestedModules: analysis.requestedModules,
+              applicableModules: analysis.applicableModules,
+              engine: analysis.engine,
+              engineVersion: analysis.engineVersion,
+              environment: analysis.environment,
+              status: analysis.status,
+              coverage: analysis.coverage,
+              startedAt: analysis.startedAt,
+              endedAt: analysis.endedAt,
+              durationMs: analysis.durationMs,
+              error: analysis.error,
+              correlationId: analysis.correlationId,
+              reportId: analysis.reportId,
+              pageAuditId: analysis.pageAuditId,
+              runId: analysis.runId,
+              createdAt: analysis.createdAt,
+              updatedAt: analysis.updatedAt,
+            },
+            2
+          ),
+          summary: `${analysis.status} · ${analysis.targetType} ${analysis.target}`,
         };
       }
       case "analysis_findings": {
@@ -3574,6 +3744,7 @@ function browserToolResult(view: AgentView): {
       text: view.text,
       elements: view.elements.slice(0, 40),
       engine: view.engine,
+      controller: view.controller,
     }),
     summary: `${view.engine} · ${view.title || view.url}`,
     view: {
@@ -3583,6 +3754,7 @@ function browserToolResult(view: AgentView): {
       title: view.title,
       engine: view.engine,
       sessionId: view.sessionId,
+      controller: view.controller,
       openInBrowser: true,
       ...(view.screenshot ? { screenshot: view.screenshot } : {}),
     },

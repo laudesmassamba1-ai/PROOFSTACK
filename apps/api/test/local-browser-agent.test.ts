@@ -70,6 +70,45 @@ describe.skipIf(!hasChromium)("local browser agent", () => {
 
       const reread = await agent.read({ userId: "usr_test", sessionId: view.sessionId });
       expect(reread.url).toBe(origin);
+      expect(reread.controller).toBe("ai");
+
+      // The person takes the page: their action succeeds, the assistant is stopped.
+      const personClick = await agent.act({
+        userId: "usr_test",
+        sessionId: view.sessionId,
+        action: { kind: "click", selector: "#go" },
+        actor: "user",
+      });
+      expect(personClick.controller).toBe("user");
+      await expect(
+        agent.act({
+          userId: "usr_test",
+          sessionId: view.sessionId,
+          action: { kind: "press", key: "Tab" },
+        })
+      ).rejects.toMatchObject({ code: "browser_control_user" });
+
+      // Handing it back is explicit, and then the assistant can act again.
+      await agent.control({ userId: "usr_test", sessionId: view.sessionId, controller: "ai" });
+      const assistantAgain = await agent.act({
+        userId: "usr_test",
+        sessionId: view.sessionId,
+        action: { kind: "press", key: "Tab" },
+      });
+      expect(assistantAgain.controller).toBe("ai");
+
+      // Focused typing: after clicking the field, type without a selector.
+      await agent.act({
+        userId: "usr_test",
+        sessionId: view.sessionId,
+        action: { kind: "click", selector: "#name" },
+      });
+      const focused = await agent.act({
+        userId: "usr_test",
+        sessionId: view.sessionId,
+        action: { kind: "type", text: "Grace" },
+      });
+      expect(focused.controller).toBe("ai");
 
       await expect(
         agent.read({ userId: "someone_else", sessionId: view.sessionId })

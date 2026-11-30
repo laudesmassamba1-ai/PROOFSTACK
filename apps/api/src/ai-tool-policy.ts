@@ -22,6 +22,7 @@ export const AI_TOOL_PERMISSIONS: Record<string, PermissionClass> = {
   read_repo: "read",
   capabilities: "read",
   list_analyses: "read",
+  analysis_details: "read",
   analysis_findings: "read",
   compare_analyses: "read",
   validate_scenario: "read",

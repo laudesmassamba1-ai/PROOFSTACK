@@ -29,7 +29,9 @@ const {
 } = require("electron");
 const { spawn, spawnSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { createServer } = require("node:net");
+const { randomUUID } = require("node:crypto");
+const { createServer: createHttpServer } = require("node:http");
+const { createServer: createNetServer } = require("node:net");
 const { join } = require("node:path");
 const { cpus, homedir, totalmem } = require("node:os");
 const { chmodSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
@@ -41,6 +43,13 @@ const { splashPageHtml } = require("./src/splash-page.cjs");
 const { createBrowserHost } = require("./src/browser.cjs");
 
 const SMOKE = process.env.PROOFCORE_SMOKE === "1";
+
+// The native browser is a real Chromium, and its DevTools endpoint is how the local engine
+// can drive the same tab the person is looking at. Port 0 lets the OS choose; the address
+// stays loopback so nothing on the network can reach it. The port is written by Chromium to
+// DevToolsActivePort, then handed to the sidecar through PROOFCORE_NATIVE_CDP_FILE.
+app.commandLine.appendSwitch("remote-debugging-port", "0");
+app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
 const SITE_API =
   process.env.PROOFCORE_API_URL ?? "https://proofcore-api.laudesmassamba1.workers.dev";
 /**
@@ -66,6 +75,7 @@ let store = null;
 let sidecar = null;
 let sidecarPort = 0;
 let sidecarUrl = null;
+let browserBridge = null;
 let resolveSidecarUrl = () => {};
 const sidecarUrlReady = new Promise((resolve) => {
   resolveSidecarUrl = resolve;
@@ -89,6 +99,75 @@ const browserHost = createBrowserHost({
   },
 });
 browserHost.register(ipcMain);
+
+/**
+ * A loopback-only bridge between the sidecar and the native browser.
+ *
+ * The sidecar cannot see Electron's IPC. It can read the DevTools port, but it cannot
+ * know which tab is the person's browser rather than the application window. This tiny
+ * HTTP server answers that question, and can ask Electron to open the panel's tab when the
+ * assistant starts browsing before the person did. The random token is per launch and
+ * never leaves the two local processes.
+ */
+async function startBrowserBridge() {
+  const token = randomUUID();
+  const server = createHttpServer((request, response) => {
+    const reply = (status, body) => {
+      const payload = JSON.stringify(body);
+      response.writeHead(status, {
+        "content-type": "application/json",
+        "content-length": Buffer.byteLength(payload),
+        "cache-control": "no-store",
+      });
+      response.end(payload);
+    };
+    if (request.headers.authorization !== `Bearer ${token}`) {
+      reply(401, { error: "unauthorized" });
+      return;
+    }
+    if (request.method === "GET" && request.url === "/browser/state") {
+      reply(200, browserHost.state());
+      return;
+    }
+    if (request.method === "POST" && request.url === "/browser/open") {
+      let raw = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk) => {
+        raw += chunk;
+        if (raw.length > 8_192) request.destroy();
+      });
+      request.on("end", () => {
+        try {
+          const body = JSON.parse(raw || "{}");
+          const tabId = browserHost.open(String(body.url ?? ""));
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send("proofcore:browser-auto-open", { tabId });
+          }
+          reply(200, { tabId, state: browserHost.state() });
+        } catch (error) {
+          reply(400, { error: error instanceof Error ? error.message : String(error) });
+        }
+      });
+      return;
+    }
+    reply(404, { error: "not_found" });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  browserBridge = { server, url: `http://127.0.0.1:${port}`, token };
+  log(`native bridge ${browserBridge.url}`);
+}
+
+function stopBrowserBridge() {
+  if (!browserBridge) return;
+  const { server } = browserBridge;
+  browserBridge = null;
+  server.close();
+}
 
 function broadcastUpdate() {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -161,7 +240,7 @@ function exitSmoke(code) {
 /** A free port on the loopback interface, chosen by the OS rather than guessed. */
 function freePort() {
   return new Promise((resolve, reject) => {
-    const server = createServer();
+    const server = createNetServer();
     server.unref();
     server.on("error", reject);
     server.listen(0, "127.0.0.1", () => {
@@ -248,6 +327,13 @@ async function startSidecar() {
       ...(command.env ?? {}),
       PROOFCORE_APP: "1",
       PROOFCORE_API_URL: SITE_API,
+      PROOFCORE_NATIVE_CDP_FILE: join(app.getPath("userData"), "DevToolsActivePort"),
+      ...(browserBridge
+        ? {
+            PROOFCORE_NATIVE_BRIDGE_URL: browserBridge.url,
+            PROOFCORE_NATIVE_BRIDGE_TOKEN: browserBridge.token,
+          }
+        : {}),
       ...(interfaceRoot ? { PROOFCORE_WEB_ROOT: interfaceRoot } : {}),
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -850,6 +936,9 @@ app.whenReady().then(async () => {
       showLoginWindow(state);
       return;
     }
+    await startBrowserBridge().catch((error) => {
+      log(`native bridge failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
     const { port, url } = await startSidecar();
     await createWindow(port, url);
     setupAppUpdates();
@@ -882,6 +971,7 @@ app.on("activate", () => {
 app.on("before-quit", () => {
   app.isQuitting = true;
   browserHost.destroy();
+  stopBrowserBridge();
   closeSplash();
   if (sidecar && !sidecar.killed) {
     sidecar.kill();

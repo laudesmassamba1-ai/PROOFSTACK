@@ -44,6 +44,25 @@ function finding(id: string, status: ScanStatus, observed: string, why: string):
 }
 
 /** The directives of a CSP, lower-cased, with their source lists. */
+/**
+ * A policy declared in the document, when the server sent none.
+ *
+ * GitHub Pages and other static hosts cannot set response headers, so a `<meta
+ * http-equiv>` is the only policy available there. It is real — it blocks scripts after
+ * the tag — but weaker than a header: content before the tag runs first, and
+ * `frame-ancestors`, `report-uri` and `sandbox` are ignored in a meta policy.
+ */
+function readMetaCsp(html: string): string | null {
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = match[0];
+    if ((attrValue(tag, "http-equiv") ?? "").trim().toLowerCase() !== "content-security-policy")
+      continue;
+    const content = (attrValue(tag, "content") ?? "").trim();
+    if (content.length > 0) return content;
+  }
+  return null;
+}
+
 function cspDirectives(value: string): Map<string, string[]> {
   const directives = new Map<string, string[]>();
   for (const part of value.split(";")) {
@@ -125,7 +144,10 @@ export function failFindings(input: FailInput): FailFinding[] {
   const { html, headers, url, text } = input;
   const findings: FailFinding[] = [];
   const secure = url.protocol === "https:";
-  const csp = headers.get("content-security-policy");
+  const cspHeader = headers.get("content-security-policy");
+  const metaCsp = readMetaCsp(html);
+  const csp = cspHeader ?? metaCsp;
+  const cspFromMeta = cspHeader === null && metaCsp !== null;
 
   findings.push(
     finding(
@@ -182,25 +204,30 @@ export function failFindings(input: FailInput): FailFinding[] {
       ? "FAIL"
       : weakScripts.length > 0
         ? "WARN"
-        : "PASS";
+        : cspFromMeta
+          ? "WARN"
+          : "PASS";
+  const cspObserved = !csp
+    ? "absent"
+    : !scriptPolicy
+      ? "present but no default-src or script-src"
+      : weakScripts.length > 0
+        ? `weak script sources: ${weakScripts.join(", ")}`
+        : csp.slice(0, 90);
   findings.push(
     finding(
       "csp",
       cspStatus,
-      !csp
-        ? "absent"
-        : !scriptPolicy
-          ? "present but no default-src or script-src"
-          : weakScripts.length > 0
-            ? `weak script sources: ${weakScripts.join(", ")}`
-            : csp.slice(0, 90),
+      `${cspFromMeta ? "meta http-equiv (header preferred): " : ""}${cspObserved}`,
       "A Content-Security-Policy limits the impact of an injected script."
     )
   );
   // Two headers can forbid framing; neither is judged by its name alone. An obsolete
   // `ALLOW-FROM` and a wildcard `frame-ancestors *` leave the page embeddable.
   const frame = headers.get("x-frame-options")?.trim().toLowerCase() ?? null;
-  const frameDirective = cspMap.get("frame-ancestors") ?? [];
+  // `frame-ancestors` in a meta policy is ignored by browsers; only the header counts.
+  const frameDirective =
+    (cspHeader ? cspDirectives(cspHeader) : new Map()).get("frame-ancestors") ?? [];
   const frameFromCsp = frameDirective.length > 0 ? frameDirective.join(" ") : null;
   const xfoValid = frame === "deny" || frame === "sameorigin";
   const cspFrameValid = frameDirective.length > 0 && !frameDirective.includes("*");

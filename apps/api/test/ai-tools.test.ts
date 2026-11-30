@@ -78,6 +78,7 @@ describe("assistant tool catalogue", () => {
     expect(body.tools.length).toBeGreaterThanOrEqual(24);
     const names = body.tools.map((tool) => tool.name);
     expect(names).toContain("capabilities");
+    expect(names).toContain("analysis_details");
     expect(names).toContain("analysis_findings");
     expect(names).toContain("open_remediation");
     expect(names).toContain("validate_scenario");
@@ -125,6 +126,7 @@ describe("assistant tool catalogue", () => {
   });
 
   it("reads the analysis findings through a read tool, not an analysis one", () => {
+    expect(permissionOf("analysis_details")).toBe("read");
     expect(permissionOf("analysis_findings")).toBe("read");
     expect(permissionOf("analyze_run")).toBe("analysis");
   });

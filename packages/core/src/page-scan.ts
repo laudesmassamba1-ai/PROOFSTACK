@@ -1287,6 +1287,47 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         checkoutUrl: null as URL | null,
       };
   const findings = analysis.findings;
+
+  // A successful response is a measured control too. These two were only emitted on the
+  // unhappy path (non-HTML, 4xx/5xx), so a healthy 200 page left them "absent" from the
+  // catalogue and the report looked like the engine had skipped basic facts.
+  if (!findings.some((item) => item.id === "content_type")) {
+    const declaredType = contentType.trim();
+    const explicitType = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+/i.test(declaredType);
+    const declaresCharset = /charset\s*=/i.test(declaredType);
+    const nosniff = /nosniff/i.test(responseHeaders.get("x-content-type-options") ?? "");
+    findings.push(
+      finding(
+        "fail",
+        "content_type",
+        explicitType && declaresCharset && nosniff ? "PASS" : "WARN",
+        `${declaredType || "absent"}${nosniff ? "" : " · no nosniff"}`,
+        "An explicit MIME type with a charset stops the browser guessing what an uploaded file is."
+      )
+    );
+  }
+  if (status >= 400) {
+    findings.unshift(
+      finding(
+        "fail",
+        "http_status",
+        "FAIL",
+        `HTTP ${status}`,
+        "The address itself does not answer successfully."
+      )
+    );
+  } else {
+    findings.push(
+      finding(
+        "fail",
+        "http_status",
+        "PASS",
+        `HTTP ${status}`,
+        "The requested address answers with a successful status."
+      )
+    );
+  }
+
   if (rendered) {
     // The shell-only checks were recorded as SKIPPED by the HTML pass. Replace that one
     // verdict with the real observation: the page was rendered, so it was measured.
@@ -1347,16 +1388,16 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         "Reaching the entry point costs one more request."
       )
     );
-  }
-
-  if (status >= 400) {
-    findings.unshift(
+  } else {
+    // No checkout link is a fact about the page, not a gap in the engine. Saying so keeps
+    // the catalogue accounted for instead of leaving a control silently absent.
+    findings.push(
       finding(
-        "fail",
-        "http_status",
-        "FAIL",
-        `HTTP ${status}`,
-        "The address itself does not answer successfully."
+        "flow",
+        "journey_reachable",
+        "SKIPPED",
+        "no checkout entry point was found on this page",
+        "A page without a checkout link has no journey to reach."
       )
     );
   }
@@ -1458,6 +1499,15 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
 
       findings.push(...devopsFindings({ html, headers: responseHeaders, paths: probed }));
       findings.push(...authorizationFindings(probed));
+      findings.push(
+        finding(
+          "offense",
+          "active_probes_ownership",
+          "PASS",
+          `${probed.length} active probe(s) sent with ${ownership} ownership`,
+          "Ownership was established before the active probes were sent."
+        )
+      );
     }
   } else {
     // A light scan deliberately has no bundle read and no probes: name that once.

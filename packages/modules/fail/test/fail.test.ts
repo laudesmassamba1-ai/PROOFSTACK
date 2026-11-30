@@ -122,6 +122,31 @@ describe("FAIL", () => {
     ).toBe("WARN");
   });
 
+  it("reads a policy declared in a meta tag, and says a header is stronger", () => {
+    const html = PAGE.replace(
+      "</head>",
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'"></head>`
+    );
+    const finding = run(html).find((item) => item.id === "csp");
+    // A meta policy is real but weaker: content before the tag still runs, and
+    // frame-ancestors does not apply in a meta policy.
+    expect(finding?.status).toBe("WARN");
+    expect(finding?.observed).toContain("meta http-equiv");
+    expect(statusOf(run(html), "frame_ancestors")).toBe("WARN");
+  });
+
+  it("prefers the header policy over a meta one", () => {
+    const html = PAGE.replace(
+      "</head>",
+      `<meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline'"></head>`
+    );
+    const finding = run(html, { "content-security-policy": "default-src 'self'" }).find(
+      (item) => item.id === "csp"
+    );
+    expect(finding?.status).toBe("PASS");
+    expect(finding?.observed).not.toContain("meta http-equiv");
+  });
+
   it("refuses SameSite=None without Secure and reads every cookie", () => {
     const one = run(PAGE, {
       "set-cookie": "session=abc; Path=/; HttpOnly; SameSite=None",

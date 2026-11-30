@@ -435,6 +435,11 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   // renderer can click, each control is opened and its document measured, with the control
   // name as the evidence — never as a page the crawl claimed to have read.
   if (options.renderer?.explore && options.login !== undefined) {
+    // Every screen is a view of the same HTTP response, not a new response. Reusing the
+    // root headers keeps per-response checks (HSTS, CSP, COOP) about the response that
+    // actually exists; an empty header set would report the same document as eight
+    // unprotected pages.
+    const screenHeaders = new Headers(rootCrawl?.headers ?? {});
     const screens = await options.renderer
       .explore({
         url: start.toString(),
@@ -454,7 +459,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           light: true,
           document: {
             html: screen.html,
-            headers: new Headers(),
+            headers: screenHeaders,
             url: screen.url,
             status: screen.status,
             bytes,

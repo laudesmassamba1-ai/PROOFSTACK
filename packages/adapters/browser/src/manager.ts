@@ -1,7 +1,7 @@
 import { ProofCoreError } from "@proofcore/core";
 import { chromiumMissingMessage, findChromium } from "./discovery.js";
 import { type LaunchedBrowser, type LaunchOptions, launchBrowser } from "./launch.js";
-import { BrowserPage } from "./session.js";
+import { BrowserPage, normalizeBrowserUrl } from "./session.js";
 
 /**
  * The sessions an agent holds open.
@@ -106,6 +106,99 @@ export class BrowserManager {
       this.titles.set(id, state.title || state.url);
     }
     return { id, page, engine: { executable: engine.executable, source: engine.source } };
+  }
+
+  /**
+   * Attaches to a page that already exists in another Chromium — the desktop's native
+   * browser. It never creates a target: the person's tab is the tab.
+   */
+  async attach(options: {
+    endpoint: string;
+    /** Page to navigate to after attaching (the assistant's requested URL). */
+    url?: string;
+    /** Existing tab to prefer, usually the one the desktop panel is showing. */
+    matchUrl?: string;
+    targetId?: string;
+    width?: number;
+    height?: number;
+  }): Promise<{
+    id: string;
+    page: BrowserPage;
+    engine: { executable: string; source: string };
+    targetId: string;
+  }> {
+    this.cancelIdleClose();
+    if (this.launched) {
+      const running = await this.launched;
+      if (!running.attached) {
+        throw new ProofCoreError({
+          message:
+            "The local browser is already running. Close it before attaching to the desktop browser.",
+          category: "VALIDATION",
+          code: "browser_engine_busy",
+        });
+      }
+    }
+    const engine = await this.engine({ endpoint: options.endpoint });
+    const listed = await engine.connection.send<{
+      targetInfos?: {
+        targetId?: string;
+        type?: string;
+        url?: string;
+        title?: string;
+      }[];
+    }>("Target.getTargets", {});
+    const pages = (listed.targetInfos ?? []).filter(
+      (target) =>
+        target.type === "page" &&
+        target.targetId &&
+        !String(target.url ?? "").startsWith("devtools://")
+    );
+    const requested = options.url ? normalizeBrowserUrl(options.url) : "";
+    const match = options.matchUrl ? normalizeBrowserUrl(options.matchUrl) : "";
+    const chosen =
+      (options.targetId
+        ? pages.find((target) => target.targetId === options.targetId)
+        : undefined) ??
+      (match ? pages.find((target) => String(target.url ?? "") === match) : undefined) ??
+      (requested ? pages.find((target) => String(target.url ?? "") === requested) : undefined) ??
+      pages[0];
+    if (!chosen?.targetId) {
+      throw new ProofCoreError({
+        message:
+          "No native browser page is open. Open the browser in the desktop application first.",
+        category: "VALIDATION",
+        code: "browser_native_not_open",
+      });
+    }
+    const attached = await engine.connection.send<{ sessionId?: string }>("Target.attachToTarget", {
+      targetId: chosen.targetId,
+      flatten: true,
+    });
+    if (!attached.sessionId) {
+      throw new ProofCoreError({
+        message: "The desktop browser refused the assistant's attachment.",
+        category: "NETWORK",
+        code: "browser_attach_failed",
+      });
+    }
+    const page = new BrowserPage(engine.connection, chosen.targetId, attached.sessionId, {
+      closeTarget: false,
+    });
+    await page.init();
+    const id = `page-${++this.counter}`;
+    this.pages.set(id, page);
+    this.titles.set(id, chosen.title ?? "");
+    if (requested && page.url !== requested) {
+      const state = await page.navigate(requested, { settle: true });
+      this.titles.set(id, state.title || state.url);
+    }
+    return {
+      id,
+      page,
+      engine: { executable: engine.executable, source: engine.source },
+      targetId: chosen.targetId,
+    };
   }
 
   /** Resolves a page id; with one open page, no id is fine. Ambiguity is an error. */

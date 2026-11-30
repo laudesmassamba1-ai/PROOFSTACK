@@ -354,6 +354,18 @@ describe("scanPage", () => {
     expect(result.findings[0]).toMatchObject({ id: "http_status", status: "FAIL" });
   });
 
+  it("records the successful status and content type, not just the failures", async () => {
+    const result = await scanPage("https://example.com/", {
+      fetchImpl: fetchOnce(PAGE, { "x-content-type-options": "nosniff" }),
+      ownershipHint: "local",
+    });
+    expect(result.findings.find((item) => item.id === "http_status")).toMatchObject({
+      status: "PASS",
+      observed: "HTTP 200",
+    });
+    expect(result.findings.find((item) => item.id === "content_type")?.status).toBe("PASS");
+  });
+
   it("validates every redirect hop, so a public URL cannot bounce to 169.254.169.254", async () => {
     const bouncing = (async (input: string | URL | Request) => {
       const target = String(input);
