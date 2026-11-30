@@ -1,11 +1,11 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Brain,
   Download,
   FileJson,
   KeyRound,
   MessageSquare,
+  MessagesSquare,
   Play,
   Settings2,
   Trash2,
@@ -268,7 +268,7 @@ export function ProjectDetail() {
       >
         {(
           [
-            ["ai", <Brain key="ai" size={14} />, fr ? "Audit IA" : "AI audit"],
+            ["ai", <MessagesSquare key="ai" size={14} />, fr ? "Audit IA" : "AI audit"],
             ["metrics", <FileJson key="metrics" size={14} />, fr ? "Métriques" : "Metrics"],
             ["runs", <Play key="runs" size={14} />, fr ? "Exécutions" : "Runs"],
           ] as const

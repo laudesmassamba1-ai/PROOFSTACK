@@ -1,5 +1,4 @@
 import {
-  Bot,
   Check,
   ChevronRight,
   CircleAlert,
@@ -13,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Square,
+  SquareTerminal,
   Terminal,
   Wrench,
   X,
@@ -380,7 +380,7 @@ export function LocalAgentPage() {
           <header className="local-agent-console-head">
             <div>
               <span className="local-agent-console-kicker">
-                <Bot size={14} /> {fr ? "Conversation" : "Conversation"}
+                <SquareTerminal size={14} /> {fr ? "Conversation" : "Conversation"}
               </span>
               <p>
                 {state
@@ -412,7 +412,7 @@ export function LocalAgentPage() {
             {entries.length === 0 ? (
               <div className="local-agent-empty">
                 <div className="local-agent-empty-mark">
-                  <Bot size={30} strokeWidth={1.4} />
+                  <SquareTerminal size={30} strokeWidth={1.4} />
                 </div>
                 <h2>{fr ? "Par où commence-t-on ?" : "Where do we start?"}</h2>
                 <p>
@@ -451,7 +451,7 @@ export function LocalAgentPage() {
                   return (
                     <article key={entry.id} className="local-agent-message is-assistant">
                       <span className="local-agent-role">
-                        <Bot size={12} /> PROOFCORE
+                        <SquareTerminal size={12} /> PROOFCORE
                         {entry.streaming ? <Loader2 size={11} className="app-spin" /> : null}
                       </span>
                       <div className="local-agent-markdown">

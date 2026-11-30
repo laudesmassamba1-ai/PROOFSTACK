@@ -1905,11 +1905,11 @@ export function buildReportHtml(
   .page { max-width: 900px; margin: 0 auto; padding: 0 36px 48px; }
   .cover { background: #050708; color: #f3f6f5; margin: 0 -36px 28px; padding: 34px 36px 26px; }
   .cover .brand { font: 800 20px/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.14em; }
-  .cover .brand i { color: #78e3cb; font-style: normal; }
+  .cover .brand i { color: #e4381f; font-style: normal; }
   .cover h1 { margin: 14px 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
   .cover .meta { font: 11px/1.7 ui-monospace, Menlo, monospace; color: rgba(243,246,245,0.72); }
-  .cover .score-badge { float: right; border: 1px solid rgba(120,227,203,0.5); border-radius: 12px; padding: 12px 20px; text-align: center; }
-  .cover .score-badge b { display: block; font-size: 30px; color: #78e3cb; }
+  .cover .score-badge { float: right; border: 1px solid rgba(228,56,31,0.5); border-radius: 12px; padding: 12px 20px; text-align: center; }
+  .cover .score-badge b { display: block; font-size: 30px; color: #e4381f; }
   .cover .score-badge span { font: 10px ui-monospace, monospace; letter-spacing: 0.16em; text-transform: uppercase; }
   h2 { font-size: 16px; margin: 30px 0 12px; padding-bottom: 6px; border-bottom: 2px solid #050708; }
   h3 { font-size: 13.5px; margin: 20px 0 8px; }
@@ -1918,7 +1918,7 @@ export function buildReportHtml(
   .card { flex: 1 1 90px; border: 1px solid #e3e6e4; border-radius: 10px; padding: 10px 12px; background: #fafbfa; }
   .card-hero { background: #050708; color: #fff; border-color: #050708; }
   .card-n { margin: 0; font-size: 22px; font-weight: 750; }
-  .card-n.big { font-size: 30px; color: #78e3cb; }
+  .card-n.big { font-size: 30px; color: #e4381f; }
   .card-l { margin: 2px 0 0; font-size: 10.5px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.08em; }
   .card-hero .card-l { color: rgba(255,255,255,0.6); }
   table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 11.5px; }

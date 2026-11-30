@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   BadgeCheck,
-  Brain,
   ChevronDown,
   Eraser,
   FileCode2,
@@ -15,6 +14,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  MessagesSquare,
   Minimize2,
   Monitor,
   PanelLeft,
@@ -976,7 +976,7 @@ const CHAT_TOOLS: ChatTool[] = [
   },
   {
     name: "remember",
-    icon: <Brain />,
+    icon: <MessagesSquare />,
     fr: "Retenir durablement un fait sur le projet.",
     en: "Durably remember a fact about the project.",
     starter: {
@@ -1209,7 +1209,6 @@ export function AiChatPage(): React.ReactElement {
   const [activePreset, setActivePreset] = useState<string>("openai");
   const [modelDraft, setModelDraft] = useState("gpt-4o-mini");
   const [keyDraft, setKeyDraft] = useState("");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   /** Catalogue of the *connected* provider, loaded when the dialog opens. */
   const [profileModels, setProfileModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -1565,7 +1564,7 @@ export function AiChatPage(): React.ReactElement {
    */
   const applyModel = useCallback(
     async (model: string) => {
-      if (!model || model === profile?.model) return;
+      if (!model) return;
       setApplyingModel(true);
       setProfileError(null);
       try {
@@ -1603,6 +1602,14 @@ export function AiChatPage(): React.ReactElement {
         setProfile((current) => ({ ...(current ?? {}), ...data, configured: true }));
         if (data.chatModels) setProfileModels(data.chatModels);
         setModelDraft("");
+        // Re-read the stored profile: the server may have substituted a model, and the
+        // header must show what is actually in use, not what was requested.
+        void fetch("/api/v1/ai/profile", { credentials: "include" })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((fresh: ProfileState | null) => {
+            if (fresh?.configured) setProfile(fresh);
+          })
+          .catch(() => undefined);
         setTestResult({
           ok: true,
           message: fr
@@ -2115,7 +2122,7 @@ export function AiChatPage(): React.ReactElement {
             onClick={() => setMemoryOpen((open) => !open)}
             aria-expanded={memoryOpen}
           >
-            <Brain size={13} />
+            <MessagesSquare size={13} />
             <span>
               {fr ? "Mémoire du projet" : "Project memory"} · {memory.length}
             </span>
@@ -2126,7 +2133,7 @@ export function AiChatPage(): React.ReactElement {
           </button>
           {memoryNotice ? (
             <p className="chat-memory-notice">
-              <Brain size={12} aria-hidden="true" />
+              <MessagesSquare size={12} aria-hidden="true" />
               <span>
                 {fr ? "Retenu par l'assistant : " : "Kept by the assistant: "}
                 {memoryNotice}
@@ -2213,7 +2220,7 @@ export function AiChatPage(): React.ReactElement {
             </button>
           )}
           <div className="chat-topbar-title">
-            <Brain size={15} className="text-accent" />
+            <MessagesSquare size={15} className="text-accent" />
             {fr ? "Assistant PROOFCORE" : "PROOFCORE Assistant"}
           </div>
           {activeWorkspace && <span className="chat-workspace-chip">{activeWorkspace.name}</span>}
@@ -2355,7 +2362,7 @@ export function AiChatPage(): React.ReactElement {
                       ) : (
                         <div key={message.id} className="chat-msg chat-msg-ai">
                           <div className="chat-msg-avatar">
-                            <Brain size={14} />
+                            <MessagesSquare size={14} />
                           </div>
                           <div className="chat-msg-body">
                             {message.trace && message.trace.length > 0 && (
@@ -2644,14 +2651,6 @@ export function AiChatPage(): React.ReactElement {
                   <div className="chat-connected-actions">
                     <button
                       type="button"
-                      onClick={() => setAdvancedOpen((open) => !open)}
-                      aria-expanded={advancedOpen}
-                      className="chat-connected-link"
-                    >
-                      {fr ? "Changer de modèle" : "Change model"}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => {
                         setReplacingKey((value) => !value);
                         setTestResult(null);
@@ -2670,7 +2669,7 @@ export function AiChatPage(): React.ReactElement {
                     </button>
                   </div>
 
-                  {advancedOpen ? (
+                  {
                     <div className="chat-model-picker">
                       <label className="chat-model-label" htmlFor="ai-model-select">
                         {fr ? "Modèle de conversation" : "Chat model"}
@@ -2679,7 +2678,10 @@ export function AiChatPage(): React.ReactElement {
                         id="ai-model-select"
                         className="app-select font-mono text-[11px]"
                         value={modelDraft || profile.model}
-                        onChange={(event) => setModelDraft(event.target.value)}
+                        onChange={(event) => {
+                          setModelDraft(event.target.value);
+                          setProfileError(null);
+                        }}
                         disabled={modelsLoading}
                       >
                         {/* The current model stays first even before the catalogue
@@ -2696,7 +2698,12 @@ export function AiChatPage(): React.ReactElement {
                         <button
                           type="button"
                           className="app-btn app-btn-primary app-btn-sm"
-                          disabled={applyingModel || !modelDraft || modelDraft === profile.model}
+                          disabled={
+                            applyingModel ||
+                            !modelDraft ||
+                            modelDraft.trim() === "" ||
+                            modelDraft === profile.model
+                          }
                           onClick={() => void applyModel(modelDraft)}
                         >
                           {applyingModel
@@ -2727,7 +2734,7 @@ export function AiChatPage(): React.ReactElement {
                             : `${profileModels.length} model(s) read from your key. A model absent from this list will not work.`}
                       </p>
                     </div>
-                  ) : null}
+                  }
                 </div>
               ) : null}
             </div>
@@ -2765,7 +2772,6 @@ export function AiChatPage(): React.ReactElement {
                     // thing they want is the field to enter the new one.
                     setProfile({ configured: false });
                     setProfileModels([]);
-                    setAdvancedOpen(false);
                     setReplacingKey(false);
                     setKeyDraft("");
                     setModelDraft("");

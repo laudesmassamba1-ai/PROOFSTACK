@@ -1,11 +1,11 @@
 import {
-  Cpu,
   Download,
   Globe2,
   Info,
   Loader2,
   MonitorPlay,
   RefreshCw,
+  ServerCog,
   Stethoscope,
   Terminal,
   X,
@@ -137,9 +137,8 @@ export function DesktopTools() {
         aria-label={fr ? "Outils" : "Tools"}
         onClick={() => setOpen((value) => !value)}
       >
-        <Cpu size={14} />
+        <ServerCog size={14} />
         <span>{fr ? "Moteur" : "Engine"}</span>
-        <span className="app-desktop-pulse" aria-hidden />
       </button>
 
       {open ? (

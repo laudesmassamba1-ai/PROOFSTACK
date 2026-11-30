@@ -1,13 +1,13 @@
 import {
   ArrowRight,
   BadgeCheck,
-  Brain,
   Check,
+  Crosshair,
   FolderKanban,
   Globe2,
   Info,
+  MessagesSquare,
   PackageOpen,
-  Radar,
   Route as RouteIcon,
   ScanLine,
   ShieldAlert,
@@ -179,7 +179,7 @@ const CHECKS: {
   {
     id: "offense",
     name: "OFFENSE",
-    icon: Radar,
+    icon: Crosshair,
     question: {
       fr: "Que montre le site à un attaquant ?",
       en: "What does the site show an attacker?",
@@ -472,7 +472,7 @@ export function GuidePage() {
           })}
           <article className="app-workbench p-4">
             <div className="flex items-center gap-2">
-              <Brain size={16} className="text-primary" aria-hidden />
+              <MessagesSquare size={16} className="text-primary" aria-hidden />
               <span className="app-object-name !text-lg">IA</span>
             </div>
             <h3 className="mt-2 text-sm font-semibold">

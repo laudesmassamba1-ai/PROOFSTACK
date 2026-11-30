@@ -1,10 +1,10 @@
 import {
   ArrowRight,
   BadgeCheck,
-  Brain,
   Download,
   Globe2,
   MessageSquare,
+  MessagesSquare,
   PackageOpen,
   Radar,
   Route as RouteIcon,
@@ -281,7 +281,7 @@ export function ModulePage() {
       {/* The module says what was measured. The AI reads the code and says where and how
           to change it. That link is the difference between a dashboard and a fix. */}
       <section className="mt-4 flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-black/10 px-4 py-3 app-module-ai-call">
-        <Brain size={18} className="shrink-0 text-primary" aria-hidden />
+        <MessagesSquare size={18} className="shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1 break-words">
           <p className="text-sm font-medium break-words">
             {fr ? "Passer du verdict à la correction" : "From verdict to correction"}
@@ -303,7 +303,7 @@ export function ModulePage() {
           to={latest?.projectId ? `/app/projects/${latest.projectId}?tab=ai` : "/app/projects"}
           className="app-btn app-btn-primary app-btn-sm"
         >
-          <Brain size={13} />
+          <MessagesSquare size={13} />
           {fr ? "Auditer le code avec l'IA" : "Audit the code with AI"}
           <ArrowRight size={13} />
         </Link>

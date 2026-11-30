@@ -1,9 +1,9 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Brain,
   ExternalLink,
   Globe,
+  MessagesSquare,
   Minus,
   Monitor,
   Plus,
@@ -789,7 +789,7 @@ function RemoteBrowser({
                   : "You are driving this page"
             }
           >
-            <Brain size={11} />
+            <MessagesSquare size={11} />
             {state.controller === "ai"
               ? fr
                 ? "IA pilote"

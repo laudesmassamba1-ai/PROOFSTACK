@@ -1,10 +1,10 @@
 import {
-  Brain,
   ChevronRight,
   FileCode2,
   FolderOpen,
   FolderUp,
   Loader2,
+  MessagesSquare,
   RefreshCw,
   ShieldAlert,
   Trash2,
@@ -487,7 +487,7 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
                 {busy === "audit" ? (
                   <Loader2 size={14} className="animate-spin" />
                 ) : (
-                  <Brain size={14} />
+                  <MessagesSquare size={14} />
                 )}
                 Auditer tout le projet
               </button>

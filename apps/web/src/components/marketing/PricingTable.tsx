@@ -43,12 +43,6 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
 
   return (
     <div className="pk-stage relative">
-      <span className="pk-curtain" aria-hidden>
-        <span className="pk-curtain-band is-left" />
-        <span className="pk-curtain-band is-center" />
-        <span className="pk-curtain-band is-right" />
-      </span>
-
       <div className="relative z-10">
         <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
           <div className="inline-flex rounded-full border border-white/12 bg-white/4 p-1">

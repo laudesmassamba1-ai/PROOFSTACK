@@ -30,24 +30,8 @@ export function KpiCard({
   spark?: number[];
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const move = (event: React.PointerEvent<HTMLDivElement>): void => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-    el.style.setProperty("--my", `${event.clientY - rect.top}px`);
-  };
   return (
-    <div
-      ref={ref}
-      className={`kpi-card kpi-${tone}`}
-      onPointerMove={move}
-      onPointerLeave={(event) => {
-        event.currentTarget.style.removeProperty("--mx");
-        event.currentTarget.style.removeProperty("--my");
-      }}
-    >
-      <span className="kpi-beam" aria-hidden />
+    <div ref={ref} className={`kpi-card kpi-${tone}`}>
       <p className="kpi-label">{label}</p>
       <p className="kpi-value">
         <CountUp value={value} />

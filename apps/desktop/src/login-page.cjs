@@ -46,7 +46,7 @@ function loginPageHtml(state, options = {}) {
 body{display:grid;place-items:center;padding:24px}
 .card{width:min(430px,94vw);animation:rise var(--m-slow) var(--m-rise) backwards}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:20px}
-.brand-mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#73d68b,#0fd9d0);display:grid;place-items:center;color:#06210f;font:800 17px/1 var(--font-display)}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:#e4381f;display:grid;place-items:center;color:#f3f0e8;font:800 17px/1 var(--font-display)}
 .brand b{letter-spacing:.18em;font-size:11.5px;font-weight:600}
 h1{margin:0 0 10px;font:600 21px/1.3 var(--font-display);letter-spacing:-.01em}
 .lead{margin:0 0 18px;color:var(--ink-soft);font-size:13px}

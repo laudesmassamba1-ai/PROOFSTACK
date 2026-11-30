@@ -3,15 +3,15 @@ import {
   BadgeCheck,
   BookOpen,
   Boxes,
-  Brain,
   ClipboardCheck,
   CreditCard,
+  Crosshair,
   FolderPlus,
   Globe2,
   LayoutDashboard,
   LayoutGrid,
+  MessagesSquare,
   PackageOpen,
-  Radar,
   Route as RouteIcon,
   ScanLine,
   Settings,
@@ -40,6 +40,9 @@ export function QuickDock() {
   const fr = locale === "fr";
   // On desktop the dock is a left rail, not a floating bottom bar: navigation stays
   // reachable without covering the report. Phones keep the hamburger sheet.
+  // Pinning the dock open is a deliberate choice: auto-hide is the default, and the
+  // handle lets a visitor keep it visible while they work.
+  const [dockOpen, setDockOpen] = useState(false);
   const [position, setPosition] = useState<"left" | "bottom">(() =>
     typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
       ? "left"
@@ -96,7 +99,7 @@ export function QuickDock() {
         { icon: <PackageOpen size={15} />, label: "EXIT", onClick: go("/app/modules/exit") },
         { icon: <ShieldAlert size={15} />, label: "FAIL", onClick: go("/app/modules/fail") },
         { icon: <BadgeCheck size={15} />, label: "CLEAN", onClick: go("/app/modules/clean") },
-        { icon: <Radar size={15} />, label: "OFFENSE", onClick: go("/app/modules/offense") },
+        { icon: <Crosshair size={15} />, label: "OFFENSE", onClick: go("/app/modules/offense") },
         {
           icon: <ScanLine size={15} />,
           label: fr ? "Scanner une adresse" : "Scan an address",
@@ -110,7 +113,7 @@ export function QuickDock() {
       ],
     },
     {
-      icon: <Brain size={20} />,
+      icon: <MessagesSquare size={20} />,
       label: "IA",
       onClick: go("/app/ai"),
     },
@@ -149,18 +152,33 @@ export function QuickDock() {
   ];
 
   return (
-    <Dock
-      items={items}
-      position={position}
-      theme={theme === "dark" ? "noir" : "paper"}
-      accentColor="#e4381f"
-      baseItemSize={42}
-      magnification={64}
-      panelHeight={56}
-      distance={140}
-      gap={8}
-      showIndicators={false}
-      className="quick-dock"
-    />
+    <>
+      {/* The dock hides itself once the pointer leaves, so a thin handle stays on the
+          edge: without it a visitor who never finds the hover zone loses the whole
+          navigation. It is a real button, reachable by keyboard. */}
+      <button
+        type="button"
+        className={`quick-dock-handle quick-dock-handle--${position}`}
+        aria-label={fr ? "Afficher la navigation" : "Show navigation"}
+        onClick={() => setDockOpen((open) => !open)}
+        aria-expanded={dockOpen}
+      >
+        <span aria-hidden>{dockOpen ? "\u00d7" : "\u2630"}</span>
+      </button>
+      <Dock
+        items={items}
+        position={position}
+        theme={theme === "dark" ? "noir" : "paper"}
+        accentColor="#e4381f"
+        baseItemSize={42}
+        magnification={64}
+        panelHeight={56}
+        distance={140}
+        gap={8}
+        showIndicators={false}
+        autoHide={!dockOpen}
+        className="quick-dock"
+      />
+    </>
   );
 }

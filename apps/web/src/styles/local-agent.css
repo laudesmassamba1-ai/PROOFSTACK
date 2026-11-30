@@ -164,9 +164,7 @@
   place-items: center;
   border: 1px solid var(--rule);
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 32% 26%, rgba(92, 242, 196, 0.4), transparent 62%),
-    var(--paper-raised);
+  background: var(--paper-raised);
 }
 
 .local-agent-empty h2 {

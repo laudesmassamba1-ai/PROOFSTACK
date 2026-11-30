@@ -14,8 +14,6 @@
     inset 0 0 0 1px var(--dock-panel-edge),
     inset 0 1px 0 var(--dock-panel-highlight),
     var(--dock-panel-shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
   touch-action: none;
   transition:
     translate 0.5s cubic-bezier(0.22, 1, 0.36, 1),
@@ -377,8 +375,6 @@
 .dock-menu-glass {
   position: absolute;
   inset: -9px;
-  -webkit-backdrop-filter: blur(24px) saturate(1.8);
-  backdrop-filter: blur(24px) saturate(1.8);
   pointer-events: none;
 }
 

@@ -94,11 +94,7 @@
   padding: 14px 16px;
   box-sizing: border-box;
   border-radius: var(--ff-r);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--ff-front) 92%, #fff),
-    var(--ff-front) 60%
-  );
+  background: var(--ff-front);
   color: var(--ff-label);
   box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28);
   transform: perspective(600px) rotateX(calc(-1 * var(--ff-rest)));
