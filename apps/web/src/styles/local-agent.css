@@ -46,7 +46,7 @@
   align-items: center;
   gap: 6px;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 0;
   padding: 5px 9px;
   color: var(--ink-soft);
   font-family: var(--font-mono);
@@ -86,7 +86,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--rule);
-  border-radius: 20px;
+  border-radius: 0;
   background: var(--surface);
 }
 
@@ -119,7 +119,7 @@
 
 .local-agent-clear {
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 0;
   padding: 4px 9px;
   background: transparent;
   color: var(--ink-soft);
@@ -163,7 +163,7 @@
   margin-bottom: 9px;
   place-items: center;
   border: 1px solid var(--rule);
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--paper-raised);
 }
 
@@ -195,7 +195,7 @@
   justify-content: space-between;
   gap: 10px;
   border: 1px solid var(--rule);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 6px 9px;
   background: transparent;
   color: var(--ink-soft);
@@ -217,7 +217,7 @@
 .local-agent-message.is-user {
   align-self: flex-end;
   border: 1px solid color-mix(in srgb, var(--ink) 82%, transparent);
-  border-radius: 14px 14px 3px 14px;
+  border-radius: 0;
   padding: 9px 12px;
   background: var(--ink);
   color: var(--surface);
@@ -265,7 +265,7 @@
 
 .local-agent-tool {
   border: 1px solid var(--rule);
-  border-radius: 10px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--ink) 2.5%, var(--surface));
   overflow: hidden;
 }
@@ -322,7 +322,7 @@
 
 .local-agent-approval {
   border: 1px solid color-mix(in srgb, var(--warning) 34%, transparent);
-  border-radius: 12px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--warning) 7%, var(--surface));
   overflow: hidden;
 }
@@ -372,7 +372,7 @@
 .local-agent-verdict {
   display: inline-block;
   margin: 0 11px 10px;
-  border-radius: 999px;
+  border-radius: 0;
   padding: 2px 7px;
   font-family: var(--font-mono);
   font-size: 0.6rem;
@@ -395,7 +395,7 @@
   gap: 7px;
   margin: 0 14px 8px;
   border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
-  border-radius: 9px;
+  border-radius: 0;
   padding: 7px 9px;
   background: color-mix(in srgb, var(--warning) 7%, transparent);
   color: var(--warning);
@@ -413,7 +413,7 @@
   width: 100%;
   resize: none;
   border: 1px solid var(--rule);
-  border-radius: 11px;
+  border-radius: 0;
   padding: 10px 11px;
   background: var(--paper-raised);
   color: var(--ink);
@@ -454,7 +454,7 @@
 
 .local-agent-card {
   border: 1px solid var(--rule);
-  border-radius: 16px;
+  border-radius: 0;
   padding: 14px;
   background: var(--surface);
 }

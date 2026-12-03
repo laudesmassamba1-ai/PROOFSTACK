@@ -243,6 +243,24 @@ async function main(argv: string[]): Promise<number> {
   // `pnpm cli -- test` and `npm exec -- proofcore` forward the separator literally.
   const [command, ...args] = rest[0] === "--" ? rest.slice(1) : rest;
 
+  // `proofcore <command> --help` is a help request, not a usage error: it prints that
+  // command's help and exits 0. Before this, `init --help` treated "--help" as a project
+  // name and `report --help` failed with exit 64 — a script probing for help saw a
+  // failure. `mcp` and `scan` print their own help and are skipped here.
+  if (
+    command !== undefined &&
+    (args.includes("--help") || args.includes("-h")) &&
+    command !== "mcp" &&
+    command !== "scan" &&
+    command !== "check" &&
+    command !== "help" &&
+    command !== "--help" &&
+    command !== "-h"
+  ) {
+    printCommandHelp(flags, command);
+    return 0;
+  }
+
   const cwdCommands = new Set([
     "init",
     "doctor",
@@ -435,6 +453,89 @@ async function main(argv: string[]): Promise<number> {
       printHelp(flags);
       return 64;
   }
+}
+
+/**
+ * The help of one command.
+ *
+ * It is deliberately short: the command's own usage line and the flags it consumes. The
+ * full catalogue stays in `proofcore --help`, so a person who asked about one command is
+ * not handed the whole manual.
+ */
+function printCommandHelp(flags: GlobalFlags, command: string): void {
+  const usage: Record<string, string[]> = {
+    init: [
+      "proofcore init [project-name] [--yes]",
+      "",
+      "Creates proofcore.config.ts in the current directory, guided in a terminal.",
+      "  --yes   accept the defaults without asking",
+    ],
+    doctor: [
+      "proofcore doctor",
+      "",
+      "Checks the runtime, the configuration file and each module's wiring.",
+    ],
+    validate: [
+      "proofcore validate",
+      "",
+      "Validates proofcore.config strictly and exits: 0 valid, 2 invalid.",
+    ],
+    test: [
+      "proofcore test [--module <id>] [--only <fragment>] [--seed <n>]",
+      "",
+      "Runs the enabled modules against the configured target.",
+      "  --module  world | flow | exit — run one module",
+      "  --only    restrict to cases whose id, category or name matches",
+      "  --seed    deterministic seed for the run",
+    ],
+    report: [
+      "proofcore report [json|junit|html|text]",
+      "",
+      "Renders the last stored run. The format defaults to text.",
+    ],
+    scan: [
+      "proofcore scan <url> [--crawl] [--only fail,clean,offense]",
+      "",
+      "Every module on one page, or on the whole site with --crawl.",
+    ],
+    module: [
+      "proofcore module world|flow|exit [test options]",
+      "proofcore module fail|clean|offense <url>",
+      "",
+      "Runs one module: the engine modules against the configured product, the audit",
+      "modules against an address.",
+    ],
+    modules: ["proofcore modules", "", "Shows the local module wiring and run commands."],
+    status: ["proofcore status", "", "One-shot cloud status for the signed-in account."],
+    login: ["proofcore login [--device]", "", "Signs in and stores the session."],
+    logout: ["proofcore logout", "", "Removes the stored session."],
+    sync: ["proofcore sync", "", "Uploads the last run to the API."],
+    projects: ["proofcore projects", "", "Lists the projects of the signed-in account."],
+    config: [
+      "proofcore config pull",
+      "",
+      "Downloads the project configuration from the web into this repository.",
+    ],
+    ai: [
+      "proofcore ai <status|tools|ask|agent>",
+      "",
+      "MCP servers, AI providers and external agents.",
+    ],
+    map: ["proofcore map [dir]", "", "Architecture as a Mermaid dependency diagram."],
+    index: ["proofcore index", "", "Builds the local semantic index of this repository."],
+    check: ["proofcore check <url>", "", "FAIL and CLEAN on one address, in one run."],
+    audit: ["proofcore audit fail|clean <url>", "", "One audit module on one address."],
+    ui: ["proofcore ui", "", "Full-screen terminal console (login, projects, runs, billing)."],
+    update: ["proofcore update", "", "Updates this installation to the latest release."],
+  };
+  const lines = usage[command];
+  out(flags, bold(flags, `proofcore ${command}`));
+  out(flags, "");
+  if (!lines) {
+    out(flags, `No detailed help for "${command}". Run \`proofcore --help\` for the catalogue.`);
+    return;
+  }
+  for (const line of lines) out(flags, line);
 }
 
 async function commandInit(flags: GlobalFlags, args: string[]): Promise<number> {
@@ -1143,7 +1244,7 @@ async function commandModule(flags: GlobalFlags, args: string[]): Promise<number
   if (!id || id === "--help" || id === "-h") {
     if (!id) return commandModules(flags, rest);
     out(flags, "Usage: proofcore module world|flow|exit [test options]");
-    out(flags, "       proofcore module fail|clean <url>");
+    out(flags, "       proofcore module fail|clean|offense <url>");
     out(flags, "       proofcore module world <url>   page-level scan of that address");
     return 0;
   }
@@ -1155,7 +1256,7 @@ async function commandModule(flags: GlobalFlags, args: string[]): Promise<number
     if (url) return commandScan(flags, [url, ...rest.filter((arg) => arg !== url)], [id]);
     return commandTest(flags, ["--module", id, ...rest]);
   }
-  if (id === "fail" || id === "clean") {
+  if (id === "fail" || id === "clean" || id === "offense") {
     if (!rest[0]) {
       err(flags, red(flags, `Usage: proofcore ${id} <url>`));
       return 64;
@@ -1166,7 +1267,10 @@ async function commandModule(flags: GlobalFlags, args: string[]): Promise<number
   }
   err(
     flags,
-    red(flags, `Unknown module "${args[0] ?? ""}". Available: world, flow, exit, fail, clean.`)
+    red(
+      flags,
+      `Unknown module "${args[0] ?? ""}". Available: world, flow, exit, fail, clean, offense.`
+    )
   );
   return 64;
 }
@@ -2652,10 +2756,23 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
     "--project",
   ]);
   if (!target) {
-    err(flags, red(flags, "Usage: proofcore scan <url> [--sync] [--only fail,clean] [--explain]"));
+    const askedForHelp = args.includes("--help") || args.includes("-h");
+    err(
+      flags,
+      askedForHelp
+        ? bold(flags, "proofcore scan")
+        : red(flags, "Usage: proofcore scan <url> [--sync] [--only fail,clean,offense] [--explain]")
+    );
     err(flags, dim(flags, "Read the whole site: proofcore scan https://site.example --crawl"));
     err(flags, dim(flags, "Example: proofcore scan http://localhost:3000"));
-    return 64;
+    err(
+      flags,
+      dim(
+        flags,
+        "Flags: --only, --crawl, --max-pages, --max-depth, --login-*, --cookie, --sync, --explain"
+      )
+    );
+    return askedForHelp ? 0 : 64;
   }
   const headers: Record<string, string> = {};
   let explain = false;
@@ -2682,7 +2799,7 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
     } else if (arg === "--only") {
       const raw = args[++i] ?? "";
       if (!raw) {
-        err(flags, red(flags, "--only expects a list, e.g. --only fail,clean"));
+        err(flags, red(flags, "--only expects a list, e.g. --only fail,clean,offense"));
         return 64;
       }
       extraOnly.push(...raw.split(",").map((item) => item.trim().toLowerCase()));
@@ -2830,8 +2947,9 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
     }
   }
   const wanted = new Set([...only, ...extraOnly].filter(Boolean));
-  if (extraOnly.some((item) => !["fail", "clean", "flow", "world", "exit"].includes(item))) {
-    err(flags, red(flags, "--only accepts fail, clean, flow, world, exit."));
+  const SCAN_MODULES = ["fail", "clean", "flow", "world", "exit", "offense"];
+  if (extraOnly.some((item) => !SCAN_MODULES.includes(item))) {
+    err(flags, red(flags, `--only accepts ${SCAN_MODULES.join(", ")}.`));
     return 64;
   }
 

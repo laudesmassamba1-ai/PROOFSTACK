@@ -24,7 +24,7 @@
   --ff-close: 312ms;
   --ff-stagger: 45ms;
   --ff-n: 6;
-  --ff-spring: cubic-bezier(0.34, 1.57, 0.64, 1);
+  --ff-spring: cubic-bezier(0.4, 0, 0.2, 1);
   --ff-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   position: relative;
@@ -47,7 +47,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  border-radius: var(--ff-r);
+  border-radius: 0;
   background: var(--ff-back);
   transform: perspective(600px) rotateX(8deg);
   transform-origin: 50% 100%;
@@ -60,7 +60,7 @@
   left: 0;
   width: 42%;
   height: calc(var(--ff-tab) + var(--ff-r));
-  border-radius: var(--ff-r) var(--ff-r) 0 0;
+  border-radius: 0;
   background: inherit;
 }
 
@@ -71,7 +71,7 @@
   right: 8%;
   left: 8%;
   height: 50%;
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--ff-paper);
   opacity: 0;
   transform: translateY(10px);
@@ -93,10 +93,9 @@
   height: 76%;
   padding: 14px 16px;
   box-sizing: border-box;
-  border-radius: var(--ff-r);
+  border-radius: 0;
   background: var(--ff-front);
   color: var(--ff-label);
-  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28);
   transform: perspective(600px) rotateX(calc(-1 * var(--ff-rest)));
   transform-origin: 50% 100%;
   transition: transform var(--ff-open) var(--ff-ease-out);
@@ -122,7 +121,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--ff-r);
+  border-radius: 0;
   background: transparent;
   cursor: pointer;
   outline: none;
@@ -167,12 +166,11 @@
   padding: 0 14px;
   height: 34px;
   border: 0;
-  border-radius: 17px;
+  border-radius: 0;
   background: var(--ff-item);
   color: var(--ff-item-ink);
   font: inherit;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   outline: none;
   opacity: 0;

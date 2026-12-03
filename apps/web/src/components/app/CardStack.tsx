@@ -27,8 +27,6 @@ export interface StackProps {
   spread?: number;
   /** How much smaller and darker each card behind gets, from 0 to 1. */
   depth?: number;
-  /** Corner radius of the cards in pixels. */
-  radius?: number;
   /** Width of a border around each card in pixels. */
   frame?: number;
   frameColor?: string;
@@ -66,7 +64,8 @@ const EXITS: Partial<Record<StackLayout, [number, number]>> = {
   cascade: [0.8, 0.6],
   deck: [0, 1],
 };
-const SHADOW = "0 14px 34px -10px rgba(0, 0, 0, 0.45), 0 3px 8px -2px rgba(0, 0, 0, 0.18)";
+// Charte DevNet §7 : aucune ombre portée. La profondeur se lit au filet.
+const SHADOW = "none";
 const CLICK_SLOP = 6;
 const FLICK_SPEED = 650;
 const LEAN_SPEED = 1300;
@@ -197,7 +196,6 @@ export function Stack({
   visible = 4,
   spread = 0.5,
   depth = 0.5,
-  radius = 16,
   frame = 0,
   frameColor = "#ffffff",
   shadow = true,
@@ -857,7 +855,6 @@ export function Stack({
   }, []);
 
   const [originX, originY] = ORIGINS[shape];
-  const innerRadius = Math.max(0, radius - frame);
 
   return (
     // A stack is a group the keyboard can cycle (arrows, Enter, Space): the
@@ -947,18 +944,18 @@ export function Stack({
                 originX: values.grabX,
                 originY: values.grabY,
                 transformPerspective: 800,
-                borderRadius: radius,
+                borderRadius: 0,
                 padding: frame,
                 backgroundColor: frame > 0 ? frameColor : "transparent",
                 boxShadow: shadow ? SHADOW : "none",
               }}
             >
-              <div className="card-stack-content" style={{ borderRadius: innerRadius }}>
+              <div className="card-stack-content" style={{ borderRadius: 0 }}>
                 {card}
               </div>
               <motion.div
                 className="card-stack-shade"
-                style={{ opacity: values.shade, borderRadius: radius }}
+                style={{ opacity: values.shade, borderRadius: 0 }}
               />
             </motion.div>
           </motion.div>

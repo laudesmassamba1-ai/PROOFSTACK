@@ -13,7 +13,7 @@
   gap: 6px;
   padding: 4px 9px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 0;
   font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -23,13 +23,12 @@
 .terminal-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 0;
   background: #9aa19d;
 }
 
 .terminal-status.is-ready .terminal-dot {
   background: #4bbf8f;
-  box-shadow: 0 0 0 3px color-mix(in oklab, #4bbf8f 22%, transparent);
 }
 
 .terminal-status.is-starting .terminal-dot {
@@ -51,10 +50,9 @@
 .terminal-shell {
   margin-top: 14px;
   border: 1px solid #1d2422;
-  border-radius: 14px;
+  border-radius: 0;
   overflow: hidden;
   background: #0c0f0e;
-  box-shadow: 0 18px 48px rgba(12, 15, 14, 0.18);
 }
 
 .terminal-host {
@@ -86,7 +84,7 @@
   margin-top: 12px;
   padding: 9px 12px;
   border: 1px solid #fecdca;
-  border-radius: 10px;
+  border-radius: 0;
   background: #fef3f2;
   color: #b42318;
   font-size: 12.5px;

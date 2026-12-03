@@ -309,7 +309,6 @@ export function Overview() {
                   labelColor="var(--paper)"
                   width={typeof window !== "undefined" && window.innerWidth < 768 ? 150 : 200}
                   height={typeof window !== "undefined" && window.innerWidth < 768 ? 98 : 132}
-                  radius={10}
                   spread={typeof window !== "undefined" && window.innerWidth < 700 ? 90 : 180}
                   lift={18}
                 />
@@ -333,7 +332,6 @@ export function Overview() {
           visible={4}
           spread={0.35}
           depth={0.55}
-          radius={14}
           speed={1.1}
           sendToBackOnClick
           cards={[
@@ -630,7 +628,6 @@ export function Overview() {
                 visible={6}
                 spread={0.5}
                 depth={0.5}
-                radius={20}
                 threshold={90}
                 expandable
                 cards={MODULE_IDS.map((module, index) => moduleCard(module, index))}
