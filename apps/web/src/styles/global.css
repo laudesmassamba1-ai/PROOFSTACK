@@ -250,6 +250,71 @@
   border-radius: 0;
 }
 
+/* ============================================================
+   Charte §4 — les icônes sont une famille pleine.
+   Formes remplies, aucun contour : un trait de 1,4 px sur une icône
+   de 15 px est un contour, pas un pictogramme. Lucide est un jeu de
+   contours ; on force le remplissage et on retire le trait.
+   ============================================================ */
+svg.lucide {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Les icônes qui portent une intention de trait (croix, chevron) gardent
+   leur trait : elles n'ont pas de forme pleine à remplir. */
+svg.lucide[data-outline="true"] {
+  fill: none;
+  stroke: currentColor;
+}
+
+/* ============================================================
+   Charte §4 — l'avatar est un chanfrein, jamais un cercle.
+   L'angle coupé en haut à gauche, de côté ÷ φ³ (28 px → 7, 34 px → 8).
+   ============================================================ */
+.avatar-chamfer,
+.chat-msg-avatar,
+.app-avatar {
+  border-radius: 0;
+  clip-path: polygon(0 7px, 7px 0, 100% 0, 100% 100%, 0 100%);
+  overflow: hidden;
+}
+
+/* La seule forme ronde de l'interface : la puce d'état de 6 px. */
+.status-dot,
+.app-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--da-accent);
+  flex: none;
+}
+
+/* ============================================================
+   Charte §4 — les filets ont un rang, dérivé de φ.
+   L'épaisseur d'un trait dit à quelle échelle il agit.
+   ============================================================ */
+:root {
+  --filet-plan: 4px;
+  --filet-region: 3px;
+  --filet-bloc: 2px;
+  --filet-interne: 1px;
+}
+
+/* Le corps de texte respire : 1,6 à 1,68 (charte §3). */
+body {
+  line-height: 1.62;
+}
+
+/* Les ligatures sont désactivées dans le code : un `!==` barré se lit
+   comme du code désactivé. */
+code,
+pre,
+kbd,
+samp {
+  font-variant-ligatures: none;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -917,7 +982,7 @@ p {
 .app-label {
   display: block;
   font-size: 0.75rem;
-  font-weight: 520;
+  font-weight: 500;
   color: var(--text-secondary);
   margin-bottom: 0.35rem;
 }
@@ -2336,18 +2401,20 @@ p {
 /* ---------- type and paper primitives ---------- */
 
 .app-display {
+  /* Charte §3 : Space Grotesk, 700, interlignes serrés, interlettrage négatif. */
   font-family: var(--font-display);
-  font-weight: 640;
-  line-height: 1.04;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
 .app-eyebrow {
+  /* Étiquette de section : mono 9 px, 500, +0,16 em, capitales. */
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 500;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.16em;
   line-height: 1.4;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -6090,7 +6157,7 @@ p {
    * into place instead of popping. */
   transform-box: view-box;
   transform-origin: 140px 108px;
-  animation: obj-sat-fly 860ms cubic-bezier(0.2, 0.75, 0.3, 1.15) both;
+  animation: obj-sat-fly 860ms cubic-bezier(0.4, 0, 0.2, 1) both;
   animation-delay: calc(240ms + var(--sat-i, 0) * 80ms);
 }
 
@@ -6147,7 +6214,7 @@ p {
 .module-object-flow.is-running .flow-link-inner {
   transform-box: fill-box;
   transform-origin: center;
-  animation: obj-flow-arrive 680ms cubic-bezier(0.22, 0.9, 0.32, 1.25) both;
+  animation: obj-flow-arrive 680ms cubic-bezier(0.4, 0, 0.2, 1) both;
   animation-delay: calc(var(--flow-i, 0) * 90ms);
 }
 
@@ -6212,7 +6279,7 @@ p {
 .module-object-exit.is-running .exit-slab-inner {
   transform-box: fill-box;
   transform-origin: center;
-  animation: obj-exit-drop 600ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  animation: obj-exit-drop 600ms cubic-bezier(0.4, 0, 0.2, 1) both;
   animation-delay: calc((3 - var(--exit-i, 0)) * 110ms);
 }
 
@@ -6409,7 +6476,7 @@ p {
 
 /* …while the needle swings up from zero and settles on the value. */
 .module-object-audit.is-running .audit-needle {
-  animation: audit-settle 1.15s cubic-bezier(0.3, 0.9, 0.3, 1.1) 140ms both;
+  animation: audit-settle 1.15s cubic-bezier(0.4, 0, 0.2, 1) 140ms both;
 }
 
 @keyframes audit-settle {

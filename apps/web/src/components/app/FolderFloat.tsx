@@ -520,7 +520,8 @@ export function FolderFloat({
           "--ff-close": `${Math.round(openDuration * 0.6)}ms`,
           "--ff-stagger": `${stagger}ms`,
           "--ff-n": n,
-          "--ff-spring": `cubic-bezier(0.34, ${(1 + bounce * 1.9).toFixed(2)}, 0.64, 1)`,
+          // Charte §8 : aucun ressort. La courbe d'état, sans dépassement.
+          "--ff-spring": "cubic-bezier(0.4, 0, 0.2, 1)",
         } as React.CSSProperties
       }
     >
