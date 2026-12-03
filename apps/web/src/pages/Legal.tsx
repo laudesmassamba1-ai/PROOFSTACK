@@ -31,11 +31,11 @@ function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-14 text-white/72">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-white/40">PROOFCORE</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">{title}</h1>
-      <p className="mt-1 text-xs text-white/40">Dernière mise à jour : {updated}</p>
-      <div className="mt-6 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+    <div className="mx-auto w-full max-w-3xl px-6 py-14 text-ink/72">
+      <p className="text-[0.75rem] uppercase tracking-[0.18em] text-ink/40">PROOFCORE</p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+      <p className="mt-1 text-xs text-ink/40">Dernière mise à jour : {updated}</p>
+      <div className="mt-6  border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
         <strong>À compléter avant publication commerciale.</strong> Les éléments suivants dépendent
         de l'entité qui exploite le service et ne peuvent pas être inventés :
         <ul className="mt-1.5 list-disc pl-4">
@@ -44,17 +44,17 @@ function Shell({
           ))}
         </ul>
       </div>
-      <div className="mt-8 space-y-5 text-sm leading-relaxed text-white/72">{children}</div>
-      <p className="mt-10 text-xs text-white/40">
-        <Link to="/signup" className="underline hover:text-white">
+      <div className="mt-8 space-y-5 text-sm leading-relaxed text-ink/72">{children}</div>
+      <p className="mt-10 text-xs text-ink/40">
+        <Link to="/signup" className="underline hover:text-ink">
           Créer un compte
         </Link>{" "}
         ·{" "}
-        <Link to="/support" className="underline hover:text-white">
+        <Link to="/support" className="underline hover:text-ink">
           Assistance
         </Link>{" "}
         ·{" "}
-        <Link to="/pricing" className="underline hover:text-white">
+        <Link to="/pricing" className="underline hover:text-ink">
           Tarifs
         </Link>
       </p>
@@ -63,7 +63,7 @@ function Shell({
 }
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 className="mt-7 text-base font-semibold tracking-tight text-white">{children}</h2>;
+  return <h2 className="mt-7 text-base font-semibold tracking-tight text-ink">{children}</h2>;
 }
 
 export function Terms() {
@@ -80,7 +80,7 @@ export function Terms() {
         Vous êtes responsable de la confidentialité de vos identifiants et des clés API que vous
         enregistrez. Les clés de fournisseurs d'IA sont chiffrées côté serveur (AES-256-GCM) et ne
         sont jamais renvoyées au navigateur. Signalez immédiatement tout accès non autorisé via{" "}
-        <Link to="/support" className="text-white underline">
+        <Link to="/support" className="text-ink underline">
           l'assistance
         </Link>
         .
@@ -178,7 +178,7 @@ export function Privacy() {
       <p>
         Accès, rectification, effacement, portabilité et opposition : écrivez à{" "}
         <em>[LEGAL_DPO_CONTACT]</em> ou passez par{" "}
-        <Link to="/support" className="text-white underline">
+        <Link to="/support" className="text-ink underline">
           l'assistance
         </Link>
         . Une réponse intervient dans un délai de 30 jours.
@@ -204,14 +204,12 @@ export function Cookies() {
 
       <H>Cookie de session</H>
       <p>
-        <code className="rounded bg-white/10 px-1 py-0.5 text-[12px] text-white">ps_session</code> —
-        jeton opaque,{" "}
-        <code className="rounded bg-white/10 px-1 py-0.5 text-[12px] text-white">HttpOnly</code>,{" "}
-        <code className="rounded bg-white/10 px-1 py-0.5 text-[12px] text-white">Secure</code> en
-        HTTPS,{" "}
-        <code className="rounded bg-white/10 px-1 py-0.5 text-[12px] text-white">SameSite=Lax</code>
-        . Le serveur ne stocke que son empreinte SHA-256. Durée : 7 jours à partir de la connexion ;
-        un changement ou une réinitialisation de mot de passe révoque les autres sessions.
+        <code className=" bg-surface/10 px-1 py-0.5 text-[12px] text-ink">ps_session</code> — jeton
+        opaque, <code className=" bg-surface/10 px-1 py-0.5 text-[12px] text-ink">HttpOnly</code>,{" "}
+        <code className=" bg-surface/10 px-1 py-0.5 text-[12px] text-ink">Secure</code> en HTTPS,{" "}
+        <code className=" bg-surface/10 px-1 py-0.5 text-[12px] text-ink">SameSite=Lax</code>. Le
+        serveur ne stocke que son empreinte SHA-256. Durée : 7 jours à partir de la connexion ; un
+        changement ou une réinitialisation de mot de passe révoque les autres sessions.
       </p>
 
       <H>Stockage local</H>

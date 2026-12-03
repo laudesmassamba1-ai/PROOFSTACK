@@ -92,16 +92,16 @@ function startPage(fr: boolean): string {
 <style>
   :root{color-scheme:light}
   html,body{height:100%}
-  body{margin:0;display:grid;place-items:center;background:#f5f2e9;color:#1b1b19;
+  body{margin:0;display:grid;place-items:center;background:#EFEAE0;color:#0B0B0B;
     font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
   main{width:min(520px,82%);text-align:center}
-  .mark{width:44px;height:44px;border-radius:12px;background:#1b1b19;color:#f5f2e9;
+  .mark{width:44px;height:44px;background:#0B0B0B;color:#EFEAE0;
     display:grid;place-items:center;margin:0 auto 20px;font-weight:700;font-size:15px;letter-spacing:.06em}
   h1{font-size:19px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
-  p{font-size:13px;color:#6f6b61;margin:0 0 22px}
-  a{display:inline-flex;margin:0 5px;padding:7px 13px;border:1px solid #d9d4c6;border-radius:999px;
-    color:#2a2a26;text-decoration:none;font-size:12.5px;background:#fbf9f3}
-  a:hover{border-color:#1b1b19}
+  p{font-size:13px;color:#6E6558;margin:0 0 22px}
+  a{display:inline-flex;margin:0 5px;padding:7px 13px;border:1px solid #0B0B0B;
+    color:#0B0B0B;text-decoration:none;font-size:12.5px;background:#FFFFFF}
+  a:hover{background:#B3120F;border-color:#B3120F;color:#FFFFFF}
 </style></head>
 <body><main><div class="mark">PC</div><h1>${title}</h1><p>${hint}</p>
 ${links.map((link) => `<a href="${link.href}">${link.label}</a>`).join("")}

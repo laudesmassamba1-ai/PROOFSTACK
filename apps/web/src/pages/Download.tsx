@@ -177,7 +177,7 @@ export function DownloadPage() {
 
       <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[0.62rem] tracking-[0.18em] text-white/40">
+          <p className="font-mono text-[0.75rem] tracking-[0.18em] text-ink/40">
             {fr ? "VERSION" : "VERSION"}
           </p>
           {releases.length > 1 ? (
@@ -198,13 +198,13 @@ export function DownloadPage() {
               </select>
             </label>
           ) : (
-            <p className="mt-1 font-mono text-[0.92rem] text-white/72">
+            <p className="mt-1 font-mono text-[0.92rem] text-ink/72">
               {version ? `v${version}` : state === "loading" ? "…" : "—"}
             </p>
           )}
         </div>
         {release?.publishedAt ? (
-          <p className="font-mono text-[0.7rem] text-white/40">
+          <p className="font-mono text-[0.75rem] text-ink/40">
             {fr ? "publiée le " : "published "}
             {release.publishedAt.slice(0, 10)}
             {release.prerelease ? (fr ? " · préversion" : " · pre-release") : ""}
@@ -213,7 +213,7 @@ export function DownloadPage() {
       </div>
 
       {release !== null && state === "ready" && release.assets.length === 0 ? (
-        <p className="mt-4 text-[0.82rem] leading-relaxed text-white/46">
+        <p className="mt-4 text-[0.82rem] leading-relaxed text-ink/46">
           {fr
             ? `Les fichiers de ${release.tag} n'ont pas pu être lus à l'instant — l'hôte de publication limite les appels anonymes. Réessaie dans une minute, ou choisis la dernière version.`
             : `The files for ${release.tag} could not be read just now — the release host throttles anonymous calls. Try again in a minute, or choose the latest version.`}
@@ -277,23 +277,23 @@ export function DownloadPage() {
       </div>
 
       <div className="brand-panel mt-10 flex items-start gap-4 p-5">
-        <Terminal size={18} className="mt-0.5 shrink-0 text-brand-mint" />
+        <Terminal size={18} className="mt-0.5 shrink-0 text-accent" />
         <div>
           <h3 className="text-[0.96rem] font-semibold">{t("download.cli.title")}</h3>
-          <p className="mt-1 text-[0.86rem] leading-relaxed text-white/54">
+          <p className="mt-1 text-[0.86rem] leading-relaxed text-ink/54">
             {fr
               ? "La même version en ligne de commande, pour les machines sans interface. Elle s'installe en une commande et se met à jour depuis ce site."
               : "The same version on the command line, for machines without a display. One command to install, and it updates from this site."}
           </p>
           <div className="mt-3 grid gap-1.5">
-            <code className="block font-mono text-[0.76rem] text-white/72">npm i -g proofcore</code>
-            <code className="block font-mono text-[0.72rem] text-white/48">
+            <code className="block font-mono text-[0.8125rem] text-ink/72">npm i -g proofcore</code>
+            <code className="block font-mono text-[0.75rem] text-ink/48">
               {fr ? "# déjà installée ? la mettre à jour :" : "# already installed? update it:"}
             </code>
-            <code className="block font-mono text-[0.76rem] text-white/72">
+            <code className="block font-mono text-[0.8125rem] text-ink/72">
               proofcore update --yes
             </code>
-            <code className="block font-mono text-[0.72rem] text-white/48">
+            <code className="block font-mono text-[0.75rem] text-ink/48">
               {fr
                 ? "# ou l'installateur autonome de la colonne de ton système, sans Node installé"
                 : "# or the standalone installer in your system's column, with no Node installed"}
@@ -303,7 +303,7 @@ export function DownloadPage() {
       </div>
 
       {state === "empty" || state === "error" ? (
-        <p className="mt-6 text-[0.82rem] text-white/46">
+        <p className="mt-6 text-[0.82rem] text-ink/46">
           {state === "error"
             ? fr
               ? "Les versions sont momentanément indisponibles. Rien n'est inventé : réessaie dans une minute, ou installe par npm (commande ci-dessus)."
@@ -345,17 +345,17 @@ function DownloadCard({
     <article
       className={`brand-panel flex min-w-0 flex-col p-6 ${highlighted ? "is-detected" : ""}`}
     >
-      <Icon size={22} className="text-brand-mint" />
-      <h3 className="mt-4 text-[1.05rem] font-semibold text-white">
+      <Icon size={22} className="text-accent" />
+      <h3 className="mt-4 text-[1.05rem] font-semibold text-ink">
         {title}
         {highlighted ? (
-          <span className="ml-2 align-middle font-mono text-[0.58rem] tracking-[0.14em] text-brand-mint">
+          <span className="ml-2 align-middle font-mono text-[0.75rem] tracking-[0.14em] text-accent">
             TON SYSTÈME
           </span>
         ) : null}
       </h3>
-      <p className="mt-1 text-[0.86rem] text-white/54">{subtitle}</p>
-      {size ? <p className="mt-1 font-mono text-[0.72rem] text-white/38">{size}</p> : null}
+      <p className="mt-1 text-[0.86rem] text-ink/54">{subtitle}</p>
+      {size ? <p className="mt-1 font-mono text-[0.75rem] text-ink/38">{size}</p> : null}
       <div className="mt-6">
         {asset ? (
           // The install switch (Uiverse, adapted): click plays the download —
@@ -392,12 +392,12 @@ function DownloadCard({
           </span>
         )}
       </div>
-      {note ? <p className="mt-3 text-[0.74rem] leading-relaxed text-white/38">{note}</p> : null}
+      {note ? <p className="mt-3 text-[0.75rem] leading-relaxed text-ink/38">{note}</p> : null}
 
-      <dl className="mt-4 grid gap-1.5 border-t border-white/8 pt-3 font-mono text-[0.68rem] text-white/40">
+      <dl className="mt-4 grid gap-1.5 border-t border-line/8 pt-3 font-mono text-[0.75rem] text-ink/40">
         {cli ? (
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-white/34">CLI</dt>
+            <dt className="text-ink/34">CLI</dt>
             <dd className="min-w-0 truncate text-right">
               <a href={cli.url} download={cli.name} className="underline-offset-2 hover:underline">
                 {formatSize(cli.size) || cli.name}
@@ -407,9 +407,7 @@ function DownloadCard({
         ) : null}
         {bare ? (
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-white/34">
-              {bare.name.includes("darwin") ? "binaire" : "binaire"}
-            </dt>
+            <dt className="text-ink/34">{bare.name.includes("darwin") ? "binaire" : "binaire"}</dt>
             <dd className="min-w-0 truncate text-right">
               <a
                 href={bare.url}
@@ -423,7 +421,7 @@ function DownloadCard({
         ) : null}
       </dl>
       {asset ? (
-        <p className="mt-2 truncate font-mono text-[0.64rem] text-white/26" title={asset.name}>
+        <p className="mt-2 truncate font-mono text-[0.75rem] text-ink/26" title={asset.name}>
           {asset.name}
         </p>
       ) : null}

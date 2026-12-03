@@ -44,33 +44,33 @@ export function Product() {
       {/* ---------- les six modules : rangées à filets, sceaux en glyphes ---------- */}
       <Section>
         <SectionHeading eyebrow={t("modules.eyebrow")} title={t("modules.title")} />
-        <div data-reveal className="mt-9 border-t border-white/8">
+        <div data-reveal className="mt-9 border-t border-line/8">
           {ROWS.map(({ key, kind }) => (
             <Link
               key={key}
               to={`/${key}`}
-              className="group grid grid-cols-[72px_1fr] items-center gap-5 border-b border-white/8 px-2 py-6 transition-colors hover:bg-white/[0.03] sm:grid-cols-[104px_1fr_1fr_auto] sm:gap-8 sm:px-4"
+              className="group grid grid-cols-[72px_1fr] items-center gap-5 border-b border-line/8 px-2 py-6 transition-colors hover:bg-surface sm:grid-cols-[104px_1fr_1fr_auto] sm:gap-8 sm:px-4"
             >
               <div className="h-16 w-16 sm:h-[104px] sm:w-[104px]">
                 <ModuleGlyph kind={kind} />
               </div>
               <div>
-                <p className="font-mono text-[0.62rem] tracking-[0.2em] text-white/34">
+                <p className="font-mono text-[0.75rem] tracking-[0.2em] text-ink/34">
                   {key.toUpperCase()}
                 </p>
-                <h3 className="mt-1 text-[1.02rem] font-semibold text-white/92">
+                <h3 className="mt-1 text-[1.02rem] font-semibold text-ink/92">
                   {t(`product.rows.${key}.t` as const)}
                 </h3>
-                <p className="mt-1.5 max-w-[46ch] text-[0.86rem] leading-relaxed text-white/52">
+                <p className="mt-1.5 max-w-[46ch] text-[0.86rem] leading-relaxed text-ink/52">
                   {t(`product.rows.${key}.d` as const)}
                 </p>
               </div>
-              <p className="hidden font-mono text-[0.62rem] leading-loose tracking-[0.12em] text-white/30 md:block">
+              <p className="hidden font-mono text-[0.75rem] leading-loose tracking-[0.12em] text-ink/30 md:block">
                 {t(`product.rows.${key}.k` as const)}
               </p>
               <ArrowRight
                 size={16}
-                className="hidden text-white/30 transition-transform group-hover:translate-x-1 group-hover:text-white/70 sm:block"
+                className="hidden text-ink/30 transition-transform group-hover:translate-x-1 group-hover:text-ink/70 sm:block"
               />
             </Link>
           ))}
@@ -84,29 +84,26 @@ export function Product() {
           title={t("product.assistant.title")}
           lede={t("product.assistant.lede")}
         />
-        <div
-          data-reveal
-          className="mt-9 rounded-2xl border border-white/8 bg-white/[0.02] p-7 sm:p-9"
-        >
+        <div data-reveal className="mt-9  border border-line/8 bg-surface p-7 sm:p-9">
           <div className="grid gap-8 md:grid-cols-3">
             {ASSISTANT.map((key) => (
               <div
                 key={key}
-                className="border-t border-white/10 pt-5 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
+                className="border-t border-line/10 pt-5 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
               >
-                <p className="font-mono text-[0.62rem] tracking-[0.2em] text-white/34">
+                <p className="font-mono text-[0.75rem] tracking-[0.2em] text-ink/34">
                   {key.toUpperCase()}
                 </p>
-                <h3 className="mt-2 text-[1rem] font-semibold text-white/90">
+                <h3 className="mt-2 text-[1rem] font-semibold text-ink/90">
                   {t(`product.assistant.${key}.t`)}
                 </h3>
-                <p className="mt-2 text-[0.86rem] leading-relaxed text-white/52">
+                <p className="mt-2 text-[0.86rem] leading-relaxed text-ink/52">
                   {t(`product.assistant.${key}.d`)}
                 </p>
               </div>
             ))}
           </div>
-          <p className="mt-8 border-t border-white/8 pt-5 font-mono text-[0.62rem] tracking-[0.14em] text-white/30">
+          <p className="mt-8 border-t border-line/8 pt-5 font-mono text-[0.75rem] tracking-[0.14em] text-ink/30">
             CHROMIUM · TABS · COOKIES · ZOOM · FIND — SESSION SUIVIE À LA NAVIGATION
           </p>
         </div>
@@ -115,13 +112,13 @@ export function Product() {
       {/* ---------- le socle partagé : définitions à filets, pas des cartes ---------- */}
       <Section>
         <SectionHeading eyebrow={t("product.shared.eyebrow")} title={t("product.shared.title")} />
-        <div data-reveal className="mt-9 grid gap-x-14 border-t border-white/8 md:grid-cols-2">
+        <div data-reveal className="mt-9 grid gap-x-14 border-t border-line/8 md:grid-cols-2">
           {SHARED.map((key) => (
-            <div key={key} className="border-b border-white/8 py-6">
-              <h3 className="text-[0.98rem] font-semibold text-white/90">
+            <div key={key} className="border-b border-line/8 py-6">
+              <h3 className="text-[0.98rem] font-semibold text-ink/90">
                 {t(`product.shared.${key}.t`)}
               </h3>
-              <p className="mt-2 max-w-[56ch] text-[0.86rem] leading-relaxed text-white/52">
+              <p className="mt-2 max-w-[56ch] text-[0.86rem] leading-relaxed text-ink/52">
                 {t(`product.shared.${key}.d`)}
               </p>
             </div>

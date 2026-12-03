@@ -70,11 +70,9 @@ export function Docs() {
           lede={t("docs.lede")}
         />
         <div className="brand-panel mt-8 flex flex-wrap items-center gap-3 p-4">
-          <Terminal size={15} className="text-brand-mint" />
-          <code className="text-[0.8rem] text-white/74">
-            pnpm install && pnpm build && pnpm test
-          </code>
-          <span className="ml-auto text-[0.76rem] text-white/38">Node 22 LTS · pnpm 12</span>
+          <Terminal size={15} className="text-accent" />
+          <code className="text-[0.8rem] text-ink/74">pnpm install && pnpm build && pnpm test</code>
+          <span className="ml-auto text-[0.8125rem] text-ink/38">Node 22 LTS · pnpm 12</span>
         </div>
       </Section>
 
@@ -88,26 +86,26 @@ export function Docs() {
               {NOW.map((item) => (
                 <li key={item.title} className="brand-panel p-4">
                   <h3 className="text-[0.92rem] font-semibold">{item.title}</h3>
-                  <p className="mt-1.5 text-[0.84rem] leading-relaxed text-white/52">{item.body}</p>
+                  <p className="mt-1.5 text-[0.84rem] leading-relaxed text-ink/52">{item.body}</p>
                 </li>
               ))}
             </ul>
           </div>
           <div>
             <h2 className="flex items-center gap-2 text-[1.15rem] font-semibold">
-              <CircleDashed size={18} className="text-[#e9b45a]" /> {t("docs.planned")}
+              <CircleDashed size={18} className="text-warning" /> {t("docs.planned")}
             </h2>
             <ul className="mt-5 space-y-4">
               {PENDING.map((item) => (
                 <li key={item.title} className="brand-panel p-4">
                   <h3 className="text-[0.92rem] font-semibold">{item.title}</h3>
-                  <p className="mt-1.5 text-[0.84rem] leading-relaxed text-white/52">{item.body}</p>
+                  <p className="mt-1.5 text-[0.84rem] leading-relaxed text-ink/52">{item.body}</p>
                 </li>
               ))}
             </ul>
-            <p className="mt-6 text-[0.82rem] text-white/40">
-              Progress is tracked in{" "}
-              <code className="text-white/60">docs/DEVELOPMENT_STATUS.md</code> in the repository.
+            <p className="mt-6 text-[0.82rem] text-ink/40">
+              Progress is tracked in <code className="text-ink/60">docs/DEVELOPMENT_STATUS.md</code>{" "}
+              in the repository.
             </p>
             <Link to="/changelog" className="btn btn-ghost mt-6">
               {t("nav.changelog")}

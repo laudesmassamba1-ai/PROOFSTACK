@@ -136,7 +136,7 @@ function PendingMail() {
     <EnhancedCard className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Messages non remis</h2>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-[0.75rem] text-muted-foreground">
           {state.emailConfigured
             ? "Fournisseur e-mail actif : ces lignes sont des échecs ou des messages en attente."
             : "Aucun fournisseur e-mail : ces messages doivent être remis à la main."}
@@ -144,12 +144,12 @@ function PendingMail() {
       </div>
       <div className="mt-3 space-y-1.5">
         {state.recent.slice(0, 8).map((entry) => (
-          <div key={entry.id} className="rounded-lg border border-border/60 bg-surface-2 px-3 py-2">
+          <div key={entry.id} className=" border border-border/60 bg-surface-2 px-3 py-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono text-[10.5px] text-muted-foreground">{entry.kind}</span>
+              <span className="font-mono text-[0.75rem] text-muted-foreground">{entry.kind}</span>
               <span className="font-medium">{entry.to}</span>
               <span
-                className={`rounded px-1.5 py-0.5 text-[10px] ${
+                className={` px-1.5 py-0.5 text-[0.75rem] ${
                   entry.status === "sent"
                     ? "bg-success/12 text-success"
                     : "bg-warning/12 text-warning"
@@ -159,7 +159,7 @@ function PendingMail() {
               </span>
               <button
                 type="button"
-                className="ml-auto text-[11px] text-primary hover:underline"
+                className="ml-auto text-[0.75rem] text-primary hover:underline"
                 onClick={() =>
                   void (async () => {
                     const full = await apiFetch<{ body: string }>(
@@ -173,10 +173,10 @@ function PendingMail() {
               </button>
             </div>
             {entry.error && (
-              <p className="mt-1 text-[10.5px] text-muted-foreground">{entry.error}</p>
+              <p className="mt-1 text-[0.75rem] text-muted-foreground">{entry.error}</p>
             )}
             {body?.id === entry.id && (
-              <pre className="mt-2 max-h-40 overflow-auto rounded bg-surface-1 p-2 text-[10.5px] leading-relaxed text-foreground/80">
+              <pre className="mt-2 max-h-40 overflow-auto  bg-surface-1 p-2 text-[0.75rem] leading-relaxed text-foreground/80">
                 {body.body}
               </pre>
             )}
@@ -486,7 +486,7 @@ export function Admin() {
                     <td className="text-xs">{payment.credited ? t("admin.yes") : t("admin.no")}</td>
                     <td className="app-mono text-xs text-muted">
                       {payment.providerReference ?? "—"}
-                      <span className="mt-1 block text-[0.65rem]">{payment.provider}</span>
+                      <span className="mt-1 block text-[0.75rem]">{payment.provider}</span>
                     </td>
                   </tr>
                 ))}
@@ -662,7 +662,7 @@ function SupportQueue() {
           {items.map((item) => (
             <li key={item.id} className="px-5 py-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="app-mono text-[11px]">{item.id}</span>
+                <span className="app-mono text-[0.75rem]">{item.id}</span>
                 <span
                   className={`app-badge ${item.status === "resolved" ? "app-badge-success" : item.status === "in_progress" ? "app-badge-warning" : "app-badge-danger"}`}
                 >
@@ -674,7 +674,7 @@ function SupportQueue() {
               <p className="mt-1 font-medium">{item.subject}</p>
               <p className="mt-1 whitespace-pre-wrap text-muted">{item.body}</p>
               {item.reply ? (
-                <p className="mt-2 rounded bg-surface-alt px-2 py-1.5 whitespace-pre-wrap">
+                <p className="mt-2  bg-surface-alt px-2 py-1.5 whitespace-pre-wrap">
                   <strong>Réponse envoyée :</strong> {item.reply}
                 </p>
               ) : null}

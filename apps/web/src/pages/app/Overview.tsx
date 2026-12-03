@@ -215,7 +215,7 @@ export function Overview() {
   return (
     <div className="app-page app-overview">
       {onboarded === false ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-line bg-canvas px-4 py-3">
+        <div className="mb-4 flex flex-wrap items-center gap-3  border border-line bg-canvas px-4 py-3">
           <Compass size={16} className="text-muted" aria-hidden />
           <p className="text-sm">
             <span className="font-medium">
@@ -592,7 +592,7 @@ export function Overview() {
                 </div>
                 <div className="app-object-card-foot">
                   <h3 className="app-object-name">{module.toUpperCase()}</h3>
-                  <p className="max-w-[30ch] text-[0.76rem] font-medium leading-[1.35] text-ink">
+                  <p className="max-w-[30ch] text-[0.8125rem] font-medium leading-[1.35] text-ink">
                     {fr ? MODULE_QUESTIONS[module].fr : MODULE_QUESTIONS[module].en}
                   </p>
                   <p className="app-object-state">
@@ -657,13 +657,13 @@ export function Overview() {
                     {fr ? "Vérifications par jour" : "Checks per day"}
                   </p>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-3 text-[0.75rem] text-muted-foreground">
                   <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-sm bg-success/70" />
+                    <span className="h-2 w-2  bg-success/70" />
                     {fr ? "réussis" : "passed"}
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-sm bg-danger/80" />
+                    <span className="h-2 w-2  bg-danger/80" />
                     {fr ? "échoués" : "failed"}
                   </span>
                 </div>

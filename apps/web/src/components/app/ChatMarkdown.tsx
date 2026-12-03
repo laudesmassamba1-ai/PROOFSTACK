@@ -486,9 +486,9 @@ export function printConversation(
   h1 { font-size: 13pt; letter-spacing: 0.1em; text-transform: uppercase; margin: 0.7rem 0 0.2rem; }
   .meta { font: 8.5pt "JetBrains Mono", ui-monospace, monospace; color: #8a8577; margin: 0; }
   .print-user {
-    background: #f4f1e9;
-    border: 1px solid #e4dfd2;
-    border-radius: 10px;
+    background: #EFEAE0;
+    border: 1px solid #D8D0C2;
+    border-radius: 0;
     padding: 0.8rem 1.1rem;
     margin: 1.4rem 0 0.5rem;
     font-family: -apple-system, "Segoe UI", sans-serif;
@@ -506,13 +506,13 @@ export function printConversation(
   hr { border: 0; border-top: 1px solid #e4dfd2; margin: 1.4rem 0; }
   code {
     font: 9pt "JetBrains Mono", ui-monospace, monospace;
-    background: #f4f1e9;
+    background: #EFEAE0;
     padding: 0.08em 0.32em;
-    border-radius: 4px;
+    border-radius: 0;
   }
   figure.print-code {
-    border: 1px solid #e4dfd2;
-    border-radius: 10px;
+    border: 1px solid #D8D0C2;
+    border-radius: 0;
     overflow: hidden;
     margin: 0.8rem 0;
     page-break-inside: avoid;
@@ -533,14 +533,14 @@ export function printConversation(
     overflow-x: auto;
   }
   /* Syntax palette — same roles as the app, tuned for the paper print sheet. */
-  .tok-key { color: #b13a2e; font-weight: 600; }
-  .tok-str { color: #0e6e59; }
-  .tok-num { color: #a05a12; }
-  .tok-fn, .tok-tag, .tok-sel { color: #1d4ed8; }
-  .tok-bif, .tok-prop, .tok-attr, .tok-flag { color: #0e6e59; }
-  .tok-var { color: var(--vermillon-dark, #f04b31); }
-  .tok-com { color: #9a927c; font-style: italic; }
-  .tok-punc { color: #6b6350; }
+  .tok-key { color: #B3120F; font-weight: 600; }
+  .tok-str { color: #0B0B0B; }
+  .tok-num { color: #6E6558; }
+  .tok-fn, .tok-tag, .tok-sel { color: #0B0B0B; font-weight: 600; }
+  .tok-bif, .tok-prop, .tok-attr, .tok-flag { color: #0B0B0B; }
+  .tok-var { color: #B3120F; }
+  .tok-com { color: #6E6558; font-style: italic; }
+  .tok-punc { color: #6E6558; }
   table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 9.5pt; page-break-inside: avoid; }
   th {
     text-align: left;

@@ -205,17 +205,17 @@ export function RemediationsPage() {
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div className="flex flex-wrap items-baseline gap-2">
                         <span
-                          className={`text-[0.68rem] font-medium uppercase tracking-wide ${
+                          className={`text-[0.75rem] font-medium uppercase tracking-wide ${
                             TONE[item.status] ?? "text-muted"
                           }`}
                         >
                           {label(REMEDIATION_STATUS_LABEL, item.status, fr) ?? item.status}
                         </span>
-                        <span className="text-[0.68rem] uppercase tracking-wide text-muted">
+                        <span className="text-[0.75rem] uppercase tracking-wide text-muted">
                           {item.severity} · {item.priority} · {item.module}
                         </span>
                       </div>
-                      <span className="text-[0.68rem] text-muted">
+                      <span className="text-[0.75rem] text-muted">
                         {fr ? "mise à jour" : "updated"} {relativeTime(item.updatedAt)}
                       </span>
                     </div>
@@ -245,7 +245,7 @@ export function RemediationsPage() {
                     {item.status === "verified" && item.verificationAnalysisId ? (
                       <Link
                         to={`/app/analyses?analysis=${encodeURIComponent(item.verificationAnalysisId)}`}
-                        className="mt-1 inline-block text-[0.68rem] text-success hover:underline"
+                        className="mt-1 inline-block text-[0.75rem] text-success hover:underline"
                       >
                         {fr ? "voir l'analyse qui a vérifié" : "see the analysis that verified it"}
                       </Link>

@@ -234,7 +234,7 @@ export function NotificationsPage() {
                       ? (NOTIFICATION_COPY_FR[item.kind]?.body ?? item.body)
                       : item.body}
                   </p>
-                  <p className="mt-1 text-[0.68rem] text-muted" title={formatDate(item.createdAt)}>
+                  <p className="mt-1 text-[0.75rem] text-muted" title={formatDate(item.createdAt)}>
                     {relativeTime(item.createdAt)}
                   </p>
                   {item.link ? (

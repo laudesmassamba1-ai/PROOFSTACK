@@ -31,9 +31,7 @@ export function DeviceApproval() {
     return (
       <section className="mx-auto max-w-md px-6 py-24 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{t("device.signinRequired")}</h1>
-        <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">
-          {t("device.signinHint")}
-        </p>
+        <p className="mt-3 text-sm text-muted dark:text-muted">{t("device.signinHint")}</p>
         <Link
           to="/signin"
           className="mt-6 inline-block rounded-full border border-neutral-300 px-5 py-2.5 text-sm font-medium hover:border-neutral-500 dark:border-neutral-700 dark:hover:border-neutral-500"
@@ -80,12 +78,12 @@ export function DeviceApproval() {
   return (
     <section className="mx-auto max-w-md px-6 py-24">
       <h1 className="text-2xl font-semibold tracking-tight">{t("device.title")}</h1>
-      <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400">
+      <p className="mt-3 text-sm text-muted dark:text-muted">
         {t("device.description", { email: session.user.email })}
       </p>
 
       <label
-        className="mt-8 block text-xs font-semibold tracking-widest text-neutral-500"
+        className="mt-8 block text-xs font-semibold tracking-widest text-muted"
         htmlFor="device-code"
       >
         {t("device.codeLabel")}
@@ -100,7 +98,7 @@ export function DeviceApproval() {
         autoComplete="off"
         spellCheck={false}
         placeholder="ABCD-2345"
-        className="mt-2 w-full rounded-xl border border-neutral-300 bg-transparent px-4 py-3 font-mono text-lg tracking-[0.2em] uppercase dark:border-neutral-700"
+        className="mt-2 w-full  border border-neutral-300 bg-transparent px-4 py-3 font-mono text-lg tracking-[0.2em] uppercase dark:border-neutral-700"
       />
 
       <div className="mt-6 flex gap-3">
@@ -108,7 +106,7 @@ export function DeviceApproval() {
           type="button"
           onClick={approve}
           disabled={state === "sending" || code.trim().length < 6}
-          className="flex-1 rounded-full bg-neutral-900 px-5 py-3 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black"
+          className="flex-1 rounded-full bg-surface px-5 py-3 text-sm font-medium text-ink disabled:opacity-50 dark:bg-surface dark:text-ink"
         >
           {state === "sending" ? (
             <LoaderCircle aria-hidden className="mx-auto size-4 animate-spin" />
@@ -130,9 +128,7 @@ export function DeviceApproval() {
         <p
           role="status"
           className={`mt-6 flex items-center gap-2 text-sm ${
-            state === "failed"
-              ? "text-red-600 dark:text-red-400"
-              : "text-emerald-700 dark:text-emerald-400"
+            state === "failed" ? "text-danger dark:text-danger" : "text-success dark:text-success"
           }`}
         >
           {state === "failed" ? (
@@ -144,7 +140,7 @@ export function DeviceApproval() {
         </p>
       )}
 
-      <p className="mt-10 text-xs leading-relaxed text-neutral-500">{t("device.safety")}</p>
+      <p className="mt-10 text-xs leading-relaxed text-muted">{t("device.safety")}</p>
     </section>
   );
 }

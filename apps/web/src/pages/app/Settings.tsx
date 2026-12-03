@@ -489,7 +489,7 @@ export function Settings() {
                   </div>
                   <div className="col-span-2">
                     <dt className="text-muted">{fr ? "Dossier ouvert" : "Opened folder"}</dt>
-                    <dd className="mt-0.5 truncate app-mono text-[0.68rem]" title={machine.root}>
+                    <dd className="mt-0.5 truncate app-mono text-[0.75rem]" title={machine.root}>
                       {machine.root}
                     </dd>
                   </div>
@@ -977,13 +977,13 @@ export function Settings() {
           {whSecret ? (
             <div
               className="app-card mt-4 border-2 p-4"
-              style={{ borderColor: "var(--warning, #b45309)" }}
+              style={{ borderColor: "var(--accent)" }}
               role="alert"
             >
               <p className="text-sm font-medium">
                 {fr ? "Secret du webhook — copiez-le maintenant" : "Webhook secret — copy it now"}
               </p>
-              <code className="app-mono mt-2 block break-all rounded-lg bg-surface px-3 py-2 text-xs">
+              <code className="app-mono mt-2 block break-all  bg-surface px-3 py-2 text-xs">
                 {whSecret}
               </code>
               <button type="button" className="app-btn mt-3" onClick={() => setWhSecret(null)}>
@@ -1093,9 +1093,7 @@ export function Settings() {
                                 ? t("wh.never")
                                 : `HTTP ${webhook.lastStatus} · ${relativeTime(webhook.lastStatusAt)}`}
                               {webhook.lastError ? (
-                                <p className="mt-0.5 text-red-600 dark:text-red-400">
-                                  {webhook.lastError}
-                                </p>
+                                <p className="mt-0.5 text-danger">{webhook.lastError}</p>
                               ) : null}
                             </td>
                             <td data-label={fr ? "Action" : "Action"}>

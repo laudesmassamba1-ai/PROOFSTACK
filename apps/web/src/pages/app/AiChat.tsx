@@ -2676,7 +2676,7 @@ export function AiChatPage(): React.ReactElement {
                       </label>
                       <select
                         id="ai-model-select"
-                        className="app-select font-mono text-[11px]"
+                        className="app-select font-mono text-[0.75rem]"
                         value={modelDraft || profile.model}
                         onChange={(event) => {
                           setModelDraft(event.target.value);
@@ -2848,7 +2848,7 @@ export function AiChatPage(): React.ReactElement {
               </button>
               {mcpOpen && (
                 <div className="mt-3">
-                  <p className="text-[11px] leading-relaxed text-muted">
+                  <p className="text-[0.75rem] leading-relaxed text-muted">
                     {fr
                       ? "Donne les outils PROOFCORE (WORLD, FLOW, EXIT, FAIL, CLEAN) à ton agent de code préféré : il lance les audits directement dans ton terminal, sur ton app locale."
                       : "Give PROOFCORE's tools (WORLD, FLOW, EXIT, FAIL, CLEAN) to your favorite coding agent: it runs the audits in your terminal, on your local app."}
@@ -2876,7 +2876,7 @@ export function AiChatPage(): React.ReactElement {
                     return (
                       <div className="mt-2">
                         <div className="flex items-center justify-between">
-                          <code className="text-[10px] text-muted">{recipe.file}</code>
+                          <code className="text-[0.75rem] text-muted">{recipe.file}</code>
                           <button
                             type="button"
                             onClick={() => void navigator.clipboard.writeText(recipe.snippet)}
@@ -2886,7 +2886,7 @@ export function AiChatPage(): React.ReactElement {
                           </button>
                         </div>
                         <pre className="chat-code-block mt-1">{recipe.snippet}</pre>
-                        <p className="mt-1.5 text-[10.5px] text-muted">
+                        <p className="mt-1.5 text-[0.75rem] text-muted">
                           {fr
                             ? "Nécessite le CLI : npm i -g proofcore"
                             : "Requires the CLI: npm i -g proofcore"}

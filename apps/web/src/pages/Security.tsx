@@ -46,13 +46,13 @@ export function Security() {
         {CONTROLS.map(([title, body]) => (
           <article key={title} className="brand-panel p-5">
             <h3 className="text-[0.94rem] font-semibold">{title}</h3>
-            <p className="mt-2 text-[0.85rem] leading-relaxed text-white/52">{body}</p>
+            <p className="mt-2 text-[0.85rem] leading-relaxed text-ink/52">{body}</p>
           </article>
         ))}
       </div>
       <div className="brand-panel mt-8 p-6">
         <h3 className="text-[0.94rem] font-semibold">Not claimed</h3>
-        <p className="mt-2 max-w-[92ch] text-[0.85rem] leading-relaxed text-white/52">
+        <p className="mt-2 max-w-[92ch] text-[0.85rem] leading-relaxed text-ink/52">
           No penetration test has been performed on this build. No formal PCI assessment exists, and
           card data is never handled — hosted provider checkout only. Security documentation in the
           repository (THREAT_MODEL, SECURITY_CONTROLS, PAYMENT_SECURITY) is written against the code

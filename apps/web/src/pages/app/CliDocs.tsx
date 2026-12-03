@@ -93,7 +93,7 @@ export function CliDocs() {
           <ul className="divide-y divide-line px-5">
             {COMMANDS.map((entry) => (
               <li key={entry.command} className="flex items-start gap-3 py-3">
-                <code className="min-w-0 flex-1 break-words rounded-[var(--radius)] bg-surface-alt px-3 py-2 app-mono text-[0.72rem]">
+                <code className="min-w-0 flex-1 break-words rounded-[var(--radius)] bg-surface-alt px-3 py-2 app-mono text-[0.75rem]">
                   {entry.command}
                 </code>
                 <button
@@ -132,7 +132,7 @@ export function CliDocs() {
                     key={entry.keys}
                     className="flex items-center justify-between gap-3 text-xs text-muted"
                   >
-                    <kbd className="rounded border border-line bg-surface-alt px-1.5 py-0.5 app-mono text-[0.65rem] text-ink">
+                    <kbd className=" border border-line bg-surface-alt px-1.5 py-0.5 app-mono text-[0.75rem] text-ink">
                       {entry.keys}
                     </kbd>
                     <span className="text-right">{fr ? entry.fr : entry.en}</span>

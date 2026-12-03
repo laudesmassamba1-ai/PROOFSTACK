@@ -231,7 +231,7 @@ export function InteractPage() {
                       <p className="mt-2 text-sm">{finding.observed}</p>
                       <p className="mt-1 text-xs text-muted">{finding.why}</p>
                       {finding.reproduce ? (
-                        <p className="app-mono mt-1 text-[0.68rem] text-muted">
+                        <p className="app-mono mt-1 text-[0.75rem] text-muted">
                           {finding.reproduce}
                         </p>
                       ) : null}

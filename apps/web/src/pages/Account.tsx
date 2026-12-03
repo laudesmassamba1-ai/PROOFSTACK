@@ -30,13 +30,13 @@ function Panel({
     <div className="mx-auto w-full max-w-md px-6 py-16">
       {/* The marketing layout paints light text on a dark canvas; this card is a light
           surface, so it must set its own foreground or every heading turns invisible. */}
-      <div className="support-card rounded-2xl border border-border bg-surface-1 p-6 text-foreground shadow-sm">
+      <div className="support-card  border border-border bg-surface-1 p-6 text-foreground ">
         <h1 className="text-lg font-semibold tracking-tight text-foreground">{title}</h1>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{lede}</p>
         <div className="mt-5">{children}</div>
       </div>
-      <p className="mt-4 text-center text-xs text-white/45">
-        <Link to="/signin" className="underline hover:text-white">
+      <p className="mt-4 text-center text-xs text-ink/45">
+        <Link to="/signin" className="underline hover:text-ink">
           Retour à la connexion
         </Link>
       </p>
@@ -47,15 +47,13 @@ function Panel({
 function Notice({ kind, children }: { kind: "ok" | "warn" | "error"; children: React.ReactNode }) {
   const styles =
     kind === "ok"
-      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+      ? "border-success/40 bg-success/10 text-success dark:text-success"
       : kind === "warn"
-        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+        ? "border-warning/40 bg-warning/10 text-amber-700 dark:text-amber-400"
         : "border-destructive/40 bg-destructive/10 text-destructive";
   const Icon = kind === "ok" ? CircleCheck : CircleAlert;
   return (
-    <div
-      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed ${styles}`}
-    >
+    <div className={`flex items-start gap-2  border px-3 py-2 text-xs leading-relaxed ${styles}`}>
       <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <div>{children}</div>
     </div>
@@ -103,7 +101,7 @@ export function ForgotPassword() {
             </Notice>
           )}
           {delivery?.deliveryNote && (
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
               {delivery.deliveryNote}
             </p>
           )}
@@ -125,7 +123,7 @@ export function ForgotPassword() {
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             placeholder="toi@exemple.com"
             autoComplete="email"
           />
@@ -134,7 +132,7 @@ export function ForgotPassword() {
         <button
           type="submit"
           disabled={state === "sending"}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2  bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
         >
           {state === "sending" ? (
             <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -219,7 +217,7 @@ export function ResetPassword() {
             minLength={10}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="new-password"
           />
         </label>
@@ -231,7 +229,7 @@ export function ResetPassword() {
             minLength={10}
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="new-password"
           />
         </label>
@@ -239,7 +237,7 @@ export function ResetPassword() {
         <button
           type="submit"
           disabled={state === "sending"}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2  bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
         >
           {state === "sending" && <LoaderCircle className="h-4 w-4 animate-spin" />}
           Enregistrer le mot de passe
@@ -290,7 +288,7 @@ export function VerifyEmail() {
       {state === "done" && (
         <Link
           to="/app"
-          className="mt-4 inline-block rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+          className="mt-4 inline-block  bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
         >
           Ouvrir mon espace
         </Link>
@@ -375,7 +373,7 @@ export function Support() {
           </Notice>
           <button
             type="button"
-            className="w-full rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2"
+            className="w-full  border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2"
             onClick={() => {
               if (reference) {
                 setLookup({ reference, email: form.email });
@@ -406,7 +404,7 @@ export function Support() {
             required
             value={form.email}
             onChange={(event) => setForm({ ...form, email: event.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="email"
           />
         </label>
@@ -417,7 +415,7 @@ export function Support() {
             minLength={3}
             value={form.subject}
             onChange={(event) => setForm({ ...form, subject: event.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             placeholder="Accès au compte, facturation, bug…"
           />
         </label>
@@ -429,7 +427,7 @@ export function Support() {
             rows={6}
             value={form.body}
             onChange={(event) => setForm({ ...form, body: event.target.value })}
-            className="mt-1 w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="mt-1 w-full resize-y  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             placeholder="Ce que tu faisais, ce que tu attendais, ce qui s'est passé."
           />
         </label>
@@ -437,7 +435,7 @@ export function Support() {
         <button
           type="submit"
           disabled={state === "sending"}
-          className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
+          className="w-full  bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
         >
           {state === "sending" ? "Envoi…" : "Envoyer le message"}
         </button>
@@ -445,7 +443,7 @@ export function Support() {
 
       <div className="mt-6 border-t border-border pt-4">
         <p className="text-xs font-semibold">Suivre un message</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-1 text-[0.75rem] leading-relaxed text-muted-foreground">
           La référence a été affichée à l'envoi. L'adresse doit être celle qui a écrit : elle prouve
           que la conversation vous appartient.
         </p>
@@ -461,7 +459,7 @@ export function Support() {
             value={lookup.reference}
             onChange={(event) => setLookup({ ...lookup, reference: event.target.value })}
             placeholder="sup_…"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="off"
           />
           <input
@@ -470,13 +468,13 @@ export function Support() {
             value={lookup.email}
             onChange={(event) => setLookup({ ...lookup, email: event.target.value })}
             placeholder="toi@exemple.com"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
+            className="w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="email"
           />
           <button
             type="submit"
             disabled={lookingUp}
-            className="w-full rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2 disabled:opacity-60"
+            className="w-full  border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2 disabled:opacity-60"
           >
             {lookingUp ? "Recherche…" : "Afficher l'état"}
           </button>
@@ -498,18 +496,18 @@ export function Support() {
 
 function TicketView({ ticket }: { ticket: Ticket }) {
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs">
-      <p className="font-mono text-[11px] text-muted-foreground">{ticket.reference}</p>
+    <div className="space-y-2  border border-border bg-surface-2 px-3 py-2 text-xs">
+      <p className="font-mono text-[0.75rem] text-muted-foreground">{ticket.reference}</p>
       <p>
         <strong>Statut :</strong> {TICKET_STATUS[ticket.status] ?? ticket.status}
       </p>
       <p className="text-muted-foreground">Sujet : {ticket.subject}</p>
       {ticket.reply ? (
-        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1.5">
+        <div className=" border border-success/30 bg-success/5 px-2 py-1.5">
           <p className="font-medium">Réponse</p>
           <p className="mt-1 whitespace-pre-wrap leading-relaxed">{ticket.reply}</p>
           {ticket.repliedAt && (
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-[0.75rem] text-muted-foreground">
               {new Date(ticket.repliedAt).toLocaleString("fr-FR")}
             </p>
           )}

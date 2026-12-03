@@ -178,10 +178,10 @@ export function OnboardingPage() {
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <Card className="p-5">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[0.68rem] uppercase tracking-wide text-muted">
+            <span className="text-[0.75rem] uppercase tracking-wide text-muted">
               {fr ? "Étape" : "Step"} {index + 1} / {STEPS.length}
             </span>
-            <span className="text-[0.68rem] text-muted">
+            <span className="text-[0.75rem] text-muted">
               {fr ? "enregistré" : "saved"} {progress?.filled ?? 0}/
               {progress?.total ?? STEPS.length}
             </span>
@@ -210,7 +210,7 @@ export function OnboardingPage() {
                     type="button"
                     aria-pressed={projectType === value}
                     onClick={() => setProjectType(value)}
-                    className={`rounded-md border p-3 text-left transition-colors ${
+                    className={` border p-3 text-left transition-colors ${
                       projectType === value
                         ? "border-ink bg-canvas"
                         : "border-line hover:border-ink/40"
@@ -271,7 +271,7 @@ export function OnboardingPage() {
                     type="button"
                     aria-pressed={goal === value}
                     onClick={() => setGoal(value)}
-                    className={`rounded-md border p-3 text-left transition-colors ${
+                    className={` border p-3 text-left transition-colors ${
                       goal === value ? "border-ink bg-canvas" : "border-line hover:border-ink/40"
                     }`}
                   >
@@ -405,7 +405,7 @@ export function OnboardingPage() {
                 {recommendation.modules.map((module) => (
                   <li
                     key={module}
-                    className="rounded-sm border border-line px-1.5 py-0.5 text-[0.68rem] uppercase tracking-wide text-muted"
+                    className=" border border-line px-1.5 py-0.5 text-[0.75rem] uppercase tracking-wide text-muted"
                   >
                     {module}
                   </li>
@@ -438,7 +438,7 @@ export function OnboardingPage() {
                 : "See what a report looks like (fictional example)"}
             </summary>
             <div className="mt-3 rounded-[var(--radius)] border border-dashed border-line p-3">
-              <p className="text-[0.68rem] font-medium uppercase tracking-wide text-warning">
+              <p className="text-[0.75rem] font-medium uppercase tracking-wide text-warning">
                 {fr
                   ? "Données fictives · aucune analyse réelle"
                   : "Fictional data · no real analysis"}
@@ -466,7 +466,7 @@ export function OnboardingPage() {
                   </p>
                 </li>
               </ul>
-              <p className="mt-3 text-[0.68rem] text-muted">
+              <p className="mt-3 text-[0.75rem] text-muted">
                 {fr
                   ? "Un rapport réel cite l’URL, la méthode, la valeur observée et l’identifiant de l’analyse."
                   : "A real report cites the URL, method, observed value and analysis id."}

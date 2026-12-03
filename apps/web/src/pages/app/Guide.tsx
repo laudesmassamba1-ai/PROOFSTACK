@@ -647,7 +647,7 @@ export function GuidePage() {
         </div>
       </section>
 
-      <p className="flex items-center justify-center gap-2 pb-6 text-center text-[11px] text-muted">
+      <p className="flex items-center justify-center gap-2 pb-6 text-center text-[0.75rem] text-muted">
         <Check size={12} className="text-success" aria-hidden />
         {fr
           ? "Chaque chiffre affiché vient d'une exécution ou d'un scan réel. Aucune donnée de démonstration n'est présentée comme la vôtre."

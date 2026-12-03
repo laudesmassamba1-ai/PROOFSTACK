@@ -380,7 +380,8 @@ export function Billing() {
             {Array.from({ length: 16 }, (_, i) => {
               const angle = (i / 16) * Math.PI * 2;
               const distance = 60 + (i % 4) * 28;
-              const colors = ["#10b981", "#34d399", "#a3e635", "#fbbf24", "#38bdf8"];
+              // Charte §2 : un seul rouge. La fête se fait en encre et en rouge.
+              const colors = ["#B3120F", "#0B0B0B", "#6E6558"];
               return (
                 <span
                   key={`${Math.round(Math.cos(angle) * 100)}-${distance}-${Math.round((angle * 180) / Math.PI)}`} // position-encoded, stable
@@ -434,7 +435,7 @@ export function Billing() {
             </div>
             <button
               type="button"
-              className="ml-auto rounded-lg p-1.5 text-muted transition hover:bg-surface-2 hover:text-foreground"
+              className="ml-auto  p-1.5 text-muted transition hover:bg-surface-2 hover:text-foreground"
               onClick={() => setCelebrate(null)}
               aria-label={fr ? "Fermer" : "Dismiss"}
             >

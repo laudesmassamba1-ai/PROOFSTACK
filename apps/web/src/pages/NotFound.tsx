@@ -29,7 +29,7 @@ export function NotFound() {
       <TesterScene variant="lost" className="notfound-tester" />
       <p className="eyebrow mt-4">404</p>
       <h1 className="mt-3 text-[2rem] tracking-tight">{t("notfound.title")}</h1>
-      <p className="mt-3 text-white/54">{t("notfound.body")}</p>
+      <p className="mt-3 text-ink/54">{t("notfound.body")}</p>
       <Link to="/" className="btn btn-primary mt-7">
         {t("notfound.cta")}
       </Link>

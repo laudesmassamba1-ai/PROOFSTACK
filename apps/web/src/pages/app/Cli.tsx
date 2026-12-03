@@ -193,7 +193,7 @@ export function Cli() {
                 </button>
               </div>
               {copied === step.command ? (
-                <p className="mt-1 text-[0.7rem] text-success">{t("ws.cli.copied")}</p>
+                <p className="mt-1 text-[0.75rem] text-success">{t("ws.cli.copied")}</p>
               ) : null}
             </div>
           </Card>
@@ -202,7 +202,7 @@ export function Cli() {
 
       <div className="mt-4">
         <CliPreview />
-        <p className="mt-2 text-[0.7rem] text-muted">{t("ws.cli.static")}</p>
+        <p className="mt-2 text-[0.75rem] text-muted">{t("ws.cli.static")}</p>
       </div>
 
       <Card title={t("ws.cli.trouble.title")} className="mt-4">

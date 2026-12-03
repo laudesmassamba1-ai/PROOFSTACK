@@ -354,7 +354,7 @@ export function WorkspacePage(): React.ReactElement {
                 <li key={workspace.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                   <span
                     aria-hidden
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-sm font-semibold ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center  border border-line text-sm font-semibold ${
                       active ? "bg-accent text-accent-foreground" : "bg-muted text-foreground"
                     }`}
                   >
@@ -546,11 +546,11 @@ export function WorkspacePage(): React.ReactElement {
                 return (
                   <li
                     key={member.userId}
-                    className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3.5 py-2.5"
+                    className="flex flex-wrap items-center gap-3  border border-line px-3.5 py-2.5"
                   >
                     <span
                       aria-hidden
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
+                      className="avatar-chamfer flex h-8 w-8 shrink-0 items-center justify-center bg-muted text-xs font-semibold"
                     >
                       {member.name.slice(0, 1).toUpperCase()}
                     </span>
@@ -623,11 +623,11 @@ export function WorkspacePage(): React.ReactElement {
                   {invitations.map((invitation) => (
                     <li
                       key={invitation.id}
-                      className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line px-3.5 py-2.5"
+                      className="flex flex-wrap items-center gap-3  border border-dashed border-line px-3.5 py-2.5"
                     >
                       <span
                         aria-hidden
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-line text-xs font-semibold text-muted"
+                        className="avatar-chamfer flex h-8 w-8 shrink-0 items-center justify-center border border-dashed border-line text-xs font-semibold text-muted"
                       >
                         {invitation.name.slice(0, 1).toUpperCase()}
                       </span>
@@ -661,7 +661,7 @@ export function WorkspacePage(): React.ReactElement {
             ) : null}
 
             {canManage ? (
-              <div className="mt-4 grid gap-2 rounded-lg border border-line bg-muted/40 px-3.5 py-3">
+              <div className="mt-4 grid gap-2  border border-line bg-muted/40 px-3.5 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <ShieldCheck size={14} aria-hidden className="text-muted" />
                   <input
@@ -719,7 +719,7 @@ export function WorkspacePage(): React.ReactElement {
       </div>
 
       {notice ? (
-        <p role="status" className="mt-4 rounded-lg border border-line bg-muted px-4 py-3 text-sm">
+        <p role="status" className="mt-4  border border-line bg-muted px-4 py-3 text-sm">
           {notice}
         </p>
       ) : null}

@@ -121,7 +121,7 @@ interface Comparison {
 function StatusPill({ status }: { status: string }) {
   return (
     <span
-      className={`text-[0.68rem] uppercase tracking-wide ${STATUS_TONE[status] ?? "text-muted"}`}
+      className={`text-[0.75rem] uppercase tracking-wide ${STATUS_TONE[status] ?? "text-muted"}`}
     >
       {status}
     </span>
@@ -131,7 +131,7 @@ function StatusPill({ status }: { status: string }) {
 function CoverageLine({ coverage, fr }: { coverage: Coverage; fr: boolean }) {
   const pages = coverage.pages;
   return (
-    <p className="mt-1 text-[0.7rem] text-muted">
+    <p className="mt-1 text-[0.75rem] text-muted">
       {fr ? "couverture" : "coverage"} {Math.round(coverage.ratio * 100)}% ·{" "}
       {coverage.measuredModules.length}/{coverage.applicableModules.length}{" "}
       {fr ? "modules mesurés" : "modules measured"}
@@ -353,14 +353,14 @@ export function AnalysesPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <StatusPill status={item.status} />
-                      <span className="text-[0.68rem] text-muted">
+                      <span className="text-[0.75rem] text-muted">
                         {relativeTime(item.createdAt)}
                       </span>
                     </div>
                     <p className="mt-1 truncate text-sm font-medium" title={item.target}>
                       {item.target}
                     </p>
-                    <p className="text-[0.7rem] text-muted">
+                    <p className="text-[0.75rem] text-muted">
                       {item.source} · {item.targetType} · {item.scope}
                     </p>
                     <CoverageLine coverage={item.coverage} fr={fr} />
@@ -431,7 +431,7 @@ export function AnalysesPage() {
                       >
                         Markdown
                       </button>
-                      <p className="w-full text-right text-[0.68rem] text-muted">{current.id}</p>
+                      <p className="w-full text-right text-[0.75rem] text-muted">{current.id}</p>
                     </div>
                   </div>
                   <CoverageLine coverage={current.coverage} fr={fr} />
@@ -510,7 +510,7 @@ export function AnalysesPage() {
                                 key={key}
                                 className="rounded-[var(--radius)] bg-surface-alt px-3 py-2"
                               >
-                                <dt className="text-[0.68rem] uppercase tracking-wide text-muted">
+                                <dt className="text-[0.75rem] uppercase tracking-wide text-muted">
                                   {label}
                                 </dt>
                                 <dd className={`text-base font-medium ${tone}`}>
@@ -577,13 +577,13 @@ export function AnalysesPage() {
                         <li key={finding.key} className="px-5 py-4">
                           <div className="flex flex-wrap items-baseline gap-2">
                             <span
-                              className={`text-[0.68rem] font-medium uppercase tracking-wide ${
+                              className={`text-[0.75rem] font-medium uppercase tracking-wide ${
                                 FINDING_TONE[finding.status] ?? "text-muted"
                               }`}
                             >
                               {finding.status}
                             </span>
-                            <span className="text-[0.68rem] uppercase tracking-wide text-muted">
+                            <span className="text-[0.75rem] uppercase tracking-wide text-muted">
                               {finding.severity} · {finding.priority} · {finding.module}
                             </span>
                           </div>

@@ -630,9 +630,9 @@ function AuditResult({ audit }: { audit: AiAudit }) {
   return (
     <article className="app-sheet overflow-hidden">
       <div className="flex flex-wrap items-start gap-5 border-b border-black/10 px-5 py-5">
-        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full border-4 border-black/10">
+        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center border-2 border-black/10">
           <span className="text-2xl font-semibold tabular-nums">{audit.score ?? "—"}</span>
-          <span className="text-[10px] uppercase tracking-wide text-muted">/ 100</span>
+          <span className="text-xs uppercase tracking-wide text-muted">/ 100</span>
         </div>
         <div className="min-w-0 flex-1">
           <p className="app-eyebrow">

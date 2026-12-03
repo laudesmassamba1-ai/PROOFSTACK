@@ -107,10 +107,10 @@ export function Auth({ mode }: { mode: Mode }) {
     <ModernLoginSignup
       title={mode === "in" ? t("auth.signin.title") : t("auth.signup.title")}
       footer={
-        <div className="mt-5 w-full text-center text-[0.8rem] text-white/46">
+        <div className="mt-5 w-full text-center text-[0.8rem] text-ink/46">
           {mode === "in" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
           <Link
-            className="font-medium text-white underline-offset-2 hover:underline"
+            className="font-medium text-ink underline-offset-2 hover:underline"
             to={mode === "in" ? "/signup" : "/signin"}
           >
             {mode === "in" ? t("nav.signup") : t("nav.signin")}
@@ -119,7 +119,7 @@ export function Auth({ mode }: { mode: Mode }) {
       }
     >
       {plan ? (
-        <p className="mt-4 w-full rounded-lg border border-white/12 bg-white/[0.04] px-3 py-2 text-[0.82rem] leading-normal text-white/74">
+        <p className="mt-4 w-full  border border-line/12 bg-surface px-3 py-2 text-[0.82rem] leading-normal text-ink/74">
           {t("mkt.auth.selected")
             .replace("{plan}", plan.name)
             .replace("{period}", params.get("period") ? ` · ${params.get("period")}` : "")
@@ -183,7 +183,7 @@ export function Auth({ mode }: { mode: Mode }) {
           <p className="-mt-1 text-right text-[0.8rem]">
             <Link
               to="/forgot-password"
-              className="inline-block py-1 text-white/56 underline-offset-2 hover:text-white hover:underline"
+              className="inline-block py-1 text-ink/56 underline-offset-2 hover:text-ink hover:underline"
             >
               {t("auth.forgot")}
             </Link>
@@ -192,7 +192,7 @@ export function Auth({ mode }: { mode: Mode }) {
 
         <button
           type="submit"
-          className="w-full rounded-md bg-[#ededed] py-2.5 text-[0.9rem] font-medium text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full  bg-[#ededed] py-2.5 text-[0.9rem] font-medium text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
           disabled={state === "sending"}
         >
           {state === "sending" ? (
@@ -203,7 +203,7 @@ export function Auth({ mode }: { mode: Mode }) {
       </form>
 
       <div
-        className="mt-4 flex w-full max-w-[360px] items-start gap-2.5 rounded-lg border px-4 py-3 text-left text-[0.8rem] leading-relaxed"
+        className="mt-4 flex w-full max-w-[360px] items-start gap-2.5  border px-4 py-3 text-left text-[0.8rem] leading-relaxed"
         role="status"
         aria-live="polite"
         style={{
@@ -225,12 +225,12 @@ export function Auth({ mode }: { mode: Mode }) {
           <LoaderCircle size={15} className="mt-0.5 shrink-0 animate-spin" />
         ) : null}
         {probe.status === "reachable" ? (
-          <CircleCheck size={15} className="mt-0.5 shrink-0 text-[#73d68b]" />
+          <CircleCheck size={15} className="mt-0.5 shrink-0 text-success" />
         ) : null}
         {probe.status === "unreachable" ? (
-          <CircleAlert size={15} className="mt-0.5 shrink-0 text-[#e9b45a]" />
+          <CircleAlert size={15} className="mt-0.5 shrink-0 text-warning" />
         ) : null}
-        <span className="text-white/70">
+        <span className="text-ink/70">
           {probe.status === "checking"
             ? t("auth.checking")
             : probe.status === "reachable"
@@ -239,12 +239,12 @@ export function Auth({ mode }: { mode: Mode }) {
                 : t("auth.reachable.in")
               : t("auth.noBackend")}
           {import.meta.env.DEV && probe.status === "unreachable" ? (
-            <code className="mt-1 block text-[0.7rem] opacity-65">
+            <code className="mt-1 block text-[0.75rem] opacity-65">
               {API_BASE}
               {probe.detail ? ` · ${probe.detail}` : ""}
             </code>
           ) : null}
-          {message ? <strong className="mt-1 block text-white/86">{message}</strong> : null}
+          {message ? <strong className="mt-1 block text-ink/86">{message}</strong> : null}
         </span>
       </div>
     </ModernLoginSignup>
@@ -265,11 +265,11 @@ function Field({
 }) {
   return (
     <div className="text-left">
-      <label className="mb-1.5 block text-[0.78rem] font-medium text-white/55" htmlFor={htmlFor}>
+      <label className="mb-1.5 block text-[0.78rem] font-medium text-ink/55" htmlFor={htmlFor}>
         {label}
       </label>
       {children}
-      {error ? <span className="mt-1.5 block text-[0.76rem] text-[#f07884]">{error}</span> : null}
+      {error ? <span className="mt-1.5 block text-[0.8125rem] text-danger">{error}</span> : null}
     </div>
   );
 }

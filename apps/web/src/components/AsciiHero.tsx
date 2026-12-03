@@ -928,7 +928,8 @@ export function AsciiHero({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[1]"
         style={{
-          background: "radial-gradient(circle at center, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%)",
+          // Charte §7.1 : aucun dégradé. Le voile est un aplat de papier.
+          background: "var(--da-fond)",
         }}
       />
       <div className="relative z-[2] mx-auto flex w-full max-w-[1240px] flex-col items-center px-5 py-24 text-center lg:px-8">

@@ -576,15 +576,13 @@ export function ModulePage({ name }: { name: ModuleName }) {
         <h1 className="mt-3 text-[2.2rem] leading-[1.1] tracking-tight sm:text-[3rem]">
           {content.headline}
         </h1>
-        <p className="mt-5 max-w-[68ch] text-[1rem] leading-relaxed text-white/58">
-          {content.lede}
-        </p>
-        <p className="mt-6 max-w-[60ch] text-[0.95rem] italic text-white/44">
+        <p className="mt-5 max-w-[68ch] text-[1rem] leading-relaxed text-ink/58">{content.lede}</p>
+        <p className="mt-6 max-w-[60ch] text-[0.95rem] italic text-ink/44">
           {t(`question.${name}` as const)}
         </p>
         <div className="brand-panel mt-8 inline-flex items-center gap-3 px-4 py-3">
-          <Terminal size={15} className="text-brand-mint" />
-          <code className="text-[0.8rem] text-white/78">{content.command}</code>
+          <Terminal size={15} className="text-accent" />
+          <code className="text-[0.8rem] text-ink/78">{content.command}</code>
         </div>
       </Section>
 
@@ -597,7 +595,7 @@ export function ModulePage({ name }: { name: ModuleName }) {
           {content.checks.map((check) => (
             <article key={check.label} className="brand-panel spot-card p-5" data-tilt data-reveal>
               <h3 className="text-[0.95rem] font-semibold">{check.label}</h3>
-              <p className="mt-2 text-[0.86rem] leading-relaxed text-white/52">{check.detail}</p>
+              <p className="mt-2 text-[0.86rem] leading-relaxed text-ink/52">{check.detail}</p>
             </article>
           ))}
         </div>
@@ -606,10 +604,10 @@ export function ModulePage({ name }: { name: ModuleName }) {
       <Section>
         <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
           <figure className="brand-panel spot-card overflow-hidden" data-reveal>
-            <figcaption className="border-b border-white/8 px-4 py-3 font-mono text-[0.74rem] text-white/48">
+            <figcaption className="border-b border-line/8 px-4 py-3 font-mono text-[0.75rem] text-ink/48">
               {fr ? "Sortie CLI" : "CLI output"}
             </figcaption>
-            <pre className="overflow-x-auto px-4 py-4 font-mono text-[0.74rem] leading-relaxed text-white/76">
+            <pre className="overflow-x-auto px-4 py-4 font-mono text-[0.75rem] leading-relaxed text-ink/76">
               {content.sample}
             </pre>
           </figure>
@@ -620,14 +618,14 @@ export function ModulePage({ name }: { name: ModuleName }) {
             </h2>
             <ul className="mt-5 space-y-3">
               {content.implemented.map((item) => (
-                <li key={item} className="flex gap-3 text-[0.88rem] text-white/70">
+                <li key={item} className="flex gap-3 text-[0.88rem] text-ink/70">
                   <CircleCheck size={17} className="mt-0.5 shrink-0 text-brand-emerald" />
                   <span>{item}</span>
                 </li>
               ))}
               {content.pending.map((item) => (
-                <li key={item} className="flex gap-3 text-[0.88rem] text-white/42">
-                  <CircleAlert size={17} className="mt-0.5 shrink-0 text-[#e9b45a]" />
+                <li key={item} className="flex gap-3 text-[0.88rem] text-ink/42">
+                  <CircleAlert size={17} className="mt-0.5 shrink-0 text-warning" />
                   <span>{item}</span>
                 </li>
               ))}

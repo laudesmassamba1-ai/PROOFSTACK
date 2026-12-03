@@ -41,10 +41,10 @@ export function Home() {
         >
           <div className="relative">
             <p className="eyebrow">{t("home.cta.eyebrow")}</p>
-            <h2 className="mx-auto mt-4 max-w-[22ch] text-balance text-[clamp(1.8rem,4.2vw,3.1rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-white">
+            <h2 className="mx-auto mt-4 max-w-[22ch] text-balance text-[clamp(1.8rem,4.2vw,3.1rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-ink">
               {t("home.cta.title")}
             </h2>
-            <p className="mx-auto mt-4 max-w-[54ch] text-[0.93rem] leading-relaxed text-white/58">
+            <p className="mx-auto mt-4 max-w-[54ch] text-[0.93rem] leading-relaxed text-ink/58">
               {t("home.cta.lede")}
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
