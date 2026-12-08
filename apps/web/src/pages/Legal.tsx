@@ -32,9 +32,11 @@ function Shell({
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-14 text-ink/72">
-      <p className="text-[0.75rem] uppercase tracking-[0.18em] text-ink/40">PROOFCORE</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-      <p className="mt-1 text-xs text-ink/40">Dernière mise à jour : {updated}</p>
+      {/* Le nom de l'éditeur était un surtitre mono en majuscules au-dessus
+          de chaque page légale. Il descend à côté de la date, là où il
+          informe au lieu de décorer. */}
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+      <p className="mt-1 text-xs text-ink/40">PROOFCORE · dernière mise à jour : {updated}</p>
       <div className="mt-6  border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
         <strong>À compléter avant publication commerciale.</strong> Les éléments suivants dépendent
         de l'entité qui exploite le service et ne peuvent pas être inventés :

@@ -6,11 +6,11 @@ export function Footer() {
   const { t } = useI18n();
   const year = new Date().getFullYear();
   return (
-    <footer className="border-t border-white/8 bg-[#050708]">
+    <footer className="border-t border-line bg-background">
       <div className="mx-auto grid max-w-[1240px] gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-8">
         <div>
           <Wordmark size={14} />
-          <p className="mt-4 max-w-[34ch] text-[0.86rem] leading-relaxed text-white/48">
+          <p className="mt-4 max-w-[34ch] text-[0.86rem] leading-relaxed text-muted">
             {t("footer.tagline")}
           </p>
         </div>
@@ -46,7 +46,7 @@ export function Footer() {
           ]}
         />
       </div>
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-2 border-t border-white/8 px-5 py-6 text-[0.76rem] text-white/60 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-2 border-t border-line px-5 py-6 text-[0.76rem] text-muted lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <p>{t("footer.rights").replace("{year}", String(year))}</p>
         <p>{t("footer.notAffiliated")}</p>
       </div>
@@ -57,13 +57,16 @@ export function Footer() {
 function FooterColumn({ title, items }: { title: string; items: { to: string; label: string }[] }) {
   return (
     <div>
-      <h4 className="text-[0.74rem] uppercase tracking-[0.18em] text-white/60">{title}</h4>
+      {/* Le titre de colonne était un surtitre mono en majuscules, le même
+          motif que les anciens libellés de section. Il reste un titre, en
+          bas de casse et dans la voix du site. */}
+      <h4 className="text-[0.86rem] font-medium text-ink">{title}</h4>
       <ul className="mt-4 space-y-2.5">
         {items.map((item) => (
           <li key={`${item.to}-${item.label}`}>
             <Link
               to={item.to}
-              className="inline-flex min-h-6 items-center py-0.5 text-[0.88rem] text-white/68 transition-colors hover:text-white"
+              className="inline-flex min-h-6 items-center py-0.5 text-[0.88rem] text-muted transition-colors hover:text-ink"
             >
               {item.label}
             </Link>

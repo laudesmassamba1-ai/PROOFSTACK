@@ -85,7 +85,10 @@ export function Wordmark({
         style={{
           fontSize: size,
           lineHeight: 1,
-          color: variant === "onLight" ? "#142033" : "#F2F6FA",
+          // `currentColor` instead of a near-white constant: printed on paper the
+          // fixed #F2F6FA wordmark disappeared into the page, and an inline style
+          // also beat the nav's "over the dark hero" rule that sets it to paper.
+          color: variant === "onLight" ? "#142033" : "currentColor",
         }}
       >
         {/* The mark supplies the first P; printing it again reads “PPROOFCORE”. */}

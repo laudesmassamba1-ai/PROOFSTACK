@@ -33,6 +33,7 @@
   --da-surface: #ffffff;
   --da-encre: #0b0b0b;
   --da-accent: #b3120f;
+  --da-accent-text: #e4573f;
   --da-accent-fort: #8f0e09;
   --da-meta: #6e6558;
   --da-filet: #d8d0c2;
@@ -174,10 +175,11 @@
   --border: #2e2a24;
   --primary: var(--da-fond);
   --on-primary: var(--da-encre);
-  --accent: #e4573f;
+  --accent: var(--da-accent-text);
+  --brand-mint: var(--da-accent-text);
   --success: var(--da-fond);
   --warning: var(--da-fond);
-  --danger: #e4573f;
+  --danger: var(--da-accent-text);
   color-scheme: dark;
 }
 
@@ -185,6 +187,14 @@
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
   --font-mono: var(--font-mono);
+
+  /* Tailwind v4 emits `bg-black` as `var(--color-black)` and `text-white` as
+     `var(--color-white)`. The theme below never declared either, so both
+     utilities compiled to an undefined variable and were silently dropped:
+     the ASCII hero's `bg-black` painted nothing (only the canvas did), and
+     `text-white` fell back to the inherited colour. */
+  --color-black: #000000;
+  --color-white: #ffffff;
 
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -248,6 +258,150 @@
 .rounded-bl,
 .rounded-br {
   border-radius: 0;
+}
+
+/* ============================================================
+   Charte §5 — la grille mesurée.
+   Un seul rectangle de contenu par plan, et la mesure pour le prouver.
+
+     colonne      833 px  (gouttière 5 + marge 69 + contenu 640 + marge 119)
+     contenu      640 px  — le texte et les traits partent et s'arrêtent là
+     marge titre   69 px  — index et votes pendent dedans
+     marge ext.   119 px  — 74 : 119 = 1 : φ
+     panneau      275 px  (marge 32 + contenu 211 + marge 32)
+
+   Ces valeurs sont des variables : un écran les lit, il ne les réinvente pas.
+   ============================================================ */
+:root {
+  --grille-contenu: 640px;
+  --grille-colonne: 833px;
+  --grille-gouttiere: 5px;
+  --grille-marge-titre: 69px;
+  --grille-marge-externe: 119px;
+  --grille-panneau: 275px;
+  --grille-panneau-marge: 32px;
+
+  /* L'échelle d'espacement, en φ : 4 · 6,5 · 10,5 · 17 · 27,5 · 44,5 */
+  --espace-1: 4px;
+  --espace-2: 6.5px;
+  --espace-3: 10.5px;
+  --espace-4: 17px;
+  --espace-5: 27.5px;
+  --espace-6: 44.5px;
+
+  /* L'échelle des durées de la charte §8. Une valeur hors de cette liste
+     est une durée qu'on n'a pas choisie. */
+  --duree-appui: 160ms;
+  --duree-survol: 280ms;
+  --duree-etat: 420ms;
+  --duree-entree: 560ms;
+  --duree-lente: 600ms;
+  --duree-scene: 760ms;
+  --duree-trait: 960ms;
+}
+
+/* ============================================================
+   Charte §8 — les gestes du mouvement.
+   Trois courbes, une échelle de durées, une amplitude discrète.
+   Aucune boucle, aucun ressort, rien qui retienne le contenu.
+   ============================================================ */
+
+/* Geste A — le trait se trace de gauche à droite. On voit l'alignement
+   se poser. 960 ms, décélération franche. */
+@keyframes da-trait {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.da-trait {
+  transform-origin: left center;
+  animation: da-trait var(--duree-trait) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Geste B — apparition échelonnée. 560 ms, 90 ms d'écart par index.
+   L'index est porté par --i, posé par le composant. */
+@keyframes da-monter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.da-monter {
+  animation: da-monter var(--duree-entree) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+/* Geste E — déplacement : les éléments arrivent de la droite, en fondu,
+   décalés de 60 ms. 420 ms. */
+@keyframes da-glisser {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.da-glisser {
+  animation: da-glisser var(--duree-etat) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Un état actif s'inverse, il ne bouge pas : encre sur papier, papier sur
+   encre. Jamais une teinte, jamais un transport. */
+.da-actif {
+  background: var(--da-encre);
+  color: var(--da-fond);
+}
+
+/* Le survol d'un élément cliquable : 1 px de translation, pas plus.
+   Un mouvement qui se lit depuis l'autre bout de la pièce est un spectacle. */
+.da-survol {
+  transition:
+    background-color var(--duree-survol) cubic-bezier(0.45, 0, 0.55, 1),
+    color var(--duree-survol) cubic-bezier(0.45, 0, 0.55, 1),
+    border-color var(--duree-survol) cubic-bezier(0.45, 0, 0.55, 1),
+    transform var(--duree-appui) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.da-survol:hover {
+  transform: translateY(-1px);
+}
+
+/* Le respect du réglage système : rien ne bouge pour qui l'a demandé. */
+@media (prefers-reduced-motion: reduce) {
+  .da-trait,
+  .da-monter,
+  .da-glisser {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .da-survol:hover {
+    transform: none;
+  }
+}
+
+/* Le rectangle de contenu : ce que lisent les écrans de l'app. */
+.app-contenu {
+  width: 100%;
+  max-width: var(--grille-contenu);
+}
+
+/* La marge de titre : index et votes pendent à gauche du contenu. */
+.app-marge-titre {
+  padding-left: var(--grille-marge-titre);
 }
 
 /* ============================================================
@@ -350,19 +504,12 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-display);
-  font-weight: 560;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-p {
-  margin: 0;
-}
+/*
+ * Les réinitialisations de titres et de paragraphes vivent dans `@layer base`,
+ * comme le commentaire ci-dessous le prescrit. Écrites ici, hors couche, elles
+ * battaient les utilitaires : `mb-10` sur un <p> ne produisait aucune marge, et
+ * le bandeau de tarifs se collait aux cartes.
+ */
 
 /*
  * Base resets live in @layer base.
@@ -398,31 +545,71 @@ p {
     font-family: var(--font-mono);
     font-feature-settings: "zero" 1;
   }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
 }
 
 /* ---------- brand surfaces ---------- */
 
 .brand-shell {
-  background: var(--brand-black);
+  /* The brochure keeps the ASCII instrument's dark art direction. Scope its
+     tokens here so the product workspace can still use its light/dark toggle. */
+  --paper: var(--da-encre);
+  --paper-raised: #14120f;
+  --ink: var(--da-fond);
+  --ink-soft: #a79c8b;
+  --rule: #2e2a24;
+  --background: var(--da-encre);
+  --surface: #14120f;
+  --surface-alt: #1d1a15;
+  --text-primary: var(--da-fond);
+  --text-secondary: #a79c8b;
+  --text-tertiary: #8f8474;
+  --border: #2e2a24;
+  --primary: var(--da-fond);
+  --on-primary: var(--da-encre);
+  --accent: var(--da-accent-text);
+  --brand-mint: var(--da-accent-text);
+  --success: var(--da-fond);
+  --warning: var(--da-fond);
+  --danger: var(--da-accent-text);
+  background: var(--background);
+  color: var(--text-primary);
 }
 
 .brand-panel {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
   border-radius: 0;
 }
 
 .hairline {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border);
 }
 
+/* Plus de surtitre : le titre se suffit. L'ancien libellé mono en
+   majuscules au-dessus de chaque section est remplacé par la ligne de
+   position ci-dessous — une phrase qui situe la section dans le produit. */
 .eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--brand-mint);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
 }
 
 /*
@@ -590,7 +777,7 @@ p {
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.2em;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .module-panel-arrow {
@@ -822,51 +1009,60 @@ p {
 
 .btn-primary {
   background: var(--brand-mint);
-  /* #06231a on the vermillon CTA measured 3.86:1. Brand ink clears 4.5:1 and keeps
-     the same Ink & Object pairing; the mint hover already had ample contrast. */
-  color: #050708;
+  /* Mesuré : l'encre #050708 sur le rouge #B3120F donne 2,89:1 — sous le seuil
+     AA de 4,5:1. Le papier sur ce rouge donne 6,99:1, ce que la charte annonce
+     (« rouge 6,9:1 avec du blanc »). */
+  color: #ffffff;
 }
 
 .btn-primary:hover {
-  background: #a5ecd9;
+  /* L'ancien survol était un vert menthe #a5ecd9, vestige d'une autre palette :
+     le bouton principal devenait vert au passage de la souris. */
+  background: var(--da-accent-fort);
 }
 
+/* Sur le papier, un fantôme en blanc est un bouton vide : le contour et le
+   texte lisent les jetons du thème. Le héros noir garde sa variante claire
+   via `.nav-site[data-on-dark="true"]`, qui est plus spécifique. */
 .btn-ghost {
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #e8eef6;
+  border-color: var(--border);
+  color: var(--text-primary);
 }
 
 .btn-ghost:hover {
-  border-color: color-mix(in srgb, var(--brand-mint) 60%, transparent);
-  color: #ffffff;
+  border-color: var(--text-primary);
+  color: var(--text-primary);
 }
 
 .btn-solid {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 /* ---------- forms ---------- */
 
+/* Le champ lit le thème : blanc sur encre en sombre, papier sur surface en
+   clair. Écrit en dur en blanc, il était invisible dans le tableau de bord
+   clair — c'est-à-dire dans tous les formulaires du produit. */
 .field {
   display: block;
   width: 100%;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #f2f6fa;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   border-radius: 0;
   padding: 0.7rem 0.85rem;
   font-size: 0.95rem;
 }
 
 .field::placeholder {
-  color: rgba(226, 236, 246, 0.38);
+  color: var(--text-secondary);
 }
 
 .field:focus {
-  border-color: var(--brand-mint);
+  border-color: var(--accent);
   outline: none;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface);
 }
 
 .label {
@@ -1459,77 +1655,151 @@ p {
   white-space: nowrap;
 }
 
-/* ---------- stats strip: quiet count-up facts under the hero ---------- */
+/* ---------- les faits de la suite, listés dans le bloc de démarrage ----------
+   Chiffres structurels, écrits tels quels : ils comptent ce que la CLI
+   contient, ils ne vantent rien. Une ligne par fait, sous le titre du bloc. */
 
-.stat-strip {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+/* Les contrôles d'un module : définitions en deux colonnes, séparées par un
+   filet. La carte mettait chaque contrôle au même poids visuel ; la liste
+   laisse le regard descendre. */
+/* Journal des versions : un historique à filets, pas une pile de cartes. */
+/* Les libellés mono (NOM DE MODULE, mots-clés des contrôles) ne changent pas
+   de casse : le mono gagne juste un peu d'approche. Pas de capitales
+   espacées, qui sont la signature des pages générées. */
+.brand-panel .font-mono.uppercase,
+.font-mono.uppercase {
+  text-transform: none;
 }
 
-.stat-strip-item {
-  padding: 1.5rem 1.25rem 1.5rem 0;
+.changelog {
+  border-top: 1px solid var(--border);
 }
 
-/* Two columns on phones: only items that start away from the row edge
-   (the 2nd and 4th) carry the divider; wider grids switch to every sibling. */
-.stat-strip-item:nth-child(even) {
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  padding-left: 1.25rem;
+.changelog-release {
+  padding: 1.4rem 0 1.6rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.stat-strip-value {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 4vw, 2.7rem);
+.changelog-block {
+  margin-top: 1.1rem;
+}
+
+.changelog-block-title {
+  font-size: 0.86rem;
   font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: rgba(255, 255, 255, 0.92);
-  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
-.stat-strip-label {
-  margin-top: 0.55rem;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.48);
+.changelog-block-title.is-limit {
+  color: var(--text-secondary);
 }
 
-.stat-strip-note {
-  margin-top: 0.3rem;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.28);
+.changelog-items {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  max-width: 92ch;
+}
+
+.changelog-items > li {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.changelog-items > li + li {
+  margin-top: 0.45rem;
+}
+
+/* Entrées de documentation : titre, paragraphe, filet. Pas de boîte. */
+.doc-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.doc-entries > li {
+  padding: 0.95rem 0 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.module-checks {
+  display: grid;
+  gap: 0 2.5rem;
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.module-check {
+  padding: 1rem 0 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.module-check dt {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.module-check dd {
+  margin: 0.3rem 0 0;
+  max-width: 62ch;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
 }
 
 @media (min-width: 768px) {
-  .stat-strip {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .stat-strip-item + .stat-strip-item {
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    padding-left: 1.25rem;
-  }
-
-  .stat-strip-item:nth-child(even) {
-    border-left: none;
-    padding-left: 0;
-  }
-
-  .stat-strip-item:nth-child(n + 2) {
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    padding-left: 1.25rem;
+  .module-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+.station-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.station-facts > li {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.station-fact-value {
+  grid-row: span 2;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.station-fact-label {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.station-fact-note {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 767px) {
+  /* Ancienne teinte pleine du héros : il n'a plus de fond propre, il prend
+     celui de la page. */
   .proof-hero-shade {
-    background: var(--da-encre);
+    background: transparent;
   }
 
   .particle-fallback {
@@ -2377,11 +2647,15 @@ p {
 }
 
 .app-main {
+  /* La grille de la charte : la colonne de contenu, centrée, avec la marge
+     extérieure en φ. Un écran qui a besoin de plus ouvre un panneau.
+     Le padding est posé plus bas, une seule fois, en clamp() : une seconde
+     déclaration ici serait écrasée par la règle suivante et ne s'appliquerait
+     jamais — c'est exactement ce qui rendait la marge de 119 px invisible. */
   width: 100%;
-  max-width: 1320px;
+  max-width: calc(var(--grille-colonne) + var(--grille-panneau) + var(--grille-marge-externe) * 2);
   margin: 0 auto;
   flex: 1;
-  padding: clamp(18px, 3.5vw, 44px) clamp(18px, 3.5vw, 44px) 42px;
 }
 
 .app-footer {
@@ -5939,33 +6213,15 @@ p {
 }
 
 /* ==========================================================================
-   REVEAL PASS — scroll-choreographed entrances (the AE timeline feel).
-   `[data-reveal]` elements start blurred and offset; IntersectionObserver adds
-   .is-in as each enters the viewport, with a stagger via --reveal-delay set by
-   lib/reveal.ts. Reduced-motion readers see everything instantly.
+   REVEAL PASS — retiré.
+   Chaque section apparaissait avec le même fondu de 640 ms et le même
+   déplacement de 20 px dès qu'elle entrait dans le viewport : au troisième
+   écran, le lecteur a compris le procédé et la page ne fait plus que répéter
+   un effet. L'entrée orchestrée du héros (DrawOnWords) a lieu une fois, pour
+   la page ; le reste se lit à sa place, sans attendre le scroll.
+   L'attribut `data-reveal` reste dans le balisage : il ne porte plus de style,
+   mais il marque les blocs concernés pour une future chorégraphie.
    ========================================================================== */
-
-[data-reveal] {
-  opacity: 0;
-  transform: translateY(20px) scale(0.985);
-}
-
-[data-reveal].is-in {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition:
-    opacity 640ms var(--ease-emphasized),
-    transform 640ms var(--ease-emphasized);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal] {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
 
 /* --------------------------------------------------------------------------
    REVEAL HOOK PASS — the React-side entrance, driven by lib/useReveal.ts.
@@ -5977,13 +6233,11 @@ p {
    once, and `@media (scripting: none)` keeps content visible without JS.
    -------------------------------------------------------------------------- */
 
+/* Plus de clé d'entrée par élément : les valeurs et les listes de
+   l'espace de travail s'écrivent dès le premier rendu. Le hook
+   (lib/useReveal.ts) continue d'ajouter `.is-in` ; plus rien ne l'écoute. */
 .reveal {
-  opacity: 0;
-}
-
-.reveal.is-in {
-  animation: rise 640ms var(--ease-emphasized) both;
-  animation-delay: var(--d, 0ms);
+  opacity: 1;
 }
 
 @media (scripting: none) {
@@ -6646,7 +6900,7 @@ p {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.08em;
-  color: var(--accent);
+  color: var(--da-accent-text);
   flex-shrink: 0;
 }
 
@@ -8100,6 +8354,18 @@ p {
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   background: #070a0c;
+  /* The band is dark in both themes, so its own text is paper. Without this the
+     section headings inherited ink and disappeared into #070a0c. */
+  color: var(--da-fond);
+}
+
+.section-deeper .btn-ghost {
+  border-color: color-mix(in srgb, var(--da-fond) 30%, transparent);
+  color: var(--da-fond);
+}
+
+.section-deeper .btn-ghost:hover {
+  border-color: var(--da-fond);
 }
 
 /* --------------------------------------------------------------------------
@@ -8908,8 +9174,8 @@ p {
    -------------------------------------------------------------------------- */
 
 .brand-shell[data-da="light"] {
-  background: #f7f7f5;
-  color: var(--ink);
+  background: var(--da-fond);
+  color: var(--da-encre);
 }
 
 /* text utilities flip to graded ink outside the dark zones */
@@ -8989,7 +9255,10 @@ hairline,
 /* Le panneau final: un seul aplat vermillon, texte papier, boutons papier. */
 
 .peint-final {
-  background: var(--vermillon-deep);
+  /* Le bandeau final était un grand aplat rouge. Un seul rouge sur la
+     page suffit à designer l'action ; en second il ne désignait plus rien.
+     L'encre inverse, comme le pied de page : la fin de page est un objet. */
+  background: var(--da-encre);
   border-radius: 0;
 }
 
@@ -8997,21 +9266,25 @@ hairline,
 .peint-final h2,
 .peint-final p,
 .peint-final .eyebrow {
-  color: var(--galerie-paper);
-}
-
-.peint-final .eyebrow {
-  /* 90% paper drops the ratio to 4.4:1 on the deeper panel; the label is small text. */
-  color: var(--galerie-paper);
+  color: var(--da-fond);
 }
 
 .peint-final .btn-primary {
-  background: var(--galerie-paper);
-  color: var(--galerie-ink);
+  background: var(--da-fond);
+  color: var(--da-encre);
 }
 
 .peint-final .btn-primary:hover {
-  background: #ffffff;
+  background: var(--da-surface);
+}
+
+.peint-final .btn-ghost {
+  border-color: color-mix(in srgb, var(--da-fond) 40%, transparent);
+  color: var(--da-fond);
+}
+
+.peint-final .btn-ghost:hover {
+  border-color: var(--da-fond);
 }
 
 .peint-final .btn-ghost {
@@ -9304,8 +9577,7 @@ hairline,
   font-size: 0.68rem;
   letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: var(--vermillon, #e4381f);
-  text-shadow: 0 0 18px rgba(228, 56, 31, 0.45);
+  color: var(--text-secondary);
 }
 
 .ascii-title {
@@ -9315,13 +9587,76 @@ hairline,
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  color: #fff;
-  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.85);
+  color: var(--text-primary);
   text-wrap: balance;
 }
 
-.ascii-title-soft {
-  color: rgba(255, 255, 255, 0.66);
+/* Chaque mot du titre se pose sur sa ligne de base, d'un trait.
+   La ligne est un pseudo-élément de 2 px, pas un contour en gras qui
+   grossit : la lettre n'apparaît pas, elle est écrite. */
+/* `inline-block` avale l'espace de fin quand la ligne se coupe : chaque mot
+   reçoit donc sa propre marge, mesurée en `em` pour suivre la taille du
+   titre. */
+.ascii-word {
+  position: relative;
+  display: inline-block;
+  margin-right: 0.24em;
+  animation: ascii-word-trace 620ms var(--ease-emphasized) both;
+}
+
+.ascii-word::after {
+  content: "";
+  position: absolute;
+  left: -0.02em;
+  right: -0.02em;
+  bottom: 0.02em;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left center;
+  animation: ascii-word-rule 620ms var(--ease-emphasized) both;
+  animation-delay: inherit;
+}
+
+@keyframes ascii-word-trace {
+  from {
+    opacity: 0;
+    transform: translateY(0.12em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ascii-word-rule {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.ascii-word--soft {
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-word,
+  .ascii-word::after {
+    animation: none;
+  }
+}
+
+.ascii-title-accent {
+  color: var(--da-accent);
+}
+
+.ascii-title-accent::after {
+  /* Le mot accentué garde son trait plus épais : la couleur seule ne suffit
+     pas à porter l'emphase (daltonisme, impression). */
+  height: 3px;
+  bottom: -0.09em;
 }
 .ascii-title-accent {
   color: var(--vermillon, #e4381f);
@@ -9331,15 +9666,14 @@ hairline,
   max-width: 34rem;
   font-size: clamp(0.95rem, 1.35vw, 1.12rem);
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.7);
-  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.9);
+  color: var(--text-secondary);
 }
 
 .ascii-cli {
   margin-top: 1.1em;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-tertiary);
 }
 
 .ascii-cta {
@@ -9348,16 +9682,32 @@ hairline,
   align-items: center;
   gap: 0.5em;
   border-radius: 0;
-  background: var(--galerie-paper, #f2ebdc);
-  color: var(--galerie-ink, #16130f);
+  /* Sur la page noire, le bouton est le seul objet clair : c'est la seule
+     action, elle doit être la chose la plus lumineuse du héros. */
+  background: var(--da-fond);
+  color: var(--da-encre);
   font-weight: 600;
   font-size: 0.95rem;
   padding: 0.85em 1.5em;
-  transition: transform 0.15s ease;
+  transition:
+    background-color 160ms var(--ease-standard),
+    color 160ms var(--ease-standard);
 }
 
+/* L'appui se voit ; le survol ne fait pas léviter le bouton. */
 .ascii-cta:hover {
-  transform: translateY(-1px);
+  background: var(--da-accent);
+  color: var(--da-surface);
+}
+
+/* Le rouge de texte du thème sombre ne tient pas sur l'encre : la page
+   utilise le rouge de remplissage, celui qui porte du blanc. */
+.ascii-title-accent {
+  color: var(--da-accent);
+}
+
+.ascii-cta:active {
+  transform: translateY(1px);
 }
 @media (prefers-reduced-motion: reduce) {
   .ascii-hero {
@@ -9365,43 +9715,70 @@ hairline,
   }
 }
 
-/* ── Nav posée sur le héros ASCII noir (accueil, en haut de page) ────────── */
+/* ── Nav posée sur le héros ASCII (accueil, en haut de page) ────────────── */
 
-.nav-site[data-on-dark="true"] nav ul a,
-.nav-site[data-on-dark="true"] nav ul button {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.nav-site[data-on-dark="true"] nav ul a:hover,
-.nav-site[data-on-dark="true"] nav ul button:hover,
-.nav-site[data-on-dark="true"] nav ul a[data-status="active"],
-.nav-site[data-on-dark="true"] nav ul button[aria-expanded="true"] {
-  color: #fff;
-}
-
-.nav-site[data-on-dark="true"] nav div button[aria-label],
-.nav-site[data-on-dark="true"] nav a[href="/signin"] {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.nav-site[data-on-dark="true"] .btn-ghost {
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #fff;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.nav-site[data-on-dark="true"] .btn-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.45);
-}
-
+/* Le héros lit désormais les jetons du thème : ses glyphes sont des points
+   d'encre sur le papier. `data-on-dark` n'a donc plus de texte clair à
+   corriger — le bloc reste pour le mode sombre, où le papier devient encre et
+   la nav reprend les jetons inversés (voir [data-theme="dark"]).
+   Les sélecteurs sont scopés à `nav` : le panneau mobile est un frère de
+   `nav`, il a son propre fond et garde son texte. */
 .nav-site[data-on-dark="true"] {
   background: transparent;
   border-bottom-color: transparent;
 }
 
-.nav-site[data-on-dark="true"] a[href="/"] svg,
-.nav-site[data-on-dark="true"] a[href="/"] span {
-  color: #fff;
+/* ── Le premier rapport, en trois commandes ────────────────────────────────
+   Un tableau à trois lignes, pas trois cartes. Les filets séparent ; le
+   monospace porte la commande et sa sortie. Aucune ombre, aucun panneau. */
+
+.station-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.station-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 1024px) {
+  .station-step {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 2rem;
+  }
+
+  .station-cmd {
+    grid-row: span 2;
+  }
+}
+
+.station-cmd {
+  align-self: start;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.station-what {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 56ch;
+}
+
+.station-out {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
 }
 
 /* classes sémantiques du rapport CLI (plus de couleurs codées dans le tsx) */
@@ -9461,8 +9838,10 @@ hairline,
   pointer-events: auto;
 }
 
+/* La marque est dessinée en pixels par TechText : sur le papier elle
+   lisait le `#fff` du héros noir et restait invisible. Elle prend l'encre. */
 .ascii-tech .tech-text {
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .ascii-tech .tech-text-canvas {
@@ -9473,6 +9852,25 @@ hairline,
     /* Under reduced motion the canvas renders static letters and answers the
        pointer only; the band keeps its place without any idle animation. */
     height: clamp(110px, 14vw, 170px);
+  }
+}
+
+/* Sur un téléphone, la marque prenait 190 px de haut pour trois mots de
+   copy et repoussait le bouton sous la ligne de flottaison. Elle perd de la
+   hauteur et cède la place au contenu au lieu d'être coupée. */
+@media (max-width: 639px) {
+  .ascii-hero {
+    min-height: auto;
+  }
+
+  .ascii-tech {
+    margin-top: 0.6em;
+    height: clamp(84px, 24vw, 118px);
+  }
+
+  .ascii-title {
+    font-size: clamp(2rem, 9.2vw, 2.6rem);
+    text-wrap: pretty;
   }
 }
 
@@ -9781,7 +10179,7 @@ hairline,
   font-size: 0.6rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .kpi-value {
@@ -9940,9 +10338,10 @@ hairline,
 }
 
 .pk-flag {
-  /* White on #e4381f measured 4.29:1 (axe); the deeper #cf3219 clears AA 4.5:1. */
-  background: #cf3219;
-  color: #fff;
+  /* Texte rouge sur la feuille blanche, pas un ruban plein : le rouge sert
+     d'accent, pas de fond. Le rouge clair du thème sombre ne tient pas sur
+     du blanc (4.3:1), d'où le rouge enfoncé. */
+  color: #cf3219;
 }
 
 .pk-sheet-muted {
@@ -9957,6 +10356,10 @@ hairline,
 
 .pk-sheet-faint svg {
   color: rgba(10, 10, 11, 0.4);
+}
+
+.pk-sheet {
+  border-radius: 0;
 }
 
 .pk-save {
@@ -12078,15 +12481,11 @@ body:has(.app-main-chat) .app-footer {
   }
 }
 
-/* The pricing calculator is a dark marketing surface inside the app shell. It must
-   not inherit the dashboard's light-theme eyebrow token: that produced a 2.61:1
-   contrast on #0b0c0e (axe, WCAG 2.2 AA). Its own token is fixed to the dark surface. */
+/* Libellé du calculateur : une ligne de texte, pas un surtitre mono en
+   capitales espacées. Couleur fixée au sol sombre du panneau (#0b0c0e),
+   sinon le jeton clair du tableau de bord donne 2.61:1 (axe, WCAG 2.2 AA). */
 .pk-calc-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.13em;
+  font-size: 0.9rem;
   line-height: 1.4;
-  text-transform: uppercase;
-  color: #b8b3a8;
+  color: #c9c4b9;
 }

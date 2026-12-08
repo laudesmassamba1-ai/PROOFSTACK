@@ -95,7 +95,7 @@ export function Nav() {
     <header
       data-on-dark={heroDark ? "true" : undefined}
       className={`nav-site fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled ? "border-b border-white/10 bg-[#050708]" : "border-b border-transparent"
+        scrolled ? "border-b border-line bg-background" : "border-b border-transparent"
       }`}
     >
       <nav className="mx-auto flex max-w-[1240px] items-center gap-3 px-5 py-3.5 lg:px-8">
@@ -160,7 +160,7 @@ export function Nav() {
           <button
             type="button"
             onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-            className="flex items-center gap-1.5 rounded-full border border-white/12 px-2.5 py-1.5 text-[0.75rem] text-white/72 transition-colors hover:border-brand-mint/60 hover:text-white"
+            className="flex items-center gap-1.5 border border-line px-2.5 py-1.5 text-[0.75rem] text-muted transition-colors hover:border-ink hover:text-ink"
             aria-label={`${t("nav.language")} — ${locale.toUpperCase()}`}
           >
             <Languages size={14} />
@@ -176,7 +176,7 @@ export function Nav() {
 
         <button
           type="button"
-          className="ml-auto rounded-lg border border-white/15 p-2 text-white lg:hidden"
+          className="ml-auto border border-line p-2 text-ink lg:hidden"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="mobile-nav"
@@ -189,14 +189,14 @@ export function Nav() {
       {open ? (
         <div
           id="mobile-nav"
-          className="max-h-[calc(100dvh-4.25rem)] overflow-y-auto border-y border-white/10 bg-[#050708] px-5 py-4 shadow-2xl lg:hidden"
+          className="max-h-[calc(100dvh-4.25rem)] overflow-y-auto border-y border-line bg-background px-5 py-4 lg:hidden"
         >
           <ul className="flex flex-col gap-1">
             {LINKS.map((link) => (
               <li key={link.to}>
                 <Link
                   to={link.to}
-                  className="block rounded-lg px-3 py-2.5 text-[0.95rem] text-white/82 hover:bg-white/8"
+                  className="block px-3 py-2.5 text-[0.95rem] text-ink hover:bg-surface"
                 >
                   {t(link.key)}
                 </Link>
@@ -204,7 +204,7 @@ export function Nav() {
             ))}
           </ul>
 
-          <p className="mt-4 px-3 font-mono text-[0.62rem] tracking-[0.2em] text-white/34">
+          <p className="mt-4 px-3 font-mono text-[0.62rem] tracking-[0.2em] text-muted">
             {t("nav.modules").toUpperCase()}
           </p>
           <ul className="mt-1 flex flex-col gap-0.5">
@@ -249,8 +249,10 @@ export function Nav() {
 }
 
 function linkClass({ isActive }: { isActive: boolean }): string {
-  return `rounded-full px-3 py-2 text-[0.85rem] transition-colors ${
-    isActive ? "bg-white/10 text-white" : "text-white/62 hover:text-white"
+  /* L'onglet actif est souligné par un filet, pas rempli d'une pilule : le
+     site n'a pas de coin arrondi, ni sur les liens. */
+  return `border-b-2 px-3 py-2 text-[0.85rem] transition-colors ${
+    isActive ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
   }`;
 }
 

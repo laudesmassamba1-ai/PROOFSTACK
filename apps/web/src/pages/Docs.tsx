@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, Terminal } from "lucide-react";
+import { Terminal } from "lucide-react";
 import { Link } from "react-router";
 import { useI18n } from "../i18n/index.js";
 import { Section, SectionHeading } from "../layouts/BrandLayout.js";
@@ -65,11 +65,11 @@ export function Docs() {
       <Section>
         <SectionHeading
           as="h1"
-          eyebrow={t("nav.docs")}
+          eyebrow={t("docs.position")}
           title={t("docs.title")}
           lede={t("docs.lede")}
         />
-        <div className="brand-panel mt-8 flex flex-wrap items-center gap-3 p-4">
+        <div className="mt-8 flex flex-wrap items-center gap-3 border-y border-line py-3">
           <Terminal size={15} className="text-accent" />
           <code className="text-[0.8rem] text-ink/74">pnpm install && pnpm build && pnpm test</code>
           <span className="ml-auto text-[0.8125rem] text-ink/38">Node 22 LTS · pnpm 12</span>
@@ -79,12 +79,12 @@ export function Docs() {
       <Section tone="deeper">
         <div className="grid gap-10 lg:grid-cols-2">
           <div>
-            <h2 className="flex items-center gap-2 text-[1.15rem] font-semibold">
-              <CircleCheck size={18} className="text-brand-emerald" /> {t("docs.available")}
-            </h2>
-            <ul className="mt-5 space-y-4">
+            <h2 className="text-[1.15rem] font-semibold">{t("docs.available")}</h2>
+            {/* Une liste à filets, pas une pile de cartes : chaque entrée est
+                un paragraphe datable, pas une tuile. */}
+            <ul className="doc-entries mt-4">
               {NOW.map((item) => (
-                <li key={item.title} className="brand-panel p-4">
+                <li key={item.title}>
                   <h3 className="text-[0.92rem] font-semibold">{item.title}</h3>
                   <p className="mt-1.5 text-[0.84rem] leading-relaxed text-ink/52">{item.body}</p>
                 </li>
@@ -92,12 +92,10 @@ export function Docs() {
             </ul>
           </div>
           <div>
-            <h2 className="flex items-center gap-2 text-[1.15rem] font-semibold">
-              <CircleDashed size={18} className="text-warning" /> {t("docs.planned")}
-            </h2>
-            <ul className="mt-5 space-y-4">
+            <h2 className="text-[1.15rem] font-semibold">{t("docs.planned")}</h2>
+            <ul className="doc-entries mt-4">
               {PENDING.map((item) => (
-                <li key={item.title} className="brand-panel p-4">
+                <li key={item.title}>
                   <h3 className="text-[0.92rem] font-semibold">{item.title}</h3>
                   <p className="mt-1.5 text-[0.84rem] leading-relaxed text-ink/52">{item.body}</p>
                 </li>

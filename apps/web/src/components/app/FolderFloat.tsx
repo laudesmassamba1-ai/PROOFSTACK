@@ -285,7 +285,9 @@ export function FolderFloat({
       const at = posNow[i] ?? { x: 0, y: 0, r: 0 };
       const b = Bodies.rectangle(at.x, at.y + size.h / 2, size.w, size.h, {
         chamfer: { radius: Math.min(size.h / 2 - 1, 16) },
-        restitution: 0.55,
+        // `bounce` is the public knob for how lively the pills feel; it used to be
+        // accepted and then ignored in favour of a hard-coded 0.55.
+        restitution: Math.min(Math.max(bounce, 0), 1),
         friction: 0,
         frictionAir: 0.08,
         inertia: Infinity,
@@ -365,7 +367,7 @@ export function FolderFloat({
     w.raf = requestAnimationFrame(tick);
     // Positions are read through posRef, so the world restarts only when the
     // folder's geometry actually changes (count, spread, lift).
-  }, [n, spread, lift]);
+  }, [n, spread, lift, bounce]);
 
   const set = useCallback(
     (next: boolean) => {

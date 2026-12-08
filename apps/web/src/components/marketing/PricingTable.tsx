@@ -1,7 +1,7 @@
 import { PLANS, SUPPORTED_CURRENCIES, yearlySavingPercent } from "@proofcore/billing";
 import { type EntitlementKey, planSchema } from "@proofcore/contracts";
 import { Money } from "@proofcore/core";
-import { BadgeCheck, Check, ChevronRight, Minus, ShieldCheck, Zap } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -45,28 +45,28 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
     <div className="pk-stage relative">
       <div className="relative z-10">
         <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
-          <div className="inline-flex rounded-full border border-white/12 bg-white/4 p-1">
+          {/* Segments à filets, pas une pilule : deux choix de période dans un
+              cadre commun, l'actif en encre pleine. */}
+          <div className="inline-flex border border-line">
             {(["monthly", "yearly"] as Period[]).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setPeriod(option)}
                 aria-pressed={period === option}
-                className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[0.84rem] transition-colors ${
-                  period === option ? "bg-white text-[#050708]" : "text-white/62 hover:text-white"
+                className={`flex items-center gap-1.5 px-4 py-2 text-[0.84rem] transition-colors ${
+                  period === option ? "bg-ink text-background" : "text-muted hover:text-ink"
                 }`}
               >
                 {t(option === "monthly" ? "pricing.monthly" : "pricing.yearly")}
                 {option === "yearly" && period === "yearly" ? (
-                  <span className="rounded-full bg-brand-emerald px-1.5 py-0.5 text-[0.62rem] font-semibold text-[#05231b]">
-                    {t("pricing.bestValue")}
-                  </span>
+                  <span className="text-[0.72rem]">{t("pricing.bestValue")}</span>
                 ) : null}
               </button>
             ))}
           </div>
 
-          <label className="flex items-center gap-2 text-[0.82rem] text-white/54">
+          <label className="flex items-center gap-2 text-[0.82rem] text-muted">
             {t("currency")}
             <select
               className="field w-auto py-2"
@@ -82,8 +82,9 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
           </label>
         </div>
 
-        <p className="mx-auto mb-10 flex w-fit items-center gap-2 rounded-full border border-brand-mint/25 bg-brand-emerald/8 px-4 py-1.5 text-[0.78rem] text-brand-mint/90">
-          <Zap size={13} />
+        {/* Information tarifaire, pas une notification : elle tient sur une
+            ligne de texte séparée par un filet, sans cadre ni icône. */}
+        <p className="mx-auto mb-10 max-w-[68ch] border-y border-line py-3 text-center text-[0.82rem] text-muted">
           {t("pricing.founding")}
         </p>
 
@@ -104,10 +105,13 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
                   isFeatured ? "pk-sheet-featured" : ""
                 }`}
               >
+                {/* Le plan mis en avant porta un badge collé sur le coin de
+                    la carte : le même ruban que sur tous les sites générés.
+                    Il reste une ligne de texte, à sa place dans la colonne. */}
                 {isFeatured ? (
-                  <span className="pk-flag absolute -top-3 left-6 flex items-center gap-1 px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] max-lg:static max-lg:mb-4 max-lg:w-fit max-lg:self-start">
-                    <BadgeCheck size={11} /> {t("mkt.pricing.featured")}
-                  </span>
+                  <p className="pk-flag mb-2 text-[0.8rem] font-medium">
+                    {t("mkt.pricing.featured")}
+                  </p>
                 ) : null}
 
                 <h3 className="text-[1.08rem] font-semibold">{plan.name}</h3>
@@ -147,7 +151,7 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
                 </div>
 
                 {saving !== undefined && saving > 0 ? (
-                  <p className="pk-save mt-2 inline-flex w-fit rounded-full px-2.5 py-1 text-[0.72rem] font-medium">
+                  <p className="pk-save mt-2 inline-flex w-fit px-2.5 py-1 text-[0.72rem] font-medium">
                     {t("pricing.save").replace("{percent}", String(saving))}
                   </p>
                 ) : null}
@@ -216,18 +220,16 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
                       isFeatured ? "pk-cta-primary" : "pk-cta-ghost"
                     }`}
                   >
-                    {t("pricing.cta").replace("{plan}", plan.name)} <ChevronRight size={15} />
+                    {t("pricing.cta").replace("{plan}", plan.name)}
                   </Link>
                 )}
                 {plan.prepaidOnly ? (
-                  <p className="pk-sheet-faint mt-3 flex items-start gap-1.5 text-[0.72rem] leading-relaxed">
-                    <ShieldCheck size={13} className="mt-0.5 shrink-0" />
+                  <p className="pk-sheet-faint mt-3 text-[0.72rem] leading-relaxed">
                     {t("mkt.pricing.prepaid").replace("{days}", String(plan.graceDays))}
                   </p>
                 ) : null}
                 {!isFree && !isCurrent ? (
-                  <p className="pk-sheet-faint mt-2 flex items-start gap-1.5 text-[0.72rem] leading-relaxed">
-                    <ShieldCheck size={13} className="mt-0.5 shrink-0" />
+                  <p className="pk-sheet-faint mt-2 text-[0.72rem] leading-relaxed">
                     {t("pricing.guarantee")}
                   </p>
                 ) : null}
@@ -238,9 +240,11 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
 
         <UsageCalculator period={period} currency={currency} />
 
-        <div className="brand-panel mt-6 p-6">
+        {/* Une note sous les feuilles, séparée par un filet : ce n'est pas une
+            offre, juste la règle de renouvellement. */}
+        <div className="mt-8 border-t border-line pt-5">
           <h4 className="text-[0.95rem] font-semibold">{t("pricing.renewal.title")}</h4>
-          <p className="mt-2 max-w-[92ch] text-[0.86rem] leading-relaxed text-white/56">
+          <p className="mt-2 max-w-[92ch] text-[0.86rem] leading-relaxed text-muted">
             {t("pricing.renewal.body")}
           </p>
         </div>
@@ -308,11 +312,11 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
               to={`/signup?plan=${recommended.key}&period=${period}&currency=${currency}`}
               className="pk-cta pk-cta-auto pk-cta-primary mt-6"
             >
-              {t("pricing.cta").replace("{plan}", recommended.name)} <ChevronRight size={15} />
+              {t("pricing.cta").replace("{plan}", recommended.name)}
             </Link>
           ) : (
             <Link to="/support" className="app-text-link mt-6 inline-flex">
-              {t("pricing.calc.talk")} <ChevronRight size={14} />
+              {t("pricing.calc.talk")}
             </Link>
           )}
         </div>
@@ -333,7 +337,7 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
               aria-label={t("pricing.calc.slider")}
             />
             <span className="pk-slider-thumb" style={{ left: `${slider}%` }} aria-hidden />
-            <div className="pk-slider-ticks font-mono">
+            <div className="pk-slider-ticks">
               {[200, 1200, 5000].map((tick) => (
                 <button
                   key={tick}
@@ -395,7 +399,7 @@ function FlagLine({
     return (
       <li className="pk-line flex min-h-[2.1rem] items-center justify-between gap-3 pb-1.5 text-[0.85rem]">
         <span>{label}</span>
-        <span className="pk-pending shrink-0 rounded-full px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wider">
+        <span className="pk-pending shrink-0 px-2 py-0.5 text-[0.7rem]">
           {t("mkt.pricing.pending")}
         </span>
       </li>

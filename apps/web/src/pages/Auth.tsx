@@ -107,10 +107,10 @@ export function Auth({ mode }: { mode: Mode }) {
     <ModernLoginSignup
       title={mode === "in" ? t("auth.signin.title") : t("auth.signup.title")}
       footer={
-        <div className="mt-5 w-full text-center text-[0.8rem] text-ink/46">
+        <div className="mt-5 w-full text-center text-[0.8rem] text-[var(--da-fond)]/62">
           {mode === "in" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
           <Link
-            className="font-medium text-ink underline-offset-2 hover:underline"
+            className="font-medium text-[var(--da-fond)] underline-offset-2 hover:underline"
             to={mode === "in" ? "/signup" : "/signin"}
           >
             {mode === "in" ? t("nav.signup") : t("nav.signin")}
@@ -183,7 +183,7 @@ export function Auth({ mode }: { mode: Mode }) {
           <p className="-mt-1 text-right text-[0.8rem]">
             <Link
               to="/forgot-password"
-              className="inline-block py-1 text-ink/56 underline-offset-2 hover:text-ink hover:underline"
+              className="inline-block py-1 text-[var(--da-fond)]/62 underline-offset-2 hover:text-[var(--da-fond)] hover:underline"
             >
               {t("auth.forgot")}
             </Link>
@@ -230,7 +230,7 @@ export function Auth({ mode }: { mode: Mode }) {
         {probe.status === "unreachable" ? (
           <CircleAlert size={15} className="mt-0.5 shrink-0 text-warning" />
         ) : null}
-        <span className="text-ink/70">
+        <span className="text-[var(--da-fond)]/72">
           {probe.status === "checking"
             ? t("auth.checking")
             : probe.status === "reachable"
@@ -244,7 +244,9 @@ export function Auth({ mode }: { mode: Mode }) {
               {probe.detail ? ` · ${probe.detail}` : ""}
             </code>
           ) : null}
-          {message ? <strong className="mt-1 block text-ink/86">{message}</strong> : null}
+          {message ? (
+            <strong className="mt-1 block text-[var(--da-fond)]/88">{message}</strong>
+          ) : null}
         </span>
       </div>
     </ModernLoginSignup>
@@ -265,7 +267,10 @@ function Field({
 }) {
   return (
     <div className="text-left">
-      <label className="mb-1.5 block text-[0.78rem] font-medium text-ink/55" htmlFor={htmlFor}>
+      <label
+        className="mb-1.5 block text-[0.78rem] font-medium text-[var(--da-fond)]/62"
+        htmlFor={htmlFor}
+      >
         {label}
       </label>
       {children}

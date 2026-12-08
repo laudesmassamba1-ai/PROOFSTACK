@@ -294,10 +294,12 @@
   }
 }
 
-/* Hosted on the dark brand surface (the download page): light ink, deep glass. */
+/* The download page now hosts this pill on a white panel, not on the old black
+   brand surface: a fixed #f5f2ea ink painted the label at 1.12:1 on white. The
+   pill reads the theme tokens instead, so it works on paper and on ink. */
 .tech-pill-host.insw-label {
-  --insw-ink: #f5f2ea;
-  --insw-surface: rgba(255, 255, 255, 0.08);
+  --insw-ink: var(--text-primary);
+  --insw-surface: var(--surface);
   background: transparent;
 }
 

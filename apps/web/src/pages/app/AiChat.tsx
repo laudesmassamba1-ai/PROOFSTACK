@@ -1622,7 +1622,7 @@ export function AiChatPage(): React.ReactElement {
         setApplyingModel(false);
       }
     },
-    [profile?.providerId, profile?.model, profile?.baseUrl, activePreset, fr]
+    [profile?.providerId, profile?.baseUrl, activePreset, fr]
   );
 
   const testConnection = useCallback(async () => {

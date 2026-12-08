@@ -69,13 +69,15 @@ export function Changelog() {
     <Section>
       <SectionHeading
         as="h1"
-        eyebrow={t("nav.changelog")}
+        eyebrow={t("changelog.position")}
         title={t("changelog.title")}
-        lede="Only releases that exist. Nothing here is a plan."
+        lede={t("changelog.lede")}
       />
-      <div className="mt-10 space-y-8">
+      {/* Une suite de versions séparées par un filet, pas des cartes : le
+          journal se lit comme un historique, du plus récent au plus ancien. */}
+      <div className="changelog mt-10">
         {RELEASES.map((release) => (
-          <article key={release.tag} className="brand-panel p-6">
+          <article key={release.tag} className="changelog-release">
             <header className="flex flex-wrap items-baseline gap-3">
               <h3 className="font-mono text-[1.05rem] font-semibold text-accent">{release.tag}</h3>
               <span className="text-[0.82rem] text-ink/42">{release.date}</span>
@@ -92,20 +94,15 @@ export function Changelog() {
 
 function Block({ title, items, tone }: { title: string; items: string[]; tone: "mint" | "amber" }) {
   return (
-    <div className="mt-5">
-      <h4
-        className={`text-[0.75rem] uppercase tracking-[0.16em] ${tone === "mint" ? "text-accent" : "text-warning"}`}
-      >
+    <div className="changelog-block">
+      <h4 className={tone === "mint" ? "changelog-block-title" : "changelog-block-title is-limit"}>
         {title}
       </h4>
-      <ul className="mt-3 space-y-2">
+      {/* Pas de puce colorée : la liste est une suite de phrases, le retrait
+          suffit à la détacher du titre. */}
+      <ul className="changelog-items">
         {items.map((item) => (
-          <li key={item} className="flex gap-3 text-[0.86rem] leading-relaxed text-ink/58">
-            <span
-              className={`mt-2 size-1.5 shrink-0 rounded-full ${tone === "mint" ? "bg-brand-emerald" : "bg-warning"}`}
-            />
-            <span>{item}</span>
-          </li>
+          <li key={item}>{item}</li>
         ))}
       </ul>
     </div>

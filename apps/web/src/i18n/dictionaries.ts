@@ -18,6 +18,7 @@ export const en = {
   "nav.theme": "Theme",
   "nav.language": "Language",
   "hero.eyebrow": "Integrated software quality suite",
+  "hero.position": "A CLI and reports for five modules: WORLD, FLOW, EXIT, FAIL, CLEAN",
   "hero.scene.aria":
     "The pigments assemble into a P, the P becomes the turning Earth, then the scene becomes each module in turn.",
   "hero.title.pre": "Make",
@@ -33,7 +34,12 @@ export const en = {
   "hero.cli": "$ npm i -g proofcore && proofcore init",
   "da.toggle": "Switch art direction",
   "hero.status": "CLI · local, CI, or staging",
-  "home.ai.eyebrow": "The AI reading",
+  "home.start.title": "From the repository to the first report",
+  "home.start.steps": "The three commands of the first report",
+  "home.start.lede":
+    "No browser farm, no mandatory account: the CLI reads your configuration, runs the checks in a local browser and writes the report to disk.",
+  "home.ai.eyebrow":
+    "Plug in your own model: it reads the findings from the five modules and proposes an order of repair",
   "home.ai.title": "A report tells you what broke. The audit tells you what it costs.",
   "home.ai.lede":
     "Connect your own model: any OpenAI-compatible endpoint works, a local one included. The assistant reads the real findings of the six modules, ranks them by consequence and writes the fixes in the order to apply them. The key stays encrypted on the server; the model never sees a secret.",
@@ -64,7 +70,8 @@ export const en = {
     "Fix exit-014 first: normalise to ISO 8601 at the boundary and assert the round trip for four locales. Then add a guard test for the truncation.",
   "home.ai.sample.foot": "Example output, recorded from a real run. Not a live model call.",
   "home.signal": "Three systems. One proof.",
-  "home.engine.eyebrow": "Unified engine",
+  "home.engine.eyebrow":
+    "One run, one case model, one report: the five modules share the scheduler",
   "home.engine.title": "Three dimensions of trust, one execution model",
   "home.engine.lede":
     "WORLD, FLOW and EXIT are not three tools glued together. They share one scheduler, one case model and one report, so a locale fixture, a checkout journey and an export round trip produce the same kind of evidence.",
@@ -72,11 +79,13 @@ export const en = {
   "home.engine.2": "Retries only for transient harness faults, never to hide a product defect.",
   "home.engine.3": "Every finding carries the exact reproduction command.",
   "home.engine.link": "See the architecture",
-  "home.modules.eyebrow": "Module identities",
+  "home.modules.eyebrow":
+    "Each module answers one precise question: compatibility, payment, export, security, interface",
   "home.modules.title": "One foundation, six distinct lenses",
   "home.modules.lede":
     "The layout stays consistent. The colour, illustration and evidence change with the question being answered.",
-  "home.cli.eyebrow": "Developer experience",
+  "home.cli.eyebrow":
+    "Real progress, exit codes and the reproducing command attached to every failure",
   "home.cli.title": "Verification belongs in the terminal",
   "home.cli.lede":
     "The CLI is a product surface, not a log dump. It reports real progress, real exit codes and a next action you can run immediately.",
@@ -84,7 +93,7 @@ export const en = {
   "home.cli.2": "Human, JSON, JUnit XML and standalone HTML from the same run.",
   "home.cli.3": "Reproduction commands are emitted with every failed finding.",
   "home.cli.4": "Execution stays on your machine or CI; the cloud receives results.",
-  "home.workflow.eyebrow": "From install to evidence",
+  "home.workflow.eyebrow": "Install, configure, run: three commands before the first report",
   "home.workflow.title": "Three commands, one reproducible report.",
   "home.workflow.lede":
     "No browser farm, no hidden execution. Configure a target, run the checks, keep the evidence.",
@@ -105,22 +114,23 @@ export const en = {
   "question.fail": "Where does the deployed application leak, expose or mislead?",
   "question.clean": "Is the interface measured, scored and clean, provably?",
   "question.offense": "What does the public surface reveal to an attacker?",
-  "modules.eyebrow": "Six questions, one engine",
-  "product.title": "An integrated suite, not six tools in a tab bar",
-  "product.eyebrow": "The product",
+  "modules.eyebrow": "The six modules, in the order a project goes through them",
+  "product.title": "Six checks on one machinery",
+  "product.eyebrow":
+    "Six questions a product should answer with a report: reach, payment, export, security, interface, public surface",
   "product.lede":
     "PROOFCORE validates six independent properties of a product — reach, reliability, reversibility, safety, cleanliness and attack surface — with shared machinery underneath and a module you can adopt alone.",
   "product.assistant.eyebrow": "The assistant",
   "product.assistant.title": "It works on the machine, not on a screenshot of it",
   "product.assistant.lede":
     "The assistant opens a real browser, reads the page it rendered, acts on it and keeps the session. A terminal runs the shell itself. The tools that change files show the change before they make it.",
-  "product.assistant.browser.t": "A browser, embedded",
+  "product.assistant.browser.t": "Embedded Chromium",
   "product.assistant.browser.d":
     "Chromium already on the machine, with tabs, cookies, keyboard, zoom and find. The assistant clicks and types through the same page you see.",
-  "product.assistant.terminal.t": "A terminal, integrated",
+  "product.assistant.terminal.t": "Terminal with a full shell",
   "product.assistant.terminal.d":
     "Your own shell, in the application, with colours, prompts and full-screen programs. The session survives navigation.",
-  "product.assistant.tools.t": "Tools that can finish the job",
+  "product.assistant.tools.t": "File edits with a diff",
   "product.assistant.tools.d":
     "Read, search, edit, move, delete, run, fetch, audit and commit — with an exact diff before every write.",
   "product.rows.world.t": "Global compatibility",
@@ -132,15 +142,17 @@ export const en = {
   "product.rows.exit.t": "Data portability",
   "product.rows.exit.d": "Can users get their information back without loss?",
   "product.rows.exit.k": "EXPORT · ROUND-TRIP · SCHEMA · CHECKSUM",
-  "product.rows.fail.t": "Security & defect audit",
-  "product.rows.fail.d": "Where does the deployed application leak, expose itself, mislead?",
+  "product.rows.fail.t": "Security of the deployed application",
+  "product.rows.fail.d":
+    "Which headers, cookies, paths and error messages expose the deployed application?",
   "product.rows.fail.k": "HEADERS · COOKIES · CSP · MIXED-CONTENT · DISCLOSURE",
-  "product.rows.clean.t": "UI quality · score /100",
-  "product.rows.clean.d": "Is the interface measured, scored and provably clean?",
+  "product.rows.clean.t": "Interface measured and scored out of 100",
+  "product.rows.clean.d":
+    "Which headings, alt texts, labels, viewports and page weights does it actually serve?",
   "product.rows.clean.k": "HEADINGS · ALT-TEXT · LABELS · VIEWPORT · WEIGHT",
-  "product.rows.offense.t": "Attack surface · exposed paths",
+  "product.rows.offense.t": "Attack surface",
   "product.rows.offense.d": "What does the site show before anyone logs in?",
-  "product.rows.offense.k": "ADMIN · CONFIG · API · HEADERS · AUTH CONSISTENCY",
+  "product.rows.offense.k": "Admin · config · API · headers · auth pour",
   "product.shared.eyebrow": "Shared by design",
   "product.shared.title": "What the modules refuse to duplicate",
   "product.shared.project.t": "One project system",
@@ -171,11 +183,11 @@ export const en = {
   "modules.exit.body":
     "Export integrity: schema, relationships, checksums and a round trip from synthetic data to export and back, with field-level diffs.",
   "modules.fail.name": "FAIL",
-  "modules.fail.tag": "Security & defect audit",
+  "modules.fail.tag": "Security of the deployed application",
   "modules.fail.body":
     "Real HTTP checks against a deployed URL: security headers, cookie flags, mixed content, server leaks, verbose errors. A score, an ordered issue list, and the exact header you are missing.",
   "modules.clean.name": "CLEAN",
-  "modules.clean.tag": "UI quality · score /100",
+  "modules.clean.tag": "Interface measured and scored out of 100",
   "modules.clean.body":
     "The interface measured, not guessed: viewport, language, semantic structure, heading order, alt coverage, form labels, page weight. Every check shows what was observed and why, then one honest 0–100 score.",
   "modules.open": "Open module",
@@ -263,9 +275,13 @@ export const en = {
     "The CLI ships in the desktop app, installs with one npm command, and has its own standalone installer in each column.",
   "docs.title": "Documentation",
   "docs.lede":
-    "Guides live in the repository under docs/guides. This page lists what is implemented today.",
+    "Guides live in the repository under docs/guides. This page lists what this build runs, and what is still to be written.",
+  "docs.position": "What this build does, and what it does not do yet",
   "docs.available": "Available now",
   "docs.planned": "Documented, not implemented yet",
+  "changelog.position": "Published releases, what each one changed, and what it still does not do",
+  "changelog.lede":
+    "Every entry describes a shipped release. Nothing here is planned or announced ahead of time.",
   "changelog.title": "Changelog",
   "platform.title": "Platform architecture",
   "security.title": "Security",
@@ -342,6 +358,7 @@ export const fr: Messages = {
   "nav.theme": "Thème",
   "nav.language": "Langue",
   "hero.eyebrow": "Suite intégrée de qualité logicielle",
+  "hero.position": "CLI et rapports pour cinq modules : WORLD, FLOW, EXIT, FAIL, CLEAN",
   "hero.scene.aria":
     "Les pigments s\u2019assemblent en un P, le P devient la Terre qui tourne, puis la scène devient chaque module à tour de rôle.",
   "hero.title.pre": "Faites",
@@ -349,7 +366,7 @@ export const fr: Messages = {
   "hero.title.mid": "vos logiciels ",
   "hero.title.accent": "partout.",
   "hero.lede":
-    "Votre logiciel doit marcher pour un utilisateur à Abidjan, un à Paris et un à Montréal, sur mobile comme sur ordinateur. PROOFCORE teste ce qu'ils vivent vraiment : formats locaux, parcours de paiement, exports, en-têtes de sécurité, qualité d'interface. Tout tourne sur votre machine ; le rapport vous appartient.",
+    "Un même logiciel doit marcher pour un utilisateur à Abidjan, un à Paris et un à Montréal, sur mobile comme sur ordinateur. PROOFCORE joue leurs parcours dans un navigateur avec des données locales : montants en XOF, dates au format du pays, paiements refusés, exports reimportés. L'exécution reste sur votre machine ou votre CI.",
   "hero.cta.primary": "Commencer gratuitement",
   "hero.cta.explore": "Voir comment ça marche",
   "hero.cta.docs": "Lire la documentation",
@@ -357,7 +374,12 @@ export const fr: Messages = {
   "hero.cli": "$ npm i -g proofcore && proofcore init",
   "da.toggle": "Changer de direction artistique",
   "hero.status": "CLI · s'exécute en local, en CI ou sur une préproduction",
-  "home.ai.eyebrow": "La lecture IA",
+  "home.start.title": "Du dépôt au premier rapport",
+  "home.start.steps": "Les trois commandes du premier rapport",
+  "home.start.lede":
+    "Aucune ferme de navigateurs, aucun compte obligatoire : la CLI lit votre configuration, lance les contrôles dans un navigateur local et écrit le rapport sur le disque.",
+  "home.ai.eyebrow":
+    "Branchez votre propre modèle : il lit les constats des cinq modules et propose un ordre de correction",
   "home.ai.title": "Un rapport dit ce qui casse. L'audit dit ce que ça coûte.",
   "home.ai.lede":
     "Branchez votre propre modèle : n'importe quel point d'accès compatible OpenAI, y compris un modèle local. L'assistant lit les constats réels des six modules, les classe par conséquence et écrit les corrections dans l'ordre où les appliquer. La clé reste chiffrée côté serveur ; le modèle ne voit jamais de secret.",
@@ -389,7 +411,8 @@ export const fr: Messages = {
   "home.ai.sample.foot":
     "Sortie d'exemple, enregistrée depuis une exécution réelle. Pas un appel de modèle en direct.",
   "home.signal": "Trois systèmes. Une preuve.",
-  "home.engine.eyebrow": "Moteur unifié",
+  "home.engine.eyebrow":
+    "Une exécution, un modèle de cas, un rapport : les cinq modules partagent l'ordonnanceur",
   "home.engine.title": "Trois dimensions de confiance, un seul modèle d'exécution",
   "home.engine.lede":
     "WORLD, FLOW et EXIT ne sont pas trois outils collés ensemble. Ils partagent un ordonnanceur, un modèle de cas et un rapport : un jeu de données localisé, un parcours de paiement et un aller-retour d'export produisent le même type de preuve.",
@@ -398,11 +421,13 @@ export const fr: Messages = {
     "Reprise uniquement pour les défauts transitoires du harnais ; jamais pour masquer un défaut produit.",
   "home.engine.3": "Chaque constat porte la commande exacte qui le reproduit.",
   "home.engine.link": "Voir l'architecture",
-  "home.modules.eyebrow": "Identités des modules",
+  "home.modules.eyebrow":
+    "Chaque module répond à une question précise : compatibilité, paiement, export, sécurité, interface",
   "home.modules.title": "Une fondation, six regards distincts",
   "home.modules.lede":
     "La mise en page reste cohérente. La couleur, l'illustration et la preuve changent selon la question traitée.",
-  "home.cli.eyebrow": "Expérience développeur",
+  "home.cli.eyebrow":
+    "Progression réelle, codes de sortie et commande de reproduction à chaque échec",
   "home.cli.title": "La vérification appartient au terminal",
   "home.cli.lede":
     "Le CLI est une surface produit, pas un journal brut. Il affiche la progression réelle, les codes de sortie et l'action suivante.",
@@ -411,7 +436,8 @@ export const fr: Messages = {
   "home.cli.2": "Sortie humaine, JSON, JUnit XML et HTML autonome depuis la même exécution.",
   "home.cli.3": "Les commandes de reproduction accompagnent chaque constat en échec.",
   "home.cli.4": "L'exécution reste sur votre machine ou votre CI ; le cloud reçoit les résultats.",
-  "home.workflow.eyebrow": "De l'installation à la preuve",
+  "home.workflow.eyebrow":
+    "Installation, configuration, exécution : trois commandes avant le premier rapport",
   "home.workflow.title": "Trois commandes, un rapport reproductible.",
   "home.workflow.lede":
     "Pas de ferme de navigateurs, pas d'exécution cachée. Configurez une cible, lancez les contrôles, conservez les preuves.",
@@ -434,22 +460,23 @@ export const fr: Messages = {
   "question.fail": "Où l'application déployée fuit-elle, s'expose-t-elle, induit-elle en erreur ?",
   "question.clean": "L'interface est-elle mesurée, notée et propre, de façon prouvable ?",
   "question.offense": "Que révèle la surface publique à un attaquant ?",
-  "modules.eyebrow": "Six questions, un moteur",
-  "product.title": "Une suite intégrée, pas six outils dans des onglets",
-  "product.eyebrow": "Le produit",
+  "modules.eyebrow": "Les six modules, dans l'ordre où un projet les traverse",
+  "product.title": "Six contrôles sur une seule machinerie",
+  "product.eyebrow":
+    "Six questions qu'un produit doit pouvoir répondre par un rapport : portée, paiement, export, sécurité, interface, surface publique",
   "product.lede":
-    "PROOFCORE valide six propriétés indépendantes d'un produit — portée, fiabilité, réversibilité, sécurité, propreté et surface d'attaque — sur une machinerie partagée, avec un module adoptable seul.",
+    "PROOFCORE valide six propriétés d'un produit — portée, fiabilité, réversibilité, sécurité, propreté et surface d'attaque — sur un ordonnanceur, un modèle de cas et un format de rapport communs. Un module peut s'adopter seul : le rapport reste comparable.",
   "product.assistant.eyebrow": "L'assistant",
-  "product.assistant.title": "Il travaille sur la machine, pas sur une capture d'écran",
+  "product.assistant.title": "Un navigateur, un terminal et des outils",
   "product.assistant.lede":
-    "L'assistant ouvre un vrai navigateur, lit la page qu'il affiche, agit dessus et garde la session. Un terminal exécute le shell lui-même. Les outils qui modifient des fichiers montrent le changement avant de le faire.",
-  "product.assistant.browser.t": "Un navigateur, intégré",
+    "L'assistant ouvre Chromium dans votre machine, lit la page qu'il affiche, agit dessus et garde la session. Un terminal exécute le shell lui-même. Les outils qui modifient des fichiers montrent le changement avant de le faire.",
+  "product.assistant.browser.t": "Chromium intégré",
   "product.assistant.browser.d":
     "Chromium déjà présent sur la machine, avec onglets, cookies, clavier, zoom et recherche. L'assistant clique et tape dans la même page que vous.",
-  "product.assistant.terminal.t": "Un terminal, intégré",
+  "product.assistant.terminal.t": "Terminal avec shell complet",
   "product.assistant.terminal.d":
     "Votre shell, dans l'application, avec couleurs, prompts et programmes plein écran. La session survit à la navigation.",
-  "product.assistant.tools.t": "Des outils qui finissent le travail",
+  "product.assistant.tools.t": "Édition de fichiers avec diff",
   "product.assistant.tools.d":
     "Lire, chercher, éditer, déplacer, supprimer, exécuter, récupérer, auditer et committer — avec un diff exact avant chaque écriture.",
   "product.rows.world.t": "Compatibilité mondiale",
@@ -462,16 +489,17 @@ export const fr: Messages = {
   "product.rows.exit.t": "Portabilité des données",
   "product.rows.exit.d": "Les utilisateurs peuvent-ils récupérer leurs informations sans perte ?",
   "product.rows.exit.k": "EXPORT · ROUND-TRIP · SCHEMA · CHECKSUM",
-  "product.rows.fail.t": "Audit sécurité & défauts",
+  "product.rows.fail.t": "Sécurité de l'application déployée",
   "product.rows.fail.d":
-    "Où l'application déployée fuit-elle, s'expose-t-elle, induit-elle en erreur ?",
+    "Quels en-têtes, cookies, chemins et messages d'erreur exposent l'application déployée ?",
   "product.rows.fail.k": "HEADERS · COOKIES · CSP · MIXED-CONTENT · DISCLOSURE",
-  "product.rows.clean.t": "Qualité UI · note /100",
-  "product.rows.clean.d": "L'interface est-elle mesurée, notée et propre, de façon prouvable ?",
+  "product.rows.clean.t": "Mesure de l'interface, notée sur 100",
+  "product.rows.clean.d":
+    "Quels titres, textes alternatifs, libellés, tailles de cible et poids de page l'interface sert-elle ?",
   "product.rows.clean.k": "HEADINGS · ALT-TEXT · LABELS · VIEWPORT · WEIGHT",
-  "product.rows.offense.t": "Surface d'attaque · chemins exposés",
+  "product.rows.offense.t": "Surface d'attaque",
   "product.rows.offense.d": "Que montre le site avant même la connexion ?",
-  "product.rows.offense.k": "ADMIN · CONFIG · API · EN-TÊTES · COHÉRENCE AUTH",
+  "product.rows.offense.k": "Admin · config · API · en-têtes · cohérence auth",
   "product.shared.eyebrow": "Partagé par construction",
   "product.shared.title": "Ce que les modules refusent de dupliquer",
   "product.shared.project.t": "Un seul système de projet",
@@ -502,11 +530,11 @@ export const fr: Messages = {
   "modules.exit.body":
     "Intégrité des exports : schéma, relations, empreintes SHA-256 et aller-retour des données synthétiques avec écarts champ par champ.",
   "modules.fail.name": "FAIL",
-  "modules.fail.tag": "Audit sécurité & défauts",
+  "modules.fail.tag": "Sécurité de l'application déployée",
   "modules.fail.body":
     "Contrôles HTTP réels contre une URL déployée : en-têtes de sécurité, cookies, contenu mixte, bannières serveur, erreurs bavardes. Une note, une liste ordonnée et l'en-tête exact qui vous manque.",
   "modules.clean.name": "CLEAN",
-  "modules.clean.tag": "Qualité UI · note /100",
+  "modules.clean.tag": "Mesure de l'interface, notée sur 100",
   "modules.clean.body":
     "L'interface mesurée, pas devinée : viewport, langue, structure sémantique, hiérarchie des titres, alt des images, libellés de formulaires, poids. Chaque contrôle montre ce qui a été observé, puis une note honnête sur 100.",
   "modules.open": "Ouvrir le module",
@@ -596,9 +624,14 @@ export const fr: Messages = {
     "Le CLI est fourni avec l’application de bureau, s’installe en une commande npm, et a son propre installateur autonome dans chaque colonne.",
   "docs.title": "Documentation",
   "docs.lede":
-    "Les guides vivent dans le dépôt sous docs/guides. Cette page liste ce qui est réellement implémenté aujourd'hui.",
+    "Les guides vivent dans le dépôt sous docs/guides. Cette page-ci liste ce que cette version exécute, et ce qui reste à écrire.",
+  "docs.position": "Ce que cette version fait, et ce qu'elle ne fait pas encore",
   "docs.available": "Disponible maintenant",
   "docs.planned": "Documenté, pas encore implémenté",
+  "changelog.position":
+    "Les versions publiées, avec ce qu'elles ont changé et ce qu'elles ne font pas",
+  "changelog.lede":
+    "Chaque entrée décrit une version livrée. Rien ici n'est prévu, ni annoncé à l'avance.",
   "changelog.title": "Nouveautés",
   "platform.title": "Architecture de la plateforme",
   "security.title": "Sécurité",

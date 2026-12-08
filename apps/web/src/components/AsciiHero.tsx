@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../i18n/index.js";
@@ -57,8 +56,15 @@ export type AsciiHeroParams = {
   animIntensity: { enabled: boolean; intensity: number };
   lights: { enabled: boolean; points: { x: number; y: number; r: number; i: number }[] };
   mask: { enabled: boolean; invert: boolean; dataUrl: string | null };
+  /** Ink the glyphs are drawn in when they are not on an edge. */
+  ink?: string;
 };
 
+/**
+ * La photo était une vague aux tons ocre, lue sur du noir voilé : le héros
+ * ressemblait à un écran de cinéma. Sur le papier de la charte, elle doit
+ * être une image en encre d'une seule couleur, la même que le texte.
+ */
 const IMG_SRC = "/hero/nature-wave.webp";
 
 /** Les réglages de l'effet d'origine (21st.dev, hero personal website). */
@@ -66,15 +72,17 @@ export const ASCII_HERO_PARAMS: AsciiHeroParams = {
   renderMode: "characters",
   bgMode: "original",
   bgBlur: 12,
-  bgOpacity: 30,
+  bgOpacity: 0,
   cellSize: 9,
   coverage: 37,
   invert: false,
-  styleBlend: "color-dodge",
+  // `color-dodge` éclaircissait les glyphes posés sur le noir. Sur le papier,
+  // le texte s'écrit par-dessus : c'est une impression, pas une lumière.
+  styleBlend: "source-over",
   charSet: "standard",
   customChars: "",
   brightness: 0,
-  contrast: 158,
+  contrast: 175,
   edgeEmphasis: 0,
   density: 20,
   tint: "#3ca6ff",
@@ -102,6 +110,7 @@ export const ASCII_HERO_PARAMS: AsciiHeroParams = {
   animIntensity: { enabled: true, intensity: 60 },
   lights: { enabled: false, points: [] },
   mask: { enabled: false, invert: false, dataUrl: null },
+  ink: "#0b0b0b",
 };
 
 const RAMP_STANDARD = " .`'\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
@@ -710,13 +719,19 @@ function buildSample(
         Math.round(p.cellSize * (0.62 + 0.75 * clamp01(lum)) * (1 + edge * 0.25) * 2) / 2;
       let bucket: Bucket | undefined = bySize.get(size);
       bucket = bySize.get(size) ?? undefined;
+      // Le contour — les cellules posées sur un bord d'image — est la seule
+      // zone qui garde de la couleur. Partout ailleurs l'encre est unique :
+      // une teinte par cellule venait de la photo et faisait, à l'écran, un
+      // nuage orange-vert sans rapport avec la page.
       if (!bucket) {
         bucket = { size, list: [], colors: [] };
         bySize.set(size, bucket);
       }
       bucket.list.push(x * p.cellSize + p.cellSize / 2, y * p.cellSize + p.cellSize / 2, 0, seed);
       bucket.colors.push(
-        `rgba(${(r * 255) | 0},${(g * 255) | 0},${(b * 255) | 0},${(0.2 + 0.8 * clamp01(lum)).toFixed(3)})`
+        edge >= 0.12
+          ? `rgba(${(r * 255) | 0},${(g * 255) | 0},${(b * 255) | 0},${(0.25 + 0.75 * clamp01(lum)).toFixed(3)})`
+          : (p.ink ?? "#0b0b0b")
       );
     }
   }
@@ -728,6 +743,11 @@ function buildSample(
  * Le héros plein écran : grille de glyphes animée + copy du produit par-dessus.
  * `copy` est passé par la page (titre, lede, CTA) pour rester i18n-agnostique.
  */
+/** Coupe une chaîne en mots ; le dernier porte son espace pour la césure. */
+function wordsOf(text: string): string[] {
+  return text.split(" ").filter(Boolean);
+}
+
 export function AsciiHero({
   children,
   params = ASCII_HERO_PARAMS,
@@ -771,9 +791,16 @@ export function AsciiHero({
     }
     const img = new Image();
     img.src = IMG_SRC;
+    // La mesure des glyphes dépend de la fonte : un canvas qui dessine pendant
+    // le `swap` de la fonte mesure la fonte système, puis garde ces positions
+    // pour une fonte plus large — les caractères sortent du cadre.
+    void document.fonts?.ready.then(() => resize());
     const drops: { y: number; v: number }[] = [];
     let sample: Sample | null = null;
     let dirtyBg = true;
+    // Params effectivement en cours de rendu : `resize` les recalcule pour la
+    // largeur et le thème, la boucle les lit au lieu des constantes.
+    let liveParams: AsciiHeroParams = params;
 
     const buildBg = (): void => {
       const { width: w, height: h } = canvas;
@@ -781,7 +808,8 @@ export function AsciiHero({
       bgx.globalCompositeOperation = "source-over";
       bgx.globalAlpha = 1;
       bgx.filter = "none";
-      bgx.fillStyle = "#000";
+      // Le fond n'est plus une photo voilée sur du noir : c'est la page elle-même.
+      bgx.fillStyle = tokenColor(wrap, "--background", "#efeae0");
       bgx.fillRect(0, 0, w, h);
       if (params.bgMode === "none") return;
       if (params.bgMode === "solid") {
@@ -789,8 +817,10 @@ export function AsciiHero({
         bgx.fillRect(0, 0, w, h);
         return;
       }
-      bgx.globalAlpha = params.bgOpacity / 100;
-      bgx.filter = `blur(${params.bgBlur}px) brightness(${100 + params.brightness}%) contrast(${params.contrast}%) saturate(${params.saturation}%) grayscale(${params.grayscale}%)`;
+      // Le voile de la photo sous les glyphes était un halo de lumière derrière
+      // le contenu. La photo ne sert plus que de dictionnaire de forme : les
+      // cellules lisent sa luminance, le fond reste celui de la page.
+      bgx.globalAlpha = 0;
       bgx.drawImage(img, 0, 0, w, h);
       bgx.filter = "none";
       bgx.globalAlpha = 1;
@@ -823,17 +853,30 @@ export function AsciiHero({
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
       if (!w || !h) return;
+      // La densité descend avec la largeur : 6 000 glyphes sur 390 px de
+      // large, c'est un bruit gris et pas une trame.
+      const cell = Math.round(params.cellSize * (w < 640 ? 1 : w < 1024 ? 0.85 : 0.75));
+      liveParams = {
+        ...params,
+        cellSize: cell,
+        ink: tokenColor(wrap, "--text-primary", "#0b0b0b"),
+        coverage: w < 640 ? Math.max(params.coverage, 44) : params.coverage,
+      };
       canvas.width = w;
       canvas.height = h;
       bgCv.width = w;
       bgCv.height = h;
       glyphCv.width = w;
       glyphCv.height = h;
-      sample = img.complete && img.naturalWidth ? buildSample(img, params, w, h, scCv) : null;
+      sample = img.complete && img.naturalWidth ? buildSample(img, liveParams, w, h, scCv) : null;
       dirtyBg = true;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
+    // Le thème change le papier et l'encre : sans ce redessin, le canvas
+    // gardait le fond du thème précédent comme une capture figée.
+    const mo = new MutationObserver(() => resize());
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     const start = performance.now();
     const frame = (now: number): void => {
@@ -842,8 +885,9 @@ export function AsciiHero({
       const { width: w, height: h } = canvas;
       if (!w || !h) return;
       if (!img.complete) return;
-      if (!sample || sample.cols !== Math.ceil(w / params.cellSize)) {
-        sample = buildSample(img, params, w, h, scCv);
+      const p = liveParams;
+      if (!sample || sample.cols !== Math.ceil(w / p.cellSize)) {
+        sample = buildSample(img, p, w, h, scCv);
         dirtyBg = true;
       }
       if (dirtyBg) {
@@ -859,9 +903,9 @@ export function AsciiHero({
       // 2-3. glyphes sur la couche dédiée
       if (gx2) {
         gx2.clearRect(0, 0, w, h);
-        if (sample) drawGlyphTo(gx2, params, sample, t, dt, drops, img, w, h);
+        if (sample) drawGlyphTo(gx2, p, sample, t, dt, drops, img, w, h);
         // 4. un seul composite de la couche sur le fond
-        ctx.globalCompositeOperation = params.styleBlend;
+        ctx.globalCompositeOperation = p.styleBlend;
         ctx.drawImage(glyphCv, 0, 0);
         ctx.globalCompositeOperation = "source-over";
       }
@@ -910,13 +954,14 @@ export function AsciiHero({
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      mo.disconnect();
     };
   }, [params]);
 
   return (
     <section
       ref={wrapRef}
-      className="ascii-hero relative flex min-h-[92vh] w-full items-center justify-center overflow-hidden bg-black text-white"
+      className="ascii-hero relative flex min-h-[92vh] w-full items-center justify-center overflow-hidden"
     >
       <canvas
         ref={canvasRef}
@@ -928,8 +973,12 @@ export function AsciiHero({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[1]"
         style={{
-          // Charte §7.1 : aucun dégradé. Le voile est un aplat de papier.
-          background: "var(--da-fond)",
+          // Le voile de lisibilité est un canevas d'OPACITÉ, pas un dégradé de
+          // couleur : le papier du centre se dissout vers les bords, comme un
+          // trait au fusain qui s'efface, et le titre reste sur son propre
+          // fond. Aucun halo, aucune teinte.
+          background:
+            "radial-gradient(120% 80% at 50% 42%, var(--background) 0%, var(--background) 34%, color-mix(in srgb, var(--background) 62%, transparent) 66%, transparent 100%)",
         }}
       />
       <div className="relative z-[2] mx-auto flex w-full max-w-[1240px] flex-col items-center px-5 py-24 text-center lg:px-8">
@@ -974,6 +1023,13 @@ function drawGlyphTo(
 }
 
 /** Copy du héros (i18n de la page) — réutilisable si la page veut la disposer autrement. */
+/** Ink of the theme, as the canvas needs it: one colour, not a sample. */
+function tokenColor(el: HTMLElement | null, name: string, fallback: string): string {
+  if (!el) return fallback;
+  const v = getComputedStyle(el).getPropertyValue(name).trim();
+  return v || fallback;
+}
+
 export function AsciiHeroCopy({
   eyebrow,
   titlePre,
@@ -984,6 +1040,7 @@ export function AsciiHeroCopy({
   cli,
   cta,
 }: {
+  /** Ligne de position, pas un surtitre : une phrase, en bas de casse. */
   eyebrow: string;
   titlePre: string;
   titlePre2: string;
@@ -995,10 +1052,23 @@ export function AsciiHeroCopy({
 }) {
   return (
     <>
-      <p className="ascii-eyebrow">{eyebrow}</p>
       <h1 className="ascii-title">
-        {titlePre} <span className="ascii-title-soft">{titlePre2}</span> {titleMid}
-        <span className="ascii-title-accent">{titleAccent}</span>
+        {/* Chaque mot est tracé à son tour, d'une ligne qui se pose sur la
+            ligne de base vers le haut. C'est l'entrée du héros, une fois par
+            visite : le reste de la page ne répète pas ce mouvement. */}
+        {[titlePre, titlePre2, titleMid, titleAccent].flatMap((chunk, block) => {
+          const cut = wordsOf(chunk);
+          return cut.map((word, i) => (
+            <span
+              key={`${block}-${word}-${i}`}
+              className={`ascii-word${block === 1 ? " ascii-word--soft" : block === 3 ? " ascii-word--accent" : ""}`}
+              style={{ animationDelay: `${180 + (block * 4 + i) * 110}ms` }}
+            >
+              {word}
+              {i < cut.length - 1 ? " " : null}
+            </span>
+          ));
+        })}
       </h1>
       {/* The wordmark as an instrument: the product inspects software, so the mark
           inspecting itself belongs in the hero. Letters turn to outline under the
@@ -1026,7 +1096,7 @@ export function AsciiHeroCopy({
       <p className="ascii-lede">{lede}</p>
       <p className="ascii-cli">{cli}</p>
       <Link to="/signup" className="ascii-cta">
-        {cta} <ArrowRight size={18} />
+        {cta}
       </Link>
     </>
   );

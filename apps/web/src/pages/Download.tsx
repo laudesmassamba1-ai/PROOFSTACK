@@ -177,9 +177,7 @@ export function DownloadPage() {
 
       <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[0.75rem] tracking-[0.18em] text-ink/40">
-            {fr ? "VERSION" : "VERSION"}
-          </p>
+          <p className="text-[0.8rem] text-ink/40">{fr ? "Version" : "Version"}</p>
           {releases.length > 1 ? (
             <label className="relative mt-1 block">
               <span className="sr-only">{fr ? "Choisir une version" : "Choose a version"}</span>
@@ -349,8 +347,8 @@ function DownloadCard({
       <h3 className="mt-4 text-[1.05rem] font-semibold text-ink">
         {title}
         {highlighted ? (
-          <span className="ml-2 align-middle font-mono text-[0.75rem] tracking-[0.14em] text-accent">
-            TON SYSTÈME
+          <span className="ml-2 align-middle text-[0.78rem] font-normal text-accent">
+            {fr ? "ton système" : "your system"}
           </span>
         ) : null}
       </h3>

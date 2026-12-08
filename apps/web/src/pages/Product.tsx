@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import { Link } from "react-router";
 import { type GlyphKind, ModuleGlyph, NameStrip } from "../components/brand/GlyphArt.js";
 import { useI18n } from "../i18n/index.js";
@@ -36,7 +35,7 @@ export function Product() {
           title={t("product.title")}
           lede={t("product.lede")}
         />
-        <div data-reveal className="mt-10">
+        <div className="mt-10">
           <NameStrip />
         </div>
       </Section>
@@ -44,7 +43,7 @@ export function Product() {
       {/* ---------- les six modules : rangées à filets, sceaux en glyphes ---------- */}
       <Section>
         <SectionHeading eyebrow={t("modules.eyebrow")} title={t("modules.title")} />
-        <div data-reveal className="mt-9 border-t border-line/8">
+        <div className="mt-9 border-t border-line/8">
           {ROWS.map(({ key, kind }) => (
             <Link
               key={key}
@@ -55,9 +54,7 @@ export function Product() {
                 <ModuleGlyph kind={kind} />
               </div>
               <div>
-                <p className="font-mono text-[0.75rem] tracking-[0.2em] text-ink/34">
-                  {key.toUpperCase()}
-                </p>
+                <p className="font-mono text-[0.78rem] text-ink/40">{key.toUpperCase()}</p>
                 <h3 className="mt-1 text-[1.02rem] font-semibold text-ink/92">
                   {t(`product.rows.${key}.t` as const)}
                 </h3>
@@ -65,13 +62,11 @@ export function Product() {
                   {t(`product.rows.${key}.d` as const)}
                 </p>
               </div>
-              <p className="hidden font-mono text-[0.75rem] leading-loose tracking-[0.12em] text-ink/30 md:block">
+              {/* Les mots-clés du module restent, en monospace lisible : ils
+                  nomment ce que la CLI inspecte (LOCALE · RTL · CURRENCY…). */}
+              <p className="hidden font-mono text-[0.78rem] leading-loose text-ink/40 md:block">
                 {t(`product.rows.${key}.k` as const)}
               </p>
-              <ArrowRight
-                size={16}
-                className="hidden text-ink/30 transition-transform group-hover:translate-x-1 group-hover:text-ink/70 sm:block"
-              />
             </Link>
           ))}
         </div>
@@ -84,16 +79,14 @@ export function Product() {
           title={t("product.assistant.title")}
           lede={t("product.assistant.lede")}
         />
-        <div data-reveal className="mt-9  border border-line/8 bg-surface p-7 sm:p-9">
+        <div className="mt-9  border border-line/8 bg-surface p-7 sm:p-9">
           <div className="grid gap-8 md:grid-cols-3">
             {ASSISTANT.map((key) => (
               <div
                 key={key}
                 className="border-t border-line/10 pt-5 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
               >
-                <p className="font-mono text-[0.75rem] tracking-[0.2em] text-ink/34">
-                  {key.toUpperCase()}
-                </p>
+                <p className="font-mono text-[0.78rem] text-ink/40">{key.toUpperCase()}</p>
                 <h3 className="mt-2 text-[1rem] font-semibold text-ink/90">
                   {t(`product.assistant.${key}.t`)}
                 </h3>
@@ -103,7 +96,7 @@ export function Product() {
               </div>
             ))}
           </div>
-          <p className="mt-8 border-t border-line/8 pt-5 font-mono text-[0.75rem] tracking-[0.14em] text-ink/30">
+          <p className="mt-8 border-t border-line/8 pt-5 font-mono text-[0.78rem] text-ink/40">
             CHROMIUM · TABS · COOKIES · ZOOM · FIND — SESSION SUIVIE À LA NAVIGATION
           </p>
         </div>
@@ -112,7 +105,7 @@ export function Product() {
       {/* ---------- le socle partagé : définitions à filets, pas des cartes ---------- */}
       <Section>
         <SectionHeading eyebrow={t("product.shared.eyebrow")} title={t("product.shared.title")} />
-        <div data-reveal className="mt-9 grid gap-x-14 border-t border-line/8 md:grid-cols-2">
+        <div className="mt-9 grid gap-x-14 border-t border-line/8 md:grid-cols-2">
           {SHARED.map((key) => (
             <div key={key} className="border-b border-line/8 py-6">
               <h3 className="text-[0.98rem] font-semibold text-ink/90">
@@ -124,11 +117,11 @@ export function Product() {
             </div>
           ))}
         </div>
-        <div data-reveal className="mt-9 flex flex-wrap gap-3">
-          <Link to="/signup" className="btn btn-primary" data-magnet>
-            {t("home.cta.primary")} <ArrowRight size={16} />
+        <div className="mt-9 flex flex-wrap gap-3">
+          <Link to="/signup" className="btn btn-primary">
+            {t("home.cta.primary")}
           </Link>
-          <Link to="/docs" className="btn btn-ghost" data-magnet>
+          <Link to="/docs" className="btn btn-ghost">
             {t("nav.docs")}
           </Link>
         </div>

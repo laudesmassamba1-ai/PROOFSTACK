@@ -155,7 +155,7 @@ flow/checkout/declined  FAILED   subscription activated on PENDING`,
   },
   fail: {
     name: "fail",
-    tag: "Security & defect audit",
+    tag: "Security of the deployed application",
     headline: "Find the holes before someone else does",
     lede: "FAIL audits a deployed URL over real HTTP — security headers, cookie flags, mixed content, server leaks, verbose errors. Every check records what was actually observed, then a score and an ordered issue list. No invention: a header that is absent is reported absent.",
     checks: [
@@ -200,7 +200,7 @@ score 61/100  ·  4 fail · 2 warn · 5 pass
   },
   clean: {
     name: "clean",
-    tag: "UI quality · score /100",
+    tag: "Interface measured and scored out of 100",
     headline: "A score you can argue with, because you can see the checks",
     lede: "CLEAN measures a page the way a careful reviewer would: viewport, language, semantic structure, heading order, alt coverage, form labels, page weight. Nothing is subjective — each check shows what was observed and why it matters, and the 0–100 score is just the sum.",
     checks: [
@@ -293,7 +293,7 @@ export const CONTENT_FR: Record<ModuleName, ModuleContent> = {
   world: {
     name: "world",
     tag: "Compatibilité mondiale",
-    headline: "Joindre chaque utilisateur, pas seulement la table ASCII",
+    headline: "Joindre chaque utilisateur, quelle que soit la saisie",
     lede: "WORLD génère des données synthétiques internationales, les soumet à votre produit et compare ce qui revient. Il distingue deux échecs que l'on confond d'habitude : refuser une valeur valide, et accepter une valeur invalide.",
     checks: [
       {
@@ -427,7 +427,7 @@ flow/checkout/declined  FAILED   abonnement activé sur PENDING`,
   },
   fail: {
     name: "fail",
-    tag: "Audit sécurité et défauts",
+    tag: "Sécurité de l'application déployée",
     headline: "Trouver les failles avant quelqu'un d'autre",
     lede: "FAIL audite une URL déployée par HTTP réel — en-têtes de sécurité, drapeaux des cookies, contenu mixte, fuites serveur, erreurs bavardes. Chaque vérification enregistre ce qui a été réellement observé, puis un score et une liste ordonnée. Aucune invention : un en-tête absent est signalé absent.",
     checks: [
@@ -472,7 +472,7 @@ score 61/100  ·  4 fail · 2 warn · 5 pass
   },
   clean: {
     name: "clean",
-    tag: "Qualité UI · score /100",
+    tag: "Mesure de l'interface, notée sur 100",
     headline: "Un score auquel on peut répondre, parce qu'on voit les vérifications",
     lede: "CLEAN mesure une page comme un relecteur minutieux : viewport, langue, structure sémantique, ordre des titres, couverture alt, libellés de formulaires, poids. Rien de subjectif — chaque vérification montre ce qui a été observé et pourquoi cela compte, et le score 0–100 n'est que la somme.",
     checks: [
@@ -498,7 +498,7 @@ score 61/100  ·  4 fail · 2 warn · 5 pass
       },
     ],
     implemented: [
-      "Vérifications DOM mesurées par HTTP réel — pas de captures, pas de suppositions",
+      "Vérifications DOM mesurées sur la page servie — pas de captures d'écran, pas de suppositions",
       "Calculs d'ordre des titres et de couverture alt avec détail PASS / WARN / FAIL",
       "Un score 0–100 qui additionne les vérifications honnêtement",
       "Garde de locataire : l'URL doit appartenir à un projet de l'espace de travail",
@@ -570,14 +570,17 @@ export function ModulePage({ name }: { name: ModuleName }) {
   return (
     <>
       <Section>
-        <p className="eyebrow">
-          {label} · {content.tag}
-        </p>
-        <h1 className="mt-3 text-[2.2rem] leading-[1.1] tracking-tight sm:text-[3rem]">
+        <h1 className="text-[2.2rem] leading-[1.1] tracking-tight sm:text-[3rem]">
           {content.headline}
         </h1>
+        <p className="eyebrow mt-3">
+          {label} — {content.tag}
+        </p>
         <p className="mt-5 max-w-[68ch] text-[1rem] leading-relaxed text-ink/58">{content.lede}</p>
-        <p className="mt-6 max-w-[60ch] text-[0.95rem] italic text-ink/44">
+        {/* La question du module était posée en italique : un mot d'effet
+            éditorial sur une phrase que le lecteur doit lire comme une
+            consigne. Elle passe en ligne ordinaire, encadrée par un filet. */}
+        <p className="mt-6 max-w-[60ch] border-t border-line pt-4 text-[0.95rem] text-muted">
           {t(`question.${name}` as const)}
         </p>
         <div className="brand-panel mt-8 inline-flex items-center gap-3 px-4 py-3">
@@ -588,22 +591,28 @@ export function ModulePage({ name }: { name: ModuleName }) {
 
       <Section tone="deeper">
         <SectionHeading
-          eyebrow={fr ? "Ce qui est réellement vérifié" : "What it actually checks"}
-          title={fr ? "Pas une liste d’intentions" : "Not a checklist of intentions"}
+          eyebrow={
+            fr
+              ? "Les contrôles, un par un, avec ce qu'ils observent"
+              : "The checks, one by one, with what each observes"
+          }
+          title={fr ? "Les contrôles exécutés sur la page" : "The checks run against the page"}
         />
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        {/* Une liste à filets, pas une grille de cartes : chaque contrôle est
+            une ligne de lecture, pas une tuile interchangeable. */}
+        <dl className="module-checks mt-8">
           {content.checks.map((check) => (
-            <article key={check.label} className="brand-panel spot-card p-5" data-tilt data-reveal>
-              <h3 className="text-[0.95rem] font-semibold">{check.label}</h3>
-              <p className="mt-2 text-[0.86rem] leading-relaxed text-ink/52">{check.detail}</p>
-            </article>
+            <div key={check.label} className="module-check">
+              <dt>{check.label}</dt>
+              <dd>{check.detail}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </Section>
 
       <Section>
         <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
-          <figure className="brand-panel spot-card overflow-hidden" data-reveal>
+          <figure className="brand-panel overflow-hidden">
             <figcaption className="border-b border-line/8 px-4 py-3 font-mono text-[0.75rem] text-ink/48">
               {fr ? "Sortie CLI" : "CLI output"}
             </figcaption>
@@ -619,7 +628,7 @@ export function ModulePage({ name }: { name: ModuleName }) {
             <ul className="mt-5 space-y-3">
               {content.implemented.map((item) => (
                 <li key={item} className="flex gap-3 text-[0.88rem] text-ink/70">
-                  <CircleCheck size={17} className="mt-0.5 shrink-0 text-brand-emerald" />
+                  <CircleCheck size={17} className="mt-0.5 shrink-0 text-ink/45" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -634,11 +643,11 @@ export function ModulePage({ name }: { name: ModuleName }) {
               {(["world", "flow", "exit", "fail", "clean"] as ModuleName[])
                 .filter((other) => other !== name)
                 .map((other) => (
-                  <Link key={other} to={`/${other}`} className="btn btn-ghost" data-magnet>
+                  <Link key={other} to={`/${other}`} className="btn btn-ghost">
                     {other.toUpperCase()}
                   </Link>
                 ))}
-              <Link to="/pricing" className="btn btn-primary" data-magnet>
+              <Link to="/pricing" className="btn btn-primary">
                 {t("nav.pricing")}
               </Link>
             </div>
