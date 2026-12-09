@@ -294,20 +294,38 @@ function assertProviderBaseUrl(raw: string): void {
     throw new HttpError(400, "insecure_base_url", "The provider base URL must use HTTPS.");
   }
   const host = parsed.hostname.toLowerCase();
-  if (
-    !testRuntime &&
-    (host === "localhost" ||
-      host.endsWith(".localhost") ||
-      host.endsWith(".internal") ||
-      host.endsWith(".local") ||
-      /^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|\[?f[cd][0-9a-f]{2}:)/i.test(host))
-  ) {
+  if (!testRuntime && isPrivateProviderHost(host)) {
     throw new HttpError(
       400,
       "private_base_url",
       "The provider base URL must be a public address, not a local or private host."
     );
   }
+}
+
+/**
+ * Hosts the API must never fetch on a user's behalf, even with `https`.
+ *
+ * Exported and pure so the rule itself is under test: the surrounding guard is
+ * skipped in the test runtime, where the fixtures use a loopback upstream.
+ *
+ * Covers loopback, RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), link-local
+ * (`169.254/16`), CGNAT (`100.64/10`, which routes internally on several clouds),
+ * unspecified, IPv6 loopback/ULA, and intranet suffixes.
+ */
+export function isPrivateProviderHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".local")
+  ) {
+    return true;
+  }
+  return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|0\.0\.0\.0|\[::1\]|::1$|\[?f[cd][0-9a-f]{2}:)/i.test(
+    host
+  );
 }
 
 interface AiConnection {

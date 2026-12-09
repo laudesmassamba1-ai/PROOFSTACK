@@ -90,10 +90,19 @@ describe("CLEAN", () => {
     expect(statusOf(findings, "headings")).toBe("WARN");
   });
 
-  it("passes alt text when the page has no images", () => {
-    const findings = run("<html lang='fr'><body><main><h1>x</h1></main></body></html>");
+  it("passes alt text when the page has no exposed images", () => {
+    const findings = run(
+      "<html lang='fr'><body><main><h1>x</h1><img src='/decorative.svg' hidden><img src='/private.svg' aria-hidden='true'></main></body></html>"
+    );
     expect(statusOf(findings, "image_alt")).toBe("PASS");
     expect(findings.find((item) => item.id === "image_alt")?.observed).toBe("no images");
+  });
+
+  it("does not let hidden images inflate the missing-alt ratio", () => {
+    const html = `${PAGE}<img src='/decorative.svg' hidden><img src='/content.svg'>`;
+    const finding = run(html).find((item) => item.id === "image_alt");
+    expect(finding?.status).toBe("FAIL");
+    expect(finding?.observed).toBe("1 of 2 without alt");
   });
 
   it("flags an oversized HTML document", () => {

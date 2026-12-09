@@ -5,6 +5,7 @@ import { migrationFiles, NodeSqliteDatabase } from "../src/db/node-sqlite.js";
 import { readConfig } from "../src/env.js";
 import { checkDistributedRateLimit, resetLocalRateLimits } from "../src/http/rate-limit.js";
 import type { Services } from "../src/http/services.js";
+import { isPrivateProviderHost } from "../src/routes/ai.js";
 
 /**
  * Phase 9: the limits and the cross-site guard.
@@ -203,5 +204,54 @@ describe("cross-site writes", () => {
       headers: { "sec-fetch-site": "cross-site" },
     });
     expect(response.status).toBe(200);
+  });
+});
+
+/**
+ * The provider base URL is fetched by the API with the user's key attached. The whole
+ * guard is skipped under the test runtime (the AI fixtures need a loopback upstream),
+ * so the host rule itself is what has to be proven here — otherwise a range added to
+ * `assertPublicUrl` could silently be missing from this second, mirrored check.
+ */
+describe("provider base URL host rule", () => {
+  it("refuses every private and local range, including 172.16/12 and CGNAT 100.64/10", () => {
+    for (const host of [
+      "127.0.0.1",
+      "127.10.20.30",
+      "10.0.0.5",
+      "172.16.0.5",
+      "172.20.1.1",
+      "172.31.255.254",
+      "192.168.1.10",
+      "169.254.169.254",
+      "100.64.0.1",
+      "100.100.100.100",
+      "100.127.255.254",
+      "0.0.0.0",
+      "[::1]",
+      "::1",
+      "[fd00::1]",
+      "localhost",
+      "api.localhost",
+      "metadata.internal",
+      "printer.local",
+    ]) {
+      expect(isPrivateProviderHost(host), host).toBe(true);
+    }
+  });
+
+  it("allows public hosts, and does not over-block the ranges adjacent to 172.16/12", () => {
+    for (const host of [
+      "api.openai.com",
+      "api.anthropic.com",
+      "172.15.0.1",
+      "172.32.0.1",
+      "100.63.0.1",
+      "100.128.0.1",
+      "11.0.0.1",
+      "192.169.0.1",
+    ]) {
+      expect(isPrivateProviderHost(host), host).toBe(false);
+    }
   });
 });

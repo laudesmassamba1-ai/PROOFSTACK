@@ -144,7 +144,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "Landmarks are how a screen-reader user jumps between regions."
     )
   );
-  const images = attrTags(html, "img");
+  const images = attrTags(html, "img").filter((tag) => !isHidden(tag));
   const withoutAlt = images.filter((tag) => attr(tag, "alt") === null).length;
   findings.push(
     finding(
