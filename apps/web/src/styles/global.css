@@ -13005,14 +13005,9 @@ html::-webkit-scrollbar-thumb:hover {
     scrollbar-width: thin;
   }
 
-  /* le contenu reprend sa marge normale : la gouttière du dock n'existe plus */
+  /* la gouttière du dock : la plaque reste à gauche, le texte ne passe pas dessous */
   .app-main {
-    padding-left: clamp(24px, 2.6vw, 40px);
-  }
-
-  /* le pied du rail porte déjà le basculement de mode : pas deux fois */
-  .app-topbar .app-mode-toggle {
-    display: none;
+    padding-left: calc(clamp(24px, 2.6vw, 40px) + 66px);
   }
 }
 
@@ -13942,4 +13937,92 @@ html::-webkit-scrollbar-thumb:hover {
   .app-footer {
     display: none;
   }
+}
+
+/* ── Le dock : verre poli sur plaque noire ─────────────────────────────────
+   La plaque laisse passer la page derrière elle (flou + saturation), ses
+   tuiles sont un dépôt clair, et le rang ouvert garde un point rouge. Pas
+   d'ombre : le verre se détache par son filet, pas par un halo. */
+.app-shell .quick-dock.dock--left {
+  border: 1px solid var(--dock-panel-edge);
+  /* le reflet du verre : un dégradé clair en haut, jamais une ombre */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 38%),
+    var(--dock-panel);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+
+.app-shell .quick-dock .dock-face {
+  border: 1px solid var(--dock-tile-edge);
+  background: var(--dock-tile);
+}
+
+/* le point du rang ouvert reste dans la plaque : au-delà du bord gauche, il
+   sortait de l'écran */
+.app-shell .quick-dock.dock--left .dock-dot {
+  right: 2px;
+  left: auto;
+  width: 5px;
+  height: 5px;
+  margin-top: -2px;
+  background: #ff7059;
+}
+
+/* La poignée d'épinglage : petit onglet de verre au bas du bord gauche. Elle
+   ne recouvre jamais le dock et reste atteignable quand la plaque s'est
+   effacée. */
+.app-shell .quick-dock-handle {
+  left: 12px;
+  /* juste au-dessus de la plaque, quelle que soit la hauteur de la fenêtre */
+  top: max(76px, calc(50% - 298px));
+  bottom: auto;
+  z-index: 80;
+  width: 38px;
+  height: 34px;
+  transform: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 8, 10, 0.68);
+  color: #f4f4f0;
+  opacity: 0.72;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+
+.app-shell .quick-dock-handle:hover,
+.app-shell .quick-dock-handle:focus-visible {
+  opacity: 1;
+}
+
+.app-shell .quick-dock-handle.is-pinned {
+  border-color: rgba(255, 112, 89, 0.55);
+  color: #ff7059;
+  opacity: 1;
+}
+
+@media (max-width: 1023px) {
+  .app-shell .quick-dock-handle {
+    display: none;
+  }
+}
+
+/* Dans une pile, la géométrie appartient au composant : le décalage de la
+   deuxième fiche et l'enfoncement au clic étaient des règles de grille et
+   casseraient l'empilement. */
+.app-module-stack .app-object-card-2,
+.app-module-stack .app-object-card:active {
+  transform: none;
+}
+
+/* L'éventail/la pile des six questions : une colonne de fiche, pas une grille. */
+.app-module-stack {
+  width: min(100%, 430px);
+}
+
+/* La fiche d'un module mesure sa hauteur utile (~390 px) : étirée à 640 px,
+   elle laissait une demi-page de papier vide sous son contenu et la pile
+   devenait une grande feuille blanche. */
+.app-module-stack {
+  height: 400px;
 }

@@ -1,16 +1,20 @@
 import { ArrowRight, Compass, FolderPlus, Terminal } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { Stack } from "../../components/app/CardStack.js";
+import { FolderFloat } from "../../components/app/FolderFloat.js";
 import { ModulePassRates, RunsTrend, SeverityBreakdown } from "../../components/app/Insights.js";
 import { KpiCard } from "../../components/app/KpiCards.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
+import { ModuleGlyph } from "../../components/brand/GlyphArt.js";
 import { EnhancedCard } from "../../components/common/EnhancedCard.js";
 import { useI18n } from "../../i18n/index.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { planLabel, severityLabel, usageLabel } from "../../lib/appLabels.js";
 import { duration, formatDate, relativeTime } from "../../lib/format.js";
 import { useSession } from "../../lib/session.js";
+import { useTheme } from "../../lib/theme.js";
 
 interface Insights {
   runsPerDay: { day: string; total: number; passed: number; failed: number }[];
@@ -119,6 +123,9 @@ export function Overview() {
   /* Sur téléphone (<768px, le même seuil que le CSS) : la pile à chevauchement
      cachait les noms des modules et son cadre mordait sur les cartes. Le fan
      reste sur bureau ; le téléphone reçoit une liste verticale complète. */
+  const narrowDeck = typeof window !== "undefined" && window.innerWidth < 768;
+  const { theme } = useTheme();
+  const navigate = useNavigate();
   const [data, setData] = useState<Overview | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
@@ -227,7 +234,7 @@ export function Overview() {
         </div>
       ) : null}
       <EnhancedCard className="pk-enter" enable3d={undefined}>
-        <section className="app-situation app-situation-alone">
+        <section className="app-situation">
           <div className="app-situation-copy">
             <p className="app-eyebrow">
               {t("ws.overview.eyebrow")} / {data.workspace.name}
@@ -239,64 +246,145 @@ export function Overview() {
               <ArrowRight size={13} />
             </Link>
           </div>
+          <aside
+            className="app-situation-stamp"
+            aria-label={fr ? "Faits réels du workspace" : "Real workspace facts"}
+          >
+            <p className="app-eyebrow">01 / {t("ws.overview.latest")}</p>
+            <div className="app-stamp-facts">
+              <div>
+                <span className="app-stamp-value">{data.projects.length}</span>
+                <span>{t("ws.overview.projects")}</span>
+              </div>
+              <div>
+                <span className="app-stamp-value">{data.recentRuns.length}</span>
+                <span>{t("ws.overview.runs.count")}</span>
+              </div>
+              <div>
+                <span className={`app-stamp-value ${failures > 0 ? "is-danger" : ""}`}>
+                  {failures}
+                </span>
+                <span>{t("ws.overview.failures.count")}</span>
+              </div>
+            </div>
+            <p className="app-stamp-note">
+              {latest
+                ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
+                : t("ws.overview.never")}
+            </p>
+            {hasProjects ? (
+              /* Le dossier physique des projets : on l'ouvre, les fiches en
+                 sortent, on en choisit une. Clic, pas survol — la page se lit,
+                 la physique attend qu'on la demande. */
+              <div className="app-stamp-folder">
+                <FolderFloat
+                  items={data.projects.map((project) => ({
+                    label: project.name,
+                    value: project.id,
+                  }))}
+                  label={t("ws.overview.projects")}
+                  sublabel={
+                    data.projects.length === 1
+                      ? fr
+                        ? "1 projet"
+                        : "1 project"
+                      : fr
+                        ? `${data.projects.length} projets`
+                        : `${data.projects.length} projects`
+                  }
+                  trigger="click"
+                  closeOnSelect
+                  physics
+                  drift={0.4}
+                  onSelect={(projectId) => navigate(`/app/projects/${projectId}`)}
+                  folderColor="var(--ink)"
+                  frontColor="var(--ink)"
+                  paperColor="var(--paper)"
+                  itemColor="var(--surface)"
+                  itemTextColor="var(--ink)"
+                  labelColor="var(--paper)"
+                  width={typeof window !== "undefined" && window.innerWidth < 768 ? 150 : 200}
+                  height={typeof window !== "undefined" && window.innerWidth < 768 ? 98 : 132}
+                  spread={typeof window !== "undefined" && window.innerWidth < 700 ? 90 : 180}
+                  lift={18}
+                />
+              </div>
+            ) : null}
+          </aside>
         </section>
       </EnhancedCard>
 
-      {/* Les quatre faits, posés côte à côte comme un registre : quatre lignes
-          numérotées, aucun empilement à tirer. Un chiffre qu'il faut déplacer
-          pour lire les trois autres n'est pas un chiffre, c'est un jouet. */}
-      <div className="app-kpi-register" data-reveal>
-        {[
-          <KpiCard
-            key="projects"
-            label={fr ? "Projets" : "Projects"}
-            value={data.projects.length}
-            tone="neutral"
-            note={
-              latest
-                ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
-                : fr
-                  ? "Aucun projet suivi"
-                  : "No tracked project"
-            }
-          />,
-          <KpiCard
-            key="checks"
-            label={fr ? "Vérifications · 14 j" : "Checks · 14d"}
-            value={insights ? insights.runsPerDay.reduce((total, day) => total + day.total, 0) : 0}
-            tone="success"
-            spark={insights?.runsPerDay.map((day) => day.total)}
-            note={fr ? "Sur les quatorze derniers jours" : "Over the last fourteen days"}
-          />,
-          <KpiCard
-            key="failures"
-            label={fr ? "Constats ouverts" : "Open findings"}
-            value={failures}
-            tone={failures > 0 ? "danger" : "neutral"}
-            note={
-              firstFailure
-                ? `${firstFailure.module.toUpperCase()} · ${relativeTime(firstFailure.detectedAt)}`
-                : fr
-                  ? "Aucun défaut ouvert"
-                  : "No open defect"
-            }
-          />,
-          <KpiCard
-            key="quota"
-            label={fr ? "Quota du plan" : "Plan quota"}
-            value={percent}
-            suffix="%"
-            tone="cyan"
-            meter={percent}
-            note={
-              quota === -1
-                ? fr
-                  ? "Illimité ce mois-ci"
-                  : "Unlimited this month"
-                : `${used} / ${quota} · ${data.subscription.planName}`
-            }
-          />,
-        ]}
+      {/* Les quatre faits forment une pile : la carte du dessus vous fait face,
+          les trois autres reculent derrière, et un glissement (ou un clic)
+          les fait tourner. Les quatre restent lisibles — la pile s'étale à
+          0,35, les chiffres dépassent derrière. */}
+      <div className="app-kpi-stack" data-reveal>
+        <Stack
+          ariaLabel={
+            fr
+              ? "Faits du workspace — tirez la carte du dessus"
+              : "Workspace facts — drag the top card"
+          }
+          layout="deck"
+          visible={4}
+          spread={0.35}
+          depth={0.55}
+          speed={1.1}
+          sendToBackOnClick
+          cards={[
+            <KpiCard
+              key="projects"
+              label={fr ? "Projets" : "Projects"}
+              value={data.projects.length}
+              tone="neutral"
+              note={
+                latest
+                  ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
+                  : fr
+                    ? "Aucun projet suivi"
+                    : "No tracked project"
+              }
+            />,
+            <KpiCard
+              key="checks"
+              label={fr ? "Vérifications · 14 j" : "Checks · 14d"}
+              value={
+                insights ? insights.runsPerDay.reduce((total, day) => total + day.total, 0) : 0
+              }
+              tone="success"
+              spark={insights?.runsPerDay.map((day) => day.total)}
+              note={fr ? "Sur les quatorze derniers jours" : "Over the last fourteen days"}
+            />,
+            <KpiCard
+              key="failures"
+              label={fr ? "Constats ouverts" : "Open findings"}
+              value={failures}
+              tone={failures > 0 ? "danger" : "neutral"}
+              note={
+                firstFailure
+                  ? `${firstFailure.module.toUpperCase()} · ${relativeTime(firstFailure.detectedAt)}`
+                  : fr
+                    ? "Aucun défaut ouvert"
+                    : "No open defect"
+              }
+            />,
+            <KpiCard
+              key="quota"
+              label={fr ? "Quota du plan" : "Plan quota"}
+              value={percent}
+              suffix="%"
+              tone="cyan"
+              meter={percent}
+              note={
+                quota === -1
+                  ? fr
+                    ? "Illimité ce mois-ci"
+                    : "Unlimited this month"
+                  : `${used} / ${quota} · ${data.subscription.planName}`
+              }
+            />,
+          ]}
+        />
       </div>
 
       {/* The beginner's first screen: four real doors, not a wall of statistics. It only
@@ -468,51 +556,77 @@ export function Overview() {
           </h2>
         </div>
 
-        {/* Les six questions forment un registre : une ligne par module, son
-            rang, sa question, son verdict. La pile en éventail obligeait à
-            déplacer des cartes pour lire un nom — ce n'est pas une navigation,
-            c'est une manipulation. */}
-        <ol className="app-module-register" data-reveal>
-          {MODULE_IDS.map((module, index) => {
+        {/* La carte d'un module : soit dans l'éventail de bureau, soit dans la
+            liste verticale du téléphone — le même contenu, une seule source.
+            Sur téléphone la pile à chevauchement cachait les noms et coupait
+            les cartes : une liste simple, chaque module entier. */}
+        {(() => {
+          const moduleCard = (module: ModuleId, index: number) => {
             const latestModuleRun = data.recentRuns.find((run) => run.totals[module]);
             const totals = latestModuleRun?.totals[module] ?? EMPTY_TOTALS;
             const moduleRecord = data.modules.find((item) => item.module === module);
             const covered = moduleRecord?.lastRunAt ?? latestModuleRun?.startedAt;
             return (
-              <li key={module} className={`app-module-row module-${module}`}>
-                <Link to={`/app/modules/${module}`} className="app-module-row-link">
-                  <span className="app-module-row-index" aria-hidden="true">
-                    0{index + 1}
+              <Link
+                key={module}
+                to={`/app/modules/${module}`}
+                className={`app-object-card module-${module} app-object-card-${index + 1}`}
+              >
+                <div className="app-object-card-head">
+                  <span className="app-object-index">0{index + 1}</span>
+                  {covered ? (
+                    <StatusBadge status={moduleRecord?.status ?? latestModuleRun?.status ?? ""} />
+                  ) : (
+                    <span className="app-badge">{t("ws.status.notTested")}</span>
+                  )}
+                </div>
+                <div className="app-object-stage">
+                  <ModuleGlyph kind={module} tone={theme === "dark" ? "dark" : "ink"} />
+                </div>
+                <div className="app-object-card-foot">
+                  <h3 className="app-object-name">{module.toUpperCase()}</h3>
+                  <p className="max-w-[30ch] text-[0.8125rem] font-medium leading-[1.35] text-ink">
+                    {fr ? MODULE_QUESTIONS[module].fr : MODULE_QUESTIONS[module].en}
+                  </p>
+                  <p className="app-object-state">
+                    {covered
+                      ? t("ws.module.latestSummary", {
+                          passed: totals.passed,
+                          failed: totals.failed,
+                          skipped: totals.skipped,
+                          warnings: totals.warnings,
+                        })
+                      : t("ws.module.latestNone")}
+                  </p>
+                  <span className="app-object-open">
+                    {t("ws.overview.openModule")} <ArrowRight size={13} />
                   </span>
-                  <span className="app-module-row-body">
-                    <span className="app-module-row-name">{module.toUpperCase()}</span>
-                    <span className="app-module-row-question">
-                      {fr ? MODULE_QUESTIONS[module].fr : MODULE_QUESTIONS[module].en}
-                    </span>
-                    <span className="app-module-row-state">
-                      {covered
-                        ? t("ws.module.latestSummary", {
-                            passed: totals.passed,
-                            failed: totals.failed,
-                            skipped: totals.skipped,
-                            warnings: totals.warnings,
-                          })
-                        : t("ws.module.latestNone")}
-                    </span>
-                  </span>
-                  <span className="app-module-row-verdict">
-                    {covered ? (
-                      <StatusBadge status={moduleRecord?.status ?? latestModuleRun?.status ?? ""} />
-                    ) : (
-                      <span className="app-badge">{t("ws.status.notTested")}</span>
-                    )}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </Link>
-              </li>
+                </div>
+              </Link>
             );
-          })}
-        </ol>
+          };
+          return narrowDeck ? (
+            <div className="app-module-list" data-reveal>
+              {MODULE_IDS.map((module, index) => moduleCard(module, index))}
+            </div>
+          ) : (
+            <div className="app-module-stack" data-reveal>
+              <Stack
+                ariaLabel={
+                  fr
+                    ? "Les six questions — glissez la pile, ouvrez la fiche du dessus"
+                    : "The six questions — drag the pile, open the top card"
+                }
+                layout="deck"
+                visible={6}
+                spread={0.5}
+                depth={0.4}
+                threshold={90}
+                cards={MODULE_IDS.map((module, index) => moduleCard(module, index))}
+              />
+            </div>
+          );
+        })()}
       </section>
 
       {/* The trend panels are the page's most expensive real estate. Before the first

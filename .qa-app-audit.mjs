@@ -6,7 +6,7 @@
  *
  * Vérifie, sur le rendu réel : rayons, ombres, `transition: all`, dégradés
  * décoratifs, cibles tactiles sous 44 px, débordement horizontal, et la
- * présence du rail (bureau) et de la barre d'onglets (téléphone).
+ * présence du dock (bureau) et de la barre d'onglets (téléphone).
  */
 import { chromium } from "@playwright/test";
 
@@ -54,6 +54,7 @@ for (const width of widths) {
           rect.height > 0 &&
           style.visibility !== "hidden" &&
           style.display !== "none" &&
+          Number.parseFloat(style.opacity) > 0.05 &&
           rect.bottom > 0 &&
           rect.top < window.innerHeight * 4 &&
           !node.closest(".card-stack, .dock, dialog")
@@ -79,7 +80,7 @@ for (const width of widths) {
       }
       // Cibles tactiles : les commandes, pas les liens de texte en ligne.
       for (const node of document.querySelectorAll(
-        'button, select, a.app-btn, a.app-rail-link, a.app-tabbar-link, a[class*="app-btn"]'
+        'button, select, a.app-btn, a.app-tabbar-link, a[class*="app-btn"]'
       )) {
         if (!(node instanceof HTMLElement) || !visible(node)) continue;
         const rect = node.getBoundingClientRect();
@@ -88,12 +89,12 @@ for (const width of widths) {
           problems.small.push(`${name} ${Math.round(rect.width)}x${Math.round(rect.height)}`);
       }
       const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-      const rail = document.querySelector(".app-rail");
+      const dock = document.querySelector(".quick-dock");
       const tabbar = document.querySelector(".app-tabbar");
       return {
         problems,
         overflow,
-        railVisible: Boolean(rail && getComputedStyle(rail).display !== "none"),
+        dockVisible: Boolean(dock && getComputedStyle(dock).display !== "none"),
         tabbarVisible: Boolean(tabbar && getComputedStyle(tabbar).display !== "none"),
       };
     });
@@ -102,7 +103,8 @@ for (const width of widths) {
       for (const item of items.slice(0, 6)) failures.push(`${width} ${route} ${kind} — ${item}`);
     }
     if (report.overflow > 0) failures.push(`${width} ${route} overflow — ${report.overflow}px`);
-    if (width >= 1024 && !report.railVisible) failures.push(`${width} ${route} rail — absent`);
+    if (width >= 1024 && !report.dockVisible) failures.push(`${width} ${route} dock — absent`);
+    if (width >= 1024 && report.tabbarVisible) failures.push(`${width} ${route} tabbar — visible`);
     if (width < 1024 && report.tabbarVisible === false) failures.push(`${width} ${route} tabbar — absente`);
   }
 
