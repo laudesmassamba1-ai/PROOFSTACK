@@ -63,12 +63,7 @@ export function Docs() {
   return (
     <>
       <Section>
-        <SectionHeading
-          as="h1"
-          eyebrow={t("docs.position")}
-          title={t("docs.title")}
-          lede={t("docs.lede")}
-        />
+        <SectionHeading as="h1" title={t("docs.title")} lede={t("docs.lede")} />
         <div className="mt-8 flex flex-wrap items-center gap-3 border-y border-line py-3">
           <Terminal size={15} className="text-accent" />
           <code className="text-[0.8rem] text-ink/74">pnpm install && pnpm build && pnpm test</code>

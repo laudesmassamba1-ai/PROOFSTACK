@@ -321,9 +321,9 @@
     border: 1px solid var(--border);
   }
   .pc-browser-controller.is-ai {
-    color: var(--accent, #a78bfa);
-    border-color: color-mix(in oklab, var(--accent, #a78bfa) 45%, var(--border));
-    background: color-mix(in oklab, var(--accent, #a78bfa) 10%, transparent);
+    color: var(--accent);
+    border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+    background: color-mix(in oklab, var(--accent) 10%, transparent);
   }
   .pc-browser-controller.is-user {
     color: var(--foreground);
@@ -335,16 +335,16 @@
     gap: 4px;
     font-size: 10px;
     letter-spacing: 0.03em;
-    color: var(--accent, #a78bfa);
+    color: var(--accent);
     background: transparent;
-    border: 1px solid color-mix(in oklab, var(--accent, #a78bfa) 40%, var(--border));
+    border: 1px solid color-mix(in oklab, var(--accent) 40%, var(--border));
     border-radius: 0;
     padding: 2px 8px;
     cursor: pointer;
     white-space: nowrap;
   }
   .pc-browser-handback:hover {
-    background: color-mix(in oklab, var(--accent, #a78bfa) 14%, transparent);
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
   }
   .pc-browser-error {
     padding: 8px 10px;

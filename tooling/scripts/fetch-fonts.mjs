@@ -3,7 +3,7 @@
 /**
  * Vendor the brand typefaces into `apps/web/public/fonts`.
  *
- * The site loads Archivo, Instrument Sans, Instrument Serif and JetBrains Mono from Google
+ * The site loads Archivo, Instrument Sans and JetBrains Mono from Google
  * Fonts. The Content-Security-Policy is strict — `font-src 'self' data:` — so every one of
  * those requests was refused and the whole product rendered in fallback system fonts. The
  * page also contacted Google on every visit, which the privacy text does not promise.
@@ -27,11 +27,10 @@ const CSS_FILE = "apps/web/public/fonts.css";
 const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-/** The four families the design tokens actually name, with the axes the CSS uses. */
+/** The three families the design tokens actually name, with the axes the CSS uses. */
 const FAMILIES = [
   "Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900",
   "Instrument+Sans:ital,wght@0,400..700;1,400..700",
-  "Instrument+Serif:ital@0;1",
   "JetBrains+Mono:ital,wght@0,100..800;1,100..800",
 ];
 

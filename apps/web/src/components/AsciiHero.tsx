@@ -808,8 +808,9 @@ export function AsciiHero({
       bgx.globalCompositeOperation = "source-over";
       bgx.globalAlpha = 1;
       bgx.filter = "none";
-      // Le fond n'est plus une photo voilée sur du noir : c'est la page elle-même.
-      bgx.fillStyle = tokenColor(wrap, "--background", "#efeae0");
+      // Le héros est une plaque d'encre : le fond ne suit pas le thème, il
+      // reste noir dans les deux modes, comme une épreuve d'imprimerie.
+      bgx.fillStyle = tokenColor(wrap, "--ascii-ground", "#07070a");
       bgx.fillRect(0, 0, w, h);
       if (params.bgMode === "none") return;
       if (params.bgMode === "solid") {
@@ -859,7 +860,7 @@ export function AsciiHero({
       liveParams = {
         ...params,
         cellSize: cell,
-        ink: tokenColor(wrap, "--text-primary", "#0b0b0b"),
+        ink: tokenColor(wrap, "--ascii-glyph", "#ff5a45"),
         coverage: w < 640 ? Math.max(params.coverage, 44) : params.coverage,
       };
       canvas.width = w;
@@ -961,30 +962,24 @@ export function AsciiHero({
   return (
     <section
       ref={wrapRef}
-      className="ascii-hero relative flex min-h-[92vh] w-full items-center justify-center overflow-hidden"
+      className="ascii-hero relative flex min-h-[92svh] w-full items-center overflow-hidden"
     >
       <canvas
         ref={canvasRef}
         tabIndex={-1}
-        className="absolute inset-0 h-full w-full"
+        className="ascii-canvas absolute inset-0 h-full w-full"
         aria-hidden="true"
       />
+      {/* Le voile ne fabrique pas de lumière : il tient le texte sur l'encre.
+          Une seule pente, de gauche (le texte) vers la droite (la trame). */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1]"
-        style={{
-          // Le voile de lisibilité est un canevas d'OPACITÉ, pas un dégradé de
-          // couleur : le papier du centre se dissout vers les bords, comme un
-          // trait au fusain qui s'efface, et le titre reste sur son propre
-          // fond. Aucun halo, aucune teinte.
-          background:
-            "radial-gradient(120% 80% at 50% 42%, var(--background) 0%, var(--background) 34%, color-mix(in srgb, var(--background) 62%, transparent) 66%, transparent 100%)",
-        }}
+        className="ascii-hero-veil pointer-events-none absolute inset-0 z-[1]"
       />
-      <div className="relative z-[2] mx-auto flex w-full max-w-[1240px] flex-col items-center px-5 py-24 text-center lg:px-8">
+      <div className="ascii-hero-inner relative z-[2] mx-auto flex w-full max-w-[1240px] flex-col px-5 pb-12 pt-28 lg:px-8 lg:pb-16">
         {children ?? (
           <AsciiHeroCopy
-            eyebrow={t("hero.eyebrow")}
+            eyebrow={t("hero.position")}
             titlePre={t("hero.title.pre")}
             titlePre2={t("hero.title.pre2")}
             titleMid={t("hero.title.mid")}
@@ -1050,54 +1045,93 @@ export function AsciiHeroCopy({
   cli: string;
   cta: string;
 }) {
+  const { t } = useI18n();
+  const MODULES = ["world", "flow", "exit", "fail", "clean"] as const;
+  // Les lignes de mesure du spécimen sont un détail de presse : sur un
+  // téléphone elles chevauchent les lettres, on les retire.
+  const wide = typeof window !== "undefined" && window.innerWidth >= 768;
+
   return (
     <>
-      <h1 className="ascii-title">
-        {/* Chaque mot est tracé à son tour, d'une ligne qui se pose sur la
-            ligne de base vers le haut. C'est l'entrée du héros, une fois par
-            visite : le reste de la page ne répète pas ce mouvement. */}
-        {[titlePre, titlePre2, titleMid, titleAccent].flatMap((chunk, block) => {
-          const cut = wordsOf(chunk);
-          return cut.map((word, i) => (
-            <span
-              key={`${block}-${word}-${i}`}
-              className={`ascii-word${block === 1 ? " ascii-word--soft" : block === 3 ? " ascii-word--accent" : ""}`}
-              style={{ animationDelay: `${180 + (block * 4 + i) * 110}ms` }}
-            >
-              {word}
-              {i < cut.length - 1 ? " " : null}
-            </span>
-          ));
-        })}
-      </h1>
-      {/* The wordmark as an instrument: the product inspects software, so the mark
-          inspecting itself belongs in the hero. Letters turn to outline under the
-          pointer and can be dragged off their baseline — the same dissection the
-          engine performs on a page. `aria-hidden`: the h1 above already says the
-          name; a second reading of the same word is noise, not description. */}
-      <div className="ascii-tech" aria-hidden="true">
-        <TechText
-          text="PROOFCORE"
-          fontWeight={800}
-          fontSize={150}
-          letterSpacing={-0.03}
-          align="center"
-          reach={170}
-          dashLength={4}
-          dashGap={2}
-          strokeWidth={1.4}
-          specks={12}
-          intro="metrics"
-          introDuration={1.6}
-          guides
-          className="ascii-tech-canvas"
-        />
+      {/* Bandeau de presse : ce que la page est, en données, pas en slogan. */}
+      <div className="ascii-meta">
+        <span>PROOFCORE / v0.1</span>
+        <span className="ascii-meta-set">WORLD · FLOW · EXIT · FAIL · CLEAN</span>
+        <span className="ascii-meta-year">2026</span>
       </div>
-      <p className="ascii-lede">{lede}</p>
-      <p className="ascii-cli">{cli}</p>
-      <Link to="/signup" className="ascii-cta">
-        {cta}
-      </Link>
+
+      <div className="ascii-grid">
+        <div className="ascii-copy">
+          <h1 className="ascii-title">
+            {/* Chaque mot se pose à son tour. C'est l'entrée du héros, une
+                fois par visite : la page ne répète pas ce mouvement. */}
+            {[titlePre, titlePre2, titleMid, titleAccent].map((chunk, block) => (
+              <span key={`chunk-${block}`} className="ascii-line">
+                {wordsOf(chunk).map((word, i) => (
+                  <span
+                    key={`${block}-${word}-${i}`}
+                    className={`ascii-word${block === 1 ? " ascii-word--soft" : block === 3 ? " ascii-word--accent" : ""}`}
+                    style={{ animationDelay: `${160 + (block * 4 + i) * 80}ms` }}
+                  >
+                    {word}
+                    {i < wordsOf(chunk).length - 1 ? " " : null}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </h1>
+          <p className="ascii-lede">{lede}</p>
+          <p className="ascii-cli">{cli}</p>
+          <div className="ascii-actions">
+            <Link to="/signup" className="ascii-cta">
+              {cta}
+            </Link>
+          </div>
+        </div>
+
+        {/* L'index est l'ordre réel de traversée d'un projet, pas une
+            décoration : cinq noms, cinq rangs, rien d'inventé. */}
+        <ul className="ascii-index" aria-label={eyebrow}>
+          {MODULES.map((key, i) => (
+            <li key={key}>
+              <span className="ascii-index-no">{String(i + 1).padStart(2, "0")}</span>
+              <span className="ascii-index-name">{key.toUpperCase()}</span>
+              <span className="ascii-index-tag">{t(`modules.${key}.tag` as const)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* La marque en glyphes : l'objet ASCII du site, à sa taille de
+          spécimen. `aria-hidden` — le h1 a déjà nommé le produit. */}
+      <div className="ascii-mark" aria-hidden="true">
+        <div className="ascii-mark-meta">
+          <span>PROOFCORE</span>
+          <span>TRAME 9 × 9 · 2026</span>
+        </div>
+        <div className="ascii-tech">
+          <TechText
+            text="PROOFCORE"
+            fontWeight={800}
+            fontSize={150}
+            letterSpacing={-0.03}
+            color="#f6f6f4"
+            accentColor="#ff5a45"
+            align="left"
+            reach={170}
+            dashLength={4}
+            dashGap={2}
+            strokeWidth={1.4}
+            specks={12}
+            intro="metrics"
+            introDuration={1.6}
+            guides={wide}
+            selection={wide}
+            labels={wide}
+            className="ascii-tech-canvas"
+          />
+        </div>
+      </div>
     </>
   );
 }

@@ -200,10 +200,11 @@ function paintGrid(
 const NAMES = ["WORLD", "FLOW", "EXIT", "FAIL", "CLEAN", "OFFENSE"] as const;
 const RESOLVE_AT = NAMES.map((_, i) => 0.9 + i * 0.55);
 
-function nameLayout(w: number, _h: number): { font: number; total: number; gap: number } {
-  const font = Math.max(18, Math.min(52, Math.floor(w / 26)));
-  const gap = font * 0.9;
-  return { font, total: 0, gap };
+function nameLayout(w: number, h: number): { font: number; gap: number } {
+  /* Trois noms par ligne, deux lignes : la bande est une plaque, pas un
+     fil de texte perdu dans un cadre noir. */
+  const font = Math.max(18, Math.min(58, Math.floor(Math.min(w / 10.8, h / 3.2))));
+  return { font, gap: font * 0.9 };
 }
 
 export function NameStrip({ className = "" }: { className?: string }) {
@@ -234,20 +235,26 @@ export function NameStrip({ className = "" }: { className?: string }) {
     oc.font = `700 ${font}px ui-monospace, monospace`;
     oc.textBaseline = "middle";
     const widths = NAMES.map((n) => oc.measureText(n).width);
-    const total = widths.reduce<number>((a, b) => a + b, 0) + gap * (NAMES.length - 1);
-    const y = h / 2;
-    let sx = (w - total) / 2;
     const data = (() => {
-      NAMES.forEach((name, i) => {
-        const resolve = RESOLVE_AT[i] ?? 0;
-        const resolved = tt > resolve + 0.5;
-        const scramble = Math.max(0, Math.min(1, (resolve - tt) / 0.45));
-        oc.globalAlpha = resolved ? 0.92 : 0.35 + 0.4 * (1 - scramble);
-        oc.fillStyle = "#fff";
-        oc.fillText(name, sx, y);
-        if (resolved && tt > resolve)
-          oc.fillRect(sx, y + font * 0.42, widths[i] ?? 0, Math.max(1, step * 0.14));
-        sx += (widths[i] ?? 0) + gap;
+      [NAMES.slice(0, 3), NAMES.slice(3)].forEach((row, rowIndex) => {
+        const total = row.reduce<number>((sum, _name, cell) => {
+          const i = rowIndex * 3 + cell;
+          return sum + (widths[i] ?? 0);
+        }, 0);
+        let sx = (w - total - gap * (row.length - 1)) / 2;
+        const y = h * (rowIndex === 0 ? 0.32 : 0.7);
+        row.forEach((name, cell) => {
+          const i = rowIndex * 3 + cell;
+          const resolve = RESOLVE_AT[i] ?? 0;
+          const resolved = tt > resolve + 0.5;
+          const scramble = Math.max(0, Math.min(1, (resolve - tt) / 0.45));
+          oc.globalAlpha = resolved ? 0.92 : 0.35 + 0.4 * (1 - scramble);
+          oc.fillStyle = "#fff";
+          oc.fillText(name, sx, y);
+          if (resolved && tt > resolve)
+            oc.fillRect(sx, y + font * 0.42, widths[i] ?? 0, Math.max(1, step * 0.14));
+          sx += (widths[i] ?? 0) + gap;
+        });
       });
       oc.globalAlpha = 1;
       const img = oc.getImageData(0, 0, cw, ch);
@@ -257,10 +264,10 @@ export function NameStrip({ className = "" }: { className?: string }) {
   });
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-white/8 bg-[#050708] ${className}`}
+      aria-hidden="true"
+      className={`relative overflow-hidden border border-white/10 bg-[#050708] ${className}`}
     >
-      {/* Decorative and unnamed: assistive tech has no content to announce here. */}
-      <canvas ref={ref} className="block h-28 w-full sm:h-36" />
+      <canvas ref={ref} className="block h-40 w-full sm:h-52" />
     </div>
   );
 }

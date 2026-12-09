@@ -161,20 +161,32 @@ export function SectionHeading({
   tech?: ReactNode;
 }) {
   const Heading = as ?? "h2";
+  // Le titre et le visuel du produit occupent la même ligne : l'un nomme ce
+  // qu'on regarde, l'autre le montre. Empilés, le visuel n'était qu'une bande
+  // posée sous un paragraphe ; côte à côte, il devient la pièce du chapitre.
+  const split = Boolean(tech);
   return (
-    <header className="max-w-[62ch]" data-reveal>
-      {/* L'ancien libellé mono en majuscules donnait le même surtitre à
-          toutes les sections. Remplacé par une ligne de position sous le
-          titre : elle dit où on est dans le produit, pas à quelle catégorie
-          de partie le site croit appartenir. */}
-      <Heading className="text-balance text-[1.9rem] leading-[1.12] tracking-tight sm:text-[2.4rem]">
-        {title}
-      </Heading>
-      {eyebrow ? <p className="eyebrow mt-3">{eyebrow}</p> : null}
-      {lede ? (
-        <p className="mt-4 max-w-[64ch] text-[1rem] leading-relaxed text-muted">{lede}</p>
-      ) : null}
-      {tech ? <div className="-mx-2 mt-4 sm:-mx-6 lg:-mx-10">{tech}</div> : null}
+    <header
+      className={
+        split
+          ? "grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16"
+          : "max-w-[62ch]"
+      }
+    >
+      <div className={split ? "max-w-[54ch]" : undefined}>
+        {/* L'ancien libellé mono en majuscules donnait le même surtitre à
+            toutes les sections. Remplacé par une ligne de position sous le
+            titre : elle dit où on est dans le produit, pas à quelle catégorie
+            de partie le site croit appartenir. */}
+        <Heading className="text-balance text-[1.9rem] leading-[1.12] tracking-[-0.025em] sm:text-[2.4rem]">
+          {title}
+        </Heading>
+        {eyebrow ? <p className="eyebrow mt-3">{eyebrow}</p> : null}
+        {lede ? (
+          <p className="mt-4 max-w-[64ch] text-[1rem] leading-relaxed text-muted">{lede}</p>
+        ) : null}
+      </div>
+      {tech ? <div className="min-w-0">{tech}</div> : null}
     </header>
   );
 }

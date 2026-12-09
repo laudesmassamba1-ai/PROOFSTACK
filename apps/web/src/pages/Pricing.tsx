@@ -6,12 +6,7 @@ export function Pricing() {
   const { t } = useI18n();
   return (
     <Section>
-      <SectionHeading
-        as="h1"
-        eyebrow={t("pricing.eyebrow")}
-        title={t("pricing.title")}
-        lede={t("pricing.lede")}
-      />
+      <SectionHeading as="h1" title={t("pricing.title")} lede={t("pricing.lede")} />
       <div className="mt-10">
         <PricingTable />
       </div>

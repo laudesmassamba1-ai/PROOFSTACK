@@ -591,11 +591,6 @@ export function ModulePage({ name }: { name: ModuleName }) {
 
       <Section tone="deeper">
         <SectionHeading
-          eyebrow={
-            fr
-              ? "Les contrôles, un par un, avec ce qu'ils observent"
-              : "The checks, one by one, with what each observes"
-          }
           title={fr ? "Les contrôles exécutés sur la page" : "The checks run against the page"}
         />
         {/* Une liste à filets, pas une grille de cartes : chaque contrôle est

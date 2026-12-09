@@ -141,7 +141,6 @@ export function DownloadPage() {
     <Section>
       <SectionHeading
         as="h1"
-        eyebrow={t("download.eyebrow")}
         /* The wordmark as an instrument sits between the heading and the file list:
            the product inspects software, so the mark inspecting itself belongs on the
            page whose whole job is handing over the inspected thing. Guides show what
@@ -218,9 +217,9 @@ export function DownloadPage() {
         </p>
       ) : null}
 
-      {/* minmax(0,1fr): the sha256 names are unbreakable mono strings, and a plain
-          1fr track lets the widest child push the column past the viewport. */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
+      {/* Un registre de plateformes, pas trois cartes identiques : chaque
+          ligne porte un système, son format et son installateur. */}
+      <div className="mt-6 border-t border-line/8">
         <DownloadCard
           icon={Monitor}
           title="Windows"
@@ -341,20 +340,62 @@ function DownloadCard({
   const size = asset ? formatSize(asset.size) : null;
   return (
     <article
-      className={`brand-panel flex min-w-0 flex-col p-6 ${highlighted ? "is-detected" : ""}`}
+      className={`grid min-w-0 gap-5 border-b border-line/8 py-6 md:grid-cols-[13rem_minmax(0,1fr)_15rem] md:items-start ${highlighted ? "is-detected" : ""}`}
     >
-      <Icon size={22} className="text-accent" />
-      <h3 className="mt-4 text-[1.05rem] font-semibold text-ink">
-        {title}
-        {highlighted ? (
-          <span className="ml-2 align-middle text-[0.78rem] font-normal text-accent">
-            {fr ? "ton système" : "your system"}
-          </span>
+      <div>
+        <h3 className="flex items-baseline gap-2 text-[1.05rem] font-semibold text-ink">
+          <Icon size={17} className="shrink-0 self-center text-accent" />
+          {title}
+          {highlighted ? (
+            <span className="text-[0.74rem] font-normal text-accent">
+              {fr ? "ton système" : "your system"}
+            </span>
+          ) : null}
+        </h3>
+        <p className="mt-1 text-[0.84rem] text-ink/54">{subtitle}</p>
+        {size ? <p className="mt-1 font-mono text-[0.74rem] text-ink/38">{size}</p> : null}
+      </div>
+
+      <div className="order-3 min-w-0 md:order-none">
+        {note ? <p className="text-[0.75rem] leading-relaxed text-ink/38">{note}</p> : null}
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[0.72rem] text-ink/40">
+          {cli ? (
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-ink/34">CLI</dt>
+              <dd className="min-w-0">
+                <a
+                  href={cli.url}
+                  download={cli.name}
+                  className="underline-offset-2 hover:underline"
+                >
+                  {formatSize(cli.size) || cli.name}
+                </a>
+              </dd>
+            </div>
+          ) : null}
+          {bare ? (
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-ink/34">binaire</dt>
+              <dd className="min-w-0">
+                <a
+                  href={bare.url}
+                  download={bare.name}
+                  className="underline-offset-2 hover:underline"
+                >
+                  {formatSize(bare.size) || bare.name}
+                </a>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+        {asset ? (
+          <p className="mt-2 truncate font-mono text-[0.7rem] text-ink/26" title={asset.name}>
+            {asset.name}
+          </p>
         ) : null}
-      </h3>
-      <p className="mt-1 text-[0.86rem] text-ink/54">{subtitle}</p>
-      {size ? <p className="mt-1 font-mono text-[0.75rem] text-ink/38">{size}</p> : null}
-      <div className="mt-6">
+      </div>
+
+      <div className="w-full md:justify-self-end md:max-w-[15rem]">
         {asset ? (
           // The install switch (Uiverse, adapted): click plays the download —
           // pulse, fill, then the green "Installed" pill that settles into the
@@ -390,39 +431,6 @@ function DownloadCard({
           </span>
         )}
       </div>
-      {note ? <p className="mt-3 text-[0.75rem] leading-relaxed text-ink/38">{note}</p> : null}
-
-      <dl className="mt-4 grid gap-1.5 border-t border-line/8 pt-3 font-mono text-[0.75rem] text-ink/40">
-        {cli ? (
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-ink/34">CLI</dt>
-            <dd className="min-w-0 truncate text-right">
-              <a href={cli.url} download={cli.name} className="underline-offset-2 hover:underline">
-                {formatSize(cli.size) || cli.name}
-              </a>
-            </dd>
-          </div>
-        ) : null}
-        {bare ? (
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-ink/34">{bare.name.includes("darwin") ? "binaire" : "binaire"}</dt>
-            <dd className="min-w-0 truncate text-right">
-              <a
-                href={bare.url}
-                download={bare.name}
-                className="underline-offset-2 hover:underline"
-              >
-                {formatSize(bare.size) || bare.name}
-              </a>
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-      {asset ? (
-        <p className="mt-2 truncate font-mono text-[0.75rem] text-ink/26" title={asset.name}>
-          {asset.name}
-        </p>
-      ) : null}
     </article>
   );
 }

@@ -1,6 +1,4 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: section-ordered stylesheet, no cascade conflicts */
-@import "@fontsource-variable/space-grotesk";
-@import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
@@ -16,30 +14,51 @@
 
 :root {
   /* ============================================================
-     Charte DevNet — la même maison, la même pâte.
-     Cinq rôles, pas cinq couleurs. La charte fait loi :
-     `Documents/Hackathon/devnet/docs/CHARTE-DESIGN.md`.
+     PROOFCORE — la direction artistique tient en une phrase :
+     un instrument d'audit imprimé à l'encre sur un papier de preuve.
 
-       #EFEAE0  le papier  — la page
-       #FFFFFF  le blanc   — le contenu posé
-       #0B0B0B  l'encre    — le code, les états inversés, les traits
-       #B3120F  le rouge   — une seule raison : signaler ce qui agit
-       #6E6558  la méta    — horodatage, compteurs, libellés
+       #EEF0EC  le papier de preuve — la page, neutre et froid
+       #FFFFFF  la surface         — ce qui est posé sur la page
+       #0B0B0B  l'encre            — le code, les traits, l'état inversé
+       #B3120F  le signal          — une seule raison : ce qui agit, ce qui
+                                     échoue. Jamais pour décorer.
+       #5F645D  la méta            — horodatage, compteurs, libellés
 
-     Contrastes mesurés sur le papier : encre 16,4:1 · méta 8,2:1 ·
-     plancher 4,8:1 · rouge 6,9:1 avec du blanc.
+     Trois décisions, et elles sont mesurées :
+
+     1. Pas de crème, pas de sable, pas de beige. Le papier est neutre
+        (#eef0ec : teinte verte à 2 % de chroma), pour que la seule couleur
+        de la page soit le signal rouge. Un fond crème systématique est le
+        tic le plus reconnaissable d'une page générée.
+     2. Un seul rouge. Il n'y a plus de second rouge (#e4381f) dans les
+        valeurs de repli, plus de vert menthe, plus de bleu. Les modules ne
+        sont pas des couleurs : ils ont un nom et un rang.
+     3. Tout contraste est calculé, pas choisi. Voir les ratios ci-dessous,
+        et `src/lib/designSystem.test.ts` les vérifie à chaque exécution.
+
+     Contrastes mesurés avec ce papier (script `ratio()` du test) :
+       encre / papier          17,2:1
+       méta  / papier           5,3:1
+       signal/ papier           6,1:1
+       blanc / signal           7,0:1   (le seul couple du bouton plein)
+       encre / signal           2,8:1   → interdit pour du texte
      ============================================================ */
-  --da-fond: #efeae0;
+  --da-fond: #eef0ec;
   --da-surface: #ffffff;
   --da-encre: #0b0b0b;
   --da-accent: #b3120f;
-  --da-accent-text: #e4573f;
+  /* Le signal accordé au texte : lisible sur l'encre (7,2:1) là où le rouge
+     plein ne tient que 2,8:1. C'est une encre, jamais un remplissage. */
+  --da-accent-text: #ff7059;
   --da-accent-fort: #8f0e09;
-  --da-meta: #6e6558;
-  --da-filet: #d8d0c2;
-  --da-filet-fort: #b8ae9e;
-  --da-blanc-chaud: #fbfaf8;
-  --da-papier-attenue: #e2dacc;
+  --da-meta: #5f645d;
+  --da-filet: #d8dcd6;
+  --da-filet-fort: #b8bdb7;
+  --da-surface-alt: #f7f8f6;
+  --da-papier-attenue: #e3e6e1;
+  /* Nom historique : les composants qui écrivent `--da-blanc-chaud` lisent
+     la surface alternative. */
+  --da-blanc-chaud: var(--da-surface-alt);
 
   /* Code : surface d'éditeur, sombre dans les deux thèmes. */
   --da-code-bg: #0b0b0b;
@@ -52,34 +71,34 @@
   --da-code-comment: #8b949e;
   --da-code-punct: #b9bdc1;
 
-  /* Les noms historiques restent, mais lisent la charte : un composant
-     qui écrit `--vermillon` obtient le rouge de la maison, pas un autre. */
+  /* Les noms historiques restent, mais ils ne désignent plus une couleur :
+     ils désignent un rôle. Un composant qui écrit `--vermillon` obtient le
+     signal de la maison ; un composant qui écrit `--mint` obtient la couleur
+     de son propre texte, c'est-à-dire un état neutre qui suit le thème. Plus
+     aucun jeton ne porte une teinte décorative. */
   --brand-black: var(--da-encre);
   --vermillon: var(--da-accent);
   --vermillon-deep: var(--da-accent-fort);
-  --vermillon-dark: var(--da-accent);
   --galerie-paper: var(--da-fond);
   --galerie-ink: var(--da-encre);
   --brand-deep: var(--da-encre);
-  --brand-emerald: var(--da-encre);
+  --brand-emerald: currentColor;
   --brand-mint: var(--da-accent);
   --brand-cyan: var(--da-meta);
-  --brand-blue: var(--da-encre);
-  --brand-violet: var(--da-encre);
+  --brand-blue: currentColor;
+  --brand-violet: currentColor;
   --brand-pink: var(--da-accent);
   --brand-orange: var(--da-meta);
 
-  /* Type. These must name the families @fontsource actually registers, or the
-     browser silently falls back to a system sans and the whole display scale
-     loses its voice. "Archivo" was never imported: the hero rendered in the
-     system UI font at 71px, which is why the type read as generic. */
-  /* Charte DevNet : Space Grotesk pour les titres, Inter pour le corps,
-     JetBrains Mono pour les données. Le corps en Space Grotesk fatigue. */
-  --font-sans:
-    "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display:
-    "Space Grotesk Variable", "Space Grotesk", "Inter Variable", ui-sans-serif, system-ui,
-    sans-serif;
+  /* Type. Two faces, served from this origin by public/fonts.css.
+     Instrument Sans porte tout ce qui se lit — titres et corps — par sa
+     largeur variable : les titres prennent la largeur étroite, le texte la
+     largeur normale. C'était Inter pour le corps et Space Grotesk pour les
+     titres : deux faces que tout le monde emploie, et la largeur variable
+     fait mieux le travail qu'un second caractère. JetBrains Mono reste pour
+     les données, la CLI et les identifiants. */
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
@@ -89,11 +108,20 @@
      name in this file but never defined, so every consumer fell back to `ease`. */
   /* Trois courbes, pas une de plus — charte §8. Aucune ne dépasse 1 :
      un dépassement est un ressort, et un ressort dit « jouet ». */
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-anticipate: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-exit: cubic-bezier(0.45, 0, 0.55, 1);
-  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Durées. Un seul jeu de valeurs, espacé d'un facteur ~1,8 : une pression
+     de bouton et un panneau n'ont pas le même poids, mais ils doivent
+     appartenir au même instrument. Aucune ne dépasse 420 ms hors boucle. */
+  --dur-press: 90ms;
+  --dur-hover: 160ms;
+  --dur-state: 180ms;
+  --dur-enter: 320ms;
+  --dur-sheet: 420ms;
 
   /* Ink & Object workspace palette */
   --paper: #f6f6f4;
@@ -101,11 +129,15 @@
   --ink: #0a0a0b;
   --ink-soft: #565550;
   --rule: rgba(10, 10, 11, 0.1);
-  --mint: #5cf2c4;
-  --turquoise: #0fd9d0;
-  --world: #2f5bff;
-  --flow: #5cf2c4;
-  --exit: #ffb020;
+  /* Les cinq modules ne sont pas cinq couleurs. WORLD, FLOW, EXIT, FAIL et
+     CLEAN se distinguent par leur nom, leur rang et l'objet qui les figure ;
+     une teinte par module était la grille de cartes interchangeable en
+     couleur. Ce qui reste coloré, c'est le résultat : un échec signale. */
+  --mint: var(--ink-soft);
+  --turquoise: var(--ink);
+  --world: var(--ink);
+  --flow: var(--ink);
+  --exit: var(--ink);
 
   /* 8pt spacing scale */
   --space-1: 0.25rem;
@@ -157,22 +189,23 @@
 }
 
 [data-theme="dark"] {
-  /* Le sombre accorde la même échelle, paire par paire. L'accent y est un
-     rouge mesuré pour le TEXTE (5,4:1) : #B3120F ne tient que 2,8:1 sur
-     l'encre, c'est un remplissage, pas une encre. */
+  /* Le sombre accorde la même échelle, paire par paire, sur les mêmes
+     valeurs neutres : encre #0b0b0b, surfaces #121412 et #191b18 (teinte 2 %),
+     méta #a7aca5 (8,5:1 sur l'encre). L'accent y est le rouge de TEXTE
+     (7,2:1) ; le rouge plein #b3120f reste un remplissage, jamais une encre. */
   --paper: var(--da-encre);
-  --paper-raised: #14120f;
+  --paper-raised: #121412;
   --ink: var(--da-fond);
-  --ink-soft: #a79c8b;
-  --rule: #2e2a24;
+  --ink-soft: #a7aca5;
+  --rule: #2e312d;
 
   --background: var(--da-encre);
-  --surface: #14120f;
-  --surface-alt: #1d1a15;
+  --surface: #121412;
+  --surface-alt: #191b18;
   --text-primary: var(--da-fond);
-  --text-secondary: #a79c8b;
-  --text-tertiary: #8f8474;
-  --border: #2e2a24;
+  --text-secondary: #a7aca5;
+  --text-tertiary: #858a84;
+  --border: #2e312d;
   --primary: var(--da-fond);
   --on-primary: var(--da-encre);
   --accent: var(--da-accent-text);
@@ -475,6 +508,23 @@ samp {
 
 html {
   scroll-behavior: smooth;
+  /* Le flash gris du tap est le signal « site web » le plus bruyant :
+     chaque contrôle porte son propre état d'appui à la place. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Un pointeur tactile n'a pas de survol : sans cette règle, le premier tap
+   laisse le bouton dans son état de survol jusqu'au tap suivant. */
+button,
+a,
+[role="button"],
+.btn,
+.pk-cta,
+.ascii-cta {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -551,7 +601,10 @@ body {
   h3,
   h4 {
     font-family: var(--font-display);
-    font-weight: 560;
+    /* La largeur étroite est la voix des titres : elle vient de l'axe de la
+       police, réglable, pas d'un second caractère. */
+    font-stretch: 86%;
+    font-weight: 660;
     letter-spacing: -0.02em;
     margin: 0;
   }
@@ -564,27 +617,10 @@ body {
 /* ---------- brand surfaces ---------- */
 
 .brand-shell {
-  /* The brochure keeps the ASCII instrument's dark art direction. Scope its
-     tokens here so the product workspace can still use its light/dark toggle. */
-  --paper: var(--da-encre);
-  --paper-raised: #14120f;
-  --ink: var(--da-fond);
-  --ink-soft: #a79c8b;
-  --rule: #2e2a24;
-  --background: var(--da-encre);
-  --surface: #14120f;
-  --surface-alt: #1d1a15;
-  --text-primary: var(--da-fond);
-  --text-secondary: #a79c8b;
-  --text-tertiary: #8f8474;
-  --border: #2e2a24;
-  --primary: var(--da-fond);
-  --on-primary: var(--da-encre);
-  --accent: var(--da-accent-text);
-  --brand-mint: var(--da-accent-text);
-  --success: var(--da-fond);
-  --warning: var(--da-fond);
-  --danger: var(--da-accent-text);
+  /* Une seule maison, un seul jeu de jetons. Le site public épinglait sa propre
+     copie de la palette sombre : l'attribut `data-theme` ne gouvernait donc
+     plus les pages marketing, et le thème clair y restait lettre morte. Il ne
+     reste qu'une table de jetons, celle de `:root` et de `[data-theme]`. */
   background: var(--background);
   color: var(--text-primary);
 }
@@ -631,11 +667,10 @@ body {
      the same size, hence the tighter cap and tracking below. */
   font-family: var(--font-display);
   font-size: clamp(2rem, 5.1vw, 4.4rem);
-  line-height: 0.92;
-  letter-spacing: -0.045em;
-  font-weight: 760;
-  font-stretch: 118%;
-  text-transform: uppercase;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  font-stretch: 86%;
   text-wrap: balance;
 }
 
@@ -959,12 +994,12 @@ body {
   outline: none;
 }
 
-.nav-flyout-dot {
-  width: 6px;
-  height: 6px;
+.nav-flyout-index {
   flex-shrink: 0;
-  border-radius: 0;
-  background: var(--module-accent);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--da-accent-text);
 }
 
 .nav-flyout-name {
@@ -1039,6 +1074,34 @@ body {
   color: var(--on-primary);
 }
 
+/* Le survol ne colle pas sur un écran tactile : les contrôles reviennent à
+   leur état de repos, l'appui reste la seule réponse. */
+@media (hover: none) {
+  .btn-primary:hover {
+    background: var(--brand-mint);
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--border);
+    color: var(--text-primary);
+  }
+
+  .ascii-cta:hover {
+    background: var(--da-accent);
+    color: #ffffff;
+  }
+
+  .pk-cta-primary:hover {
+    background: var(--ink);
+    color: var(--background);
+  }
+
+  .pk-sheet-featured .pk-cta-primary:hover {
+    background: var(--da-accent);
+    color: #ffffff;
+  }
+}
+
 /* ---------- forms ---------- */
 
 /* Le champ lit le thème : blanc sur encre en sombre, papier sur surface en
@@ -1052,7 +1115,9 @@ body {
   color: var(--text-primary);
   border-radius: 0;
   padding: 0.7rem 0.85rem;
-  font-size: 0.95rem;
+  /* 16 px : sous cette taille, iOS Safari zoome à la mise au point et ne
+     dézoome pas. C'est la cause du zoom, pas le viewport. */
+  font-size: 1rem;
 }
 
 .field::placeholder {
@@ -3199,7 +3264,7 @@ body {
 }
 
 .app-object-card {
-  --material: var(--vermillon, #e4381f);
+  --material: var(--vermillon);
   position: relative;
   display: flex;
   min-width: 0;
@@ -3227,9 +3292,19 @@ body {
   opacity: 0.75;
 }
 
+.app-object-card {
+  transition: border-color var(--dur-hover) var(--ease-standard);
+}
+
+/* Le survol ne soulève plus la carte : une carte qui décolle au passage de la
+   souris est l'effet le plus répandu des pages générées, et il ne dit rien de
+   plus que le filet. Le survol change le filet ; l'appui, lui, enfonce. */
 .app-object-card:hover {
-  border-color: color-mix(in srgb, var(--vermillon, #e4381f) 45%, var(--rule));
-  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--vermillon) 45%, var(--rule));
+}
+
+.app-object-card:active {
+  transform: translateY(1px);
 }
 
 .app-object-card.module-world {
@@ -4693,16 +4768,14 @@ body {
   animation-delay: var(--pk-delay, 0ms);
 }
 
-/* Plan cards: hover lift, nothing breathing */
+/* Trois plans se comparent : rien ne doit lever sous le pointeur, sinon la
+   colonne qu'on lit paraît cliquable et la comparaison saute. Seul le filet
+   répond, d'un cran. */
 .pk-plan {
-  transition:
-    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.35s ease,
-    border-color 0.25s ease;
-  will-change: transform;
+  transition: border-color var(--dur-hover) var(--ease-standard);
 }
 .pk-plan:hover {
-  transform: translateY(-6px);
+  border-color: color-mix(in srgb, var(--text-primary) 34%, transparent);
 }
 /* Price digits swap when the period/currency toggle changes */
 .pk-price-swap {
@@ -4739,7 +4812,6 @@ body {
   }
   .pk-plan,
   .pk-plan:hover {
-    transform: none;
     transition: none;
   }
 }
@@ -5126,8 +5198,8 @@ body {
 }
 
 .chat-greeting-mark {
-  color: var(--vermillon, #e4381f);
-  filter: drop-shadow(0 2px 14px color-mix(in srgb, var(--vermillon, #e4381f) 40%, transparent));
+  color: var(--vermillon);
+  filter: drop-shadow(0 2px 14px color-mix(in srgb, var(--vermillon) 40%, transparent));
 }
 
 .chat-greeting-title {
@@ -6118,7 +6190,7 @@ body {
 }
 
 [data-theme="dark"] .tok-var {
-  color: var(--vermillon-dark, #f04b31);
+  color: var(--vermillon);
 }
 
 /* In dark theme the plate is paper: comments and punctuation take dark inks.
@@ -8980,10 +9052,10 @@ body {
   color: var(--muted);
 }
 .scan-progress-step.is-done .scan-progress-mark {
-  color: var(--success, #2f9e6d);
+  color: var(--success);
 }
 .scan-progress-step.is-failed {
-  color: var(--danger, #c0392b);
+  color: var(--danger);
 }
 
 /* ---------- scan: what the address will go through ---------- */
@@ -9199,7 +9271,7 @@ body {
 }
 
 .brand-shell[data-da="dark"] .support-card :is(input, textarea):focus {
-  border-color: var(--vermillon, #e4381f);
+  border-color: var(--vermillon);
 }
 
 /* the stat strip sits on the light shell: its whites become ink */
@@ -9255,10 +9327,10 @@ hairline,
 /* Le panneau final: un seul aplat vermillon, texte papier, boutons papier. */
 
 .peint-final {
-  /* Le bandeau final était un grand aplat rouge. Un seul rouge sur la
-     page suffit à designer l'action ; en second il ne désignait plus rien.
-     L'encre inverse, comme le pied de page : la fin de page est un objet. */
-  background: var(--da-encre);
+  /* Le bandeau final est la seconde plaque d'encre : filet de signal au
+     sommet, bouton au rouge, texte papier. */
+  background: #07070a;
+  border-top: 2px solid var(--da-accent);
   border-radius: 0;
 }
 
@@ -9270,12 +9342,12 @@ hairline,
 }
 
 .peint-final .btn-primary {
-  background: var(--da-fond);
-  color: var(--da-encre);
+  background: var(--da-accent);
+  color: #ffffff;
 }
 
 .peint-final .btn-primary:hover {
-  background: var(--da-surface);
+  background: var(--da-accent-fort);
 }
 
 .peint-final .btn-ghost {
@@ -9566,152 +9638,275 @@ hairline,
 
 /* ── Héros ASCII (photo redessinée en glyphes, Canvas2D) ─────────────────── */
 
+/* ── L'épreuve : encre pleine, trame rouge, aucun halo ───────────────────
+   Le héros est la pièce d'identité du site : une plaque noire, des glyphes
+   rouges, la marque en trame ASCII. Il ne suit pas le thème clair — c'est
+   une épreuve d'imprimerie posée au-dessus du papier, dans les deux modes. */
 .ascii-hero {
-  --ascii-ink: #f4f6fb;
-  /* remonte sous la nav fixe, comme le héros papier d'avant */
+  --ascii-ink: #f6f6f4;
+  --ascii-glyph: #ff5a45;
+  --ascii-ground: #07070a;
   margin-top: -6rem;
+  background: var(--ascii-ground);
+  color: var(--ascii-ink);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.ascii-eyebrow {
+/* La trame se lit à droite et se retire sous le texte : un masque, pas une
+   lumière. Aucune lueur derrière le contenu. */
+.ascii-hero .ascii-canvas {
+  opacity: 0.62;
+  mask-image: linear-gradient(90deg, transparent 4%, rgba(0, 0, 0, 0.35) 40%, #000 74%);
+}
+
+.ascii-hero-veil {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(7, 7, 10, 0.98) 0%,
+      rgba(7, 7, 10, 0.94) 38%,
+      rgba(7, 7, 10, 0.18) 72%,
+      rgba(7, 7, 10, 0.5) 100%
+    ),
+    linear-gradient(0deg, rgba(7, 7, 10, 0.9) 0%, transparent 34%);
+}
+
+.ascii-hero-inner {
+  gap: clamp(2.2rem, 4.5vw, 4rem);
+}
+
+/* Bandeau de presse : des coordonnées, pas un slogan. */
+.ascii-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #9a9e97;
+}
+
+.ascii-meta-set {
+  color: var(--ascii-glyph);
+}
+
+.ascii-meta-year {
+  margin-left: auto;
+  color: #6f736d;
+}
+
+.ascii-grid {
+  display: grid;
+  gap: 2.4rem;
+  align-items: end;
+}
+
+@media (min-width: 1024px) {
+  .ascii-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+}
+
+.ascii-copy {
+  max-width: 44rem;
+}
+
+.ascii-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.ascii-index > li {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 6.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.8rem;
+  padding: 0.62rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ascii-index-no {
   font-family: var(--font-mono);
   font-size: 0.68rem;
-  letter-spacing: 0.34em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--ascii-glyph);
+}
+
+.ascii-index-name {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--ascii-ink);
+}
+
+.ascii-index-tag {
+  font-size: 0.76rem;
+  color: #9a9e97;
+  overflow-wrap: anywhere;
+}
+
+.ascii-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.4rem;
+  margin-top: 1.8rem;
 }
 
 .ascii-title {
-  margin: 0.7em 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 5.6vw, 4.6rem);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  color: var(--text-primary);
+  font-size: clamp(2.35rem, 5.1vw, 4.55rem);
+  /* Instrument Sans a un axe de largeur : les titres prennent la largeur
+     étroite, le corps la largeur normale. C'est le dessin du caractère qui
+     donne la voix, pas un second caractère collé à côté. */
+  font-weight: 700;
+  font-stretch: 86%;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  color: var(--ascii-ink);
   text-wrap: balance;
 }
 
-/* Chaque mot du titre se pose sur sa ligne de base, d'un trait.
-   La ligne est un pseudo-élément de 2 px, pas un contour en gras qui
-   grossit : la lettre n'apparaît pas, elle est écrite. */
-/* `inline-block` avale l'espace de fin quand la ligne se coupe : chaque mot
-   reçoit donc sa propre marge, mesurée en `em` pour suivre la taille du
-   titre. */
+.ascii-line {
+  display: inline;
+}
+
+/* Chaque mot est découpé puis posé, pas fondu : le clip monte du bas, comme
+   un trait tiré sur la ligne. Une fois, au chargement. */
 .ascii-word {
   position: relative;
   display: inline-block;
   margin-right: 0.24em;
-  animation: ascii-word-trace 620ms var(--ease-emphasized) both;
-}
-
-.ascii-word::after {
-  content: "";
-  position: absolute;
-  left: -0.02em;
-  right: -0.02em;
-  bottom: 0.02em;
-  height: 2px;
-  background: currentColor;
-  transform-origin: left center;
-  animation: ascii-word-rule 620ms var(--ease-emphasized) both;
-  animation-delay: inherit;
+  animation: ascii-word-trace 460ms var(--ease-emphasized) both;
 }
 
 @keyframes ascii-word-trace {
   from {
     opacity: 0;
-    transform: translateY(0.12em);
+    transform: translateY(0.14em);
+    clip-path: inset(0 0 100% 0);
   }
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes ascii-word-rule {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
+    clip-path: inset(0 0 0 0);
   }
 }
 
 .ascii-word--soft {
-  color: var(--text-secondary);
+  color: #a7aca5;
+}
+
+.ascii-word--accent {
+  color: var(--ascii-glyph);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ascii-word,
-  .ascii-word::after {
+  .ascii-word {
     animation: none;
   }
 }
 
-.ascii-title-accent {
-  color: var(--da-accent);
-}
-
-.ascii-title-accent::after {
-  /* Le mot accentué garde son trait plus épais : la couleur seule ne suffit
-     pas à porter l'emphase (daltonisme, impression). */
-  height: 3px;
-  bottom: -0.09em;
-}
-.ascii-title-accent {
-  color: var(--vermillon, #e4381f);
-}
 .ascii-lede {
-  margin: 1.1em auto 0;
-  max-width: 34rem;
-  font-size: clamp(0.95rem, 1.35vw, 1.12rem);
-  line-height: 1.6;
-  color: var(--text-secondary);
+  margin: 1.45rem 0 0;
+  max-width: 46ch;
+  font-size: clamp(0.96rem, 1.15vw, 1.08rem);
+  line-height: 1.65;
+  color: #b4b8b1;
 }
 
 .ascii-cli {
-  margin-top: 1.1em;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1.15rem;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: var(--text-tertiary);
+  color: #c9ccc6;
+}
+
+.ascii-cli::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--ascii-glyph);
 }
 
 .ascii-cta {
-  margin-top: 1.6em;
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
   border-radius: 0;
-  /* Sur la page noire, le bouton est le seul objet clair : c'est la seule
-     action, elle doit être la chose la plus lumineuse du héros. */
-  background: var(--da-fond);
-  color: var(--da-encre);
+  /* Une seule action : le rouge de signal, sur l'encre. */
+  background: var(--da-accent);
+  color: #ffffff;
   font-weight: 600;
   font-size: 0.95rem;
+  font-stretch: 100%;
   padding: 0.85em 1.5em;
   transition:
-    background-color 160ms var(--ease-standard),
-    color 160ms var(--ease-standard);
+    background-color var(--dur-hover) var(--ease-standard),
+    transform var(--dur-press) var(--ease-standard);
 }
 
-/* L'appui se voit ; le survol ne fait pas léviter le bouton. */
+/* Le survol assombrit le signal ; l'appui l'enfonce. Aucun saut, aucune
+   lueur, aucune mise à l'échelle. */
 .ascii-cta:hover {
-  background: var(--da-accent);
-  color: var(--da-surface);
+  background: var(--da-accent-fort);
+  color: #ffffff;
 }
 
-/* Le rouge de texte du thème sombre ne tient pas sur l'encre : la page
-   utilise le rouge de remplissage, celui qui porte du blanc. */
-.ascii-title-accent {
-  color: var(--da-accent);
-}
-
-.ascii-cta:active {
+.ascii-cta:active,
+.ascii-cta[data-pressed="true"] {
   transform: translateY(1px);
+  transition-duration: var(--dur-press);
 }
+
+.ascii-cta:focus-visible {
+  outline: 2px solid var(--ascii-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-cta,
+  .ascii-cta:active {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* La marque en glyphes occupe toute la largeur : c'est l'objet ASCII du
+   site, pas une vignette posée entre deux paragraphes. */
+.ascii-mark {
+  margin-top: auto;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.ascii-mark-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7f837c;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ascii-hero {
-    min-height: 70vh;
+    min-height: 80dvh;
   }
 }
 
@@ -9723,9 +9918,60 @@ hairline,
    la nav reprend les jetons inversés (voir [data-theme="dark"]).
    Les sélecteurs sont scopés à `nav` : le panneau mobile est un frère de
    `nav`, il a son propre fond et garde son texte. */
+.nav-site {
+  /* Sous l'encoche, la barre doit s'écarter : la marge vaut 0 ailleurs. */
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .nav-site[data-on-dark="true"] {
   background: transparent;
   border-bottom-color: transparent;
+  color: #f6f6f4;
+}
+
+/* Les utilitaires Tailwind résolvent leurs couleurs dans `:root` : sur la
+   plaque noire, la nav reprend donc ses couleurs directement. */
+.nav-site[data-on-dark="true"] a,
+.nav-site[data-on-dark="true"] button {
+  color: #f6f6f4;
+}
+
+.nav-site[data-on-dark="true"] .wordmark {
+  color: #f6f6f4;
+}
+
+/* Le sceau a trois plaques : sur l'encre, elles s'unissent en une seule
+   encre claire et gardent leur décalage par l'opacité. */
+.nav-site[data-on-dark="true"] .wordmark svg path {
+  fill: currentColor;
+}
+
+.nav-site[data-on-dark="true"] .btn-ghost {
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #f6f6f4;
+}
+
+.nav-site[data-on-dark="true"] .btn-ghost:hover {
+  border-color: #f6f6f4;
+}
+
+.nav-site[data-on-dark="true"] .btn-primary {
+  color: #ffffff;
+}
+
+/* Le pied de page est la seconde plaque d'encre : un filet de signal ouvre
+   la plaque, le mot-marque reprend l'encre claire, les liens sont au repos
+   et s'allument au survol. */
+.site-footer {
+  border-top: 2px solid var(--da-accent);
+}
+
+.site-footer .wordmark {
+  color: #f6f6f4;
+}
+
+.site-footer .wordmark svg path {
+  fill: currentColor;
 }
 
 /* ── Le premier rapport, en trois commandes ────────────────────────────────
@@ -9745,6 +9991,43 @@ hairline,
   gap: 0.3rem;
   padding: 1.1rem 0;
   border-bottom: 1px solid var(--border);
+  animation: station-step-in var(--dur-enter) var(--ease-emphasized) both;
+}
+
+/* La commande s'écrit caractère par caractère, comme un tube qui répond.
+   Un seul passage, au chargement : la ligne ne clignote ni ne bouge après. */
+.station-glyph {
+  display: inline-block;
+  animation: station-glyph-in 220ms var(--ease-standard) both;
+}
+
+@keyframes station-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes station-glyph-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.18em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station-step,
+  .station-glyph {
+    animation: none;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -9763,7 +10046,6 @@ hairline,
   font-family: var(--font-mono);
   font-size: 0.92rem;
   color: var(--text-primary);
-  overflow-wrap: anywhere;
 }
 
 .station-what {
@@ -9820,57 +10102,92 @@ hairline,
   margin-top: 0.5rem;
   font-family: var(--font-mono);
   font-size: 0.65rem;
-  color: var(--vermillon, #e4381f);
+  color: var(--vermillon);
 }
 
-/* ── TechText dans le héros : le mot-marque que le pointeur dissèque ───────
+/* ── La bande TechText : la marque que le pointeur dissèque ──────────────
    Le produit inspecte du logiciel ; la marque qui s'inspecte elle-même est
-   la blague, dessinée plutôt qu'écrite. La bande vit entre le titre et la
-   lede : assez grande pour être prise à la souris, assez sobre pour ne pas
-   voler le rôle du titre. La bande est `aria-hidden` — le h1 au-dessus dit
-   déjà le nom. */
+   le sujet, dessiné plutôt qu'écrit. La bande occupe toute la largeur de la
+   page et ferme le héros comme un bas de casse de spécimen. `aria-hidden` —
+   le h1 au-dessus dit déjà le nom. */
 
 .ascii-tech {
-  margin: 0.9em auto 0;
-  width: min(92vw, 720px);
-  height: clamp(120px, 16vw, 190px);
-  color: inherit;
+  width: 100%;
+  height: clamp(96px, 14vw, 196px);
+  color: var(--ascii-ink);
   pointer-events: auto;
 }
 
-/* La marque est dessinée en pixels par TechText : sur le papier elle
-   lisait le `#fff` du héros noir et restait invisible. Elle prend l'encre. */
 .ascii-tech .tech-text {
-  color: var(--text-primary);
+  color: var(--ascii-ink);
 }
 
 .ascii-tech .tech-text-canvas {
   cursor: crosshair;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .ascii-tech {
     /* Under reduced motion the canvas renders static letters and answers the
        pointer only; the band keeps its place without any idle animation. */
-    height: clamp(110px, 14vw, 170px);
+    height: clamp(88px, 12vw, 160px);
   }
 }
 
-/* Sur un téléphone, la marque prenait 190 px de haut pour trois mots de
-   copy et repoussait le bouton sous la ligne de flottaison. Elle perd de la
-   hauteur et cède la place au contenu au lieu d'être coupée. */
+/* Sur un téléphone, la page tient en un écran : le titre, le propos, la
+   commande, un seul bouton, puis la marque. L'index des modules attend le
+   menu : il n'a pas sa place au-dessus de la ligne de flottaison. */
 @media (max-width: 639px) {
   .ascii-hero {
     min-height: auto;
   }
 
-  .ascii-tech {
-    margin-top: 0.6em;
-    height: clamp(84px, 24vw, 118px);
+  .ascii-hero-inner {
+    padding-top: 6.4rem;
+    padding-bottom: 1.6rem;
+  }
+
+  .ascii-meta-set {
+    display: none;
+  }
+
+  .ascii-index {
+    display: none;
+  }
+
+  .ascii-canvas {
+    opacity: 0.45;
+    mask-image: linear-gradient(180deg, transparent 0%, #000 58%, rgba(0, 0, 0, 0.55) 100%);
   }
 
   .ascii-title {
-    font-size: clamp(2rem, 9.2vw, 2.6rem);
+    font-size: clamp(2.1rem, 9.4vw, 2.8rem);
     text-wrap: pretty;
+  }
+
+  .ascii-lede {
+    margin-top: 1.1rem;
+  }
+
+  .ascii-actions {
+    margin-top: 1.4rem;
+  }
+
+  .ascii-actions .ascii-cta {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+
+  .ascii-tech {
+    height: clamp(78px, 22vw, 104px);
+  }
+
+  /* Le titre se coupe sur ses fragments, jamais au milieu d'un groupe
+     (« Faites fonctionner / vos logiciels »). Une ligne par fragment qui
+     tient ; les autres se replient normalement. */
+  .ascii-line {
+    display: inline-block;
   }
 }
 
@@ -9907,7 +10224,7 @@ hairline,
 }
 
 .notif-bell path {
-  fill: var(--vermillon, #e4381f);
+  fill: var(--vermillon);
 }
 
 .notif-badge {
@@ -9918,7 +10235,7 @@ hairline,
   height: 17px;
   padding: 0 4px;
   border-radius: 0;
-  background: var(--vermillon, #e4381f);
+  background: var(--vermillon);
   color: #fff;
   font-family: var(--font-mono);
   font-size: 0.62rem;
@@ -9964,7 +10281,7 @@ hairline,
 }
 
 .notif-button:focus-visible {
-  outline: 2px solid var(--vermillon, #e4381f);
+  outline: 2px solid var(--vermillon);
   outline-offset: 2px;
 }
 
@@ -10073,7 +10390,7 @@ hairline,
 }
 
 .cookie-accept:hover {
-  background-color: var(--vermillon-dark, #f04b31);
+  background-color: var(--vermillon);
   transition-duration: 0.2s;
 }
 
@@ -10096,7 +10413,7 @@ hairline,
 
 .cookie-accept:focus-visible,
 .cookie-decline:focus-visible {
-  outline: 2px solid var(--vermillon, #e4381f);
+  outline: 2px solid var(--vermillon);
   outline-offset: 2px;
 }
 
@@ -10155,7 +10472,6 @@ hairline,
 }
 
 .kpi-card:hover {
-  transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.18);
 }
 
@@ -10227,13 +10543,13 @@ hairline,
   color: rgba(255, 255, 255, 0.55);
 }
 .kpi-success {
-  color: var(--brand-emerald, #73d68b);
+  color: var(--brand-emerald);
 }
 .kpi-danger {
-  color: var(--vermillon, #e4381f);
+  color: var(--vermillon);
 }
 .kpi-cyan {
-  color: var(--brand-cyan, #70c9db);
+  color: var(--brand-cyan);
 }
 
 .kpi-danger .kpi-value {
@@ -10280,20 +10596,18 @@ hairline,
   }
 }
 
+/* Un constat ne se déplace pas au survol : la ligne est une donnée, pas une
+   cible. Ce qui répond, c'est son glyphe, par un changement d'encre. */
 .app-failure-row {
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: background-color var(--dur-hover) var(--ease-standard);
 }
 
 .app-failure-row:hover {
-  transform: translateX(3px);
-}
-
-.app-failure-row:hover .app-failure-glyph {
-  transform: rotate(90deg) scale(1.08);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
 .app-failure-glyph {
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: color var(--dur-hover) var(--ease-standard);
 }
 
 /* ── Page pricing : rideaux + feuilles blanches + calculateur ─────────────
@@ -10305,91 +10619,151 @@ hairline,
   isolation: isolate;
 }
 
-/* la feuille blanche : le plan, imprimé */
+/* Le plan est une feuille imprimée — surface du thème, encre du thème : elle
+   ne lévite pas, ne grossit pas, ne prend pas d'ombre au survol. Le plan mis
+   en avant se désigne par un filet d'encre à son sommet, pas par une échelle. */
 .pk-sheet {
   border-radius: 0;
-  background: #fff;
-  color: #101014;
-  transition:
-    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.3s ease;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
 }
 
-.pk-sheet:hover {
-  transform: translateY(-5px);
-}
-
+/* Le plan principal n'est pas une carte avec un ruban : c'est la plaque
+   d'encre du tarif, avec le prix au signal. */
 .pk-sheet-featured {
-  transform: scale(1.02);
-  z-index: 2;
+  border: 1px solid #0b0b0b;
+  border-top: 3px solid var(--da-accent);
+  background: #0b0b0b;
+  color: #f6f6f4;
 }
 
-.pk-sheet-featured:hover {
-  transform: scale(1.02) translateY(-5px);
+.pk-sheet-featured .pk-sheet-muted,
+.pk-sheet-featured .pk-line > span:first-child {
+  color: #a7aca5;
 }
 
-/* Empilé sur un écran étroit, le plan vedette n'a plus de voisin à dépasser :
-   le facteur 1.02 rognait le badge et débordait la colonne. */
-@media (max-width: 1023px) {
-  .pk-sheet-featured,
-  .pk-sheet-featured:hover {
-    transform: none;
+.pk-sheet-featured .pk-line {
+  border-color: #2e312d;
+}
+
+.pk-sheet-featured .pk-line .font-mono,
+.pk-sheet-featured .pk-check {
+  color: #f6f6f4;
+}
+
+.pk-sheet-featured .pk-dim {
+  color: #4a4e49;
+}
+
+.pk-sheet-featured .pk-price-swap {
+  color: var(--da-accent-text);
+}
+
+.pk-sheet-featured .pk-cta-primary {
+  background: var(--da-accent);
+  color: #ffffff;
+}
+
+.pk-sheet-featured .pk-cta-primary:hover {
+  background: var(--da-accent-fort);
+}
+
+/* Le troisième plan n'est pas une troisième carte : il occupe toute la
+   largeur, en tête-à-tête avec sa liste de limites. La grille de trois
+   feuilles identiques est le cliché que cette page refuse. */
+.pk-sheet-wide {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  column-gap: 3rem;
+  align-items: start;
+}
+
+.pk-sheet-wide > ul {
+  grid-column: 2;
+  grid-row: 1 / span 6;
+  margin-top: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2.5rem;
+  align-content: start;
+}
+
+.pk-sheet-wide > .mt-6.grow {
+  display: none;
+}
+
+.pk-sheet-wide > .pk-cta {
+  grid-column: 1;
+  justify-self: start;
+  width: 100%;
+  max-width: 18rem;
+  margin-top: 1.2rem;
+}
+
+@media (max-width: 899px) {
+  .pk-sheet-wide {
+    display: flex;
+  }
+
+  .pk-sheet-wide > ul {
+    display: block;
+    margin-top: 1.25rem;
+  }
+
+  .pk-sheet-wide > .mt-6.grow {
+    display: block;
+  }
+
+  .pk-sheet-wide > .pk-cta {
+    max-width: none;
   }
 }
 
-.pk-flag {
-  /* Texte rouge sur la feuille blanche, pas un ruban plein : le rouge sert
-     d'accent, pas de fond. Le rouge clair du thème sombre ne tient pas sur
-     du blanc (4.3:1), d'où le rouge enfoncé. */
-  color: #cf3219;
-}
-
-.pk-sheet-muted {
-  /* 0.55 measured 4.41:1 on the paper sheet; 0.58 clears AA without changing the tone. */
-  color: rgba(10, 10, 11, 0.58);
-}
-
+/* Les valeurs de la feuille lisent les jetons : elles étaient écrites en
+   rgba(10,10,11,…) — de l'encre fixe — donc invisibles dans le thème sombre.
+   Mesurées sur la surface : méta 5,3:1 (clair) et 6,9:1 (sombre). */
+.pk-sheet-muted,
 .pk-sheet-faint {
-  /* 0.45 measured 3.15:1 on white (axe color-contrast); 0.58 clears AA 4.5:1. */
-  color: rgba(10, 10, 11, 0.58);
+  color: var(--text-secondary);
 }
 
 .pk-sheet-faint svg {
-  color: rgba(10, 10, 11, 0.4);
+  color: var(--text-secondary);
 }
 
-.pk-sheet {
-  border-radius: 0;
-}
-
+/* Un rabais est une information, pas un état de succès : pas de vert, pas
+   de pastille. Une ligne, dans le signal. */
 .pk-save {
-  background: rgba(10, 122, 84, 0.12);
-  color: #0a7a54;
+  background: none;
+  padding: 0;
+  color: var(--accent);
 }
 
 .pk-line {
-  border-bottom: 1px solid rgba(10, 10, 11, 0.08);
+  border-bottom: 1px solid var(--rule);
 }
 
 .pk-line > span:first-child {
-  color: rgba(10, 10, 11, 0.58);
+  color: var(--text-secondary);
 }
 
 .pk-line .font-mono {
-  color: rgba(10, 10, 11, 0.85);
+  color: var(--ink);
 }
 
+/* Une ligne incluse se lit à l'encre pleine ; une ligne absente s'éteint mais
+   reste lisible (le « non inclus » est aussi lu par un lecteur d'écran). */
 .pk-check {
-  color: #0a7a54;
+  color: var(--ink);
 }
 
 .pk-dim {
-  color: rgba(10, 10, 11, 0.24);
+  color: var(--rule);
 }
 
 .pk-pending {
-  border: 1px solid rgba(10, 10, 11, 0.16);
-  color: rgba(10, 10, 11, 0.58);
+  color: var(--text-secondary);
 }
 
 .pk-cta {
@@ -10410,36 +10784,39 @@ hairline,
 }
 
 .pk-cta:active {
-  transform: scale(0.97);
+  transform: translateY(1px);
 }
 
 .pk-cta-primary {
-  background: #050708;
-  color: #fff;
+  background: var(--ink);
+  color: var(--background);
 }
 
 .pk-cta-primary:hover {
-  background: #17171b;
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .pk-cta-ghost {
-  background: rgba(10, 10, 11, 0.06);
-  color: #101014;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
 }
 
 .pk-cta-ghost:hover {
-  background: rgba(10, 10, 11, 0.1);
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
 }
 
 .pk-cta-auto {
   width: auto;
 }
 
-/* le calculateur : un instrument noir posé sous les feuilles */
+/* Le calculateur est une feuille de travail, pas un instrument noir : même
+   surface, même encre, même filet que les plans. */
 .pk-calc {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--rule);
   border-radius: 0;
-  background: #0b0c0e;
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .pk-calc-price {
@@ -10447,7 +10824,7 @@ hairline,
   font-size: clamp(2.2rem, 4vw, 3.2rem);
   font-weight: 700;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--ink);
   line-height: 1;
 }
 
@@ -10460,14 +10837,14 @@ hairline,
   position: absolute;
   inset: 9px 0;
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
   overflow: hidden;
 }
 
 .pk-slider-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--vermillon, #e4381f);
+  background: var(--vermillon);
   border-radius: 0;
   transition: width 0.15s ease;
 }
@@ -10499,26 +10876,28 @@ hairline,
   position: absolute;
   inset: 26px 0 auto;
   font-size: 0.62rem;
-  /* 0.38 white on the dark calculator measured 3.51:1 (axe, WCAG 2.2 AA). */
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--text-secondary);
 }
 
 /* chaque graduation est posée à sa valeur réelle sur l'échelle log */
 .pk-slider-ticks button {
   position: absolute;
-  top: 0;
+  /* La zone de frappe fait 44 px sans déplacer l'étiquette : le rembourrage
+     haut la ramène sur la ligne des graduations. */
+  top: -14px;
   translate: -50% 0;
+  min-height: 44px;
   border: none;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 14px 6px;
   white-space: nowrap;
 }
 
 .pk-slider-ticks button:hover {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
 }
 
 /* ── AsciiEmpty : état vide en ascii art ──────────────────────────────────
@@ -10549,7 +10928,7 @@ hairline,
   bottom: 22px;
   width: 7px;
   height: 13px;
-  background: var(--vermillon, #e4381f);
+  background: var(--vermillon);
   animation: ascii-cursor 1.1s steps(2, start) infinite;
 }
 
@@ -10628,7 +11007,7 @@ hairline,
 }
 
 .app-card:hover {
-  border-color: color-mix(in srgb, var(--vermillon, #e4381f) 30%, var(--rule));
+  border-color: color-mix(in srgb, var(--vermillon) 30%, var(--rule));
 }
 
 /* ── Portes du premier pas ─────────────────────────────────────────────────
@@ -10652,12 +11031,11 @@ hairline,
 }
 
 .app-door:hover {
-  border-color: color-mix(in srgb, var(--vermillon, #e4381f) 45%, var(--rule));
-  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--vermillon) 45%, var(--rule));
 }
 
 .app-door:active {
-  transform: translateY(-1px);
+  transform: translateY(1px);
 }
 
 /* l'index 01–04 : encre faible, vermillon au passage */
@@ -10666,7 +11044,7 @@ hairline,
 }
 
 .app-door:hover .app-eyebrow {
-  color: var(--vermillon, #e4381f);
+  color: var(--vermillon);
 }
 
 /* la flèche s'élance au passage */
@@ -10708,7 +11086,7 @@ hairline,
 }
 
 .app-btn:focus-visible {
-  outline: 2px solid var(--vermillon, #e4381f);
+  outline: 2px solid var(--vermillon);
   outline-offset: 2px;
 }
 
@@ -10738,7 +11116,7 @@ hairline,
   content: "";
   width: 18px;
   height: 1px;
-  background: var(--vermillon, #e4381f);
+  background: var(--vermillon);
 }
 
 /* ── Fond de l'application : trame millimétrée ────────────────────────────
@@ -11017,8 +11395,8 @@ body:has(.app-main-chat) .app-footer {
 
 .chat-tools-list button:hover,
 .chat-tools-list button:focus-visible {
-  border-color: color-mix(in srgb, var(--vermillon, #e4381f) 40%, transparent);
-  background: color-mix(in srgb, var(--vermillon, #e4381f) 5%, transparent);
+  border-color: color-mix(in srgb, var(--vermillon) 40%, transparent);
+  background: color-mix(in srgb, var(--vermillon) 5%, transparent);
 }
 
 .chat-tools-perm {
@@ -11057,8 +11435,8 @@ body:has(.app-main-chat) .app-footer {
 }
 
 .chat-tools-list button:hover .chat-tools-icon {
-  color: var(--vermillon, #e4381f);
-  border-color: color-mix(in srgb, var(--vermillon, #e4381f) 40%, transparent);
+  color: var(--vermillon);
+  border-color: color-mix(in srgb, var(--vermillon) 40%, transparent);
 }
 
 .chat-tools-text {
@@ -11092,7 +11470,7 @@ body:has(.app-main-chat) .app-footer {
 .chat-tools-list button:hover .chat-tools-go {
   opacity: 1;
   translate: 0 0;
-  color: var(--vermillon, #e4381f);
+  color: var(--vermillon);
 }
 
 /* ── Animations du fil ──────────────────────────────────────────────────── */
@@ -11112,7 +11490,7 @@ body:has(.app-main-chat) .app-footer {
 }
 
 .chat-composer:focus-within {
-  border-color: color-mix(in srgb, var(--vermillon, #e4381f) 45%, transparent);
+  border-color: color-mix(in srgb, var(--vermillon) 45%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -11986,7 +12364,7 @@ body:has(.app-main-chat) .app-footer {
   .app-door:active,
   .kpi-card:active {
     transform: scale(0.985);
-    border-color: color-mix(in srgb, var(--vermillon, #e4381f) 40%, var(--rule));
+    border-color: color-mix(in srgb, var(--vermillon) 40%, var(--rule));
   }
 
   /* la flèche des portes glisse au toucher comme elle glisse au survol */
@@ -11996,7 +12374,7 @@ body:has(.app-main-chat) .app-footer {
   }
 
   .app-object-card:active .app-object-open {
-    color: var(--vermillon, #e4381f);
+    color: var(--vermillon);
   }
 
   /* boutons : cibles tactiles franches (44px là où c'est une action majeure) */
@@ -12043,8 +12421,8 @@ body:has(.app-main-chat) .app-footer {
   /* la barre de chat : les puces d'action gardent leur état pressé */
   .chat-action-btn:active,
   .chat-icon-btn:active {
-    background: color-mix(in srgb, var(--vermillon, #e4381f) 10%, transparent);
-    color: var(--vermillon, #e4381f);
+    background: color-mix(in srgb, var(--vermillon) 10%, transparent);
+    color: var(--vermillon);
   }
 }
 
@@ -12151,7 +12529,7 @@ body:has(.app-main-chat) .app-footer {
 .flow-dirty {
   margin-top: 2px;
   font-size: 0.72rem;
-  color: var(--warning, #b45309);
+  color: var(--warning);
 }
 
 .flow-editor-actions {
@@ -12236,15 +12614,15 @@ body:has(.app-main-chat) .app-footer {
   margin: 8px 0 0;
   padding-left: 18px;
   font-size: 0.78rem;
-  color: var(--danger, #b42318);
+  color: var(--danger);
 }
 
 .flow-issues {
-  border: 1px solid var(--danger, #b42318);
+  border: 1px solid var(--danger);
   border-radius: 0;
   padding: 10px 12px;
   font-size: 0.8rem;
-  color: var(--danger, #b42318);
+  color: var(--danger);
 }
 .flow-issues-title {
   font-weight: 600;
@@ -12487,5 +12865,67 @@ body:has(.app-main-chat) .app-footer {
 .pk-calc-eyebrow {
   font-size: 0.9rem;
   line-height: 1.4;
-  color: #c9c4b9;
+  color: var(--text-secondary);
+}
+
+/* ── Les surfaces du navigateur ─────────────────────────────────────────────
+   Sélection, curseur, anneau de focus, barres de défilement : ces parties
+   ne sont pas dessinées par le produit et arrivent pourtant avec les
+   couleurs par défaut du système. Les accorder à la palette est le signal
+   le moins cher qu'une interface a été construite plutôt qu'assemblée. */
+::selection {
+  background: color-mix(in srgb, var(--da-accent) 26%, transparent);
+  color: var(--text-primary);
+}
+
+html {
+  caret-color: var(--da-accent);
+  scrollbar-color: color-mix(in srgb, var(--text-primary) 22%, transparent) transparent;
+}
+
+/* La barre de défilement se rétrécit au repos et s'élargit au survol : elle
+   prend la place qu'elle mérite, pas plus. */
+html::-webkit-scrollbar {
+  width: 10px;
+}
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+html::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-primary) 20%, transparent);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+html::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-primary) 34%, transparent);
+  background-clip: content-box;
+}
+
+/* Le champ de version est le seul <select> des pages publiques : il reçoit le
+   dessin du produit, pas celui de macOS. */
+.brand-select {
+  appearance: none;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 2.2rem 0.5rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.1rem) calc(50% + 1px),
+    calc(100% - 0.75rem) calc(50% + 1px);
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--border);
+  transition: border-color var(--dur-hover) var(--ease-standard);
+}
+
+.brand-select:hover {
+  border-color: color-mix(in srgb, var(--text-primary) 40%, transparent);
 }

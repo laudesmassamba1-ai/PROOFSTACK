@@ -35,6 +35,12 @@ const FACTS: { value: string; label: string; note: string }[] = [
   { value: "11", label: "entités partagées", note: "projet · exécution · constat · rapport…" },
   { value: "4", label: "formats de rapport", note: "texte · JSON · JUnit · HTML" },
 ];
+/** Chaque commande, caractère par caractère : elle s'écrit à l'écran. Le
+ *  préfixe est sa position, stable et unique — la liste ne bouge jamais. */
+const STEP_GLYPHS: { id: string; char: string }[][] = STEPS.map((step, stepIndex) =>
+  Array.from(`$ ${step.cmd}`).map((char, cell) => ({ id: `${stepIndex}-${cell}`, char }))
+);
+
 export function Home() {
   const { t } = useI18n();
 
@@ -79,9 +85,26 @@ export function Home() {
             </ul>
           </div>
           <ol className="station-steps" aria-label={t("home.start.steps")}>
-            {STEPS.map((step) => (
-              <li key={step.cmd} className="station-step">
-                <code className="station-cmd">$ {step.cmd}</code>
+            {STEPS.map((step, index) => (
+              // Chaque commande s'écrit au moment où on la lit : la ligne de
+              // code est tracée, pas révélée. C'est la seule entrée animée de
+              // cette section, et elle ne bouge plus ensuite.
+              <li
+                key={step.cmd}
+                className="station-step"
+                style={{ animationDelay: `${120 + index * 140}ms` }}
+              >
+                <code className="station-cmd">
+                  {(STEP_GLYPHS[index] ?? []).map((glyph, cell) => (
+                    <span
+                      key={glyph.id}
+                      className="station-glyph"
+                      style={{ animationDelay: `${180 + index * 140 + cell * 16}ms` }}
+                    >
+                      {glyph.char}
+                    </span>
+                  ))}
+                </code>
                 <p className="station-what">{step.what}</p>
                 <p className="station-out">{step.out}</p>
               </li>

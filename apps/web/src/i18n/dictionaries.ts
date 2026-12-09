@@ -167,7 +167,7 @@ export const en = {
   "product.shared.workspace.t": "One workspace and one bill",
   "product.shared.workspace.d":
     "Entitlements, usage metering and payment state live server-side. A plan change is enforced, not styled.",
-  "modules.title": "WORLD. FLOW. EXIT. FAIL. CLEAN.",
+  "modules.title": "Six modules on one engine",
   "modules.lede":
     "Six modules on one engine, with one CLI and one report. Three run fixture and transaction cases; three audit a live URL. Each works on its own when you only need that one.",
   "modules.world.name": "WORLD",
@@ -514,7 +514,7 @@ export const fr: Messages = {
   "product.shared.workspace.t": "Un espace et une facture",
   "product.shared.workspace.d":
     "Entitlements, comptage d'usage et état de paiement vivent côté serveur. Un changement d'offre est appliqué, pas stylisé.",
-  "modules.title": "WORLD. FLOW. EXIT. FAIL. CLEAN.",
+  "modules.title": "Six modules sur un seul moteur",
   "modules.lede":
     "Six modules sur un seul moteur, un seul CLI, un seul rapport. Trois exécutent des cas et des parcours ; trois auditent une URL en ligne. Chacun reste utilisable seul, quand vous n'avez besoin que de lui.",
   "modules.world.name": "WORLD",

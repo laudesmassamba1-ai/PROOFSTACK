@@ -50,7 +50,7 @@ export function Nav() {
   const [heroDark, setHeroDark] = useState(false);
   useEffect(() => {
     const update = (): void => {
-      const top = window.scrollY < window.innerHeight * 0.6;
+      const top = window.scrollY < window.innerHeight * 0.9;
       const home = location.pathname === "/";
 
       setHeroDark(home && top);
@@ -94,13 +94,13 @@ export function Nav() {
   return (
     <header
       data-on-dark={heroDark ? "true" : undefined}
-      className={`nav-site fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled ? "border-b border-line bg-background" : "border-b border-transparent"
+      className={`nav-site fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
+        scrolled && !heroDark ? "border-b border-line bg-background" : "border-b border-transparent"
       }`}
     >
       <nav className="mx-auto flex max-w-[1240px] items-center gap-3 px-5 py-3.5 lg:px-8">
         <Link to="/" aria-label={t("mkt.homeLabel")} className="shrink-0">
-          <Wordmark size={15} variant={heroDark ? "default" : "default"} />
+          <Wordmark size={15} />
         </Link>
 
         <ul className="ml-3 hidden items-center gap-0.5 lg:flex">
@@ -129,14 +129,16 @@ export function Nav() {
             {modulesOpen ? (
               <div className="nav-flyout" role="menu">
                 <p className="nav-flyout-label">{t("nav.modules.lede")}</p>
-                {MODULES.map((module) => (
+                {MODULES.map((module, index) => (
                   <Link
                     key={module.to}
                     to={module.to}
                     role="menuitem"
                     className={`nav-flyout-item module-${module.id}`}
                   >
-                    <span className="nav-flyout-dot" aria-hidden="true" />
+                    <span className="nav-flyout-index" aria-hidden="true">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
                     <span className="min-w-0">
                       <span className="nav-flyout-name">{t(module.key)}</span>
                       <span className="nav-flyout-tag">{t(module.tag)}</span>
@@ -176,7 +178,7 @@ export function Nav() {
 
         <button
           type="button"
-          className="ml-auto border border-line p-2 text-ink lg:hidden"
+          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center border border-line text-ink lg:hidden"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="mobile-nav"
@@ -208,14 +210,16 @@ export function Nav() {
             {t("nav.modules").toUpperCase()}
           </p>
           <ul className="mt-1 flex flex-col gap-0.5">
-            {MODULES.map((module) => (
+            {MODULES.map((module, index) => (
               <li key={module.to}>
                 <Link
                   to={module.to}
                   className={`nav-flyout-item module-${module.id} mx-0`}
                   style={{ marginInline: 0 }}
                 >
-                  <span className="nav-flyout-dot" aria-hidden="true" />
+                  <span className="nav-flyout-index" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
                   <span className="min-w-0">
                     <span className="nav-flyout-name">{t(module.key)}</span>
                     <span className="nav-flyout-tag">{t(module.tag)}</span>

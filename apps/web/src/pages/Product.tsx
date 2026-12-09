@@ -1,25 +1,17 @@
 import { Link } from "react-router";
-import { type GlyphKind, ModuleGlyph, NameStrip } from "../components/brand/GlyphArt.js";
+import { NameStrip } from "../components/brand/GlyphArt.js";
 import { useI18n } from "../i18n/index.js";
 import { Section, SectionHeading } from "../layouts/BrandLayout.js";
 
 /**
- * La page produit refaite : une seule DA (l'instrument noir), deux assets
- * neufs dessinés en glyphes (la bande de noms, les sceaux de modules), des
- * rangées à filets au lieu de cartes, et l'assistant comme un seul panneau.
- * Rien de décoratif : chaque ligne est un fait du produit.
+ * La page produit : un registre, pas une grille de cartes.
+ *
+ * Six modules numérotés dans l'ordre réel de traversée d'un projet, puis
+ * l'assistant en trois faits et le socle partagé en définitions. Les rangs
+ * 01–06 sont une information (l'ordre du parcours), pas une décoration de
+ * section. Aucun sceau en points, aucune pastille, aucun surtitre.
  */
-const ROWS: {
-  key: "world" | "flow" | "exit" | "fail" | "clean" | "offense";
-  kind: GlyphKind;
-}[] = [
-  { key: "world", kind: "world" },
-  { key: "flow", kind: "flow" },
-  { key: "exit", kind: "exit" },
-  { key: "fail", kind: "fail" },
-  { key: "clean", kind: "clean" },
-  { key: "offense", kind: "offense" },
-];
+const ROWS = ["world", "flow", "exit", "fail", "clean", "offense"] as const;
 
 const ASSISTANT = ["browser", "terminal", "tools"] as const;
 const SHARED = ["project", "engine", "report", "workspace"] as const;
@@ -31,30 +23,29 @@ export function Product() {
       <Section>
         <SectionHeading
           as="h1"
-          eyebrow={t("product.eyebrow")}
           title={t("product.title")}
           lede={t("product.lede")}
+          tech={<NameStrip />}
         />
-        <div className="mt-10">
-          <NameStrip />
-        </div>
       </Section>
 
-      {/* ---------- les six modules : rangées à filets, sceaux en glyphes ---------- */}
+      {/* ---------- les six modules : un registre numéroté ---------- */}
       <Section>
-        <SectionHeading eyebrow={t("modules.eyebrow")} title={t("modules.title")} />
+        <SectionHeading title={t("modules.title")} />
         <div className="mt-9 border-t border-line/8">
-          {ROWS.map(({ key, kind }) => (
+          {ROWS.map((key, index) => (
             <Link
               key={key}
               to={`/${key}`}
-              className="group grid grid-cols-[72px_1fr] items-center gap-5 border-b border-line/8 px-2 py-6 transition-colors hover:bg-surface sm:grid-cols-[104px_1fr_1fr_auto] sm:gap-8 sm:px-4"
+              className="group grid grid-cols-[2.4rem_minmax(0,1fr)] items-start gap-x-5 gap-y-2 border-b border-line/8 py-6 transition-colors hover:bg-surface sm:grid-cols-[3.2rem_minmax(0,1fr)_minmax(0,0.9fr)] sm:gap-x-8 sm:px-3"
             >
-              <div className="h-16 w-16 sm:h-[104px] sm:w-[104px]">
-                <ModuleGlyph kind={kind} />
-              </div>
+              <span className="pt-1 font-mono text-[0.72rem] tabular-nums text-accent">
+                {String(index + 1).padStart(2, "0")}
+              </span>
               <div>
-                <p className="font-mono text-[0.78rem] text-ink/40">{key.toUpperCase()}</p>
+                <p className="font-mono text-[0.72rem] tracking-[0.14em] text-ink/40">
+                  {key.toUpperCase()}
+                </p>
                 <h3 className="mt-1 text-[1.02rem] font-semibold text-ink/92">
                   {t(`product.rows.${key}.t` as const)}
                 </h3>
@@ -62,9 +53,9 @@ export function Product() {
                   {t(`product.rows.${key}.d` as const)}
                 </p>
               </div>
-              {/* Les mots-clés du module restent, en monospace lisible : ils
-                  nomment ce que la CLI inspecte (LOCALE · RTL · CURRENCY…). */}
-              <p className="hidden font-mono text-[0.78rem] leading-loose text-ink/40 md:block">
+              {/* Les mots-clés du module nomment ce que la CLI inspecte
+                  (LOCALE · RTL · CURRENCY…), en monospace lisible. */}
+              <p className="col-start-2 font-mono text-[0.76rem] leading-loose text-ink/40 sm:col-start-3">
                 {t(`product.rows.${key}.k` as const)}
               </p>
             </Link>
@@ -72,39 +63,35 @@ export function Product() {
         </div>
       </Section>
 
-      {/* ---------- l'assistant : un seul panneau, trois faits ---------- */}
+      {/* ---------- l'assistant : trois faits, trois lignes ---------- */}
       <Section tone="deeper">
-        <SectionHeading
-          eyebrow={t("product.assistant.eyebrow")}
-          title={t("product.assistant.title")}
-          lede={t("product.assistant.lede")}
-        />
-        <div className="mt-9  border border-line/8 bg-surface p-7 sm:p-9">
-          <div className="grid gap-8 md:grid-cols-3">
-            {ASSISTANT.map((key) => (
-              <div
-                key={key}
-                className="border-t border-line/10 pt-5 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
-              >
-                <p className="font-mono text-[0.78rem] text-ink/40">{key.toUpperCase()}</p>
-                <h3 className="mt-2 text-[1rem] font-semibold text-ink/90">
-                  {t(`product.assistant.${key}.t`)}
-                </h3>
-                <p className="mt-2 text-[0.86rem] leading-relaxed text-ink/52">
-                  {t(`product.assistant.${key}.d`)}
-                </p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-8 border-t border-line/8 pt-5 font-mono text-[0.78rem] text-ink/40">
-            CHROMIUM · TABS · COOKIES · ZOOM · FIND — SESSION SUIVIE À LA NAVIGATION
-          </p>
+        <SectionHeading title={t("product.assistant.title")} lede={t("product.assistant.lede")} />
+        <div className="mt-9 border-t border-white/15">
+          {ASSISTANT.map((key, index) => (
+            <div
+              key={key}
+              className="grid gap-x-8 gap-y-2 border-b border-white/10 py-5 md:grid-cols-[10rem_minmax(0,0.8fr)_minmax(0,1.2fr)]"
+            >
+              <p className="font-mono text-[0.7rem] tracking-[0.12em] text-white/35">
+                {String(index + 1).padStart(2, "0")} / {key.toUpperCase()}
+              </p>
+              <h3 className="text-[1rem] font-semibold text-white/90">
+                {t(`product.assistant.${key}.t`)}
+              </h3>
+              <p className="text-[0.86rem] leading-relaxed text-white/55">
+                {t(`product.assistant.${key}.d`)}
+              </p>
+            </div>
+          ))}
         </div>
+        <p className="mt-6 font-mono text-[0.72rem] leading-relaxed text-white/35">
+          CHROMIUM · TABS · COOKIES · ZOOM · FIND — SESSION SUIVIE À LA NAVIGATION
+        </p>
       </Section>
 
-      {/* ---------- le socle partagé : définitions à filets, pas des cartes ---------- */}
+      {/* ---------- le socle partagé : définitions à filets ---------- */}
       <Section>
-        <SectionHeading eyebrow={t("product.shared.eyebrow")} title={t("product.shared.title")} />
+        <SectionHeading title={t("product.shared.title")} />
         <div className="mt-9 grid gap-x-14 border-t border-line/8 md:grid-cols-2">
           {SHARED.map((key) => (
             <div key={key} className="border-b border-line/8 py-6">

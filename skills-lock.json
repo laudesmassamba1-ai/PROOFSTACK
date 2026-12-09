@@ -12,6 +12,19 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "anti-ai-design": {
+      "version": "1.1.0",
+      "skillPath": "SKILL.md",
+      "source": "huyhoangnhh98/anti-ai-design",
+      "sourceType": "local-mirror",
+      "mirrorPath": "anti-ai-design-main/anti-ai-design"
+    },
+    "choreograph": {
+      "commit": "fba220cc17cf5699e925e6b7eac006c36eed0d00",
+      "skillPath": "skills/choreograph/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
     "design-taste-frontend": {
       "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
       "computedHash": "b10eab0a9684cd09cf34c31ef04a3bf530a5f4404422f9c520d42372d670c7fc",
@@ -37,6 +50,29 @@
       "skillPath": "skills/improve-animations/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github"
+    },
+    "interrupt-ui": {
+      "commit": "fba220cc17cf5699e925e6b7eac006c36eed0d00",
+      "skillPath": "skills/interrupt-ui/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "learn-taste": {
+      "commit": "fba220cc17cf5699e925e6b7eac006c36eed0d00",
+      "skillPath": "skills/learn-taste/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "mobile-native": {
+      "commit": "fba220cc17cf5699e925e6b7eac006c36eed0d00",
+      "skillPath": "skills/mobile-native/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "proofstack-product-experience": {
+      "skillPath": ".agents/skills/proofstack-product-experience/SKILL.md",
+      "source": "PROOFCORE/local",
+      "sourceType": "project"
     },
     "remove-animations": {
       "commit": "fba220cc17cf5699e925e6b7eac006c36eed0d00",

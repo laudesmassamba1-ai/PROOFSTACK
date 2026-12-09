@@ -38,19 +38,26 @@ export function Security() {
     <Section>
       <SectionHeading
         as="h1"
-        eyebrow={t("nav.security")}
         title={t("security.title")}
         lede="PROOFCORE is a testing product, so its own failure modes are mostly about trust: whose data, whose money, whose verdict. This page states the controls that exist in code today and the ones that are designed but not yet built."
       />
-      <div className="mt-10 grid gap-4 md:grid-cols-2">
-        {CONTROLS.map(([title, body]) => (
-          <article key={title} className="brand-panel p-5">
+      {/* Un registre de contrôles, pas une grille de tuiles : chaque ligne
+          porte un rang, un contrôle et ce qu'il garantit. */}
+      <div className="mt-10 border-t border-line/8">
+        {CONTROLS.map(([title, body], index) => (
+          <article
+            key={title}
+            className="grid gap-x-8 gap-y-2 border-b border-line/8 py-5 md:grid-cols-[3rem_minmax(0,0.6fr)_minmax(0,1.4fr)]"
+          >
+            <span className="font-mono text-[0.72rem] tabular-nums text-accent">
+              {String(index + 1).padStart(2, "0")}
+            </span>
             <h3 className="text-[0.94rem] font-semibold">{title}</h3>
-            <p className="mt-2 text-[0.85rem] leading-relaxed text-ink/52">{body}</p>
+            <p className="text-[0.85rem] leading-relaxed text-ink/52">{body}</p>
           </article>
         ))}
       </div>
-      <div className="brand-panel mt-8 p-6">
+      <div className="mt-8 border-l-0 border-t-2 border-accent pt-5">
         <h3 className="text-[0.94rem] font-semibold">Not claimed</h3>
         <p className="mt-2 max-w-[92ch] text-[0.85rem] leading-relaxed text-ink/52">
           No penetration test has been performed on this build. No formal PCI assessment exists, and

@@ -54,7 +54,7 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
                 type="button"
                 onClick={() => setPeriod(option)}
                 aria-pressed={period === option}
-                className={`flex items-center gap-1.5 px-4 py-2 text-[0.84rem] transition-colors ${
+                className={`flex min-h-11 items-center gap-1.5 px-4 py-2 text-[0.84rem] transition-colors ${
                   period === option ? "bg-ink text-background" : "text-muted hover:text-ink"
                 }`}
               >
@@ -69,7 +69,7 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
           <label className="flex items-center gap-2 text-[0.82rem] text-muted">
             {t("currency")}
             <select
-              className="field w-auto py-2"
+              className="field min-h-11 w-auto py-2"
               value={currency}
               onChange={(event) => setCurrency(event.target.value)}
             >
@@ -88,7 +88,7 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
           {t("pricing.founding")}
         </p>
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-5 lg:grid-cols-2">
           {featured.map((plan, planIndex) => {
             const price = plan.prices.find(
               (entry) => entry.period === period && entry.amount.currency === currency
@@ -101,19 +101,10 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
               <article
                 key={plan.id}
                 style={{ "--pk-delay": `${planIndex * 90}ms` } as React.CSSProperties}
-                className={`pk-sheet pk-enter relative flex flex-col p-6 ${
+                className={`pk-sheet relative flex flex-col p-6 ${
                   isFeatured ? "pk-sheet-featured" : ""
-                }`}
+                } ${planIndex === 2 ? "pk-sheet-wide lg:col-span-2" : ""}`}
               >
-                {/* Le plan mis en avant porta un badge collé sur le coin de
-                    la carte : le même ruban que sur tous les sites générés.
-                    Il reste une ligne de texte, à sa place dans la colonne. */}
-                {isFeatured ? (
-                  <p className="pk-flag mb-2 text-[0.8rem] font-medium">
-                    {t("mkt.pricing.featured")}
-                  </p>
-                ) : null}
-
                 <h3 className="text-[1.08rem] font-semibold">{plan.name}</h3>
                 {/* The server owns the catalogue, but its descriptions are English-only;
                     the page speaks the visitor's language via i18n and falls back to the
@@ -151,7 +142,7 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
                 </div>
 
                 {saving !== undefined && saving > 0 ? (
-                  <p className="pk-save mt-2 inline-flex w-fit px-2.5 py-1 text-[0.72rem] font-medium">
+                  <p className="pk-save mt-2 text-[0.76rem] font-medium">
                     {t("pricing.save").replace("{percent}", String(saving))}
                   </p>
                 ) : null}
@@ -283,9 +274,8 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
     });
 
   return (
-    <div className="pk-calc pk-enter relative mt-16 overflow-hidden p-8">
-      <span className="pk-calc-glow" aria-hidden />
-      <div className="relative z-10 grid gap-10 md:grid-cols-2 md:items-center">
+    <div className="pk-calc relative mt-16 p-8">
+      <div className="grid gap-10 md:grid-cols-2 md:items-center">
         <div>
           <p className="pk-calc-eyebrow">{t("pricing.calc.eyebrow")}</p>
           <div className="mt-3 flex items-baseline gap-3">
@@ -297,12 +287,12 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
               <span className="pk-calc-price">{t("pricing.calc.custom")}</span>
             )}
             {recommended ? (
-              <span className="text-[0.9rem] text-white/46">
+              <span className="text-[0.9rem] text-muted">
                 {t(period === "monthly" ? "pricing.perMonth" : "pricing.perYear")}
               </span>
             ) : null}
           </div>
-          <p className="mt-3 text-[0.85rem] text-white/58">
+          <p className="mt-3 text-[0.85rem] text-muted">
             {recommended
               ? t("pricing.calc.recommended").replace("{plan}", recommended.name)
               : t("pricing.calc.contact")}
@@ -322,7 +312,7 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
         </div>
 
         <div className="w-full">
-          <p className="mb-6 text-[0.85rem] text-white/58">{t("pricing.calc.slider")}</p>
+          <p className="mb-6 text-[0.85rem] text-muted">{t("pricing.calc.slider")}</p>
           <div className="pk-slider relative mb-9">
             <span className="pk-slider-track" aria-hidden>
               <span className="pk-slider-fill" style={{ width: `${slider}%` }} />
@@ -350,7 +340,7 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
               ))}
             </div>
           </div>
-          <p className="font-mono text-[0.72rem] text-white/46">
+          <p className="font-mono text-[0.72rem] text-muted">
             {runs.toLocaleString(locale === "fr" ? "fr-FR" : "en-US")} {t("pricing.calc.runs")} /{" "}
             {t("pricing.calc.month")}
           </p>
@@ -399,7 +389,7 @@ function FlagLine({
     return (
       <li className="pk-line flex min-h-[2.1rem] items-center justify-between gap-3 pb-1.5 text-[0.85rem]">
         <span>{label}</span>
-        <span className="pk-pending shrink-0 px-2 py-0.5 text-[0.7rem]">
+        <span className="shrink-0 font-mono text-[0.68rem] opacity-60">
           {t("mkt.pricing.pending")}
         </span>
       </li>
