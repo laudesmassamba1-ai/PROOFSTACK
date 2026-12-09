@@ -685,7 +685,7 @@ export function Billing() {
               : "This provider cannot auto-charge, so a plan change is a new prepaid period. Nothing renews by itself."
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {plans
             .filter((plan) => plan.rank > 0)
             .map((plan) => {

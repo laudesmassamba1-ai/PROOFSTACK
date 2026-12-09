@@ -32,7 +32,6 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-route
 import { CookieConsent } from "../components/app/CookieConsent.js";
 import { DesktopTools } from "../components/app/DesktopTools.js";
 import { InvitationBanner } from "../components/app/InvitationBanner.js";
-import { QuickDock } from "../components/app/QuickDock.js";
 import { WindowControls } from "../components/app/WindowControls.js";
 import { Mark } from "../components/brand/Logo.js";
 import { useI18n } from "../i18n/index.js";
@@ -493,6 +492,16 @@ export function AppLayout() {
   }
 
   const workspace = session.workspaces.find((item) => item.id === session.workspaceId);
+  const roleLabel = workspace
+    ? locale === "fr"
+      ? ((
+          { owner: "propriétaire", admin: "administrateur", member: "membre" } as Record<
+            string,
+            string
+          >
+        )[workspace.role] ?? workspace.role)
+      : workspace.role
+    : undefined;
   const initials = (session.user?.name ?? "?")
     .split(/\s+/)
     .filter(Boolean)
@@ -502,7 +511,6 @@ export function AppLayout() {
 
   return (
     <div className={`app-shell${chatImmersive ? " app-chat-immersive" : ""}`}>
-      <QuickDock />
       <div className="app-frame">
         <header className="app-topbar">
           <NavLink to="/app" className="app-brand-lockup">
@@ -657,34 +665,121 @@ export function AppLayout() {
           </div>
         </header>
 
-        {session.offline ? (
-          <div className="app-offline-banner" role="status" aria-live="polite">
-            <CloudOff size={15} aria-hidden />
-            <span>
-              <strong>{t("ws.offline.banner")}</strong> {t("ws.offline.bannerBody")}
-            </span>
-            <button type="button" onClick={() => void session.refresh()}>
-              <RotateCw size={13} /> {t("ws.offline.retry")}
-            </button>
+        <div className="app-body">
+          {/* Le rail est l'index imprimé de l'instrument : numéroté, immobile,
+              toujours lisible. Il remplace le dock flottant, qui cachait la
+              navigation derrière un survol et ne disait pas où l'on était. */}
+          <aside className="app-rail" aria-label={t("ws.nav.menu")}>
+            <div className="app-rail-inner">
+              <div className="app-rail-head">
+                <p className="app-rail-eyebrow">{t("ws.shell.workspace")}</p>
+                <p className="app-rail-workspace">
+                  {workspace?.name ?? (locale === "fr" ? "Aucun espace" : "No workspace")}
+                </p>
+                {roleLabel ? <p className="app-rail-role">{roleLabel}</p> : null}
+              </div>
+              <nav className="app-rail-nav">
+                {routes.map((entry, index) => (
+                  <NavLink
+                    key={entry.to}
+                    to={entry.to}
+                    end={entry.to === "/app"}
+                    className="app-rail-link"
+                  >
+                    <span className="app-rail-index" aria-hidden="true">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="app-rail-label">{entry.label}</span>
+                  </NavLink>
+                ))}
+              </nav>
+              <div className="app-rail-foot">
+                <button type="button" className="app-rail-action" onClick={toggleMode}>
+                  {uiMode === "simple"
+                    ? locale === "fr"
+                      ? "Mode expert"
+                      : "Expert mode"
+                    : locale === "fr"
+                      ? "Mode simple"
+                      : "Simple mode"}
+                </button>
+                <button
+                  type="button"
+                  className="app-rail-action"
+                  onClick={() => void session.signOut()}
+                >
+                  <LogOut size={13} aria-hidden /> {t("ws.shell.signOut")}
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <div className="app-column">
+            {session.offline ? (
+              <div className="app-offline-banner" role="status" aria-live="polite">
+                <CloudOff size={15} aria-hidden />
+                <span>
+                  <strong>{t("ws.offline.banner")}</strong> {t("ws.offline.bannerBody")}
+                </span>
+                <button type="button" onClick={() => void session.refresh()}>
+                  <RotateCw size={13} /> {t("ws.offline.retry")}
+                </button>
+              </div>
+            ) : null}
+
+            <InvitationBanner />
+
+            <main
+              id="main"
+              className={`app-main${location.pathname.startsWith("/app/ai") ? " app-main-chat" : ""}`}
+              key={location.pathname}
+            >
+              <Outlet />
+            </main>
+
+            <footer className="app-footer">
+              <span>
+                PROOFCORE / {workspace?.name ?? (locale === "fr" ? "espace" : "workspace")}
+              </span>
+              <span>WORLD · FLOW · EXIT · FAIL · CLEAN · OFFENSE</span>
+            </footer>
           </div>
-        ) : null}
+        </div>
 
         <CookieConsent />
 
-        <InvitationBanner />
-
-        <main
-          id="main"
-          className={`app-main${location.pathname.startsWith("/app/ai") ? " app-main-chat" : ""}`}
-          key={location.pathname}
-        >
-          <Outlet />
-        </main>
-
-        <footer className="app-footer">
-          <span>PROOFCORE / {workspace?.name ?? (locale === "fr" ? "espace" : "workspace")}</span>
-          <span>WORLD · FLOW · EXIT · FAIL · CLEAN · OFFENSE</span>
-        </footer>
+        <nav className="app-tabbar" aria-label={t("ws.nav.menu")}>
+          {[
+            /* Cinq onglets, cinq mots courts : « Vue d'ensemble » se replie sur
+               deux lignes dans une colonne de 74 px et pousse la barre. */
+            { to: "/app", label: locale === "fr" ? "Vue" : "Home", end: true },
+            { to: "/app/projects", label: t("ws.nav.projects"), end: false },
+            {
+              to: "/app/start",
+              label: locale === "fr" ? "Analyser" : "Scan",
+              end: false,
+            },
+            { to: "/app/analyses", label: "Analyses", end: false },
+          ].map((entry, index) => (
+            <NavLink key={entry.to} to={entry.to} end={entry.end} className="app-tabbar-link">
+              <span className="app-tabbar-index" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span>{entry.label}</span>
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            className="app-tabbar-link"
+            onClick={() => setMobileOpen(true)}
+            aria-expanded={mobileOpen}
+          >
+            <span className="app-tabbar-index" aria-hidden="true">
+              05
+            </span>
+            <span>{t("ws.nav.menu")}</span>
+          </button>
+        </nav>
       </div>
 
       {mobileOpen ? (
@@ -711,7 +806,12 @@ export function AppLayout() {
           </div>
           <nav className="app-mobile-nav" aria-label={t("ws.nav.menu")}>
             {routes.map((entry, index) => (
-              <NavLink key={entry.to} to={entry.to} className="app-mobile-link">
+              <NavLink
+                key={entry.to}
+                to={entry.to}
+                end={entry.to === "/app"}
+                className="app-mobile-link"
+              >
                 <span className="app-mobile-index" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")}
                 </span>

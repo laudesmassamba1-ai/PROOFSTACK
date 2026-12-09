@@ -438,22 +438,24 @@
 }
 
 /* ============================================================
-   Charte §4 — les icônes sont une famille pleine.
-   Formes remplies, aucun contour : un trait de 1,4 px sur une icône
-   de 15 px est un contour, pas un pictogramme. Lucide est un jeu de
-   contours ; on force le remplissage et on retire le trait.
+   Charte §4 — les icônes suivent le dessin de Lucide : un trait.
+
+   Une version antérieure forçait `fill: currentColor; stroke: none` sur
+   tout `svg.lucide`. C'était faux pour la moitié du jeu : une loupe a un
+   cercle et un manche non fermé — remplie, elle devient un point ; un menu
+   hamburger n'a que des lignes — rempli, il disparaît. Le bouton de
+   recherche mobile affichait donc un point plein et celui du menu une case
+   vide. Aucune famille pleine ne se déduit d'un jeu de contours : on rend
+   le trait, et l'épaisseur est réglée ici, une fois.
    ============================================================ */
 svg.lucide {
-  fill: currentColor;
-  stroke: none;
-}
-
-/* Les icônes qui portent une intention de trait (croix, chevron) gardent
-   leur trait : elles n'ont pas de forme pleine à remplir. */
-svg.lucide[data-outline="true"] {
   fill: none;
   stroke: currentColor;
+  stroke-width: 1.75;
 }
+
+/* L'icône de notification est un tracé plein fourni à part (`notif-bell`),
+   pas un pictogramme Lucide : ses path restent remplis. */
 
 /* ============================================================
    Charte §4 — l'avatar est un chanfrein, jamais un cercle.
@@ -12912,15 +12914,13 @@ html::-webkit-scrollbar-thumb:hover {
   font-size: 0.9rem;
   color: var(--text-primary);
   background-color: var(--surface);
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position:
-    calc(100% - 1.1rem) calc(50% + 1px),
-    calc(100% - 0.75rem) calc(50% + 1px);
-  background-size:
-    6px 6px,
-    6px 6px;
+  /* Le chevron est un dessin, pas deux dégradés : un SVG de 12 px, servi
+     depuis la même origine et repeint par thème. Deux `linear-gradient` en
+     diagonale passaient pour une décoration — et devenaient un carré noir
+     sale en thème sombre. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%230b0b0b' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-size: 12px 8px;
   background-repeat: no-repeat;
   border: 1px solid var(--border);
   transition: border-color var(--dur-hover) var(--ease-standard);
@@ -12928,4 +12928,1018 @@ html::-webkit-scrollbar-thumb:hover {
 
 .brand-select:hover {
   border-color: color-mix(in srgb, var(--text-primary) 40%, transparent);
+}
+
+[data-theme="dark"] .brand-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23eef0ec' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ATELIER — l'espace de travail refondu (décembre 2026)
+
+   Le site public est une épreuve d'imprimerie : plaque noire, papier froid,
+   un seul rouge, index numérotés. L'espace de travail en est le verso : le
+   même instrument, mais manipulé. Trois décisions, et rien d'autre :
+
+     1. Un dos noir, numéroté. La navigation n'est plus un dock flottant qui
+        apparaît au survol : c'est un rail d'index fixe, 01 → 18, présent sur
+        chaque page. On sait toujours où l'on est et où aller.
+     2. Des fiches à filets. Cartes, champs, boutons, badges : angles droits,
+        trait d'un cheveu, aucune ombre, aucun halo qui suit le pointeur.
+        L'ombre et le dégradé disent « maquette » ; le filet dit « registre ».
+     3. Le rouge est un signal. Il marque le rang actif, l'échec et la
+        consigne — jamais une décoration de survol.
+
+   Ces règles viennent après les blocs historiques du fichier : elles sont
+   volontairement la dernière couche, pour que les anciennes déclarations
+   (dock, pilules, halo KPI) ne reprennent pas le dessus.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.app-shell {
+  min-height: 100dvh;
+}
+
+.app-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.app-column {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* ── Le rail : l'index imprimé du workspace ──────────────────────────────── */
+
+.app-rail {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  /* Le dos noir court jusqu'au bas de la page : une colonne, pas une carte
+     flottante. C'est la colonne intérieure qui reste collée à l'écran. */
+  .app-rail {
+    display: flex;
+    flex: 0 0 232px;
+    align-self: stretch;
+    border-right: 1px solid #07070a;
+    background: #07070a;
+    color: #f2f2ee;
+  }
+
+  .app-rail-inner {
+    position: sticky;
+    top: 64px;
+    display: flex;
+    width: 100%;
+    max-height: calc(100dvh - 76px);
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    padding: 18px 16px 14px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  /* le contenu reprend sa marge normale : la gouttière du dock n'existe plus */
+  .app-main {
+    padding-left: clamp(24px, 2.6vw, 40px);
+  }
+
+  /* le pied du rail porte déjà le basculement de mode : pas deux fois */
+  .app-topbar .app-mode-toggle {
+    display: none;
+  }
+}
+
+/* Le titre de l'aperçu prend toute la largeur : les quatre faits sont dans le
+   registre dessous, ils n'ont pas besoin d'un second tampon à droite. */
+.app-situation-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-rail-head {
+  display: grid;
+  gap: 3px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(242, 242, 238, 0.16);
+}
+
+.app-rail-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(242, 242, 238, 0.45);
+}
+
+.app-rail-workspace {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.app-rail-role {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(242, 242, 238, 0.45);
+}
+
+.app-rail-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-rail-link {
+  display: grid;
+  min-height: 32px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 0;
+  border-bottom: 1px solid rgba(242, 242, 238, 0.08);
+  color: rgba(242, 242, 238, 0.68);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.app-rail-link:last-child {
+  border-bottom: 0;
+}
+
+.app-rail-index {
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+  color: rgba(242, 242, 238, 0.32);
+}
+
+.app-rail-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-rail-link[aria-current="page"] {
+  color: #fff;
+  box-shadow: inset 2px 0 0 var(--da-accent-text);
+  background: rgba(242, 242, 238, 0.06);
+}
+
+.app-rail-link[aria-current="page"] .app-rail-label {
+  padding-left: 6px;
+}
+
+.app-rail-link[aria-current="page"] .app-rail-index {
+  color: var(--da-accent-text);
+  padding-left: 6px;
+}
+
+.app-rail-foot {
+  display: flex;
+  margin-top: auto;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(242, 242, 238, 0.16);
+}
+
+.app-rail-action {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: rgba(242, 242, 238, 0.55);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-rail-link:hover,
+  .app-rail-action:hover {
+    color: #fff;
+  }
+}
+
+/* ── La barre d'onglets du téléphone ─────────────────────────────────────── */
+
+.app-tabbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  background: var(--paper-raised);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 1024px) {
+  .app-tabbar {
+    display: none;
+  }
+}
+
+.app-tabbar-link {
+  display: flex;
+  min-height: 54px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  padding: 6px 2px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-tabbar-index {
+  font-size: 8px;
+  color: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.app-tabbar-link[aria-current="page"] {
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.app-tabbar-link[aria-current="page"] .app-tabbar-index {
+  color: var(--accent);
+}
+
+.app-tabbar-link:active {
+  background: var(--surface-alt);
+}
+
+/* ── La barre haute : une planche réglée, pas un bandeau publicitaire ───── */
+
+.app-topbar {
+  min-height: 54px;
+  gap: 14px;
+  padding: 9px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  background: var(--paper-raised);
+}
+
+.app-brand-word {
+  font-size: 0.64rem;
+  letter-spacing: 0.3em;
+}
+
+.app-beta {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  color: var(--ink-soft);
+}
+
+.app-shell-pill {
+  min-height: 32px;
+  max-width: 168px;
+  padding: 4px 24px 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.notif-button {
+  width: auto;
+  min-height: 32px;
+  /* la règle d'origine animait `transition-duration` sans nommer de propriété :
+     le navigateur animait donc tout, y compris la mise en page. Une couleur, rien d'autre. */
+  transition-property: color, background-color;
+  transition-duration: 140ms;
+  height: auto;
+  gap: 7px;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  padding: 0 10px 0 12px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.notif-bell path {
+  fill: var(--accent);
+}
+
+.notif-badge {
+  min-width: 15px;
+  height: 15px;
+  background: var(--accent);
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.notif-arrow {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notif-button:hover {
+    background: transparent;
+    color: var(--accent);
+  }
+}
+
+.notif-button:active {
+  transform: none;
+}
+
+.app-command-trigger {
+  min-height: 32px;
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.app-command-trigger kbd {
+  border-color: var(--rule);
+  color: var(--ink-soft);
+}
+
+.app-account {
+  width: 32px;
+  height: 32px;
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+}
+
+.app-account-menu {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  box-shadow: 0 18px 0 -14px var(--ink);
+}
+
+.app-menu-trigger {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+/* ── Le contenu : fiches à filets ───────────────────────────────────────── */
+
+.app-main {
+  padding: 26px clamp(20px, 2.6vw, 40px) 44px;
+}
+
+.app-page-head {
+  margin-bottom: 24px;
+  padding: 0 0 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.app-page-head-row {
+  align-items: baseline;
+  margin-top: 10px;
+}
+
+.app-page-title {
+  max-width: 32ch;
+  font-size: clamp(1.8rem, 2.9vw, 2.5rem);
+  font-weight: 620;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.app-page-description {
+  max-width: 68ch;
+  margin-top: 12px;
+  font-size: 0.855rem;
+  line-height: 1.6;
+}
+
+.app-card {
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  transition: border-color 140ms var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-card:hover {
+    border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+}
+
+.app-card > header {
+  padding: 11px 16px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.app-card > header h2 {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Le registre des modules — une ligne par question, jamais une pile. */
+.app-module-register {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.app-module-row {
+  border-bottom: 1px solid var(--rule);
+}
+
+.app-module-row-link {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 6px;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.app-module-row-index {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.app-module-row-body {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.app-module-row-name {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.app-module-row-question {
+  font-size: 0.86rem;
+  font-weight: 520;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.app-module-row-state {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.app-module-row-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-module-row-link:hover .app-module-row-name {
+    color: var(--accent);
+  }
+
+  .app-module-row-link:hover .app-module-row-verdict {
+    color: var(--ink);
+  }
+}
+
+.app-module-row-link:active {
+  background: var(--surface-alt);
+}
+
+@media (max-width: 639px) {
+  .app-module-row-link {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding: 12px 2px;
+  }
+
+  .app-module-row-body {
+    grid-area: body;
+  }
+
+  .app-module-row-verdict {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+}
+
+/* Le registre des quatre faits : quatre cases numérotées, côte à côte. */
+.app-kpi-register {
+  display: grid;
+  gap: 0;
+  margin-top: 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-bottom: 0;
+  counter-reset: kpi;
+}
+
+@media (min-width: 760px) {
+  .app-kpi-register {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.app-kpi-register .kpi-card {
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  background: var(--paper-raised);
+  padding: 14px 16px 12px;
+  color: var(--ink);
+  counter-increment: kpi;
+  transition: none;
+}
+
+.app-kpi-register .kpi-card:last-child {
+  border-right: 0;
+}
+
+@media (max-width: 759px) {
+  .app-kpi-register .kpi-card {
+    border-right: 0;
+  }
+}
+
+.app-kpi-register .kpi-card::after {
+  display: none;
+}
+
+.app-kpi-register .kpi-card:hover {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.app-kpi-register .kpi-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+}
+
+.app-kpi-register .kpi-label::before {
+  content: counter(kpi, decimal-leading-zero);
+  color: var(--accent);
+  font-size: 8px;
+  letter-spacing: 0.02em;
+}
+
+.app-kpi-register .kpi-value {
+  color: var(--ink);
+  font-size: 1.7rem;
+  letter-spacing: -0.035em;
+}
+
+.app-kpi-register .kpi-suffix {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+.app-kpi-register .kpi-spark {
+  height: 18px;
+  margin-top: 8px;
+  color: var(--ink-soft);
+}
+
+.app-kpi-register .kpi-note {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.45;
+}
+
+.app-kpi-register .kpi-meter {
+  height: 2px;
+  margin-top: 8px;
+  background: var(--rule);
+}
+
+.app-kpi-register .kpi-meter > span {
+  background: var(--da-accent);
+}
+
+/* ── Boutons, champs, badges : le même filet partout ────────────────────── */
+
+.app-btn {
+  min-height: 38px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  padding: 0 14px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition:
+    background 140ms var(--ease-standard),
+    color 140ms var(--ease-standard),
+    border-color 140ms var(--ease-standard);
+}
+
+.app-btn-primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  /* Le texte du bouton plein suit le fond qu'il recouvre : encre sur papier,
+     papier sur encre. Un `#fff` en dur donnait un bouton blanc au texte blanc
+     en thème sombre. */
+  color: var(--on-primary);
+}
+
+.app-btn-danger {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+
+.app-btn:active {
+  transform: translateY(1px);
+}
+
+.app-btn svg {
+  transition: transform 140ms var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-btn:hover {
+    border-color: var(--ink);
+  }
+
+  .app-btn-primary:hover {
+    border-color: var(--accent);
+    background: var(--da-accent);
+    color: #fff;
+  }
+
+  .app-btn-danger:hover {
+    background: var(--da-accent);
+    color: #fff;
+  }
+
+  .app-btn:hover svg {
+    transform: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .app-btn {
+    min-height: 44px;
+  }
+}
+
+.app-input,
+.app-select,
+.app-textarea {
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 0.83rem;
+}
+
+.app-input::placeholder,
+.app-textarea::placeholder {
+  color: var(--ink-soft);
+}
+
+.app-input:focus,
+.app-select:focus,
+.app-textarea:focus {
+  border-color: var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+.app-label {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.app-badge {
+  min-height: 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  padding: 1px 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.app-badge-success {
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  color: var(--ink);
+}
+
+.app-badge-danger {
+  border-color: var(--accent);
+  background: var(--da-accent);
+  color: #fff;
+}
+
+.app-badge-warning {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: transparent;
+}
+
+.app-badge-accent {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.app-table th {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.app-table td {
+  border-bottom: 1px solid var(--rule);
+}
+
+.app-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Les portes du premier pas : un filet, un rang, une flèche. */
+.app-door {
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  transition: border-color 140ms var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-door:hover {
+    border-color: var(--ink);
+  }
+
+  .app-door:hover svg {
+    transform: translateX(2px);
+  }
+}
+
+/* ── Le chat : des commandes qui se touchent au doigt ──────────────────── */
+
+.chat-action-btn,
+.chat-memory-head {
+  min-height: 30px;
+}
+
+@media (pointer: coarse) {
+  .chat-action-btn,
+  .chat-memory-head,
+  .chat-icon-btn {
+    min-height: 40px;
+  }
+}
+
+/* ── La bande de consentement : en pied, sur toute la largeur ───────────── */
+
+.cookie-band {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-top: 2px solid var(--da-accent-text);
+  padding: 12px clamp(16px, 3vw, 32px) calc(12px + env(safe-area-inset-bottom, 0px));
+  background: #07070a;
+  color: #f2f2ee;
+  animation: cookie-band-in 220ms var(--ease-standard) both;
+}
+
+.cookie-band.is-leaving {
+  animation: cookie-band-out 180ms var(--ease-exit) both;
+}
+
+@keyframes cookie-band-in {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cookie-band-out {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.cookie-band-index {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  color: var(--da-accent-text);
+}
+
+.cookie-band .cookie-heading {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.cookie-band .cookie-description {
+  margin: 3px 0 0;
+  max-width: 76ch;
+  color: rgba(242, 242, 238, 0.72);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.cookie-band .cookie-description a {
+  color: #ffd9d2;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cookie-band .cookie-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cookie-band .cookie-accept,
+.cookie-band .cookie-decline {
+  width: auto;
+  min-height: 36px;
+  border: 1px solid;
+  padding: 0 16px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition:
+    background 140ms var(--ease-standard),
+    color 140ms var(--ease-standard);
+}
+
+.cookie-band .cookie-accept {
+  border-color: #fff;
+  background: #fff;
+  color: #07070a;
+}
+
+.cookie-band .cookie-decline {
+  border-color: rgba(242, 242, 238, 0.4);
+  background: transparent;
+  color: #f2f2ee;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cookie-band .cookie-accept:hover {
+    border-color: var(--accent);
+    background: var(--da-accent);
+    color: #07070a;
+  }
+
+  .cookie-band .cookie-decline:hover {
+    border-color: #f2f2ee;
+    color: #fff;
+  }
+}
+
+@media (max-width: 760px) {
+  .cookie-band {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 12px;
+    /* la barre d'onglets vit en dessous : la bande ne la recouvre pas */
+    bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cookie-band-index {
+    display: none;
+  }
+
+  .cookie-band .cookie-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .cookie-band .cookie-accept,
+  .cookie-band .cookie-decline {
+    min-height: 44px;
+    flex: 1 1 0;
+  }
+}
+
+/* ── Le téléphone : marges, cibles, barre d'onglets ─────────────────────── */
+
+@media (max-width: 1023px) {
+  .app-main {
+    padding: 18px 16px 28px;
+  }
+
+  .app-topbar {
+    min-height: 52px;
+    gap: 8px;
+    padding: 8px 14px;
+  }
+
+  .app-brand-word {
+    font-size: 0.6rem;
+    letter-spacing: 0.22em;
+  }
+
+  .notif-label,
+  .app-command-trigger span {
+    display: none;
+  }
+
+  .app-command-trigger {
+    min-width: 34px;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .app-command-trigger kbd {
+    display: none;
+  }
+
+  .app-page-title {
+    font-size: clamp(1.7rem, 7vw, 2.2rem);
+  }
+
+  .app-footer {
+    display: none;
+  }
 }
