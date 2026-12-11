@@ -4,7 +4,7 @@ import { useI18n } from "./i18n/index.js";
 import { BrandLayout } from "./layouts/BrandLayout.js";
 import { installHapticDelegation } from "./lib/haptics.js";
 import { type PageMeta, usePageMeta } from "./lib/page-meta.js";
-import { PAGES } from "./lib/pages.js";
+import { INDEXABLE, PAGES } from "./lib/pages.js";
 
 /** Route-level splitting keeps marketing, docs, the workspace and admin apart. */
 const Home = lazy(() => import("./pages/Home.js").then((m) => ({ default: m.Home })));
@@ -131,7 +131,10 @@ function RouteFallback() {
  */
 function Page({ meta, children }: { meta: PageMeta; children: React.ReactNode }) {
   const { locale } = useI18n();
-  usePageMeta(meta, locale);
+  // The site's sections, so the structured data describes the outline a crawler would
+  // otherwise have to rebuild by crawling every page.
+  const sections = INDEXABLE.map((page) => ({ to: page.path, label: page[locale].title }));
+  usePageMeta(meta, locale, sections);
   return <>{children}</>;
 }
 

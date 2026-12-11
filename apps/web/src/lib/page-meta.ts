@@ -17,12 +17,20 @@ type UiLocale = "en" | "fr";
  */
 
 export const SITE = "https://proofcore.online";
+export const BRAND = "PROOFCORE";
+
+export interface PageCopy {
+  title: string;
+  description: string;
+  /** The queries this page answers, in the visitor's language. Rendered as page text. */
+  keywords: readonly string[];
+}
 
 export interface PageMeta {
   /** Absolute path, always starting with `/`. Becomes the canonical URL. */
   path: string;
-  en: { title: string; description: string };
-  fr: { title: string; description: string };
+  en: PageCopy;
+  fr: PageCopy;
   noindex?: boolean;
   /** Open Graph type; only article-like pages differ. */
   type?: "website" | "article";
@@ -32,6 +40,7 @@ export interface PageMeta {
 export interface ResolvedMeta {
   title: string;
   description: string;
+  keywords: readonly string[];
   url: string;
   noindex: boolean;
 }
@@ -42,9 +51,97 @@ export function resolveMeta(meta: PageMeta, locale: UiLocale): ResolvedMeta {
   return {
     title: copy.title,
     description: copy.description,
+    keywords: copy.keywords,
     url: `${SITE}${path}`,
     noindex: meta.noindex === true,
   };
+}
+
+/**
+ * The site's stable facts, in the shape a search engine reads as entities rather than
+ * text: who publishes the site, what the product is, where its pages sit, what it costs.
+ * One graph, one `<script type="application/ld+json">`, replaced on every route change.
+ */
+function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: NavEntry[]): object {
+  const lang = locale === "fr" ? "fr-FR" : "en-US";
+  const organization = `${SITE}/#organization`;
+  const website = `${SITE}/#website`;
+  const graph: object[] = [
+    {
+      "@type": "Organization",
+      "@id": organization,
+      name: BRAND,
+      url: `${SITE}/`,
+      logo: { "@type": "ImageObject", url: `${SITE}/icon-512.png`, width: 512, height: 512 },
+      description: resolved.description,
+    },
+    {
+      "@type": "WebSite",
+      "@id": website,
+      name: BRAND,
+      url: `${SITE}/`,
+      inLanguage: ["fr-FR", "en-US"],
+      publisher: { "@id": organization },
+      // The section outline, so a crawler sees the site's structure without crawling.
+      hasPart: nav.map((entry) => ({
+        "@type": "WebPage",
+        name: entry.label,
+        url: `${SITE}${entry.to === "/" ? "/" : entry.to}`,
+      })),
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: BRAND,
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "Software testing",
+      operatingSystem: "Web, macOS, Linux, Windows",
+      url: `${SITE}/`,
+      description: resolved.description,
+      keywords: resolved.keywords.join(", "),
+      publisher: { "@id": organization },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: breadcrumb(resolved),
+    },
+    {
+      "@type": "ItemList",
+      name: "Sections",
+      itemListElement: nav.map((entry, index) => ({
+        "@type": "SiteNavigationElement",
+        position: index + 1,
+        name: entry.label,
+        url: `${SITE}${entry.to}`,
+      })),
+    },
+    {
+      "@type": "WebPage",
+      "@id": resolved.url,
+      url: resolved.url,
+      name: resolved.title,
+      description: resolved.description,
+      inLanguage: lang,
+      isPartOf: { "@id": website },
+      about: { "@id": organization },
+      keywords: resolved.keywords.join(", "),
+    },
+  ];
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
+/** Home → section, for every page below the root. */
+function breadcrumb(resolved: ResolvedMeta): object[] {
+  const items: object[] = [{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` }];
+  if (resolved.url !== `${SITE}/`) {
+    items.push({ "@type": "ListItem", position: 2, name: resolved.title, item: resolved.url });
+  }
+  return items;
+}
+
+export interface NavEntry {
+  to: string;
+  label: string;
 }
 
 function upsert(selector: string, create: () => HTMLElement, apply: (el: HTMLElement) => void) {
@@ -94,8 +191,39 @@ function linkTag(rel: string, href: string, hreflang?: string) {
   );
 }
 
+function jsonLd(data: object) {
+  upsert(
+    'script[type="application/ld+json"][data-purpose="page"]',
+    () => {
+      const el = document.createElement("script");
+      el.setAttribute("type", "application/ld+json");
+      el.setAttribute("data-purpose", "page");
+      return el;
+    },
+    (el) => {
+      el.textContent = JSON.stringify(data);
+    }
+  );
+}
+
+/**
+ * `<meta name="keywords">` is ignored by every engine that matters, but the Microdata
+ * equivalent is read by schema parsers, and it costs one attribute to stay consistent.
+ */
+function keywordsMeta(keywords: readonly string[]) {
+  upsert(
+    'meta[itemprop="keywords"]',
+    () => {
+      const el = document.createElement("meta");
+      el.setAttribute("itemprop", "keywords");
+      return el;
+    },
+    (el) => el.setAttribute("content", keywords.join(", "))
+  );
+}
+
 /** Apply one page's metadata to the document. Idempotent, so a re-render is harmless. */
-export function applyMeta(meta: PageMeta, locale: UiLocale): void {
+export function applyMeta(meta: PageMeta, locale: UiLocale, nav: NavEntry[] = []): void {
   if (typeof document === "undefined") return;
   const resolved = resolveMeta(meta, locale);
   const htmlLang: UiLocale = locale === "fr" ? "fr" : "en";
@@ -107,6 +235,8 @@ export function applyMeta(meta: PageMeta, locale: UiLocale): void {
     "robots",
     resolved.noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large"
   );
+  if (resolved.noindex) keywordsMeta([]);
+  else keywordsMeta(resolved.keywords);
   linkTag("canonical", resolved.url);
   // The app serves both languages from the same address; declaring both is what tells a
   // crawler these are translations of one page rather than two competing pages.
@@ -117,10 +247,14 @@ export function applyMeta(meta: PageMeta, locale: UiLocale): void {
   propertyTag("og:description", resolved.description);
   propertyTag("og:url", resolved.url);
   propertyTag("og:type", meta.type ?? "website");
+  propertyTag("og:site_name", BRAND);
   propertyTag("og:locale", htmlLang === "fr" ? "fr_FR" : "en_US");
   propertyTag("og:locale:alternate", htmlLang === "fr" ? "en_US" : "fr_FR");
+  propertyTag("og:image:width", "1200");
+  propertyTag("og:image:height", "630");
   metaTag("twitter:title", resolved.title);
   metaTag("twitter:description", resolved.description);
+  jsonLd(structuredData(resolved, locale, nav));
 }
 
 /**
@@ -129,8 +263,8 @@ export function applyMeta(meta: PageMeta, locale: UiLocale): void {
  * On unmount nothing is reset: the next route sets its own copy a moment later, and a
  * flash of the site's default title would be read by a crawler as the page's title.
  */
-export function usePageMeta(meta: PageMeta, locale: UiLocale): void {
+export function usePageMeta(meta: PageMeta, locale: UiLocale, nav: NavEntry[] = []): void {
   useEffect(() => {
-    applyMeta(meta, locale);
-  }, [meta, locale]);
+    applyMeta(meta, locale, nav);
+  }, [meta, locale, nav]);
 }

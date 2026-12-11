@@ -250,6 +250,7 @@ export const en = {
   "footer.rights": "© {year} PROOFCORE. All rights reserved.",
   "footer.notAffiliated":
     "Six modules, one engine: global compatibility, journey reliability, export integrity, security, interface quality and public attack surface.",
+  "footer.topics": "What people search us for",
   "auth.signin.title": "Sign in to PROOFCORE",
   "auth.signup.title": "Create your account",
   "auth.signup.subtitle":
@@ -611,6 +612,7 @@ export const fr: Messages = {
   "footer.rights": "© {year} PROOFCORE. Tous droits réservés.",
   "footer.notAffiliated":
     "Six modules, un moteur : compatibilité mondiale, fiabilité des parcours, intégrité des exports, sécurité, qualité d'interface et surface d'attaque publique.",
+  "footer.topics": "Ce qu'on nous cherche",
   "auth.signin.title": "Connectez-vous à PROOFCORE",
   "auth.signup.title": "Créez votre compte",
   "auth.signup.subtitle":

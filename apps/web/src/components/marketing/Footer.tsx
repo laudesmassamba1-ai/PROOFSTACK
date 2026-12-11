@@ -2,7 +2,19 @@ import { Link } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { Wordmark } from "../brand/Logo.js";
 
-export function Footer() {
+/** A page's terms, as one readable line rather than a hidden tag drop. */
+function Topics({ keywords }: { keywords: readonly string[] }) {
+  const { t } = useI18n();
+  if (keywords.length === 0) return null;
+  return (
+    <section aria-label={t("footer.topics")} className="mt-4 max-w-[46ch]">
+      <h4 className="text-[0.86rem] font-medium text-white/90">{t("footer.topics")}</h4>
+      <p className="mt-2 text-[0.78rem] leading-relaxed text-white/40">{keywords.join(" · ")}</p>
+    </section>
+  );
+}
+
+export function Footer({ keywords = [] }: { keywords?: readonly string[] }) {
   const { t } = useI18n();
   const year = new Date().getFullYear();
   return (
@@ -13,6 +25,7 @@ export function Footer() {
           <p className="mt-4 max-w-[34ch] text-[0.86rem] leading-relaxed text-white/55">
             {t("footer.tagline")}
           </p>
+          <Topics keywords={keywords} />
         </div>
         <FooterColumn
           title={t("footer.product")}

@@ -126,6 +126,68 @@ describe("page metadata", () => {
   });
 });
 
+/**
+ * The terms a visitor types to find this product.
+ *
+ * A word that only the home page carries leaves the other sixteen pages invisible for it,
+ * so both languages must cover the brand and the queries that bring someone here, and every
+ * indexable page must answer at least a few queries of its own.
+ */
+const BRAND_QUERIES_EN = ["PROOFCORE", "ProofCore"];
+const BRAND_QUERIES_FR = ["PROOFCORE", "ProofCore", "testeur app", "failles", "bugs", "IA"];
+
+describe("search terms", () => {
+  it("names the brand on every indexable page, in both languages", () => {
+    for (const page of INDEXABLE) {
+      for (const term of BRAND_QUERIES_EN) expect(page.en.keywords).toContain(term);
+      for (const term of BRAND_QUERIES_FR) expect(page.fr.keywords).toContain(term);
+    }
+  });
+
+  it("covers the queries the product exists for, in both languages", () => {
+    const fr = new Set(INDEXABLE.flatMap((page) => page.fr.keywords));
+    const en = new Set(INDEXABLE.flatMap((page) => page.en.keywords));
+    for (const term of ["testeur app", "hack éthique", "failles de sécurité", "bug web", "Claude"])
+      expect(fr).toContain(term);
+    for (const term of [
+      "QA tester tool",
+      "find bugs",
+      "security flaws",
+      "vibe coding",
+      "Claude",
+      "before production",
+    ])
+      expect(en).toContain(term);
+  });
+
+  it("gives every indexable page terms of its own, without duplicates inside a list", () => {
+    const seen = new Map<string, string>();
+    for (const page of INDEXABLE) {
+      expect(page.en.keywords.length).toBeGreaterThan(25);
+      expect(page.fr.keywords.length).toBeGreaterThan(25);
+      expect(new Set(page.en.keywords).size).toBe(page.en.keywords.length);
+      expect(new Set(page.fr.keywords).size).toBe(page.fr.keywords.length);
+      // A specific term belongs to one page only; the shared base is shared on purpose,
+      // and the home page is that base.
+      if (page === PAGES.home) continue;
+      const shared = new Set([...PAGES.home.en.keywords, ...PAGES.home.fr.keywords]);
+      const specific = page.en.keywords.filter((term) => !shared.has(term));
+      expect(specific.length).toBeGreaterThan(0);
+      // A word may appear in both languages of one page ("go live", "HSTS"): that is
+      // one page owning it. What is forbidden is two pages answering the same query.
+      for (const term of specific) {
+        expect(seen.get(term) ?? page.path).toBe(page.path);
+        seen.set(term, page.path);
+      }
+    }
+  });
+
+  it("leaves the session pages out of the index, hence out of the keyword sets", () => {
+    expect(PAGES.signin.en.keywords).toEqual(["sign in", "login"]);
+    expect(PAGES.notFound.fr.keywords).toEqual([]);
+  });
+});
+
 describe("the shell a crawler receives", () => {
   it("declares icons that exist in the build", () => {
     for (const icon of [
