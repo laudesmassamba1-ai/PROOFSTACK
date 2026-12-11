@@ -2,11 +2,13 @@ import { ArrowRight, Info, Loader2, ScanLine } from "lucide-react";
 import type React from "react";
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
 import { Card, ErrorState } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
+import { paywallOffer } from "../../lib/paywall.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -432,7 +434,14 @@ export function StartPage(): React.ReactElement {
         })()
       )}
 
-      {error ? <ErrorState error={error} onRetry={() => void run()} /> : null}
+      {/* A refused scan is either a plan limit or a real failure, and the two need
+          opposite screens: an offer for the first, a retry for the second. Showing both
+          would put a "Retry" button under a wall that retrying cannot move. */}
+      {error && paywallOffer(error) ? (
+        <Paywall error={error} onDismiss={() => setError(null)} />
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void run()} />
+      ) : null}
 
       {busy ? (
         <p className="mt-4 text-xs text-muted">

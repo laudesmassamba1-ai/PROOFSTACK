@@ -2227,6 +2227,50 @@ body {
   background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
+.app-online-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 18px 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  padding: 9px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  animation: app-online-reveal var(--dur-enter) var(--ease-emphasized) both;
+}
+
+.app-online-banner > svg {
+  flex: 0 0 auto;
+  color: var(--ink-soft);
+}
+
+.app-online-banner span {
+  min-width: 0;
+}
+
+.app-online-banner strong {
+  font-weight: 680;
+}
+
+@keyframes app-online-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-online-banner {
+    animation: none;
+  }
+}
+
 .app-service-details {
   margin-top: 28px;
   color: var(--ink-soft);
@@ -4491,6 +4535,11 @@ body {
     flex-wrap: wrap;
   }
 
+  .app-online-banner {
+    margin: 10px 14px 0;
+    align-items: flex-start;
+  }
+
   .app-offline-banner button {
     margin-left: 25px;
   }
@@ -5490,6 +5539,48 @@ body {
   color: var(--ink-soft);
 }
 
+.chat-tokens-left-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The inline remaining count stays on every width above 360px. Below that it
+   becomes a tap-to-open popover: the number is still reachable, but it no longer
+   forces the tool row under the send button. */
+.chat-tokens-more {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.chat-tokens-more svg {
+  opacity: 1;
+}
+
+.chat-tokens-pop {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .chat-msg-usage {
   display: flex;
   gap: 10px;
@@ -5533,6 +5624,24 @@ body {
 
   .chat-tokens-track {
     width: 28px;
+  }
+}
+
+/* Under 360px the remaining-tokens text pushes the tool buttons under the send
+   button: the bar has no room left for its own gap. Keep the gauge and its
+   aria-valuetext; swap the inline number for a compact toggle whose popover
+   still exposes the same value on demand. */
+@media (max-width: 360px) {
+  .chat-tokens-left {
+    display: none;
+  }
+
+  .chat-tokens-more {
+    display: inline-flex;
+  }
+
+  .chat-tokens-pop {
+    display: block;
   }
 }
 
@@ -9926,7 +10035,12 @@ hairline,
 }
 
 .nav-site[data-on-dark="true"] {
-  background: transparent;
+  /* Opaque, not transparent: the fixed bar sits outside the hero's painted
+     background, so a contrast audit walked up to the paper body and measured
+     light text on a light backdrop it never renders. An explicit ink plate is
+     what the reader already sees behind the bar, and it keeps the measurement
+     honest. */
+  background: var(--da-encre);
   border-bottom-color: transparent;
   color: #f6f6f4;
 }
@@ -10200,13 +10314,15 @@ hairline,
    entrer en collision), le badge de messages non lus est intégré au flux,
    la flèche reste l'animation signature du survol. */
 .notif-button {
-  width: 200px;
-  height: 40px;
+  /* Une pastille d'en-tête, pas un bandeau : même hauteur que les autres
+     commandes de la barre haute, largeur au contenu. */
+  width: auto;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
-  padding: 0 15px;
+  gap: 7px;
+  padding: 0 12px;
   background-color: rgb(66, 66, 66);
   border-radius: 0;
   color: white;
@@ -10215,8 +10331,9 @@ hairline,
   cursor: pointer;
   transition-duration: 0.2s;
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 500;
+  letter-spacing: 0.02em;
   text-decoration: none;
 }
 
@@ -10246,14 +10363,12 @@ hairline,
 }
 
 .notif-arrow {
-  position: absolute;
-  right: 0;
-  width: 30px;
-  height: 100%;
-  font-size: 18px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  margin-left: 1px;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.7;
 }
 
 .notif-button:hover {
@@ -10641,6 +10756,7 @@ hairline,
 }
 
 .pk-sheet-featured .pk-sheet-muted,
+.pk-sheet-featured .pk-sheet-faint,
 .pk-sheet-featured .pk-line > span:first-child {
   color: #a7aca5;
 }
@@ -12179,11 +12295,6 @@ body:has(.app-main-chat) .app-footer {
     font-size: 0.72rem;
   }
 
-  /* le deck des faits : des cartes bien plus courtes, chiffres calmés */
-  .app-kpi-stack {
-    height: 88px;
-  }
-
   .kpi-card {
     padding: 9px 11px 8px;
     border-radius: 0;
@@ -12297,11 +12408,7 @@ body:has(.app-main-chat) .app-footer {
     gap: 8px;
   }
 
-  /* le deck des faits : un peu plus bas sur un petit écran */
-  .app-kpi-stack {
-    height: 140px;
-  }
-
+  /* les faits : un peu plus bas sur un petit écran */
   .kpi-card {
     padding: 13px 14px 11px;
   }
@@ -14025,4 +14132,788 @@ html::-webkit-scrollbar-thumb:hover {
    devenait une grande feuille blanche. */
 .app-module-stack {
   height: 400px;
+}
+
+/* The visible controls for the module deck: the deck itself can be dragged,
+   but a mouse user must not have to discover that gesture to reach the six
+   modules. The counter names the card currently on top. */
+.app-module-deck-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: min(100%, 430px);
+  margin-top: 10px;
+}
+
+.app-module-deck-hint {
+  max-width: 32ch;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.app-module-deck-nav {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--rule);
+}
+
+.app-module-deck-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-standard);
+}
+
+.app-module-deck-button:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.app-module-deck-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.app-module-deck-count {
+  min-width: 9.5ch;
+  padding: 0 4px;
+  text-align: center;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.app-module-deck-button:disabled {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+/* ---------------------------------------------------------------- paywall
+ *
+ * The wall is the one screen that asks for money, so it is drawn as a document
+ * clause rather than a promotional card: a rule down the left, the limit stated as
+ * a fact, the offer as a line item. No gradient, no badge, no countdown — the
+ * product's whole claim is that its numbers are true, and a wall that shouts
+ * contradicts the report behind it.
+ */
+.paywall {
+  border: 1px solid var(--ink);
+  border-left-width: 3px;
+  background: var(--surface);
+  padding: 1.1rem 1.15rem 0.9rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.paywall-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.paywall-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+
+.paywall-head-text {
+  min-width: 0;
+}
+
+.paywall-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.paywall-figures {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.paywall-title {
+  margin-top: 0.2rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.paywall-body {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 62ch;
+}
+
+.paywall-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.8rem;
+}
+
+.paywall-offer-main {
+  min-width: 0;
+}
+
+.paywall-offer-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.paywall-offer-tag {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.paywall-offer-price {
+  margin-top: 0.15rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.paywall-offer-period {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.paywall-offer-price-unknown {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.paywall-cta {
+  flex: 0 0 auto;
+}
+
+.paywall-unavailable,
+.paywall-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border);
+  padding-top: 0.8rem;
+}
+
+.paywall-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.65rem;
+}
+
+.paywall-link {
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.paywall-link:hover {
+  color: var(--ink);
+}
+
+.paywall-note {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+/* The free-analysis wall reused by Start and Scan. It existed in markup with no
+ * styles at all, so it rendered as unstyled text above the results. */
+.scan-paywall {
+  border: 1px solid var(--ink);
+  border-left-width: 3px;
+  background: var(--surface);
+  padding: 1rem 1.1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.scan-paywall-title {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.scan-paywall-body {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 62ch;
+}
+
+.scan-paywall-locked {
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.scan-paywall-locked summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.scan-paywall-locked ul {
+  margin-top: 0.5rem;
+  display: grid;
+  gap: 0.2rem;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.scan-paywall-locked li {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.scan-paywall-locked code {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--ink);
+}
+
+.scan-paywall > .app-btn {
+  justify-self: start;
+}
+
+@media (max-width: 640px) {
+  .paywall-offer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .paywall-cta {
+    width: 100%;
+  }
+
+  .paywall-note {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+/* The wall's two ways out: pay now, or try first. Side by side on a wide screen,
+ * stacked on a phone, with the paid path first because it is the one that keeps
+ * working after fourteen days. */
+.paywall-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.paywall-trial {
+  border-style: dashed;
+}
+
+.paywall-trial-notice {
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--surface-alt);
+}
+
+/* ---------------------------------------------------------------- funnel
+ *
+ * A conversion report is read, not admired. Rows are aligned on three columns so the
+ * eye compares bars down the page, and the denominator sits next to every figure:
+ * a percentage without the count behind it is a number to argue with.
+ */
+.funnel-rows {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.funnel-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.funnel-row-label {
+  font-size: 0.78rem;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.funnel-bar {
+  display: block;
+  height: 8px;
+  background: var(--surface-alt);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  min-width: 0;
+}
+
+.funnel-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.funnel-bar-fill-muted {
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.funnel-row-value {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.funnel-row-total {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .funnel-row {
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 0.6rem;
+  }
+
+  .funnel-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
+/* ---------------------------------------------------------------- charts
+ *
+ * Hand-drawn SVG in the charter's two inks: encre for what was measured, accent for
+ * what failed. No third hue, no gradient, no shadow — the report is the decoration.
+ * Every animation here is an entrance, and every one of them is skipped entirely
+ * under prefers-reduced-motion.
+ */
+.chart {
+  min-width: 0;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.chart-grid {
+  stroke: color-mix(in srgb, var(--ink) 14%, transparent);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.chart-line {
+  will-change: stroke-dashoffset;
+}
+
+.chart-dot {
+  transition: r 120ms ease;
+}
+
+.chart-cursor {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+
+.chart-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 1.35rem;
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+.chart-readout-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.chart-readout-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-readout-hint {
+  opacity: 0.75;
+}
+
+/* ---- ring gauge ---- */
+.ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ring-track {
+  stroke: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.ring-value {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ring-unit {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ring-label {
+  font-size: 0.68rem;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--text-secondary);
+  max-width: 12ch;
+}
+
+/* ---- stacked bars ---- */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bars-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.bars-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bars-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.bars-passed {
+  flex: 1 1 auto;
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  transition: background 140ms ease;
+}
+
+.bars-failed {
+  flex: 0 0 auto;
+  background: var(--accent);
+}
+
+.bars-col:hover .bars-passed,
+.bars-col.is-active .bars-passed {
+  background: var(--ink);
+}
+
+.bars-empty {
+  margin: auto;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-line,
+  .chart-dot,
+  .bars-stack,
+  .bars-passed {
+    transition: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- simulator
+ *
+ * The simulator is a control panel, not a marketing page: chips you press, a ring that
+ * answers, and the refused modules named with their reason. Everything moves when a
+ * choice changes because the planner recomputed, never on a timer.
+ */
+.sim {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.sim-controls {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.sim-field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.sim-legend {
+  padding: 0;
+  margin-bottom: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.sim-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sim-chip {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0.4rem 0.65rem;
+  font-size: 0.76rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.sim-chip:hover {
+  border-color: var(--ink);
+}
+
+.sim-chip.is-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--background);
+}
+
+.sim-chip-mono {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+}
+
+.sim-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.9rem 0;
+}
+
+.sim-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.sim-figure {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.sim-figure-value {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.sim-figure-label {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  max-width: 14ch;
+}
+
+.sim-modules {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sim-module {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 2rem;
+  align-items: center;
+  gap: 0.6rem;
+  transition: opacity 160ms ease;
+}
+
+.sim-module.is-off {
+  opacity: 0.42;
+}
+
+.sim-module-name {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.sim-module-bar {
+  display: block;
+  height: 6px;
+  background: var(--surface-alt);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  min-width: 0;
+}
+
+.sim-module-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sim-module-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink);
+}
+
+.sim-refused {
+  border-left: 3px solid var(--accent);
+  padding: 0.55rem 0 0.55rem 0.75rem;
+}
+
+.sim-refused-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.sim-refused ul {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sim-refused li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.sim-refused-module {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.sim-refused-reason {
+  color: var(--text-secondary);
+}
+
+.sim-note {
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 62ch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-chip,
+  .sim-module,
+  .sim-module-fill {
+    transition: none !important;
+  }
 }

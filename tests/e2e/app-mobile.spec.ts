@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { dismissConsent } from "./consent";
 
@@ -44,7 +45,16 @@ test("mobile menu opens the guide in French and exposes expert mode", async ({
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForLoadState("networkidle");
 
-  const menu = page.getByRole("button", { name: "Menu" });
+  // No stacked deck on a phone: the facts are a 2×2 grid and every module is
+  // listed whole, so nothing overlaps, wastes height or hides a tap target.
+  await expect(page.locator(".app-kpi-stack")).toHaveCount(0);
+  await expect(page.locator(".app-module-stack")).toHaveCount(0);
+  await expect(page.locator(".app-kpi-grid .kpi-card")).toHaveCount(4);
+  await expect(page.locator(".app-module-list")).toBeVisible();
+
+  // Two controls legitimately say "Menu" on a phone: the topbar trigger and the
+  // tabbar entry (announced "05Menu"). The journey starts at the topbar.
+  const menu = page.getByRole("banner").getByRole("button", { name: "Menu" });
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   const sheet = page.getByRole("dialog", { name: "Menu" });
@@ -94,6 +104,22 @@ test("the assistant fits a 320px phone and shows the real catalogue", async ({
   expect(used).toBeGreaterThanOrEqual(0);
   expect(used).toBeLessThanOrEqual(100);
 
+  // At 320px the inline remaining count would push the tool row under the send
+  // button. It becomes a tap target that opens the same value in a popover; the
+  // information is deferred, not removed.
+  await expect(page.locator(".chat-tokens-left")).toBeHidden();
+  const remainingToggle = page.getByTestId("token-remaining-toggle");
+  await expect(remainingToggle).toBeVisible();
+  await expect(remainingToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("token-remaining-pop")).toHaveCount(0);
+  await remainingToggle.click();
+  const remainingPop = page.getByTestId("token-remaining-pop");
+  await expect(remainingPop).toBeVisible();
+  await expect(remainingPop).toContainText(/reste \d/);
+  await expect(remainingToggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(remainingPop).toHaveCount(0);
+
   // The catalogue comes from the server: a tool added there must be visible on a phone.
   await page.getByRole("button", { name: "Outils de l'assistant" }).click();
   const dialog = page.getByRole("dialog", { name: "Outils" });
@@ -127,13 +153,13 @@ test("a non-technical phone user follows the guide and analyses a site in French
   isMobile,
 }) => {
   test.skip(!isMobile, "phone journey only");
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForLoadState("networkidle");
 
-  const menu = page.getByRole("button", { name: "Menu" });
+  const menu = page.getByRole("banner").getByRole("button", { name: "Menu" });
   await menu.click();
   await page
     .getByRole("dialog", { name: "Menu" })
@@ -169,6 +195,17 @@ test("a non-technical phone user follows the guide and analyses a site in French
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow, `scan result overflows by ${overflow}px`).toBeLessThanOrEqual(2);
+
+  // The PDF code is loaded on demand. A real click must still produce a real file,
+  // and the button must come back so the person knows the work finished.
+  const downloadStarted = page.waitForEvent("download", { timeout: 45_000 });
+  await page.getByRole("button", { name: "Télécharger le PDF" }).click();
+  const download = await downloadStarted;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  const filePath = await download.path();
+  expect(filePath).toBeTruthy();
+  expect((await stat(filePath as string)).size).toBeGreaterThan(1_000);
+  await expect(page.getByRole("button", { name: "Télécharger le PDF" })).toBeEnabled();
 
   // Billing and settings are the pages a customer opens on a phone. The member
   // table has to become a stacked list (label above value) instead of a 460px

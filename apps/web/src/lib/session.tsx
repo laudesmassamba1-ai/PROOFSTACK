@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { ApiError, apiFetch, clearApiCache, postJson } from "./api.js";
+import { setHapticsEnabled } from "./haptics.js";
 
 /**
  * Session state for the dashboard.
@@ -24,6 +25,8 @@ export interface SessionUser {
   name: string;
   createdAt: string;
   emailVerified: boolean;
+  /** Account-scoped; absent only for an API older than the preference itself. */
+  hapticsEnabled?: boolean;
 }
 
 export interface SessionWorkspace {
@@ -80,6 +83,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setStatus("signed_out");
       setWorkspaceIdState(null);
       return;
+    }
+    if (typeof payload.user.hapticsEnabled === "boolean") {
+      setHapticsEnabled(payload.user.hapticsEnabled);
     }
     const stored =
       typeof window !== "undefined" ? window.localStorage.getItem(WORKSPACE_KEY) : null;

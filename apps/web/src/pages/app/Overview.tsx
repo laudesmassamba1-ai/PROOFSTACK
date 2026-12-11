@@ -1,11 +1,13 @@
-import { ArrowRight, Compass, FolderPlus, Terminal } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, FolderPlus, Terminal } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Stack } from "../../components/app/CardStack.js";
+import { Stack, type StackControls } from "../../components/app/CardStack.js";
+import { LineChart, StackedBars } from "../../components/app/charts.js";
 import { FolderFloat } from "../../components/app/FolderFloat.js";
-import { ModulePassRates, RunsTrend, SeverityBreakdown } from "../../components/app/Insights.js";
+import { ModulePassRates, SeverityBreakdown } from "../../components/app/Insights.js";
 import { KpiCard } from "../../components/app/KpiCards.js";
+import { Simulator } from "../../components/app/Simulator.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { ModuleGlyph } from "../../components/brand/GlyphArt.js";
 import { EnhancedCard } from "../../components/common/EnhancedCard.js";
@@ -120,12 +122,14 @@ export function Overview() {
   const { locale, t } = useI18n();
   const fr = locale === "fr";
 
-  /* Sur téléphone (<768px, le même seuil que le CSS) : la pile à chevauchement
-     cachait les noms des modules et son cadre mordait sur les cartes. Le fan
-     reste sur bureau ; le téléphone reçoit une liste verticale complète. */
-  const narrowDeck = typeof window !== "undefined" && window.innerWidth < 768;
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const [narrowDeck, setNarrowDeck] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
+  );
+  const [topModule, setTopModule] = useState(0);
+  const [deckBusy, setDeckBusy] = useState(false);
+  const moduleControls = useRef<StackControls | null>(null);
   const [data, setData] = useState<Overview | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
@@ -151,6 +155,14 @@ export function Overview() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setNarrowDeck(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   if (!workspaceId) {
     return (
@@ -211,6 +223,58 @@ export function Overview() {
   const quota = runsCounter?.limit ?? 0;
   const used = runsCounter?.used ?? 0;
   const percent = quota > 0 ? Math.min(100, Math.round((used / quota) * 100)) : 0;
+
+  const kpiCards = [
+    <KpiCard
+      key="projects"
+      label={fr ? "Projets" : "Projects"}
+      value={data.projects.length}
+      tone="neutral"
+      note={
+        latest
+          ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
+          : fr
+            ? "Aucun projet suivi"
+            : "No tracked project"
+      }
+    />,
+    <KpiCard
+      key="checks"
+      label={fr ? "Vérifications · 14 j" : "Checks · 14d"}
+      value={insights ? insights.runsPerDay.reduce((total, day) => total + day.total, 0) : 0}
+      tone="success"
+      spark={insights?.runsPerDay.map((day) => day.total)}
+      note={fr ? "Sur les quatorze derniers jours" : "Over the last fourteen days"}
+    />,
+    <KpiCard
+      key="failures"
+      label={fr ? "Constats ouverts" : "Open findings"}
+      value={failures}
+      tone={failures > 0 ? "danger" : "neutral"}
+      note={
+        firstFailure
+          ? `${firstFailure.module.toUpperCase()} · ${relativeTime(firstFailure.detectedAt)}`
+          : fr
+            ? "Aucun défaut ouvert"
+            : "No open defect"
+      }
+    />,
+    <KpiCard
+      key="quota"
+      label={fr ? "Quota du plan" : "Plan quota"}
+      value={percent}
+      suffix="%"
+      tone="cyan"
+      meter={percent}
+      note={
+        quota === -1
+          ? fr
+            ? "Illimité ce mois-ci"
+            : "Unlimited this month"
+          : `${used} / ${quota} · ${data.subscription.planName}`
+      }
+    />,
+  ];
 
   return (
     <div className="app-page app-overview">
@@ -314,78 +378,31 @@ export function Overview() {
         </section>
       </EnhancedCard>
 
-      {/* Les quatre faits forment une pile : la carte du dessus vous fait face,
-          les trois autres reculent derrière, et un glissement (ou un clic)
-          les fait tourner. Les quatre restent lisibles — la pile s'étale à
-          0,35, les chiffres dépassent derrière. */}
-      <div className="app-kpi-stack" data-reveal>
-        <Stack
-          ariaLabel={
-            fr
-              ? "Faits du workspace — tirez la carte du dessus"
-              : "Workspace facts — drag the top card"
-          }
-          layout="deck"
-          visible={4}
-          spread={0.35}
-          depth={0.55}
-          speed={1.1}
-          sendToBackOnClick
-          cards={[
-            <KpiCard
-              key="projects"
-              label={fr ? "Projets" : "Projects"}
-              value={data.projects.length}
-              tone="neutral"
-              note={
-                latest
-                  ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
-                  : fr
-                    ? "Aucun projet suivi"
-                    : "No tracked project"
-              }
-            />,
-            <KpiCard
-              key="checks"
-              label={fr ? "Vérifications · 14 j" : "Checks · 14d"}
-              value={
-                insights ? insights.runsPerDay.reduce((total, day) => total + day.total, 0) : 0
-              }
-              tone="success"
-              spark={insights?.runsPerDay.map((day) => day.total)}
-              note={fr ? "Sur les quatorze derniers jours" : "Over the last fourteen days"}
-            />,
-            <KpiCard
-              key="failures"
-              label={fr ? "Constats ouverts" : "Open findings"}
-              value={failures}
-              tone={failures > 0 ? "danger" : "neutral"}
-              note={
-                firstFailure
-                  ? `${firstFailure.module.toUpperCase()} · ${relativeTime(firstFailure.detectedAt)}`
-                  : fr
-                    ? "Aucun défaut ouvert"
-                    : "No open defect"
-              }
-            />,
-            <KpiCard
-              key="quota"
-              label={fr ? "Quota du plan" : "Plan quota"}
-              value={percent}
-              suffix="%"
-              tone="cyan"
-              meter={percent}
-              note={
-                quota === -1
-                  ? fr
-                    ? "Illimité ce mois-ci"
-                    : "Unlimited this month"
-                  : `${used} / ${quota} · ${data.subscription.planName}`
-              }
-            />,
-          ]}
-        />
-      </div>
+      {/* Desktop keeps the four facts as one deck; a phone gets a plain 2×2
+          grid, because a stacked deck hides values and wastes vertical space
+          without adding any gesture a phone user needs. */}
+      {narrowDeck ? (
+        <div className="kpi-grid app-kpi-grid" data-reveal>
+          {kpiCards}
+        </div>
+      ) : (
+        <div className="app-kpi-stack" data-reveal>
+          <Stack
+            ariaLabel={
+              fr
+                ? "Faits du workspace — glissez ou cliquez pour faire défiler"
+                : "Workspace facts — drag or click to cycle"
+            }
+            layout="deck"
+            visible={4}
+            spread={0.35}
+            depth={0.55}
+            speed={1.1}
+            sendToBackOnClick
+            cards={kpiCards}
+          />
+        </div>
+      )}
 
       {/* The beginner's first screen: four real doors, not a wall of statistics. It only
           appears while the workspace has no project, so it never hides real work. */}
@@ -610,21 +627,64 @@ export function Overview() {
               {MODULE_IDS.map((module, index) => moduleCard(module, index))}
             </div>
           ) : (
-            <div className="app-module-stack" data-reveal>
-              <Stack
-                ariaLabel={
-                  fr
-                    ? "Les six questions — glissez la pile, ouvrez la fiche du dessus"
-                    : "The six questions — drag the pile, open the top card"
-                }
-                layout="deck"
-                visible={6}
-                spread={0.5}
-                depth={0.4}
-                threshold={90}
-                cards={MODULE_IDS.map((module, index) => moduleCard(module, index))}
-              />
-            </div>
+            <>
+              <div className="app-module-stack" data-reveal>
+                <Stack
+                  ariaLabel={
+                    fr
+                      ? "Les six questions — cliquez la carte du dessus pour ouvrir sa fiche, glissez pour voir les autres"
+                      : "The six questions — click the top card to open its page, drag to see the others"
+                  }
+                  layout="deck"
+                  visible={6}
+                  spread={0.5}
+                  depth={0.4}
+                  threshold={90}
+                  cards={MODULE_IDS.map((module, index) => moduleCard(module, index))}
+                  onChange={setTopModule}
+                  controlsRef={moduleControls}
+                  onBusyChange={setDeckBusy}
+                />
+              </div>
+              <div className="app-module-deck-bar">
+                <p className="app-module-deck-hint">
+                  {fr
+                    ? "Cliquez la carte du dessus pour ouvrir sa fiche. Glissez ou utilisez les flèches."
+                    : "Click the top card to open its page. Drag or use the arrows."}
+                </p>
+                <div className="app-module-deck-nav">
+                  <button
+                    type="button"
+                    className="app-module-deck-button"
+                    data-testid="module-previous"
+                    aria-label={fr ? "Module précédent" : "Previous module"}
+                    disabled={deckBusy}
+                    onClick={() => moduleControls.current?.previous()}
+                  >
+                    <ArrowLeft size={14} aria-hidden />
+                  </button>
+                  <p
+                    className="app-module-deck-count"
+                    data-testid="module-position"
+                    aria-live="polite"
+                    aria-atomic="true"
+                  >
+                    {String(topModule + 1).padStart(2, "0")} / 06 ·{" "}
+                    {MODULE_IDS[topModule]?.toUpperCase() ?? "WORLD"}
+                  </p>
+                  <button
+                    type="button"
+                    className="app-module-deck-button"
+                    data-testid="module-next"
+                    aria-label={fr ? "Module suivant" : "Next module"}
+                    disabled={deckBusy}
+                    onClick={() => moduleControls.current?.next()}
+                  >
+                    <ArrowRight size={14} aria-hidden />
+                  </button>
+                </div>
+              </div>
+            </>
           );
         })()}
       </section>
@@ -661,10 +721,51 @@ export function Overview() {
                 </div>
               </header>
               {insights ? (
-                <RunsTrend runs={insights.runsPerDay} locale={locale} />
+                <div className="p-4">
+                  <StackedBars
+                    points={insights.runsPerDay.map((entry) => ({
+                      label: entry.day.slice(5),
+                      primary: entry.passed,
+                      secondary: entry.failed,
+                    }))}
+                    fr={fr}
+                    label={fr ? "Vérifications par jour" : "Checks per day"}
+                  />
+                </div>
               ) : (
                 <p className="p-4 text-xs text-muted-foreground">…</p>
               )}
+            </div>
+            <div className="app-workbench">
+              <header className="app-workbench-head">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {fr ? "Taux de réussite" : "Pass rate"}
+                  </p>
+                </div>
+              </header>
+              <div className="p-4">
+                {insights ? (
+                  <LineChart
+                    points={insights.runsPerDay.map((entry) => ({
+                      label: entry.day.slice(5),
+                      // A day with no run has no rate: null breaks the line rather than
+                      // drawing a zero, which would read as "everything failed".
+                      value:
+                        entry.passed + entry.failed === 0
+                          ? null
+                          : Math.round((entry.passed / (entry.passed + entry.failed)) * 100),
+                    }))}
+                    fr={fr}
+                    height={150}
+                    label={fr ? "Taux de réussite par jour" : "Pass rate per day"}
+                    formatValue={(value) => `${value}%`}
+                    tone="ink"
+                  />
+                ) : (
+                  <p className="text-xs text-muted-foreground">…</p>
+                )}
+              </div>
             </div>
             <div className="app-workbench">
               <header className="app-workbench-head">
@@ -701,6 +802,25 @@ export function Overview() {
           </div>
         </section>
       )}
+
+      {/* The simulator sits above the next action on purpose: on an empty workspace it is
+          the only thing that answers "what do I get" without spending a scan, and on a
+          full one it is how you check what a different target type would measure. */}
+      <section className="app-workbench mt-6">
+        <header className="app-workbench-head">
+          <div>
+            <p className="app-eyebrow">
+              {fr ? "SIMULATEUR / CE QUI TOURNERAIT" : "SIMULATOR / WHAT WOULD RUN"}
+            </p>
+            <h2 className="app-workbench-title">
+              {fr ? "Réglez la cible, lisez le plan" : "Set the target, read the plan"}
+            </h2>
+          </div>
+        </header>
+        <div className="p-4">
+          <Simulator />
+        </div>
+      </section>
 
       <section className="app-next-action">
         <div>

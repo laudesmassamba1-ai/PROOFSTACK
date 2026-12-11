@@ -10,6 +10,7 @@ import { deterministicId, iso, Money, ProofCoreError, sha256Hex, uuid } from "@p
 import { FREE_PLAN_KEY } from "./entitlements.js";
 import { assertPaymentTransition, assertSubscriptionTransition } from "./machines.js";
 import { findPlan, findPrice } from "./plans.js";
+import { reuseDecision } from "./purchase.js";
 import type { Customer, PaymentIntent, Subscription } from "./records.js";
 import type { BillingStore } from "./store.js";
 
@@ -178,11 +179,40 @@ export class CheckoutService {
     );
 
     const existing = await this.store.findIntentByIdempotencyKey(idempotencyKey);
-    if (existing?.providerReference) {
+    // The row was persisted as CREATED later in *this* call, so a CREATED row found here
+    // already existed: it carries a provider session or it is finished.
+    // A cancelled or expired session cannot be paid any more, so it is released and the
+    // provider is asked for a new one — otherwise the person is sent back to a dead page
+    // for the rest of the period. A FAILED one is kept: the provider may still settle it,
+    // and reopening it would let a declined payment be replayed as a fresh attempt.
+    const decision = reuseDecision({
+      state: existing?.state ?? "CREATED",
+      hasProviderReference: Boolean(existing?.providerReference),
+      createdInThisCall: existing === null,
+    });
+
+    if (existing && (decision.action === "reuse" || decision.action === "release")) {
+      const released = decision.action === "release" ? decision.from : null;
+      if (decision.action === "release") {
+        existing.state = decision.to;
+        existing.updatedAt = iso(now);
+        await this.store.saveIntent(existing);
+        await this.store.appendAudit({
+          id: uuid(),
+          workspaceId: input.workspaceId,
+          actor: "billing",
+          action: "checkout.session_released",
+          detail: { intentId: existing.id, from: released, to: decision.to },
+          at: iso(now),
+        });
+      }
       return {
         intentId: existing.id,
         subscriptionId: existing.subscriptionId,
-        providerReference: existing.providerReference,
+        // `reuseDecision` only answers "reuse" when the intent carries a provider
+        // reference, so this branch cannot see a null one. The type does not encode that
+        // correlation, so it is asserted here, once, next to the rule that guarantees it.
+        providerReference: existing.providerReference as string,
         checkoutUrl: existing.providerCheckoutUrl ?? undefined,
         state: existing.state,
         amount: Money.of(existing.currency, BigInt(existing.amountMinor)),

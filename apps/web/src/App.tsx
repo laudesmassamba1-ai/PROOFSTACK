@@ -1,7 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useI18n } from "./i18n/index.js";
 import { BrandLayout } from "./layouts/BrandLayout.js";
+import { installHapticDelegation } from "./lib/haptics.js";
 
 /** Route-level splitting keeps marketing, docs, the workspace and admin apart. */
 const Home = lazy(() => import("./pages/Home.js").then((m) => ({ default: m.Home })));
@@ -98,6 +99,7 @@ const RemediationsPage = lazy(() =>
 const OnboardingPage = lazy(() =>
   import("./pages/app/Onboarding.js").then((m) => ({ default: m.OnboardingPage }))
 );
+const FunnelPage = lazy(() => import("./pages/app/Funnel.js").then((m) => ({ default: m.Funnel })));
 const AnalysesPage = lazy(() =>
   import("./pages/app/Analyses.js").then((m) => ({ default: m.AnalysesPage }))
 );
@@ -134,6 +136,7 @@ function ModuleGate({ name }: { name: "world" | "flow" | "exit" | "fail" | "clea
 
 export function App() {
   const { t } = useI18n();
+  useEffect(() => installHapticDelegation(), []);
   return (
     <Suspense fallback={<RouteFallback />}>
       <a
@@ -186,6 +189,7 @@ export function App() {
           <Route path="analyses" element={<AnalysesPage />} />
           <Route path="remediations" element={<RemediationsPage />} />
           <Route path="onboarding" element={<OnboardingPage />} />
+          <Route path="funnel" element={<FunnelPage />} />
           <Route path="interact" element={<InteractPage />} />
           <Route path="start" element={<StartPage />} />
           <Route path="flow" element={<FlowStudioPage />} />

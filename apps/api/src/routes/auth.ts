@@ -280,6 +280,7 @@ export function publicUser(user: {
   name: string;
   createdAt: string;
   emailVerifiedAt: string | null;
+  hapticsEnabled: boolean;
 }) {
   return {
     id: user.id,
@@ -287,6 +288,7 @@ export function publicUser(user: {
     name: user.name,
     createdAt: user.createdAt,
     emailVerified: user.emailVerifiedAt !== null,
+    hapticsEnabled: user.hapticsEnabled,
   };
 }
 

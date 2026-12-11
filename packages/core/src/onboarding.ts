@@ -46,7 +46,7 @@ export const PROJECT_TYPE_LABELS: Record<
     en: "Online shop",
     hint: {
       fr: "Un parcours d'achat qui doit aboutir.",
-      en: "A purchase journey that has to complete.",
+      en: "A purchase journey that must succeed.",
     },
   },
   saas: {

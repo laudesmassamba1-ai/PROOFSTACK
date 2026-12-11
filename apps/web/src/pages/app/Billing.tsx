@@ -1,6 +1,7 @@
-import { CreditCard, Download, PartyPopper, RefreshCw, TriangleAlert } from "lucide-react";
+import { CreditCard, Download, Loader2, PartyPopper, RefreshCw, TriangleAlert } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Card, Empty, ErrorState, Loading, Metric, StatusBadge } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
@@ -91,6 +92,7 @@ interface PlanOption {
   rank: number;
   description: string;
   prepaidOnly: boolean;
+  trialDays?: number;
   prices: {
     id: string;
     period: "monthly" | "yearly";
@@ -176,6 +178,7 @@ export function Billing() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [celebrate, setCelebrate] = useState<{ planKey: string } | null>(null);
+  const [trialBusy, setTrialBusy] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<{
     intentId: string;
     planKey: string;
@@ -202,6 +205,20 @@ export function Billing() {
     void load();
   }, [load]);
 
+  /**
+   * A paywall links here with the plan it recommended, so the person lands on the
+   * offer they were just shown rather than on a catalogue they have to re-read. The
+   * card is highlighted and scrolled to; nothing is bought without a click.
+   */
+  const [search] = useSearchParams();
+  const wantedPlan = search.get("plan");
+  const wantedRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!wantedPlan || !wantedRef.current) return;
+    wantedRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [wantedPlan]);
+
   const act = useCallback(
     async (label: string, run: () => Promise<unknown>, success: string) => {
       setBusy(label);
@@ -219,6 +236,51 @@ export function Billing() {
     },
     [load]
   );
+
+  /**
+   * The trial, started for real.
+   *
+   * The catalogue advertises `trialDays`; this is the click that turns it into a
+   * TRIALING subscription row. No card, no fake countdown: the server decides whether
+   * this workspace is still eligible, and a refusal is shown as a refusal.
+   */
+  const startTrial = async (plan: PlanOption) => {
+    if (!workspaceId) return;
+    setTrialBusy(plan.key);
+    setNotice(null);
+    try {
+      const body = await postJson<{ trialDays: number; subscription: { trialEndsAt: string } }>(
+        "/api/v1/billing/trial",
+        { workspaceId, planKey: plan.key }
+      );
+      setNotice({
+        tone: "ok",
+        text: fr
+          ? `Essai de ${body.trialDays} jours ouvert. Aucun débit, aucune carte enregistrée.`
+          : `${body.trialDays}-day trial started. No charge, no card stored.`,
+      });
+      await load();
+    } catch (caught) {
+      const code = (caught as ApiError)?.code;
+      setNotice({
+        tone: "bad",
+        text:
+          code === "trial_already_used"
+            ? fr
+              ? "Cet espace a déjà utilisé son essai. Un essai ne se rejoue pas."
+              : "This workspace has already used its trial. A trial does not replay."
+            : code === "already_subscribed"
+              ? fr
+                ? "Cet espace a déjà un accès actif."
+                : "This workspace already has active access."
+              : caught instanceof Error
+                ? caught.message
+                : String(caught),
+      });
+    } finally {
+      setTrialBusy(null);
+    }
+  };
 
   /**
    * An upgrade is a new charge, so it starts a checkout. A downgrade is queued at the
@@ -361,6 +423,7 @@ export function Billing() {
           <button
             type="button"
             className="app-btn"
+            data-haptic="light"
             onClick={() => void load()}
             disabled={busy !== null}
           >
@@ -436,6 +499,7 @@ export function Billing() {
             <button
               type="button"
               className="ml-auto  p-1.5 text-muted transition hover:bg-surface-2 hover:text-foreground"
+              data-haptic="light"
               onClick={() => setCelebrate(null)}
               aria-label={fr ? "Fermer" : "Dismiss"}
             >
@@ -484,6 +548,7 @@ export function Billing() {
                       key={outcome}
                       type="button"
                       className={`app-btn ${outcome === "success" ? "app-btn-primary" : ""}`}
+                      data-haptic="selection"
                       disabled={busy !== null}
                       onClick={() => void settleSandbox(outcome)}
                     >
@@ -494,6 +559,7 @@ export function Billing() {
               ) : checkout.redirectUrl ? (
                 <a
                   className="app-btn app-btn-primary"
+                  data-haptic="selection"
                   href={checkout.redirectUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -504,6 +570,7 @@ export function Billing() {
               <button
                 type="button"
                 className="app-btn"
+                data-haptic="light"
                 disabled={busy !== null}
                 onClick={() => void checkStatus()}
               >
@@ -692,9 +759,23 @@ export function Billing() {
               const monthly = monthlyPriceFor(plan, data.provider.currencies ?? []);
               const isCurrent = plan.key === sub.planKey;
               const isUpgrade = plan.rank > currentRank;
+              const isWanted = plan.key === wantedPlan && !isCurrent;
               return (
-                <div key={plan.key} className="rounded-[var(--radius)] border border-line p-4">
-                  <p className="text-sm font-semibold">{plan.name}</p>
+                <div
+                  key={plan.key}
+                  ref={isWanted ? wantedRef : undefined}
+                  className={`rounded-[var(--radius)] border p-4 ${
+                    isWanted ? "border-ink" : "border-line"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold">{plan.name}</p>
+                    {isWanted ? (
+                      <span className="border border-ink px-1.5 py-0.5 text-[0.6rem] uppercase tracking-wide">
+                        {fr ? "lève votre limite" : "lifts your limit"}
+                      </span>
+                    ) : null}
+                  </div>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
                     {fr
                       ? ((
@@ -716,7 +797,8 @@ export function Billing() {
                   </p>
                   <button
                     type="button"
-                    className={`app-btn mt-3 w-full ${isUpgrade ? "app-btn-primary" : ""}`}
+                    className={`app-btn mt-3 w-full ${isUpgrade || isWanted ? "app-btn-primary" : ""}`}
+                    data-haptic="selection"
                     disabled={isCurrent || busy !== null || !monthly}
                     onClick={() => void choosePlan(plan)}
                   >
@@ -732,6 +814,26 @@ export function Billing() {
                           ? `Choisir ${plan.name}`
                           : `Switch to ${plan.name}`}
                   </button>
+                  {/* The trial is offered only where it can actually be granted: the
+                      workspace has no access yet, and the catalogue says this plan
+                      carries trial days. Showing it on an entitled workspace would
+                      be a button the server refuses. */}
+                  {!sub.entitled && (plan.trialDays ?? 0) > 0 ? (
+                    <button
+                      type="button"
+                      className="app-btn mt-2 w-full"
+                      data-haptic="light"
+                      disabled={trialBusy !== null || busy !== null}
+                      onClick={() => void startTrial(plan)}
+                    >
+                      {trialBusy === plan.key ? (
+                        <Loader2 size={14} className="animate-spin" aria-hidden />
+                      ) : null}
+                      {fr
+                        ? `Essayer ${plan.trialDays} jours sans payer`
+                        : `Try ${plan.trialDays} days free`}
+                    </button>
+                  ) : null}
                 </div>
               );
             })}
@@ -860,6 +962,7 @@ export function Billing() {
                       <button
                         type="button"
                         className="app-btn"
+                        data-haptic="light"
                         onClick={() =>
                           downloadReceipt(invoice, planLabel(sub.planKey, sub.planName, fr), fr)
                         }
@@ -943,6 +1046,7 @@ export function Billing() {
             <button
               type="button"
               className="app-btn app-btn-danger"
+              data-haptic="warning"
               disabled={busy !== null || sub.cancelAtPeriodEnd}
               onClick={() =>
                 void act(

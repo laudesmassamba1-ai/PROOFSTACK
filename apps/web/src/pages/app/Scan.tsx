@@ -13,6 +13,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
+import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
 import { SiteResources } from "../../components/app/SiteResources.js";
 import { SiteTree } from "../../components/app/SiteTree.js";
@@ -21,6 +22,7 @@ import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { API_BASE, ApiError, apiFetch } from "../../lib/api.js";
 import { groupCorrections } from "../../lib/correctionGroups.js";
+import { paywallOffer } from "../../lib/paywall.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -1356,7 +1358,11 @@ export function ScanPage(): React.ReactElement {
         </Card>
       ) : null}
 
-      {error ? <ErrorState error={error} onRetry={() => void run()} /> : null}
+      {error && paywallOffer(error) ? (
+        <Paywall error={error} onDismiss={() => setError(null)} />
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void run()} />
+      ) : null}
 
       {steps.length > 0 ? (
         <Card className="scan-progress-card">

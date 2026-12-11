@@ -2,10 +2,10 @@ import { findPlan } from "@proofcore/billing";
 import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { z } from "zod";
 import { ModernLoginSignup } from "../components/ui/modern-login-signup.js";
 import { useI18n } from "../i18n/index.js";
 import { API_BASE, type Probe, postJson, probeApi } from "../lib/api.js";
+import { validateAuthValues } from "../lib/auth-schemas.js";
 import { errorText } from "../lib/errorText.js";
 import { useSession } from "../lib/session.js";
 
@@ -32,24 +32,6 @@ export function Auth({ mode }: { mode: Mode }) {
     return key ? findPlan(key) : undefined;
   }, [params]);
 
-  // Validation messages follow the interface language instead of staying English.
-  const schemas = useMemo(() => {
-    const signIn = z.object({
-      email: z.string().email(t("auth.error.email")),
-      password: z.string().min(1, t("auth.error.required")),
-    });
-    const signUp = signIn
-      .extend({
-        name: z.string().min(2, t("auth.error.min2")),
-        workspace: z.string().min(2, t("auth.error.min2")),
-      })
-      .refine((value) => value.password.length >= 10, {
-        message: t("auth.error.password10"),
-        path: ["password"],
-      });
-    return { in: signIn, up: signUp };
-  }, [t]);
-
   useEffect(() => {
     let cancelled = false;
     probeApi().then((result) => {
@@ -63,11 +45,22 @@ export function Auth({ mode }: { mode: Mode }) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setErrors({});
-    const schema = mode === "in" ? schemas.in : schemas.up;
-    const parsed = schema.safeParse(values);
-    if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) next[String(issue.path[0])] = issue.message;
+    setState("sending");
+    let next: Record<string, string> | null;
+    try {
+      next = await validateAuthValues(mode, values, {
+        email: t("auth.error.email"),
+        required: t("auth.error.required"),
+        min2: t("auth.error.min2"),
+        password10: t("auth.error.password10"),
+      });
+    } catch (error) {
+      setState("failed");
+      setMessage(errorText(error, locale === "fr"));
+      return;
+    }
+    if (next) {
+      setState("idle");
       setErrors(next);
       return;
     }
@@ -76,7 +69,6 @@ export function Auth({ mode }: { mode: Mode }) {
       setMessage(t("auth.noBackend"));
       return;
     }
-    setState("sending");
     try {
       await postJson(
         mode === "in" ? "/api/auth/sign-in/email" : "/api/auth/sign-up/email",
@@ -96,7 +88,17 @@ export function Auth({ mode }: { mode: Mode }) {
       // of the session. Copy the freshly issued cookie there before the window reloads.
       await window.proofcoreDesktop?.sessionUpdated().catch(() => undefined);
       const next = params.get("next");
-      navigate(next?.startsWith("/app") ? next : "/app", { replace: true });
+      // A brand-new account lands on the onboarding, not on an empty dashboard. The
+      // dashboard of a workspace with no project is six walls of "not tested", which is
+      // an honest screen and a terrible first impression: the four questions are what
+      // turn it into something measurable. An explicit `next` still wins, and a sign-in
+      // (mode "in") always goes straight to the workspace.
+      const destination = next?.startsWith("/app")
+        ? next
+        : mode === "up"
+          ? "/app/onboarding"
+          : "/app";
+      navigate(destination, { replace: true });
     } catch (error) {
       setState("failed");
       setMessage(errorText(error, locale === "fr"));

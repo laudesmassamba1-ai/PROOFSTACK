@@ -1,4 +1,4 @@
-import { normalizeUiLocale, type UiLocale } from "@proofcore/contracts";
+import { normalizeUiLocale, type UiLocale } from "@proofcore/contracts/ui-locale";
 import {
   createContext,
   type ReactNode,

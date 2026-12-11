@@ -381,3 +381,142 @@ export const integrationSchema = z
   })
   .strict();
 export type IntegrationDto = z.infer<typeof integrationSchema>;
+
+/**
+ * Onboarding telemetry.
+ *
+ * These are the only events the product records, and they are first-party: no third-party
+ * analytics script, no cookie, no IP address. The client sends a session id it generated
+ * for the visit, and the server keeps the workspace and user the session already proved.
+ *
+ * Names are a closed list. An event the product does not know how to interpret is refused
+ * rather than stored as an untyped blob that no report will ever read.
+ */
+export const ONBOARDING_EVENT_NAMES = [
+  /** A screen became visible in this visit. */
+  "screen_viewed",
+  /** The person left the screen by answering it (or by choosing to move on). */
+  "screen_completed",
+  /** The plan screen showed a computed suggestion. */
+  "plan_recommended",
+  /** A checkout was actually requested for a plan. */
+  "plan_selected",
+  /** The person left the plan screen without buying. */
+  "plan_dismissed",
+  /** The payment provider returned a checkout the client is verifying. */
+  "checkout_started",
+  /** The server said the payment was verified and the plan is active. */
+  "payment_verified",
+  /**
+   * A plan limit was hit and the wall was rendered for it.
+   *
+   * The denominator of every conversion figure about the wall: without it, "3 trials
+   * started" says nothing, because nobody knows how many people saw the offer.
+   */
+  "paywall_shown",
+  /** The person chose the paid path from the wall (or the plan screen). */
+  "upgrade_clicked",
+  /**
+   * The trial was granted by the server.
+   *
+   * Emitted only after the 201, never on the click: a trial that was refused is not a
+   * trial started, and counting intentions as outcomes is how a funnel starts lying.
+   */
+  "trial_started",
+] as const;
+export type OnboardingEventName = (typeof ONBOARDING_EVENT_NAMES)[number];
+
+/**
+ * Which surface emitted an event.
+ *
+ * Onboarding screens and paywall walls share one table and one funnel reader, so they
+ * must not share a namespace: a wall shown on /app/start is not an onboarding screen,
+ * and counting it as one would corrupt both reports. Rows written before this field
+ * existed have no surface and are onboarding rows, which is what the only writer at
+ * the time produced.
+ */
+export const ONBOARDING_SURFACES = ["onboarding", "paywall"] as const;
+export type OnboardingSurface = (typeof ONBOARDING_SURFACES)[number];
+
+/** The screens the funnel reports on, in display order. */
+export const ONBOARDING_SURFACE_STEPS = [
+  "projectType",
+  "goal",
+  "level",
+  "target",
+  "diagnostic",
+  "plan",
+] as const;
+export type OnboardingSurfaceStep = (typeof ONBOARDING_SURFACE_STEPS)[number];
+
+export const onboardingEventSchema = z
+  .object({
+    name: z.enum(ONBOARDING_EVENT_NAMES),
+    /** Client-generated for one visit; never a cookie and never a user identifier. */
+    sessionId: z
+      .string()
+      .min(8)
+      .max(64)
+      .regex(/^[A-Za-z0-9-]+$/),
+    step: z.enum(ONBOARDING_SURFACE_STEPS).optional(),
+    /** Where it happened. Absent means the onboarding, the only surface before 0030. */
+    surface: z.enum(ONBOARDING_SURFACES).optional(),
+    planKey: z.string().min(1).max(40).optional(),
+    recommendedKey: z.string().min(1).max(40).optional(),
+    period: z.enum(["monthly", "yearly"]).optional(),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    projectCount: z.number().int().min(0).max(100_000).optional(),
+  })
+  .strict();
+export type OnboardingEventInput = z.infer<typeof onboardingEventSchema>;
+
+export const onboardingFunnelSchema = z
+  .object({
+    sessions: z.number().int().min(0),
+    screens: z.array(
+      z
+        .object({
+          step: z.enum(ONBOARDING_SURFACE_STEPS),
+          viewed: z.number().int().min(0),
+          completed: z.number().int().min(0),
+          /** Sessions that saw the screen and recorded no completion. */
+          dropOff: z.number().int().min(0),
+        })
+        .strict()
+    ),
+    plans: z
+      .object({
+        recommended: z.number().int().min(0),
+        selected: z.number().int().min(0),
+        acceptedRecommended: z.number().int().min(0),
+        /** acceptedRecommended / recommended, or null when nothing was recommended. */
+        acceptanceRate: z.number().min(0).max(100).nullable(),
+        dismissed: z.number().int().min(0),
+        checkoutStarted: z.number().int().min(0),
+        paid: z.number().int().min(0),
+      })
+      .strict(),
+    /**
+     * The wall, measured on its own surface.
+     *
+     * `shown` is the denominator every other figure needs: "3 trials started" means
+     * nothing without knowing how many people saw the offer. `conversionRate` is null
+     * when the wall was never shown, rather than 0, because 0 would read as "nobody
+     * converts" when the truth is "nobody was asked".
+     */
+    paywall: z
+      .object({
+        shown: z.number().int().min(0),
+        upgradeClicked: z.number().int().min(0),
+        trialStarted: z.number().int().min(0),
+        converted: z.number().int().min(0),
+        conversionRate: z.number().min(0).max(100).nullable(),
+      })
+      .strict(),
+    windowDays: z.number().int().positive(),
+  })
+  .strict();
+export type OnboardingFunnel = z.infer<typeof onboardingFunnelSchema>;

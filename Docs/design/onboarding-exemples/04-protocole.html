@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROOFCORE — Protocole d'ouverture de dossier</title>
+<style>
+  @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;
+    src:url('../../../apps/web/public/fonts/instrument-sans-latin-2ee17598a98d.woff2') format('woff2')}
+  @font-face{font-family:'Instrument Sans';font-style:italic;font-weight:400 700;font-display:swap;
+    src:url('../../../apps/web/public/fonts/instrument-sans-latin-77210cdde028.woff2') format('woff2')}
+  @font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-display:swap;
+    src:url('../../../apps/web/public/fonts/archivo-latin-e3a28eade21a.woff2') format('woff2')}
+  @font-face{font-family:'Archivo';font-style:italic;font-weight:100 900;font-display:swap;
+    src:url('../../../apps/web/public/fonts/archivo-latin-d63de74ee5ad.woff2') format('woff2')}
+  @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 800;font-display:swap;
+    src:url('../../../apps/web/public/fonts/jetbrains-mono-latin-18be452724bf.woff2') format('woff2')}
+
+  :root{
+    --papier:#eceee9; --surface:#fffefb; --encre:#0e0e0e; --meta:#5d625b; --meta-2:#8b908a;
+    --rouge:#b3120f; --rouge-tx:#a8100d; --rouge-fond:#f7ecea;
+    --filet:#d7dbd4; --filet-fort:#b3b8b1; --teinte:#f4f5f1;
+    --sans:'Instrument Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+    --titre:'Archivo',var(--sans);
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--papier);color:var(--encre);font-family:var(--sans);
+    font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility}
+  button{font:inherit;color:inherit}
+  ::selection{background:var(--encre);color:var(--papier)}
+
+  .jauge{position:fixed;inset:0 0 auto;height:3px;background:rgba(14,14,14,.07);z-index:40}
+  .jauge i{display:block;height:100%;width:14%;background:var(--rouge);
+    transition:width .55s var(--ease)}
+
+  .grille{display:grid;grid-template-columns:274px minmax(0,1fr);min-height:100vh}
+
+  /* ---------------- rail ---------------- */
+  .rail{border-right:1px solid var(--filet);padding:30px 26px 26px;display:flex;
+    flex-direction:column;gap:26px;position:sticky;top:0;height:100vh;overflow:auto}
+  .marque{display:flex;align-items:baseline;gap:9px;font-family:var(--mono);font-size:11px;
+    letter-spacing:.2em;text-transform:uppercase;white-space:nowrap}
+  .marque b{font-weight:600;letter-spacing:.24em}
+  .marque span{color:var(--meta-2);font-size:9px;letter-spacing:.14em}
+  .dossier{border-top:1px solid var(--filet);padding-top:16px}
+  .mono{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--meta-2);margin:0}
+  .dossier .nom{font-family:var(--titre);font-size:1.02rem;font-weight:600;letter-spacing:-.02em;
+    margin:5px 0 3px;line-height:1.2;word-break:break-word}
+  .dossier .adresse{font-family:var(--mono);font-size:9.5px;color:var(--meta);
+    letter-spacing:.02em;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .section-rail{display:flex;flex-direction:column;gap:9px}
+  .etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+  .etapes li{display:flex;align-items:flex-start;gap:10px;padding:7px 0;font-size:.82rem;
+    color:var(--meta-2);line-height:1.3;transition:color .25s}
+  .etapes li i{font-family:var(--mono);font-style:normal;font-size:9px;padding-top:3px;
+    min-width:15px;color:var(--filet-fort);transition:color .25s}
+  .etapes li b{font-weight:500}
+  .etapes li[data-etat="courant"]{color:var(--encre)}
+  .etapes li[data-etat="courant"] i{color:var(--rouge-tx)}
+  .etapes li[data-etat="courant"] b{font-weight:600}
+  .etapes li[data-etat="fait"]{color:var(--meta)}
+  .etapes li[data-etat="fait"] i{color:var(--rouge-tx)}
+  .etapes li[data-etat="fait"] b::after{content:" ✓";font-family:var(--mono);font-size:9px;
+    color:var(--rouge-tx)}
+  .offertes{border-top:1px solid var(--filet);padding-top:15px;margin-top:auto}
+  .offertes .ligne{display:flex;justify-content:space-between;align-items:baseline;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--meta)}
+  .offertes .ligne b{font-weight:600;color:var(--encre);letter-spacing:.05em}
+  .puce-2{display:flex;gap:4px;margin-top:8px}
+  .puce-2 span{height:3px;flex:1;background:var(--filet-fort);transition:background .4s}
+  .puce-2 span[data-pris="1"]{background:var(--rouge)}
+  .sortie{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--meta-2);text-decoration:none;border-bottom:1px solid var(--filet-fort);
+    padding-bottom:2px;align-self:flex-start;transition:color .2s,border-color .2s}
+  .sortie:hover{color:var(--encre);border-color:var(--encre)}
+
+  /* ---------------- principal ---------------- */
+  .principal{min-width:0;display:flex;flex-direction:column}
+  .barre{display:flex;justify-content:space-between;align-items:center;gap:16px;
+    padding:26px 56px 0;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--meta-2)}
+  .barre b{color:var(--encre);font-weight:500}
+  .colonne{width:100%;max-width:760px;padding:44px 56px 96px}
+  .ecran[hidden]{display:none}
+  .ecran{display:flex;flex-direction:column;gap:0}
+  .fil{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--rouge-tx);margin:0 0 16px;display:flex;align-items:center;gap:12px}
+  .fil::after{content:"";height:1px;background:var(--filet);flex:1}
+  h1{font-family:var(--titre);font-size:clamp(1.95rem,3.6vw,2.9rem);line-height:1.02;
+    letter-spacing:-.042em;font-weight:600;margin:0 0 14px;max-width:19ch;
+    text-wrap:balance;outline:none}
+  h1.large{max-width:24ch}
+  .sous{color:var(--meta);font-size:.98rem;line-height:1.62;max-width:52ch;margin:0 0 32px}
+  .sous em{font-style:normal;color:var(--encre);box-shadow:inset 0 -.5em 0 #dfe3da}
+  .q{font-size:.98rem;font-weight:600;letter-spacing:-.01em;margin:0 0 12px}
+  .bloc{margin-bottom:26px}
+
+  /* champs */
+  .champ{display:flex;flex-direction:column;gap:8px;margin-bottom:26px}
+  .champ label{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--meta)}
+  .champ input[type=text],.champ input[type=url]{font-family:var(--titre);font-size:1.2rem;
+    font-weight:500;letter-spacing:-.02em;color:var(--encre);background:var(--surface);
+    border:1px solid var(--filet-fort);padding:13px 15px;width:100%;border-radius:0;
+    transition:border-color .18s,box-shadow .18s}
+  .champ input:focus{outline:none;border-color:var(--encre);
+    box-shadow:0 0 0 3px rgba(14,14,14,.08)}
+  .champ .aide{font-size:.79rem;color:var(--meta-2);margin:0;line-height:1.5}
+  .champ .aide.err{color:var(--rouge-tx)}
+  .champ .aide .mono{text-transform:none;letter-spacing:0;color:var(--meta);font-size:.74rem}
+  .saisie-url{display:flex;align-items:stretch}
+  .saisie-url .prefixe{display:flex;align-items:center;padding:0 12px;border:1px solid var(--filet-fort);
+    border-right:0;background:var(--teinte);font-family:var(--mono);font-size:.8rem;color:var(--meta-2)}
+  .saisie-url input{border-left:0}
+
+  /* options */
+  .opts{display:grid;gap:8px}
+  .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface);
+    border:1px solid var(--filet);padding:15px 17px;cursor:pointer;border-radius:0;
+    transition:border-color .18s,background .18s,transform .1s}
+  .opt:hover{border-color:var(--filet-fort);background:#fff}
+  .opt:active{transform:translateY(1px)}
+  .opt:focus-visible{outline:2px solid var(--encre);outline-offset:2px}
+  .opt[aria-pressed="true"]{border-color:var(--encre);box-shadow:inset 3px 0 0 var(--encre)}
+  .opt .puce{width:15px;height:15px;border:1px solid var(--filet-fort);flex:0 0 auto;position:relative;
+    transition:border-color .18s,background .18s}
+  .opt[aria-pressed="true"] .puce{border-color:var(--encre);background:var(--encre)}
+  .opt[aria-pressed="true"] .puce::after{content:"";position:absolute;inset:3px;background:var(--surface)}
+  .opt .corps{flex:1;min-width:0}
+  .opt strong{display:block;font-size:.95rem;font-weight:600;letter-spacing:-.012em}
+  .opt small{display:block;color:var(--meta);font-size:.78rem;margin-top:3px;line-height:1.45}
+  .opt .marque-mini{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--meta-2);border:1px solid var(--filet);padding:3px 6px;
+    white-space:nowrap}
+
+  /* segment */
+  .segment{display:flex;border:1px solid var(--filet);width:max-content;max-width:100%}
+  .segment button{all:unset;cursor:pointer;padding:9px 15px;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--meta);white-space:nowrap;
+    transition:background .18s,color .18s}
+  .segment button+button{border-left:1px solid var(--filet)}
+  .segment button[aria-pressed="true"]{background:var(--encre);color:var(--papier)}
+  .segment button:focus-visible{outline:2px solid var(--encre);outline-offset:2px}
+
+  /* pourquoi */
+  .pourquoi{display:block;font-size:.79rem;line-height:1.58;color:var(--meta);
+    border-left:2px solid var(--filet-fort);padding:2px 0 2px 13px;margin:0 0 30px;max-width:56ch}
+  .pourquoi b{color:var(--encre);font-weight:600}
+
+  /* pied */
+  .pied{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .cta{all:unset;box-sizing:border-box;cursor:pointer;height:48px;padding:0 26px;
+    background:var(--encre);color:#fff;font-size:.88rem;font-weight:600;letter-spacing:-.005em;
+    display:inline-flex;align-items:center;justify-content:center;gap:12px;
+    transition:background .18s,transform .09s,opacity .2s}
+  .cta .fleche{transition:transform .25s var(--ease)}
+  .cta:hover{background:#000}
+  .cta:hover .fleche{transform:translateX(3px)}
+  .cta:active{transform:translateY(1px)}
+  .cta:focus-visible{outline:2px solid var(--encre);outline-offset:3px}
+  .cta[aria-disabled="true"]{background:#c8cbc5;color:#f4f5f2;cursor:not-allowed}
+  .cta[aria-disabled="true"]:hover .fleche{transform:none}
+  .cta.large{height:56px;font-size:.95rem;padding:0 30px;width:100%;max-width:420px;
+    justify-content:space-between}
+  .retour{all:unset;cursor:pointer;font-family:var(--mono);font-size:9.5px;color:var(--meta);
+    letter-spacing:.1em;text-transform:uppercase;padding:4px 0}
+  .retour:hover{color:var(--encre)}
+  .retour:focus-visible{outline:2px solid var(--encre);outline-offset:3px}
+  .retour[hidden]{display:none}
+  .micro{font-family:var(--mono);font-size:9.5px;color:var(--meta-2);margin:18px 0 0;
+    line-height:1.8;letter-spacing:.02em}
+  .lien-second{all:unset;cursor:pointer;font-size:.79rem;color:var(--meta);
+    border-bottom:1px solid var(--filet-fort);padding-bottom:1px;align-self:flex-start;
+    margin-top:6px}
+  .lien-second:hover{color:var(--encre);border-color:var(--encre)}
+
+  /* ---------------- analyse ---------------- */
+  .scan{border:1px solid var(--filet);background:var(--surface);padding:22px 24px}
+  .scan-tete{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--meta);margin-bottom:16px}
+  .scan-tete b{color:var(--encre);font-weight:600}
+  .scan-etapes{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  .scan-etapes li{display:flex;align-items:flex-start;gap:12px;padding:7px 0;font-size:.86rem;
+    color:var(--meta-2);transition:color .3s}
+  .scan-etapes li .coche,.scan-etapes li .duree{margin-top:3px}
+  .scan-etapes li .coche{width:14px;height:14px;border:1px solid var(--filet-fort);flex:0 0 auto;
+    position:relative;transition:border-color .3s,background .3s}
+  .scan-etapes li .coche::after{content:"";position:absolute;inset:3px;background:var(--papier);
+    opacity:0;transition:opacity .2s}
+  .scan-etapes li[data-fait="1"]{color:var(--encre)}
+  .scan-etapes li[data-fait="1"] .coche{border-color:var(--encre);background:var(--encre)}
+  .scan-etapes li[data-fait="1"] .coche::after{opacity:1}
+  .scan-etapes li .duree{margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--meta-2);
+    opacity:0;transition:opacity .3s;white-space:nowrap}
+  .scan-etapes li[data-fait="1"] .duree{opacity:1}
+  .scan-barre{height:2px;background:var(--filet);margin-top:18px;overflow:hidden}
+  .scan-barre i{display:block;height:100%;width:0;background:var(--rouge);
+    transition:width .45s var(--ease)}
+
+  .rapports{display:grid;gap:14px;margin-top:6px}
+  .rapport{border:1px solid var(--filet);background:var(--surface)}
+  .rapport-tete{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:12px 16px;border-bottom:1px solid var(--filet);background:var(--teinte)}
+  .rapport-tete .t{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .rapport-tete .n{font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--rouge-tx)}
+  .rapport-tete b{font-size:.9rem;font-weight:600;letter-spacing:-.01em}
+  .rapport-tete .compte{font-family:var(--mono);font-size:9px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--meta)}
+  .constats{list-style:none;margin:0;padding:4px 16px 12px}
+  .constats li{display:flex;align-items:flex-start;gap:11px;padding:9px 0;
+    border-bottom:1px solid #edefeb;font-size:.84rem;line-height:1.45}
+  .constats li:last-child{border-bottom:0}
+  .grav{font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;
+    padding:2px 5px;flex:0 0 auto;margin-top:1px;border:1px solid var(--filet-fort);color:var(--meta)}
+  .grav[data-g="serieux"]{background:var(--rouge);border-color:var(--rouge);color:#fff}
+  .grav[data-g="moyen"]{border-color:var(--rouge-tx);color:var(--rouge-tx)}
+  .rapport-pied{padding:10px 16px;border-top:1px solid var(--filet);background:var(--teinte);
+    font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--meta-2);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+  /* ---------------- note de bienvenue ---------------- */
+  .note{background:var(--surface);border:1px solid var(--filet);padding:42px 44px 38px;
+    position:relative;box-shadow:0 24px 60px -44px rgba(14,14,14,.55)}
+  .note::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--rouge)}
+  .note .entete-note{display:flex;justify-content:space-between;gap:14px;max-width:none;
+    font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--meta-2);margin:0 0 22px;padding-bottom:14px;border-bottom:1px solid var(--filet)}
+  .note p{font-size:1.04rem;line-height:1.7;max-width:54ch;margin:0 0 16px;color:#1a1a18}
+  .note p b{font-weight:600}
+  .note .signature{display:flex;align-items:center;gap:14px;margin-top:28px}
+  .note .signature>span:last-child{display:block}
+  .note .signature .trait{width:56px;height:1px;background:var(--filet-fort)}
+  .note .signature .nom{font-family:var(--titre);font-style:italic;font-size:1.42rem;
+    letter-spacing:-.02em;transform:rotate(-1.4deg);display:inline-block}
+  .note .signature .role{display:block;font-family:var(--mono);font-size:8.5px;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--meta-2);margin-top:3px}
+  .tampon{position:absolute;right:34px;bottom:30px;border:2px solid var(--rouge);color:var(--rouge);
+    transform:rotate(-7deg);padding:7px 11px;font-family:var(--mono);font-size:9px;
+    letter-spacing:.18em;text-transform:uppercase;opacity:.72;text-align:center;line-height:1.5}
+  .tampon b{display:block;font-size:11px;letter-spacing:.22em}
+
+  /* ---------------- avantages ---------------- */
+  .atouts{display:grid;gap:0;border-top:1px solid var(--filet)}
+  .atout{display:grid;grid-template-columns:38px minmax(0,1fr);gap:16px;padding:20px 0;
+    border-bottom:1px solid var(--filet)}
+  .atout .num{font-family:var(--mono);font-size:9px;color:var(--rouge-tx);letter-spacing:.1em;
+    padding-top:4px}
+  .atout h2{font-family:var(--titre);font-size:1.06rem;font-weight:600;letter-spacing:-.02em;
+    margin:0 0 5px;line-height:1.25}
+  .atout p{margin:0;color:var(--meta);font-size:.86rem;line-height:1.55;max-width:48ch}
+  .atout .preuve{display:inline-flex;align-items:center;gap:7px;margin-top:9px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--meta);border:1px solid var(--filet);padding:3px 7px;background:var(--surface)}
+  .atout .preuve::before{content:"";width:4px;height:4px;background:var(--rouge)}
+  .atout.mise{border-color:var(--encre)}
+  .atout.mise h2::after{content:" · votre réponse";font-family:var(--mono);font-size:8.5px;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--rouge-tx);font-weight:400}
+
+  /* ---------------- frise avant / après ---------------- */
+  .frise{border:1px solid var(--filet);background:var(--surface)}
+  .frise-tete{display:grid;grid-template-columns:1fr 1fr}
+  .frise-tete div{padding:11px 16px;font-family:var(--mono);font-size:9px;letter-spacing:.14em;
+    text-transform:uppercase}
+  .frise-tete .sans{color:var(--rouge);border-bottom:2px solid var(--rouge)}
+  .frise-tete .avec{color:var(--encre);border-bottom:2px solid var(--encre);
+    border-left:1px solid var(--filet)}
+  .rangee{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #edefeb}
+  .ev{padding:14px 16px;font-size:.84rem;line-height:1.45}
+  .ev b{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;
+    color:var(--meta-2);font-weight:400;margin-bottom:4px;text-transform:uppercase}
+  .ev.sans{color:#3a2a28;border-left:2px solid transparent}
+  .ev.sans b{color:var(--rouge-tx)}
+  .ev.avec{border-left:1px solid var(--filet);color:#141414}
+  .ev.avec b{color:var(--meta)}
+  .ev.avec span{color:var(--meta);font-size:.78rem;display:block;margin-top:3px}
+
+  .calcul{margin-top:22px;border:1px solid var(--filet);background:var(--teinte);padding:20px 22px}
+  .calcul .tete{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--meta);margin:0 0 16px;display:flex;justify-content:space-between;gap:12px;
+    flex-wrap:wrap}
+  .calcul .tete b{color:var(--encre);font-weight:600}
+  .curseur{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;
+    margin-bottom:12px}
+  .curseur label{font-size:.8rem;color:var(--meta)}
+  .curseur output{font-family:var(--mono);font-size:.82rem;font-weight:500;color:var(--encre);
+    min-width:74px;text-align:right}
+  .curseur input[type=range]{grid-column:1 / -1;width:100%;height:20px;margin:0;
+    -webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+  .curseur input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--filet-fort)}
+  .curseur input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;
+    background:var(--encre);border-radius:0;margin-top:-6px}
+  .curseur input[type=range]::-moz-range-track{height:2px;background:var(--filet-fort)}
+  .curseur input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--encre);
+    border:0;border-radius:0}
+  .curseur input[type=range]:focus-visible{outline:2px solid var(--encre);outline-offset:6px}
+  .total{display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+    border-top:1px solid var(--filet);margin-top:16px;padding-top:14px}
+  .total span{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--meta)}
+  .total b{font-family:var(--titre);font-size:1.6rem;font-weight:600;letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums}
+  .calcul .note-calc{font-size:.73rem;color:var(--meta-2);line-height:1.6;margin:12px 0 0;
+    max-width:52ch}
+
+  .apparait{opacity:0;transform:translateY(10px);transition:opacity .5s var(--ease),
+    transform .5s var(--ease)}
+  .apparait[data-vu="1"]{opacity:1;transform:none}
+
+  /* ---------------- forfaits ---------------- */
+  .plans{display:grid;gap:10px;margin-bottom:26px}
+  .plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;text-align:left;
+    background:var(--surface);border:1px solid var(--filet);padding:18px 20px;cursor:pointer;
+    position:relative;transition:border-color .18s,box-shadow .18s,transform .1s}
+  .plan:hover{border-color:var(--filet-fort)}
+  .plan:active{transform:translateY(1px)}
+  .plan:focus-visible{outline:2px solid var(--encre);outline-offset:2px}
+  .plan[aria-pressed="true"]{border-color:var(--encre);box-shadow:inset 0 0 0 1px var(--encre)}
+  .plan .nom{font-family:var(--titre);font-size:1.05rem;font-weight:600;letter-spacing:-.02em}
+  .plan .nom small{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--rouge-tx);font-weight:400;margin-top:3px}
+  .plan .prix{font-family:var(--titre);font-size:1.25rem;font-weight:600;letter-spacing:-.03em;
+    text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .plan .prix small{font-family:var(--mono);font-size:9px;font-weight:400;letter-spacing:.02em;
+    color:var(--meta)}
+  .plan .liste{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;
+    font-size:.79rem;color:var(--meta)}
+  .plan .liste span{display:inline-flex;align-items:center;gap:6px}
+  .plan .liste span::before{content:"·";color:var(--filet-fort)}
+  .plan .etendard{position:absolute;top:-1px;right:-1px;background:var(--encre);color:var(--papier);
+    font-family:var(--mono);font-size:8px;letter-spacing:.12em;text-transform:uppercase;
+    padding:4px 7px}
+
+  .recap{border-top:1px solid var(--filet);margin:0 0 20px}
+  .recap div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;
+    border-bottom:1px solid #edefeb;font-size:.85rem}
+  .recap div span{color:var(--meta)}
+  .recap div b{font-weight:600;font-variant-numeric:tabular-nums}
+  .recap div.grand{padding-top:12px;font-size:.95rem;border-bottom:0}
+  .recap div.grand b{font-family:var(--titre);font-size:1.15rem;letter-spacing:-.02em}
+  .justif{background:var(--teinte);border-left:2px solid var(--encre);padding:12px 14px;
+    font-size:.82rem;line-height:1.55;color:var(--meta);margin:0 0 22px}
+  .justif b{color:var(--encre)}
+
+  /* ---------------- caisse ---------------- */
+  .caisse{display:grid;grid-template-columns:minmax(0,1fr) 292px;border:1px solid var(--filet);
+    background:var(--surface)}
+  .caisse .gauche{padding:24px 26px 26px;min-width:0}
+  .caisse .droite{border-left:1px solid var(--filet);padding:24px 22px;background:var(--teinte);
+    display:flex;flex-direction:column;gap:14px}
+  .caisse h2{font-family:var(--titre);font-size:1.2rem;font-weight:600;letter-spacing:-.025em;
+    margin:0 0 4px}
+  .caisse .resume{margin:0 0 18px;color:var(--meta);font-size:.84rem}
+  .caisse .droite p{margin:0;font-size:.78rem;color:var(--meta);line-height:1.6}
+  .caisse .sas{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:9.5px;
+    color:var(--encre);margin-top:10px;letter-spacing:.04em}
+  .caisse .cta{margin-top:auto}
+  .caisse .sas::before{content:"";width:6px;height:6px;background:var(--rouge)}
+  .caisse .cta{width:100%}
+  .liste-attente{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.8rem;
+    color:var(--meta);line-height:1.5}
+  .liste-attente li{display:flex;gap:9px;align-items:flex-start}
+  .liste-attente li::before{content:"—";color:var(--rouge-tx);flex:0 0 auto}
+
+  /* ---------------- dossier ouvert ---------------- */
+  .ouvert{display:flex;flex-direction:column;gap:22px;align-items:flex-start}
+  .sceau{width:64px;height:64px;border:2px solid var(--rouge);display:flex;align-items:center;
+    justify-content:center;font-family:var(--mono);font-size:22px;color:var(--rouge);
+    transform:rotate(-4deg)}
+  .suites{list-style:none;margin:0;padding:0;display:grid;gap:0;width:100%;
+    border-top:1px solid var(--filet)}
+  .suites li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:14px;
+    padding:15px 0;border-bottom:1px solid var(--filet);align-items:baseline}
+  .suites .n{font-family:var(--mono);font-size:9px;color:var(--rouge-tx)}
+  .suites b{font-weight:600;font-size:.92rem;display:block}
+  .suites small{display:block;color:var(--meta);font-size:.79rem;margin-top:3px;line-height:1.45}
+  .suites .quand{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--meta-2);white-space:nowrap}
+
+  @keyframes monte{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+  /* ---------------- responsive ---------------- */
+  @media (max-width:1100px){
+    .grille{grid-template-columns:1fr}
+    .rail{position:static;height:auto;flex-direction:row;align-items:center;gap:18px;
+      padding:14px 20px;border-right:0;border-bottom:1px solid var(--filet);overflow:visible}
+    .rail .dossier{display:none}
+    .rail .section-rail{flex-direction:row;align-items:center;margin-left:auto}
+    .etapes{flex-direction:row;gap:6px}
+    .etapes li{padding:0}
+    .etapes li b,.etapes li i{display:none}
+    .etapes li::before{content:"";width:16px;height:2px;background:var(--filet-fort);display:block;
+      transition:background .3s}
+    .etapes li[data-etat="courant"]::before{background:var(--rouge)}
+    .etapes li[data-etat="fait"]::before{background:var(--encre)}
+    .offertes{margin:0;border-top:0;padding:0;min-width:104px}
+    .offertes .ligne{font-size:8px}
+    .sortie{display:none}
+    .barre{padding:20px 24px 0}
+    .colonne{padding:32px 24px 72px;max-width:none}
+  }
+  @media (max-width:720px){
+    body{font-size:15px}
+    .rail{padding:12px 16px;gap:12px}
+    .marque{font-size:10px;letter-spacing:.16em}
+    .marque span{display:none}
+    .etapes li::before{width:10px}
+    .offertes{min-width:auto}
+    .offertes .ligne span{display:none}
+    .barre{padding:16px 20px 0;font-size:8.5px}
+    .colonne{padding:26px 20px 64px}
+    h1{font-size:clamp(1.7rem,8.4vw,2.2rem);max-width:100%}
+    .sous{font-size:.92rem;margin-bottom:26px}
+    .opt{padding:13px 14px;gap:11px}
+    .opt .marque-mini{display:none}
+    .note{padding:26px 22px 30px}
+    .note p{font-size:.95rem}
+    .tampon{position:static;display:inline-block;margin-top:22px;right:auto;bottom:auto}
+    .caisse{grid-template-columns:1fr}
+    .caisse .droite{border-left:0;border-top:1px solid var(--filet)}
+    .cta.large{max-width:none}
+    .segment{width:100%}
+    .segment button{flex:1;padding:9px 8px;font-size:8.5px;text-align:center}
+    .frise-tete div,.ev{padding:11px 12px;font-size:.78rem}
+    .total b{font-size:1.35rem}
+    .atout{grid-template-columns:26px minmax(0,1fr);gap:12px}
+    .plan{padding:15px 15px}
+    .plan .prix{font-size:1.1rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    .apparait{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="jauge" aria-hidden="true"><i id="jauge"></i></div>
+
+<div class="grille">
+  <aside class="rail" aria-label="Progression du dossier">
+    <div class="marque"><b>PROOFCORE</b><span>/ protocole</span></div>
+    <div class="dossier">
+      <p class="mono">dossier ouvert</p>
+      <p class="nom" id="rail-espace">sans titre</p>
+      <p class="adresse" id="rail-adresse">camille@atelier-vasseur.fr</p>
+    </div>
+    <div class="section-rail">
+      <ol class="etapes" id="rail-etapes">
+        <li data-etape="espace"><i>01</i><b>Votre espace</b></li>
+        <li data-etape="profil"><i>02</i><b>Votre rôle</b></li>
+        <li data-etape="site"><i>03</i><b>Une adresse</b></li>
+        <li data-etape="analyses"><i>04</i><b>Deux analyses</b></li>
+        <li data-etape="avantages"><i>05</i><b>Ce que ça change</b></li>
+        <li data-etape="simulation"><i>06</i><b>90 jours</b></li>
+        <li data-etape="forfait"><i>07</i><b>Le forfait</b></li>
+      </ol>
+    </div>
+    <div class="offertes">
+      <div class="ligne"><span>analyses offertes</span><b id="compteur-analyses">0 / 2</b></div>
+      <div class="puce-2" aria-hidden="true"><span data-pris="0"></span><span data-pris="0"></span></div>
+    </div>
+    <a class="sortie" href="#" onclick="return false">reprendre plus tard</a>
+  </aside>
+
+  <main class="principal">
+    <div class="barre">
+      <span id="barre-etape"><b>Étape 1</b> sur 7</span>
+      <span id="barre-reste">≈ 4 min</span>
+    </div>
+
+    <div class="colonne">
+
+      <!-- ============ 01 · ESPACE ============ -->
+      <section class="ecran" data-ecran="espace">
+        <p class="fil">Étape 1 sur 7 · votre espace</p>
+        <h1 tabindex="-1">Ce que vous ouvrez maintenant.</h1>
+        <p class="sous">Votre compte existe déjà. Il manque le dossier : le nom qui s'inscrira sur chaque preuve, et l'échelle de l'équipe qui la lira.</p>
+
+        <div class="champ">
+          <label for="espace-nom">Nom de l'espace</label>
+          <input id="espace-nom" name="espace" type="text" value="Atelier Vasseur"
+            autocomplete="organization" spellcheck="false" />
+          <p class="aide" id="espace-aide">Déduit de votre adresse <span class="mono">camille@atelier-vasseur.fr</span>. Corrigez-le si besoin.</p>
+        </div>
+
+        <div class="bloc">
+          <p class="q" id="q-equipe">Qui travaille dans cet espace&nbsp;?</p>
+          <div class="opts" role="radiogroup" aria-labelledby="q-equipe">
+            <button type="button" class="opt" data-q="equipe" data-v="seul" aria-pressed="false">
+              <span class="puce" aria-hidden="true"></span>
+              <span class="corps"><strong>Moi seul</strong><small>Un projet, une paire de mains.</small></span>
+              <span class="marque-mini">1 siège</span>
+            </button>
+            <button type="button" class="opt" data-q="equipe" data-v="equipe" aria-pressed="false">
+              <span class="puce" aria-hidden="true"></span>
+              <span class="corps"><strong>Mon équipe</strong><small>Deux à dix personnes qui livrent ensemble.</small></span>
+              <span class="marque-mini">2 à 10</span>
+            </button>
+            <button type="button" class="opt" data-q="equipe" data-v="clients" aria-pressed="false">
+              <span class="puce" aria-hidden="true"></span>
+              <span class="corps"><strong>Mes clients</strong><small>Studio ou agence : les preuves sortent de la maison.</small></span>
+              <span class="marque-mini">externe</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="pourquoi"><b>Pourquoi ces deux questions.</b> Le nom apparaît sur chaque rapport et chaque lien partagé ; l'échelle fixe les sièges du forfait que nous proposerons à la fin. Rien n'est facturé ici.</p>
+
+        <div class="pied">
+          <button type="button" class="cta" data-suivant="role" aria-disabled="true">Créer l'espace <span class="fleche" aria-hidden="true">→</span></button>
+          <button type="button" class="retour" data-retour hidden>Retour</button>
+        </div>
+        <p class="micro">Compte créé ✓ · il reste 4 minutes · tout est reprenable</p>
+      </section>
+
+      <!-- ============ 02a · RÔLE ============ -->
+      <section class="ecran" data-ecran="role" hidden>
+        <p class="fil">Étape 2 sur 7 · votre rôle</p>
+        <h1 tabindex="-1">D'où regardez-vous le produit&nbsp;?</h1>
+        <p class="sous">La même preuve ne se lit pas de la même place. Votre réponse change le premier contrôle, les exemples et le ton du dossier.</p>
+
+        <div class="opts" role="radiogroup" aria-label="Votre rôle">
+          <button type="button" class="opt" data-q="role" data-v="fondateur" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>Je porte le produit</strong><small>Fondateur, lead : je décide et je réponds des promesses faites.</small></span>
+          </button>
+          <button type="button" class="opt" data-q="role" data-v="dev" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>J'écris le code</strong><small>Je veux voir ce qui casse avant la mise en ligne, pas après.</small></span>
+          </button>
+          <button type="button" class="opt" data-q="role" data-v="qualite" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>Je garantis la qualité</strong><small>QA, sécurité, conformité : il faut des preuves datées et opposables.</small></span>
+            <span class="marque-mini">rapport signé</span>
+          </button>
+          <button type="button" class="opt" data-q="role" data-v="client" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>Je reçois le logiciel</strong><small>Je paie un prestataire et je veux vérifier ce qui est livré.</small></span>
+          </button>
+        </div>
+
+        <p class="pourquoi"><b>Pourquoi cette question.</b> Elle détermine qui signe les rapports et ce que nous mettons en premier. Vous pourrez la changer plus tard.</p>
+
+        <div class="pied">
+          <button type="button" class="cta" data-suivant="risque" aria-disabled="true">Continuer <span class="fleche" aria-hidden="true">→</span></button>
+          <button type="button" class="retour" data-retour>Retour</button>
+        </div>
+      </section>
+
+      <!-- ============ 02b · RISQUE ============ -->
+      <section class="ecran" data-ecran="risque" hidden>
+        <p class="fil">Étape 2 sur 7 · ce qui ne doit pas arriver</p>
+        <h1 tabindex="-1">Qu'est-ce qui ne doit jamais arriver&nbsp;?</h1>
+        <p class="sous">Une seule réponse. C'est elle qui choisit les deux analyses offertes, et le contrôle que nous lancerons en premier.</p>
+
+        <div class="opts" role="radiogroup" aria-label="Ce qu'il faut protéger">
+          <button type="button" class="opt" data-q="risque" data-v="argent" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>Un paiement passe deux fois</strong><small>Double débit, webhook rejoué, remboursement impossible à prouver.</small></span>
+            <span class="marque-mini">argent</span>
+          </button>
+          <button type="button" class="opt" data-q="risque" data-v="donnees" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>Un client lit les données d'un autre</strong><small>Identifiant deviné, lien de partage oublié, export non tracé.</small></span>
+            <span class="marque-mini">données</span>
+          </button>
+          <button type="button" class="opt" data-q="risque" data-v="agent" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>Un agent agit hors de son périmètre</strong><small>Outil d'écriture offert, instruction lue dans une page, coût qui s'emballe.</small></span>
+            <span class="marque-mini">agents</span>
+          </button>
+          <button type="button" class="opt" data-q="risque" data-v="dispo" aria-pressed="false">
+            <span class="puce" aria-hidden="true"></span>
+            <span class="corps"><strong>L'app tombe au pire moment</strong><small>Lancement, facturation du mois, démonstration devant un client.</small></span>
+            <span class="marque-mini">service</span>
+          </button>
+        </div>
+
+        <div class="bloc" style="margin-top:26px">
+          <p class="q" id="q-delai">Et dans quel délai voulez-vous être fixé&nbsp;?</p>
+          <div class="segment" role="group" aria-labelledby="q-delai">
+            <button type="button" data-q="delai" data-v="semaine" aria-pressed="true">Cette semaine</button>
+            <button type="button" data-q="delai" data-v="mois" aria-pressed="false">Ce mois-ci</button>
+            <button type="button" data-q="delai" data-v="trimestre" aria-pressed="false">Ce trimestre</button>
+          </div>
+        </div>
+
+        <div class="pied">
+          <button type="button" class="cta" data-suivant="site" aria-disabled="true">Continuer <span class="fleche" aria-hidden="true">→</span></button>
+          <button type="button" class="retour" data-retour>Retour</button>
+        </div>
+      </section>
+
+      <!-- ============ 03 · ADRESSE ============ -->
+      <section class="ecran" data-ecran="site" hidden>
+        <p class="fil">Étape 3 sur 7 · l'adresse à examiner</p>
+        <h1 tabindex="-1">Donnez-nous une adresse à examiner.</h1>
+        <p class="sous">Nous lançons <em>deux analyses offertes</em> sur ce que vous exposez publiquement. Rien à installer, rien à écrire chez vous.</p>
+
+        <div class="champ">
+          <label for="site-url">Adresse de votre app</label>
+          <div class="saisie-url">
+            <span class="prefixe" aria-hidden="true">https://</span>
+            <input id="site-url" name="site" type="text" inputmode="url" spellcheck="false"
+              autocomplete="url" placeholder="app.atelier-vasseur.fr" aria-describedby="site-aide" />
+          </div>
+          <p class="aide" id="site-aide">Une app en production, une préproduction accessible, ou un domaine que vous possédez.</p>
+          <button type="button" class="lien-second" data-sans-site>Mon app n'est pas publique — montrez-moi un dossier d'exemple</button>
+        </div>
+
+        <p class="pourquoi"><b>Ce que fait l'analyse.</b> Elle lit les en-têtes, les points d'entrée et les formulaires accessibles sans compte. Aucune tentative d'intrusion, aucune donnée personnelle collectée, aucun scan agressif : trois requêtes par surface.</p>
+
+        <div class="pied">
+          <button type="button" class="cta" id="lancer" aria-disabled="true">Lancer les deux analyses <span class="fleche" aria-hidden="true">→</span></button>
+          <button type="button" class="retour" data-retour>Retour</button>
+        </div>
+        <p class="micro">2 analyses offertes · sans carte · résultat en quelques secondes</p>
+      </section>
+      <!-- ============ 04 · ANALYSES ============ -->
+      <section class="ecran" data-ecran="analyses" hidden>
+        <p class="fil">Étape 4 sur 7 · analyses en cours</p>
+        <h1 tabindex="-1" id="titre-analyses">Deux analyses, ce qu'un client verrait.</h1>
+        <p class="sous" id="sous-analyses">Nous examinons ce que vous exposez sans compte. Aucune tentative d'intrusion : nous lisons ce qu'un navigateur lirait.</p>
+
+        <div class="scan" id="scan">
+          <div class="scan-tete">
+            <b id="scan-hote">app.atelier-vasseur.fr</b>
+            <span id="scan-etat">en attente</span>
+          </div>
+          <ol class="scan-etapes" id="scan-etapes">
+            <li data-etape-scan="0"><span class="coche" aria-hidden="true"></span>Résolution de l'hôte et certificat<span class="duree">0,4 s</span></li>
+            <li data-etape-scan="1"><span class="coche" aria-hidden="true"></span>En-têtes de réponse et cookies<span class="duree">0,9 s</span></li>
+            <li data-etape-scan="2"><span class="coche" aria-hidden="true"></span>Points d'entrée accessibles sans compte<span class="duree">1,6 s</span></li>
+            <li data-etape-scan="3"><span class="coche" aria-hidden="true"></span>Formulaires et points de retour webhook<span class="duree">2,2 s</span></li>
+            <li data-etape-scan="4"><span class="coche" aria-hidden="true"></span>Comparaison au référentiel de preuves<span class="duree">2,7 s</span></li>
+          </ol>
+          <div class="scan-barre"><i id="scan-progres"></i></div>
+        </div>
+
+        <div id="resultat" hidden style="margin-top:26px">
+          <div class="rapports" id="rapports"></div>
+          <p class="micro" id="micro-analyse">2 / 2 analyses offertes utilisées. La troisième demande un accès au dépôt — elle arrive avec le forfait.</p>
+          <div class="pied" style="margin-top:22px">
+            <button type="button" class="cta" data-suivant="bienvenue">Voir le message d'accueil <span class="fleche" aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ BIENVENUE (interstice) ============ -->
+      <section class="ecran" data-ecran="bienvenue" hidden>
+        <p class="fil">Votre dossier · message d'accueil</p>
+        <h1 class="large" tabindex="-1" style="margin-bottom:26px">Votre dossier est ouvert.</h1>
+        <div class="note">
+          <p class="entete-note"><span id="note-dest">à l'attention de Camille</span><span>10 décembre 2026</span></p>
+          <p>Bonjour <span id="note-prenom">Camille</span>,</p>
+          <p>Votre espace <b id="note-espace">Atelier Vasseur</b> existe. Nous y avons déjà déposé les deux analyses de <b id="note-hote">app.atelier-vasseur.fr</b> — elles restent lisibles même si vous fermez cet onglet.</p>
+          <p>Ce que nous avons vu n'est pas une catastrophe. C'est une <b>phrase qui manque</b> : celle qui prouve, à une date donnée, que le chemin de l'argent tient. Nous écrivons cette phrase avec vous, contrôle après contrôle.</p>
+          <p>Vous n'avez aucune obligation d'acheter aujourd'hui. Prenez les deux analyses, montrez-les à votre équipe. Si vous voulez aller plus loin, le reste du dossier est à deux clics.</p>
+          <div class="signature">
+            <span class="trait" aria-hidden="true"></span>
+            <span>
+              <span class="nom">L'équipe Kichub</span>
+              <span class="role">PROOFCORE · atelier de preuves</span>
+            </span>
+          </div>
+          <span class="tampon" aria-hidden="true"><b>REÇU</b>10·12·2026</span>
+        </div>
+        <p class="micro">Ce message ne sera pas répété dans votre espace. Le dossier, lui, reste ouvert.</p>
+        <div class="pied" style="margin-top:22px">
+          <button type="button" class="cta" data-suivant="avantages">Continuer <span class="fleche" aria-hidden="true">→</span></button>
+        </div>
+      </section>
+
+      <!-- ============ 05 · AVANTAGES ============ -->
+      <section class="ecran" data-ecran="avantages" hidden>
+        <p class="fil">Étape 5 sur 7 · ce que ça change</p>
+        <h1 class="large" tabindex="-1">Un constat ne vaut rien. Une preuve, si.</h1>
+        <p class="sous" id="sous-avantages">Les deux analyses ont trouvé ce qu'un client trouverait. Voici ce que PROOFCORE en fait, dans l'ordre où ça vous sert.</p>
+
+        <div class="atouts">
+          <div class="atout mise" data-atout="constat">
+            <span class="num">01</span>
+            <div>
+              <h2>Le constat devient une preuve datée</h2>
+              <p id="atout-1-txt">Chaque échec est rejoué, horodaté, rattaché au commit exact. Pas « ça marche chez moi » : une ligne que l'on peut citer.</p>
+              <span class="preuve">rapport signé · exportable</span>
+            </div>
+          </div>
+          <div class="atout">
+            <span class="num">02</span>
+            <div>
+              <h2>La preuve revient à chaque mise en ligne</h2>
+              <p>Un contrôle qui échoue arrête la livraison. Le même scénario tourne en local, en préproduction et en intégration continue.</p>
+              <span class="preuve">rejouable en une commande</span>
+            </div>
+          </div>
+          <div class="atout">
+            <span class="num">03</span>
+            <div>
+              <h2>Ce qui n'a pas été testé est écrit noir sur blanc</h2>
+              <p>Une couverture incomplète est déclarée, jamais maquillée. Vous savez ce qui reste ouvert avant qu'un client ne le découvre.</p>
+              <span class="preuve">écarts nommés</span>
+            </div>
+          </div>
+          <div class="atout">
+            <span class="num">04</span>
+            <div>
+              <h2>Le dossier se transmet</h2>
+              <p>Un lien daté pour le client, l'auditeur ou l'assureur. Les preuves restent exportables même après résiliation.</p>
+              <span class="preuve">lecture sans compte</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pied" style="margin-top:26px">
+          <button type="button" class="cta" data-suivant="simulation">Et concrètement, sur 90 jours ? <span class="fleche" aria-hidden="true">→</span></button>
+          <button type="button" class="retour" data-retour>Retour</button>
+        </div>
+      </section>
+
+      <!-- ============ 06 · SIMULATION ============ -->
+      <section class="ecran" data-ecran="simulation" hidden>
+        <p class="fil">Étape 6 sur 7 · 90 jours, deux versions</p>
+        <h1 class="large" tabindex="-1">Le même trimestre, deux fois.</h1>
+        <p class="sous" id="sous-simulation">À gauche, ce qui se passe quand personne ne peut prouver. À droite, quand chaque contrôle laisse une trace. Même équipe, même code, même client.</p>
+
+        <div class="frise" role="table" aria-label="Comparaison sur 90 jours">
+          <div class="frise-tete" role="row">
+            <div class="sans" role="columnheader">sans preuve</div>
+            <div class="avec" role="columnheader">avec PROOFCORE</div>
+          </div>
+          <div class="rangee" role="row">
+            <div class="ev sans" role="cell"><b>J+9 · mise en ligne</b>Une régression passe. Personne ne l'a vue : le test manquait.</div>
+            <div class="ev avec" role="cell"><b>J+9 · mise en ligne</b>Le contrôle échoue en préproduction.<span>La livraison attend, la preuve est datée.</span></div>
+          </div>
+          <div class="rangee" role="row">
+            <div class="ev sans" role="cell"><b>J+23 · un client écrit</b>« Je suis facturé deux fois. » Il l'a découvert avant vous.</div>
+            <div class="ev avec" role="cell"><b>J+23 · un client écrit</b>« Merci, ça remarche. »<span>Le correctif a été rejoué avant de repartir.</span></div>
+          </div>
+          <div class="rangee" role="row">
+            <div class="ev sans" role="cell"><b>J+31 · la recherche</b>Trois heures à reproduire un bug sans trace ni horodatage.</div>
+            <div class="ev avec" role="cell"><b>J+31 · la recherche</b>Une commande, la même trace, deux minutes.<span>Le scénario est déjà écrit.</span></div>
+          </div>
+          <div class="rangee" role="row">
+            <div class="ev sans" role="cell"><b>J+58 · l'audit</b>Le questionnaire du client tombe. La réponse est une promesse.</div>
+            <div class="ev avec" role="cell"><b>J+58 · l'audit</b>Un lien daté part le jour même.<span>Le dossier parle à votre place.</span></div>
+          </div>
+          <div class="rangee" role="row">
+            <div class="ev sans" role="cell"><b>J+90 · le bilan</b>On ne sait pas dire ce qui a été vérifié, ni quand.</div>
+            <div class="ev avec" role="cell"><b>J+90 · le bilan</b>Un historique de preuves, du premier commit au dernier.<span>Renouvellement sans négociation.</span></div>
+          </div>
+        </div>
+
+        <div class="calcul">
+          <p class="tete"><span>votre exposition · <b>vos chiffres, pas les nôtres</b></span><span>modifiable</span></p>
+          <div class="curseur">
+            <label for="c-heures">Heures d'indisponibilité</label>
+            <output id="v-heures" for="c-heures">6 h</output>
+            <input type="range" id="c-heures" min="1" max="72" step="1" value="6" />
+          </div>
+          <div class="curseur">
+            <label for="c-cout">Coût d'une heure d'arrêt</label>
+            <output id="v-cout" for="c-cout">400 $</output>
+            <input type="range" id="c-cout" min="50" max="3000" step="50" value="400" />
+          </div>
+          <div class="total">
+            <span id="calcul-ligne">6 h × 400 $ =</span>
+            <b id="calcul-total">2 400 $</b>
+          </div>
+          <p class="note-calc">Arithmétique sur vos deux valeurs. Ni une prédiction, ni un devis : le coût réel dépend de votre contrat, de vos clients et du moment. À quoi s'ajoute ce qui ne se facture pas — la confiance.</p>
+        </div>
+
+        <div class="pied apparait" id="pied-simulation" data-vu="0" style="margin-top:26px">
+          <button type="button" class="cta large" data-suivant="forfait">Je veux protéger mon app <span class="fleche" aria-hidden="true">→</span></button>
+        </div>
+        <p class="micro apparait" id="micro-simulation" data-vu="0">Forfaits · paiement SasPay · activation après vérification serveur · sans reconduction tacite</p>
+      </section>
+
+      <!-- ============ 07 · FORFAIT ============ -->
+      <section class="ecran" data-ecran="forfait" hidden>
+        <p class="fil">Étape 7 sur 7 · le forfait</p>
+        <h1 class="large" tabindex="-1">Un forfait, pas un devis.</h1>
+        <p class="sous">Trois échelles, les mêmes preuves. Celle qui est cochée vient de vos réponses — pas d'un test A/B.</p>
+
+        <div class="justif" id="justif"><b>Pourquoi ce forfait.</b> …</div>
+
+        <div class="segment" role="group" aria-label="Période de facturation" style="margin-bottom:16px">
+          <button type="button" data-periode="mois" aria-pressed="true">Mensuel</button>
+          <button type="button" data-periode="an" aria-pressed="false">Annuel · 2 mois offerts</button>
+        </div>
+
+        <div class="plans" id="plans">
+          <button type="button" class="plan" data-plan="developer" aria-pressed="false">
+            <span class="nom">Développeur</span>
+            <span class="prix" data-prix="developer">19 $ <small>/ mois</small></span>
+            <span class="liste"><span>1 siège</span><span>2 projets</span><span>200 exécutions / mois</span></span>
+          </button>
+          <button type="button" class="plan" data-plan="studio" aria-pressed="true">
+            <span class="etendard" id="etendard-plan">recommandé</span>
+            <span class="nom">Studio <small id="plan-note">pour votre configuration</small></span>
+            <span class="prix" data-prix="studio">49 $ <small>/ mois</small></span>
+            <span class="liste"><span>5 sièges</span><span>10 projets</span><span>exécutions illimitées</span><span>audits IA</span></span>
+          </button>
+          <button type="button" class="plan" data-plan="atelier" aria-pressed="false">
+            <span class="nom">Atelier</span>
+            <span class="prix" data-prix="atelier">129 $ <small>/ mois</small></span>
+            <span class="liste"><span>15 sièges</span><span>projets illimités</span><span>rôles &amp; SSO</span><span>rétention longue</span></span>
+          </button>
+        </div>
+
+        <div class="recap">
+          <div><span>Forfait choisi</span><b id="recap-plan">Studio</b></div>
+          <div><span><span id="recap-periode">Premier mois</span></span><b id="recap-prix">49,00 $</b></div>
+          <div><span>TVA</span><b>calculée au paiement</b></div>
+          <div class="grand"><span>À régler maintenant</span><b id="recap-total">49,00 $</b></div>
+        </div>
+
+        <div class="pied">
+          <button type="button" class="cta" data-suivant="caisse">Continuer vers le paiement <span class="fleche" aria-hidden="true">→</span></button>
+          <button type="button" class="retour" data-retour>Retour</button>
+        </div>
+        <p class="micro">Tarifs de démonstration — remplacés par le catalogue serveur au branchement. Le montant est relu avant paiement.</p>
+      </section>
+
+      <!-- ============ CAISSE ============ -->
+      <section class="ecran" data-ecran="caisse" hidden>
+        <p class="fil">Paiement · caisse SasPay</p>
+        <h1 class="large" tabindex="-1">Dernière vérification.</h1>
+        <p class="sous">Le compte s'active sur vérification serveur du paiement, jamais sur le retour de la page. Vous pouvez fermer cet onglet : rien ne se perd.</p>
+
+        <div class="caisse">
+          <div class="gauche">
+            <h2 id="caisse-plan">Studio</h2>
+            <p class="resume" id="caisse-resume">5 sièges · 10 projets · exécutions illimitées · audits IA</p>
+            <div class="recap">
+              <div><span id="caisse-periode">Première période, 1 mois</span><b id="caisse-prix">49,00 $</b></div>
+              <div><span>TVA</span><b>calculée au paiement</b></div>
+              <div class="grand"><span>Total</span><b id="caisse-total">49,00 $</b></div>
+            </div>
+            <ul class="liste-attente">
+              <li>Facture immédiate, annulation en un clic depuis le compte.</li>
+              <li>Aucune reconduction tacite : vous renouvelez quand vous voulez.</li>
+              <li>Vos preuves restent exportables même après résiliation.</li>
+            </ul>
+          </div>
+          <div class="droite">
+            <span class="mono">règlement</span>
+            <p>La caisse s'ouvre sur SasPay. Le dossier est activé quand la vérification serveur renvoie le succès du paiement.</p>
+            <p>Un problème au moment de payer ? L'atelier reste ouvert 48 h après l'échéance, le temps de régler.</p>
+            <button type="button" class="cta" id="payer">Payer 49,00 $ <span class="fleche" aria-hidden="true">→</span></button>
+            <span class="sas">SasPay · carte bancaire</span>
+          </div>
+        </div>
+        <p class="micro">Simulation : aucun débit réel n'est effectué dans cette maquette.</p>
+      </section>
+
+      <!-- ============ DOSSIER ACTIVÉ ============ -->
+      <section class="ecran" data-ecran="ouverte" hidden>
+        <p class="fil">Paiement vérifié · dossier actif</p>
+        <div class="ouvert">
+          <div class="sceau" aria-hidden="true">✓</div>
+          <h1 tabindex="-1">Le dossier est vivant.</h1>
+          <p class="sous" style="margin-bottom:6px"><b id="ouverte-espace">Atelier Vasseur</b> est actif. Trois choses se passent maintenant, sans que vous ayez à les demander.</p>
+          <ul class="suites">
+            <li><span class="n">01</span><span><b>Le premier contrôle est lancé</b><small id="prise-en-charge">Le chemin de l'argent, celui que vous avez désigné.</small></span><span class="quand">maintenant</span></li>
+            <li><span class="n">02</span><span><b>Les deux analyses rejoignent le dossier</b><small>Elles deviennent des preuves datées, plus des constats.</small></span><span class="quand">maintenant</span></li>
+            <li><span class="n">03</span><span><b>Un rapport signé vous attend</b><small>Exportable, transmissible, lisible sans compte.</small></span><span class="quand">sous 24 h</span></li>
+          </ul>
+          <div class="pied" style="margin-top:6px">
+            <button type="button" class="cta" onclick="return false">Ouvrir le dossier <span class="fleche" aria-hidden="true">→</span></button>
+            <button type="button" class="retour" onclick="return false">Inviter un collègue</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<script>
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  const etat = {
+    espace: "Atelier Vasseur", equipe: null, role: null, risque: null, delai: "semaine",
+    url: "", plan: "studio", periode: "mois", analyseFaite: false,
+    compte: "camille@atelier-vasseur.fr",
+  };
+  etat.prenom = etat.compte.split("@")[0].split(/[._-]/)[0].replace(/^./, (c) => c.toUpperCase());
+  $("#rail-adresse").textContent = etat.compte;
+
+  const ORDRE = ["espace", "role", "risque", "site", "analyses", "bienvenue", "avantages",
+    "simulation", "forfait", "caisse", "ouverte"];
+
+  const ETAPE = { espace: 1, role: 2, risque: 2, site: 3, analyses: 4, bienvenue: 4, avantages: 5,
+    simulation: 6, forfait: 7, caisse: 7, ouverte: 7 };
+  const JAUGE = { espace: 12, role: 24, risque: 31, site: 42, analyses: 50, bienvenue: 58,
+    avantages: 64, simulation: 79, forfait: 91, caisse: 96, ouverte: 100 };
+  const RESTE = { espace: "≈ 4 min", role: "≈ 3 min", risque: "≈ 3 min", site: "≈ 2 min",
+    analyses: "≈ 1 min", bienvenue: "≈ 1 min", avantages: "≈ 1 min", simulation: "30 s",
+    forfait: "30 s", caisse: "une minute", ouverte: "terminé" };
+
+  const PLAN = {
+    developer: { nom: "Développeur", mois: 19, sieges: 1, projets: "2", exec: "200 exécutions / mois",
+      resume: "1 siège · 2 projets · 200 exécutions / mois" },
+    studio: { nom: "Studio", mois: 49, sieges: 5, projets: "10", exec: "exécutions illimitées",
+      resume: "5 sièges · 10 projets · exécutions illimitées · audits IA" },
+    atelier: { nom: "Atelier", mois: 129, sieges: 15, projets: "illimités", exec: "exécutions illimitées",
+      resume: "15 sièges · projets illimités · rôles & SSO · rétention longue" },
+  };
+
+  const ANALYSES = {
+    argent: [
+      { titre: "Surface d'entrée", constats: [
+        { g: "serieux", t: "/api/paiement accepte des requêtes sans limitation de débit" },
+        { g: "moyen", t: "Les erreurs renvoient la trace serveur complète" },
+        { g: "mineur", t: "En-tête HSTS absent sur la réponse" },
+      ] },
+      { titre: "Le chemin de l'argent", constats: [
+        { g: "serieux", t: "Le point de retour paiement accepte une requête non signée" },
+        { g: "serieux", t: "Aucune clé d'idempotence sur l'initialisation" },
+        { g: "moyen", t: "Le montant est relu côté client avant l'envoi" },
+      ] },
+    ],
+    donnees: [
+      { titre: "Objets exposés", constats: [
+        { g: "serieux", t: "/api/comptes renvoie l'objet complet, sans projection" },
+        { g: "moyen", t: "Un identifiant suffit à demander un document, sans contrôle de propriétaire" },
+        { g: "mineur", t: "En-tête HSTS absent sur la réponse" },
+      ] },
+      { titre: "Traces et partages", constats: [
+        { g: "serieux", t: "Le journal d'accès ne conserve pas l'auteur de la lecture" },
+        { g: "moyen", t: "Aucune expiration sur les liens de partage" },
+        { g: "mineur", t: "L'export n'est rattaché à aucun identifiant" },
+      ] },
+    ],
+    agent: [
+      { titre: "Outils exposés", constats: [
+        { g: "serieux", t: "Un outil d'écriture est déclaré sans annotation destructive" },
+        { g: "moyen", t: "Aucune limite de coût par tâche" },
+        { g: "mineur", t: "Les erreurs masquent la raison du refus" },
+      ] },
+      { titre: "Ce que l'agent lit", constats: [
+        { g: "serieux", t: "Une page lue peut introduire une instruction dans le contexte" },
+        { g: "moyen", t: "Les fichiers lus ne sont pas distingués des consignes" },
+        { g: "mineur", t: "Aucun journal des appels d'outils" },
+      ] },
+    ],
+    dispo: [
+      { titre: "Surface d'entrée", constats: [
+        { g: "serieux", t: "/api/auth accepte des tentatives illimitées" },
+        { g: "moyen", t: "Aucun délai maximal sur les appels sortants" },
+        { g: "mineur", t: "En-tête HSTS absent sur la réponse" },
+      ] },
+      { titre: "Détection et reprise", constats: [
+        { g: "serieux", t: "Aucune sonde ne couvre le parcours de paiement" },
+        { g: "moyen", t: "La reprise après incident n'est pas documentée" },
+        { g: "mineur", t: "Les alertes partent sans destinataire identifié" },
+      ] },
+    ],
+  };
+
+  const LIB = {
+    equipe: { seul: "vous travaillez seul", equipe: "votre équipe livre à plusieurs",
+      clients: "vos clients lisent les preuves" },
+    role: { fondateur: "vous portez le produit", dev: "vous écrivez le code",
+      qualite: "vous garantissez la qualité", client: "vous recevez le logiciel" },
+    risque: { argent: "le chemin de l'argent", donnees: "les données de vos clients",
+      agent: "le périmètre de vos agents", dispo: "la disponibilité de l'app" },
+    delai: { semaine: "cette semaine", mois: "ce mois-ci", trimestre: "ce trimestre" },
+  };
+
+  const COUT = {
+    argent: "Un paiement rejoué ne se raconte pas : il se prouve. Le contrôle vérifie la signature, l'idempotence et le montant relu côté serveur — les trois points ouverts sur votre app.",
+    donnees: "Un identifiant deviné suffit à tout perdre. Le contrôle vérifie la propriété de chaque objet, l'expiration des partages et la trace des lectures.",
+    agent: "Un agent qui sort de son périmètre ne prévient pas. Le contrôle vérifie les outils autorisés, les refus et le coût par tâche — avec la sortie brute conservée.",
+    dispo: "Une app qui tombe au pire moment laisse une impression qu'aucun post-mortem n'efface. Le contrôle suit le parcours critique, du premier écran au paiement.",
+  };
+
+  const euros = (n) => Math.round(n).toLocaleString("fr-FR") + " $";
+  const decimal = (n) => n.toFixed(2).replace(".", ",") + " $";
+  const propre = (v) => v.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  const valideUrl = (v) => /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(\/\S*)?$/i.test(propre(v));
+
+  let courant = "espace";
+
+  /* ---------- rail ---------- */
+  function peindreRail() {
+    const n = ETAPE[courant];
+    $$("#rail-etapes li").forEach((li, k) => {
+      li.dataset.etat = k + 1 < n ? "fait" : k + 1 === n ? "courant" : "a-venir";
+    });
+    $("#barre-etape").innerHTML = `<b>Étape ${n}</b> sur 7`;
+    $("#barre-reste").textContent = RESTE[courant];
+    $("#jauge").style.width = JAUGE[courant] + "%";
+  }
+
+  function peindreAnalyses() {
+    const pris = etat.analyseFaite ? 2 : 0;
+    $("#compteur-analyses").textContent = `${pris} / 2`;
+    $$(".puce-2 span").forEach((s, k) => (s.dataset.pris = k < pris ? "1" : "0"));
+  }
+
+  /* ---------- navigation ---------- */
+  function exige(nom) {
+    if (nom === "espace") return Boolean(etat.espace.trim() && etat.equipe);
+    if (nom === "role") return Boolean(etat.role);
+    if (nom === "risque") return Boolean(etat.risque);
+    if (nom === "site") return valideUrl(etat.url);
+    return true;
+  }
+
+  function majBoutons() {
+    $$(`[data-ecran="${courant}"] [data-suivant], #lancer`).forEach((b) => {
+      if (!b.closest(`[data-ecran="${courant}"]`)) return;
+      b.setAttribute("aria-disabled", String(!exige(courant)));
+    });
+  }
+
+  function aller(nom) {
+    const cible = $(`[data-ecran="${nom}"]`);
+    if (!cible) return;
+    courant = nom;
+    $$(".ecran").forEach((s) => (s.hidden = s !== cible));
+    peindreRail();
+    majBoutons();
+    if (nom === "analyses" && !etat.analyseFaite) lancerAnalyse();
+    if (nom === "bienvenue") peindreBienvenue();
+    if (nom === "avantages") peindreAtouts();
+    if (nom === "simulation") apparaitreSimulation();
+    if (nom === "forfait") peindreForfait();
+    if (nom === "caisse") peindreCaisse();
+    if (nom === "ouverte") $("#ouverte-espace").textContent = etat.espace;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const t = cible.querySelector("h1");
+    if (t) t.focus({ preventScroll: true });
+  }
+
+  /* ---------- choix ---------- */
+  $$(".opt").forEach((b) => b.addEventListener("click", () => {
+    etat[b.dataset.q] = b.dataset.v;
+    $$(".opt", b.parentElement).forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    majBoutons();
+    if (b.dataset.q === "role" && courant === "role") setTimeout(() => {
+      if (etat.role) aller("risque");
+    }, 340);
+  }));
+
+  $$("[data-q][data-v]").forEach((b) => {
+    if (b.classList.contains("opt")) return;
+    b.addEventListener("click", () => {
+      etat[b.dataset.q] = b.dataset.v;
+      $$(`[data-q="${b.dataset.q}"]`).forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+      peindreForfait();
+    });
+  });
+
+  $$("[data-suivant]").forEach((b) => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-disabled") === "true") return;
+    aller(b.dataset.suivant);
+  }));
+  $$("[data-retour]").forEach((b) => b.addEventListener("click", () => {
+    const k = ORDRE.indexOf(courant);
+    if (k > 0) aller(ORDRE[k - 1]);
+  }));
+
+  /* ---------- espace ---------- */
+  const champEspace = $("#espace-nom");
+  champEspace.addEventListener("input", () => {
+    etat.espace = champEspace.value;
+    $("#rail-espace").textContent = champEspace.value.trim() || "sans titre";
+    champEspace.closest(".champ").querySelector(".aide").classList.remove("err");
+    majBoutons();
+  });
+  $("#rail-espace").textContent = etat.espace;
+
+  /* ---------- site ---------- */
+  const champUrl = $("#site-url");
+  const aideSite = $("#site-aide");
+  const aideDefaut = aideSite.textContent;
+  champUrl.addEventListener("input", () => {
+    etat.url = champUrl.value;
+    aideSite.classList.remove("err");
+    aideSite.textContent = aideDefaut;
+    if (etat.analyseFaite && propre(champUrl.value) !== propre(etat.analyseHote || "")) {
+      etat.analyseFaite = false;
+      reinitScan();
+      peindreAnalyses();
+    }
+    majBoutons();
+  });
+  champUrl.addEventListener("blur", () => {
+    if (champUrl.value.trim() && !valideUrl(champUrl.value)) {
+      aideSite.textContent = "Il manque un domaine valide, par exemple app.atelier-vasseur.fr";
+      aideSite.classList.add("err");
+    }
+  });
+  champUrl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && valideUrl(etat.url)) { e.preventDefault(); aller("analyses"); }
+  });
+  $("#lancer").addEventListener("click", () => { if (valideUrl(etat.url)) aller("analyses"); });
+  $("[data-sans-site]").addEventListener("click", () => {
+    champUrl.value = "demo.proofcore.dev";
+    etat.url = champUrl.value;
+    majBoutons();
+    aller("analyses");
+  });
+
+  /* ---------- analyse ---------- */
+  function reinitScan() {
+    $$("[data-etape-scan]").forEach((li) => (li.dataset.fait = "0"));
+    $("#scan-progres").style.width = "0%";
+    $("#scan-etat").textContent = "en attente";
+    $("#resultat").hidden = true;
+  }
+
+  function lancerAnalyse() {
+    const hote = propre(etat.url);
+    etat.analyseHote = hote;
+    $("#scan-hote").textContent = hote;
+    $("#scan-etat").textContent = "en cours";
+    reinitScan();
+    $("#scan-etat").textContent = "en cours";
+    const temps = [380, 860, 1480, 2080, 2620];
+    const lignes = $$("[data-etape-scan]");
+    temps.forEach((t, k) => setTimeout(() => {
+      lignes[k].dataset.fait = "1";
+      $("#scan-progres").style.width = ((k + 1) / 5) * 100 + "%";
+      $("#scan-etat").textContent = `${k + 1} surfaces sur 5`;
+    }, t));
+    setTimeout(() => {
+      $("#scan-etat").textContent = "terminé";
+      rendreRapports();
+      etat.analyseFaite = true;
+      peindreAnalyses();
+      $("#resultat").hidden = false;
+    }, 2950);
+  }
+
+  function rendreRapports() {
+    const cle = etat.risque || "argent";
+    const liste = ANALYSES[cle];
+    $("#rapports").innerHTML = liste.map((a, k) => `
+      <article class="rapport">
+        <div class="rapport-tete">
+          <span class="t"><span class="n">ANALYSE 0${k + 1}</span><b>${a.titre}</b></span>
+          <span class="compte">${a.constats.length} constats</span>
+        </div>
+        <ul class="constats">
+          ${a.constats.map((c) => `<li><span class="grav" data-g="${c.g}">${c.g}</span><span>${c.t}</span></li>`).join("")}
+        </ul>
+        <div class="rapport-pied">
+          <span>${etat.analyseHote}</span>
+          <span>analyse de démonstration</span>
+        </div>
+      </article>`).join("");
+  }
+
+  /* ---------- dérivés ---------- */
+  function peindreBienvenue() {
+    $("#note-dest").textContent = `à l'attention de ${etat.prenom}`;
+    $("#note-prenom").textContent = etat.prenom;
+    $("#note-espace").textContent = etat.espace;
+    $("#note-hote").textContent = etat.analyseHote || propre(etat.url) || "votre app";
+  }
+
+  function peindreAtouts() {
+    $("#atout-1-txt").textContent = COUT[etat.risque] || COUT.argent;
+  }
+
+  function apparaitreSimulation() {
+    setTimeout(() => {
+      ["#pied-simulation", "#micro-simulation"].forEach((s) => ($(s).dataset.vu = "1"));
+    }, 1500);
+  }
+
+  function planRecommande() {
+    if (etat.equipe === "clients" || etat.role === "client") return "atelier";
+    if (etat.equipe === "equipe" || etat.role === "qualite" || etat.risque === "agent") return "studio";
+    return "developer";
+  }
+
+  function prixPlan(p) {
+    return etat.periode === "an" ? p.mois * 10 : p.mois;
+  }
+
+  function peindreForfait() {
+    const reco = planRecommande();
+    if (!etat.planTouche) etat.plan = reco;
+    const p = PLAN[etat.plan];
+    const duree = etat.periode === "an" ? "12 mois" : "1 mois";
+
+    $$("[data-plan]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.plan === etat.plan)));
+    $$("[data-periode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.periode === etat.periode)));
+
+    $$("[data-prix]").forEach((el) => {
+      const cle = el.dataset.prix;
+      const pp = PLAN[cle];
+      const prix = prixPlan(pp);
+      el.innerHTML = etat.periode === "an"
+        ? `${Math.round(prix)} $ <small>/ an</small>`
+        : `${Math.round(prix)} $ <small>/ mois</small>`;
+    });
+
+    const etendard = $("#etendard-plan");
+    const carteReco = $(`[data-plan="${reco}"]`);
+    if (carteReco) carteReco.appendChild(etendard);
+    etendard.hidden = false;
+    $("#plan-note").textContent = reco === "studio" ? "pour votre configuration" : "";
+
+    $("#recap-plan").textContent = p.nom;
+    $("#recap-periode").textContent = etat.periode === "an" ? "12 mois" : "Premier mois";
+    $("#recap-prix").textContent = decimal(prixPlan(p));
+    $("#recap-total").textContent = decimal(prixPlan(p));
+
+    const morceaux = [];
+    if (etat.equipe) morceaux.push(LIB.equipe[etat.equipe]);
+    if (etat.role) morceaux.push(LIB.role[etat.role]);
+    if (etat.risque) morceaux.push("vous protégez " + LIB.risque[etat.risque]);
+    const phrase = morceaux.length ? morceaux.join(", ") + ". " : "";
+    $("#justif").innerHTML = `<b>Pourquoi ce forfait.</b> Vous avez indiqué que ${phrase}`
+      + `Réponse attendue ${LIB.delai[etat.delai] || "rapidement"} : <b>${p.nom}</b> couvre ${p.sieges} siège${p.sieges > 1 ? "s" : ""}, ${p.projets} projets et ${p.exec}. Vous changez d'échelle sans changer de compte.`;
+    $("#recap-periode").textContent = etat.periode === "an" ? "12 mois" : "Premier mois";
+    $("#caisse-periode").textContent = `Première période, ${duree}`;
+  }
+
+  function peindreCaisse() {
+    peindreForfait();
+    const p = PLAN[etat.plan];
+    $("#caisse-plan").textContent = p.nom;
+    $("#caisse-resume").textContent = p.resume;
+    $("#caisse-prix").textContent = decimal(prixPlan(p));
+    $("#caisse-total").textContent = decimal(prixPlan(p));
+    $("#payer").removeAttribute("aria-disabled");
+    $("#payer").innerHTML = `Payer ${decimal(prixPlan(p))} <span class="fleche" aria-hidden="true">→</span>`;
+    $("#prise-en-charge").textContent = "Le " + (LIB.risque[etat.risque] || "chemin critique") + ", celui que vous avez désigné.";
+  }
+
+  $$("[data-plan]").forEach((b) => b.addEventListener("click", () => {
+    etat.plan = b.dataset.plan;
+    etat.planTouche = true;
+    peindreForfait();
+  }));
+
+  $$("[data-periode]").forEach((b) => b.addEventListener("click", () => {
+    etat.periode = b.dataset.periode;
+    peindreForfait();
+  }));
+
+  $("#payer").addEventListener("click", () => {
+    const b = $("#payer");
+    if (b.getAttribute("aria-disabled") === "true") return;
+    b.setAttribute("aria-disabled", "true");
+    b.textContent = "Ouverture de la caisse SasPay…";
+    setTimeout(() => aller("ouverte"), 1400);
+  });
+
+  /* ---------- exposition ---------- */
+  const curseurH = $("#c-heures");
+  const curseurC = $("#c-cout");
+  function peindreCalcul() {
+    const h = Number(curseurH.value);
+    const c = Number(curseurC.value);
+    $("#v-heures").textContent = `${h} h`;
+    $("#v-cout").textContent = euros(c);
+    $("#calcul-ligne").textContent = `${h} h × ${euros(c)} =`;
+    $("#calcul-total").textContent = euros(h * c);
+  }
+  [curseurH, curseurC].forEach((c) => c.addEventListener("input", () => {
+    peindreCalcul();
+    ["#pied-simulation", "#micro-simulation"].forEach((s) => ($(s).dataset.vu = "1"));
+  }));
+  peindreCalcul();
+
+  /* ---------- clavier ---------- */
+  document.addEventListener("keydown", (e) => {
+    const saisie = e.target.matches("input[type=text], input[type=url], input[type=range]");
+    if (e.key === "Escape") {
+      const r = $(`[data-ecran="${courant}"] [data-retour]`);
+      if (r && !r.hidden) r.click();
+      return;
+    }
+    if (e.key === "Enter") {
+      const b = $(`[data-ecran="${courant}"] [data-suivant]`);
+      if (b && b.getAttribute("aria-disabled") !== "true") { e.preventDefault(); b.click(); }
+      return;
+    }
+    if (saisie) return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= 6) {
+      const b = $$(`[data-ecran="${courant}"] .opt`)[n - 1];
+      if (b) b.click();
+    }
+  });
+
+  /* ---------- départ ---------- */
+  peindreAnalyses();
+  peindreCalcul();
+  aller("espace");
+</script>
+</body>
+</html>

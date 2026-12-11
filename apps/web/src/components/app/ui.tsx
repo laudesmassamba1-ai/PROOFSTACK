@@ -148,7 +148,7 @@ export function ErrorState({ error, onRetry }: { error: ApiError | Error; onRetr
         <p className="text-sm font-medium">{errorText(error, fr)}</p>
         {isApi ? <p className="mt-1 text-xs text-muted">Code: {(error as ApiError).code}</p> : null}
         {onRetry ? (
-          <button type="button" className="app-btn mt-3" onClick={onRetry}>
+          <button type="button" className="app-btn mt-3" data-haptic="light" onClick={onRetry}>
             {fr ? "Réessayer" : "Retry"}
           </button>
         ) : null}

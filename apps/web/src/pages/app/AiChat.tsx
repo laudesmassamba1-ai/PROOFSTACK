@@ -2,6 +2,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   ChevronDown,
+  ChevronUp,
   Eraser,
   FileCode2,
   FileText,
@@ -588,6 +589,23 @@ function TokenMeter({
   const pct = budget > 0 ? Math.min(100, Math.round((contextUsed / budget) * 100)) : 0;
   const tone = pct >= 90 ? "is-hot" : pct >= 75 ? "is-warm" : "";
   const remaining = Math.max(0, budget - contextUsed);
+  const [showRemaining, setShowRemaining] = useState(false);
+  const moreRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!showRemaining) return undefined;
+    const closeOutside = (event: PointerEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setShowRemaining(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowRemaining(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [showRemaining]);
   const label = fr
     ? `Contexte : ${compactTokens(contextUsed)} sur ${compactTokens(budget)} jetons, ${compactTokens(remaining)} restants. ${compactTokens(input)} entrée et ${compactTokens(output)} sortie consommés dans cette conversation.`
     : `Context: ${compactTokens(contextUsed)} of ${compactTokens(budget)} tokens, ${compactTokens(remaining)} left. ${compactTokens(input)} input and ${compactTokens(output)} output spent in this conversation.`;
@@ -614,8 +632,31 @@ function TokenMeter({
       >
         <span style={{ width: `${pct}%` }} />
       </span>
-      <span className="chat-tokens-left">
-        {fr ? "reste" : "left"} {compactTokens(remaining)}
+      <span className="chat-tokens-left-wrap" ref={moreRef}>
+        <span className="chat-tokens-left">
+          {fr ? "reste" : "left"} {compactTokens(remaining)}
+        </span>
+        <button
+          type="button"
+          className="chat-tokens-more"
+          data-testid="token-remaining-toggle"
+          aria-expanded={showRemaining}
+          aria-controls="chat-tokens-remaining"
+          aria-label={fr ? "Afficher les jetons restants" : "Show remaining tokens"}
+          onClick={() => setShowRemaining((open) => !open)}
+        >
+          <ChevronUp size={12} aria-hidden />
+        </button>
+        {showRemaining ? (
+          <span
+            id="chat-tokens-remaining"
+            className="chat-tokens-pop"
+            data-testid="token-remaining-pop"
+            role="status"
+          >
+            {fr ? "reste" : "left"} {compactTokens(remaining)}
+          </span>
+        ) : null}
       </span>
       <span className="chat-tokens-cum">{compactTokens(input + output)} tok</span>
     </div>

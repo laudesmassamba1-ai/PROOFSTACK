@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROOFCORE — Onboarding · « carnet d'épreuve »</title>
+<style>
+  :root{
+    --papier:#eef0ec; --surface:#fff; --encre:#0b0b0b; --meta:#5f645d;
+    --rouge:#b3120f; --rouge-tx:#c01512; --filet:#d8dcd6; --filet-fort:#b8bdb7;
+    --sans:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--papier);color:var(--encre);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased}
+  .jauge{position:fixed;inset:0 0 auto;height:3px;background:rgba(11,11,11,.08);z-index:9}
+  .jauge i{display:block;height:100%;width:12%;background:var(--rouge);
+    transition:width .5s var(--ease)}
+  .entete{max-width:1180px;margin:0 auto;padding:26px 32px 0;display:flex;align-items:center;
+    justify-content:space-between;gap:20px}
+  .entete .marque{display:flex;align-items:baseline;gap:10px;font-family:var(--mono);
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;white-space:nowrap}
+  .entete .marque b{font-weight:600;letter-spacing:.26em}
+  .entete .marque span{color:var(--meta);letter-spacing:.16em;font-size:9.5px}
+  .sortie{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--meta);text-decoration:none;border-bottom:1px solid var(--filet-fort);padding-bottom:2px}
+  .sortie:hover{color:var(--encre)}
+  .page{max-width:1180px;margin:0 auto;padding:38px 32px 72px;display:grid;
+    grid-template-columns:minmax(0,1fr) 340px;gap:56px;align-items:start}
+  /* ---------- colonne question ---------- */
+  .fil{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--rouge-tx);margin:0 0 14px;display:flex;align-items:center;gap:10px}
+  .fil::after{content:"";height:1px;background:var(--filet);flex:1}
+  h1{font-size:clamp(1.9rem,3.2vw,2.7rem);line-height:1.03;letter-spacing:-.038em;margin:0 0 12px;
+    font-weight:600;max-width:20ch}
+  .sous{color:var(--meta);font-size:.95rem;line-height:1.6;max-width:50ch;margin:0 0 26px}
+  .pas[hidden]{display:none}
+  .opts{display:grid;gap:9px}
+  .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;
+    background:var(--surface);border:1px solid var(--filet);padding:16px 18px;cursor:pointer;
+    transition:border-color .18s,background .18s,transform .1s}
+  .opt:hover{border-color:var(--filet-fort)}
+  .opt:active{transform:translateY(1px)}
+  .opt[aria-pressed="true"]{border-color:var(--encre);box-shadow:inset 3px 0 0 var(--encre)}
+  .opt .puce{width:16px;height:16px;border:1px solid var(--filet-fort);flex:0 0 auto;position:relative}
+  .opt[aria-pressed="true"] .puce{border-color:var(--encre);background:var(--encre)}
+  .opt[aria-pressed="true"] .puce::after{content:"";position:absolute;inset:3px;background:var(--papier)}
+  .opt .corps{flex:1}
+  .opt strong{display:block;font-size:.96rem;font-weight:600;letter-spacing:-.012em}
+  .opt small{display:block;color:var(--meta);font-size:.79rem;margin-top:3px;line-height:1.45}
+  .opt .gain{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--meta);border:1px solid var(--filet);padding:3px 6px}
+  .pied{display:flex;align-items:center;gap:18px;margin-top:26px}
+  .cta{all:unset;box-sizing:border-box;cursor:pointer;height:46px;padding:0 24px;background:var(--encre);color:#fff;
+    font-size:.87rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:12px;
+    transition:background .18s,transform .09s}
+  .cta:hover{background:#000}
+  .cta:active{transform:translateY(1px)}
+  .cta[aria-disabled="true"]{background:#c9ccc6;cursor:not-allowed}
+  .retour{all:unset;cursor:pointer;font-family:var(--mono);font-size:10.5px;color:var(--meta);
+    letter-spacing:.08em;text-transform:uppercase}
+  .retour:hover{color:var(--encre)}
+  .retour[hidden]{display:none}
+  .micro{font-family:var(--mono);font-size:10px;color:var(--meta);margin:18px 0 0;line-height:1.7}
+  /* ---------- colonne carnet ---------- */
+  .carnet{position:sticky;top:34px;background:var(--surface);border:1px solid var(--filet)}
+  .carnet header{padding:15px 18px;border-bottom:1px solid var(--filet);display:flex;
+    justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--meta)}
+  .carnet header b{color:var(--encre);letter-spacing:.2em}
+  .carnet ol{list-style:none;margin:0;padding:8px 18px;font-size:.83rem}
+  .carnet li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #eceee9;
+    color:var(--meta);line-height:1.35}
+  .carnet li:last-child{border-bottom:0}
+  .carnet li i{font-family:var(--mono);font-style:normal;font-size:9px;color:var(--filet-fort);
+    padding-top:2px;min-width:16px}
+  .carnet li b{display:block;color:var(--encre);font-weight:600;font-size:.84rem}
+  .carnet li[data-fait="true"] i{color:var(--rouge-tx)}
+  .carnet li[data-fait="true"] b::after{content:" ✓";color:var(--rouge-tx)}
+  .carnet .offre{border-top:1px solid var(--filet);padding:14px 18px;display:flex;
+    justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:10px;color:var(--meta)}
+  .carnet .offre b{color:var(--encre);font-size:.95rem;font-weight:600}
+  .carnet .pieces{padding:0 18px 16px}
+  .carnet .piece{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-family:var(--mono);font-size:9.5px;color:var(--meta);padding:5px 0}
+  .carnet .piece span:first-child{display:flex;align-items:center;gap:7px}
+  .carnet .piece span:first-child::before{content:"";width:5px;height:5px;background:var(--rouge)}
+  .carnet .note{background:#f4f5f2;border-top:1px solid var(--filet);padding:12px 18px;
+    font-family:var(--mono);font-size:9.5px;color:var(--meta);line-height:1.7}
+  /* ---------- paiement ---------- */
+  .paie{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;border:1px solid var(--filet);
+    background:var(--surface);margin-top:2px}
+  .paie .gauche{padding:24px 26px 26px}
+  .paie h2{margin:0 0 4px;font-size:1.25rem;letter-spacing:-.02em;font-weight:600}
+  .paie .resume{margin:0 0 20px;color:var(--meta);font-size:.85rem}
+  .lignes{display:grid;gap:0;border-top:1px solid var(--filet);margin-bottom:20px}
+  .ligne{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #eceee9;
+    font-size:.85rem}
+  .ligne span:first-child{color:var(--meta)}
+  .ligne b{font-weight:600}
+  .ligne.total{border-bottom:0;padding-top:14px;font-size:.95rem}
+  .ligne.total b{font-family:var(--mono);font-size:1.15rem}
+  .periode{display:flex;gap:0;margin-bottom:18px;border:1px solid var(--filet);width:max-content}
+  .periode button{all:unset;cursor:pointer;padding:9px 16px;font-family:var(--mono);font-size:10px;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--meta)}
+  .periode button[aria-pressed="true"]{background:var(--encre);color:#fff}
+  .asavoir{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:.79rem;color:var(--meta)}
+  .asavoir li{display:flex;gap:8px;align-items:flex-start}
+  .asavoir li::before{content:"—";color:var(--rouge-tx)}
+  .droite{border-left:1px solid var(--filet);padding:24px 22px;background:#f7f8f6;
+    display:flex;flex-direction:column;gap:14px}
+  .droite .sceau{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--meta)}
+  .droite p{margin:0;font-size:.79rem;color:var(--meta);line-height:1.6}
+  .droite .sas{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;
+    color:var(--encre);margin-top:auto}
+  .droite .sas::before{content:"";width:6px;height:6px;background:var(--rouge)}
+  .droite .cta{width:100%}
+  @media (max-width:980px){
+    .page{grid-template-columns:1fr;gap:28px;padding:26px 20px 56px}
+    .entete{padding:20px 20px 0;gap:12px}
+    .entete .marque span{display:none}
+    .sortie{white-space:nowrap;font-size:9px}
+    .carnet{position:static;order:2}
+    .paie{grid-template-columns:1fr}
+    .droite{border-left:0;border-top:1px solid var(--filet)}
+    .pied{flex-wrap:wrap}
+    .cta{flex:1;min-width:180px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="jauge" aria-hidden="true"><i id="jauge"></i></div>
+<header class="entete">
+  <div class="marque"><b>PROOFCORE</b><span>/ carnet d'épreuve</span></div>
+  <a class="sortie" href="#" onclick="return false">reprendre plus tard</a>
+</header>
+
+<main class="page">
+  <div>
+    <section class="pas">
+      <p class="fil">Étape 1 sur 4 · calage</p>
+      <h1>Votre première preuve en cinq minutes.</h1>
+      <p class="sous">On monte le dossier avec vous. Trois réponses, puis un contrôle réel — pas une visite guidée.</p>
+      <div class="opts" role="radiogroup" aria-label="Rôle">
+        <button type="button" class="opt" data-q="role" data-v="founder"><span class="puce"></span><span class="corps"><strong>Je porte le produit</strong><small>Fondateur, lead, seul décideur technique.</small></span></button>
+        <button type="button" class="opt" data-q="role" data-v="dev"><span class="puce"></span><span class="corps"><strong>J'écris le code</strong><small>Je veux voir ce qui casse avant la mise en ligne.</small></span></button>
+        <button type="button" class="opt" data-q="role" data-v="qa"><span class="puce"></span><span class="corps"><strong>Je garantis la qualité</strong><small>QA, sécurité, conformité : il faut des preuves datées.</small></span><span class="gain">rapport signé</span></button>
+        <button type="button" class="opt" data-q="role" data-v="client"><span class="puce"></span><span class="corps"><strong>Je reçois le logiciel</strong><small>Je dois vérifier ce qu'un prestataire livre.</small></span></button>
+      </div>
+      <div class="pied">
+        <button type="button" class="cta" data-next aria-disabled="true">Commencer <span aria-hidden="true">→</span></button>
+        <button type="button" class="retour" data-back hidden>Retour</button>
+      </div>
+      <p class="micro">Aucune carte demandée avant la dernière étape. Tout est enregistré : revenir ne coûte rien.</p>
+    </section>
+
+    <section class="pas" hidden>
+      <p class="fil">Étape 2 sur 4 · contrôle</p>
+      <h1>Ce que vous voulez prouver.</h1>
+      <p class="sous">Le dossier s'ouvre sur ce contrôle. Vous en ajouterez d'autres d'un clic.</p>
+      <div class="opts" role="radiogroup" aria-label="Contrôle">
+        <button type="button" class="opt" data-q="controle" data-v="api"><span class="puce"></span><span class="corps"><strong>Une API tient ses promesses</strong><small>Contrats, codes, délais, réessais — 24 assertions prêtes.</small></span></button>
+        <button type="button" class="opt" data-q="controle" data-v="agent"><span class="puce"></span><span class="corps"><strong>Un agent IA reste sous contrôle</strong><small>Outils autorisés, refus, fuites, coût par tâche.</small></span><span class="gain">audit IA</span></button>
+        <button type="button" class="opt" data-q="controle" data-v="paiement"><span class="puce"></span><span class="corps"><strong>L'argent arrive une seule fois</strong><small>Webhooks signés, idempotence, reprise après échec.</small></span></button>
+        <button type="button" class="opt" data-q="controle" data-v="mobile"><span class="puce"></span><span class="corps"><strong>L'app tient sur un vrai téléphone</strong><small>Parcours critique, réseau lent, retour arrière.</small></span></button>
+      </div>
+      <div class="pied">
+        <button type="button" class="cta" data-next aria-disabled="true">Continuer <span aria-hidden="true">→</span></button>
+        <button type="button" class="retour" data-back>Retour</button>
+      </div>
+    </section>
+
+    <section class="pas" hidden>
+      <p class="fil">Étape 3 sur 4 · exécution</p>
+      <h1>D'où partent les contrôles&nbsp;?</h1>
+      <p class="sous">Un dépôt lié attache chaque preuve au commit exact. Un balayage local ne lit que ce que vous lui donnez.</p>
+      <div class="opts" role="radiogroup" aria-label="Source">
+        <button type="button" class="opt" data-q="source" data-v="github"><span class="puce"></span><span class="corps"><strong>Lier un dépôt GitHub</strong><small>Lecture des manifestes, aucun accès en écriture.</small></span><span class="gain">recommandé</span></button>
+        <button type="button" class="opt" data-q="source" data-v="cli"><span class="puce"></span><span class="corps"><strong>Depuis ma machine</strong><small><code>npx proofcore run</code> — vous gardez le code chez vous.</small></span></button>
+        <button type="button" class="opt" data-q="source" data-v="demo"><span class="puce"></span><span class="corps"><strong>Un dossier de démonstration</strong><small>Un vrai rapport, déjà daté, à parcourir.</small></span></button>
+      </div>
+      <div class="pied">
+        <button type="button" class="cta" data-next aria-disabled="true">Voir le forfait <span aria-hidden="true">→</span></button>
+        <button type="button" class="retour" data-back>Retour</button>
+      </div>
+    </section>
+
+    <section class="pas" hidden>
+      <p class="fil">Étape 4 sur 4 · tirage</p>
+      <h1>Votre forfait, avant paiement.</h1>
+      <p class="sous" id="justif">Choisi d'après vos réponses. Le montant est relu sur le serveur au moment de payer.</p>
+      <div class="paie">
+        <div class="gauche">
+          <div class="periode" role="group" aria-label="Période">
+            <button type="button" data-periode="mois" aria-pressed="true">Mensuel</button>
+            <button type="button" data-periode="an" aria-pressed="false">Annuel −20 %</button>
+          </div>
+          <h2 id="nom-plan">Studio</h2>
+          <p class="resume" id="resume-plan">5 sièges · 10 projets · exécutions illimitées · audits IA</p>
+          <div class="lignes">
+            <div class="ligne"><span>Première période, <span id="duree">1 mois</span></span><b id="ligne-prix">49,00 $</b></div>
+            <div class="ligne"><span>TVA</span><b>calculée au paiement</b></div>
+            <div class="ligne total"><span>À régler maintenant</span><b id="total">49,00 $</b></div>
+          </div>
+          <div class="periode" role="group" aria-label="Forfait" style="margin-bottom:18px">
+            <button type="button" data-plan="developer" aria-pressed="false">Développeur</button>
+            <button type="button" data-plan="studio" aria-pressed="true">Studio</button>
+            <button type="button" data-plan="atelier" aria-pressed="false">Atelier</button>
+          </div>
+          <ul class="asavoir">
+            <li>Facture immédiate, annulation en un clic depuis le compte.</li>
+            <li>Aucune reconduction tacite : vous renouvelez quand vous voulez.</li>
+            <li>Vos preuves restent exportables même après résiliation.</li>
+          </ul>
+        </div>
+        <div class="droite">
+          <span class="sceau">règlement</span>
+          <p>Le paiement s'ouvre sur la caisse SasPay. Le compte n'est activé qu'une fois le paiement confirmé par la vérification serveur.</p>
+          <p>Un problème&nbsp;? L'atelier reste ouvert 48 h après l'échéance, le temps de régler.</p>
+          <button type="button" class="cta" id="payer">Payer et lancer la preuve <span aria-hidden="true">→</span></button>
+          <span class="sas">SasPay · carte bancaire</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="carnet" aria-label="Carnet d'épreuve">
+    <header><b>carnet</b><span id="carnet-etat">0 / 4</span></header>
+    <ol>
+      <li data-etape="0"><i>01</i><b>Qui pilote</b><span id="v-role">à renseigner</span></li>
+      <li data-etape="1"><i>02</i><b>Premier contrôle</b><span id="v-controle">à renseigner</span></li>
+      <li data-etape="2"><i>03</i><b>Source</b><span id="v-source">à renseigner</span></li>
+      <li data-etape="3"><i>04</i><b>Forfait</b><span id="v-forfait">déduit à la fin</span></li>
+    </ol>
+    <div class="offre"><span>forfait retenu</span><b id="carnet-plan">Studio</b></div>
+    <div class="pieces"><div class="piece"><span>Projets</span><span id="p-projets">10</span></div>
+      <div class="piece"><span>Sièges</span><span id="p-sieges">5</span></div>
+      <div class="piece"><span>Exécutions</span><span id="p-exec">illimitées</span></div>
+      <div class="piece"><span>Prix</span><span id="p-prix">49 $ / mois</span></div></div>
+    <div class="note">Tout ce qui est répondu ici est réversible. Le carnet ne facture rien.</div>
+  </aside>
+</main>
+
+<script>
+  const pas = [...document.querySelectorAll(".pas")];
+  const choix = {role:null, controle:null, source:null};
+  const libelles = {
+    founder:"Porteur de produit", dev:"Développeur", qa:"Qualité / sécurité", client:"Client final",
+    api:"API", agent:"Agent IA", paiement:"Paiement", mobile:"Application mobile",
+    github:"Dépôt GitHub", cli:"Ligne de commande", demo:"Démonstration",
+  };
+  const plans = {
+    developer:{nom:"Développeur", mois:19, projet:2, siege:1, exec:"200 / mois", resume:"1 siège · 2 projets · 200 exécutions / mois"},
+    studio:{nom:"Studio", mois:49, projet:10, siege:5, exec:"illimitées", resume:"5 sièges · 10 projets · exécutions illimitées · audits IA"},
+    atelier:{nom:"Atelier", mois:129, projet:"illimités", siege:15, exec:"illimitées", resume:"15 sièges · projets illimités · rétention longue · rôles & SSO"},
+  };
+  let i = 0, plan = "studio", periode = "mois";
+  const fr = (n) => n.toFixed(2).replace(".", ",") + " $";
+
+  function cible(){
+    if (!choix.role) return "studio";
+    if (choix.role === "client") return "atelier";
+    if (choix.role === "qa") return "studio";
+    return choix.source === "github" ? "studio" : "developer";
+  }
+  function peindre(){
+    document.getElementById("v-role").textContent = libelles[choix.role] ?? "à renseigner";
+    document.getElementById("v-controle").textContent = libelles[choix.controle] ?? "à renseigner";
+    document.getElementById("v-source").textContent = libelles[choix.source] ?? "à renseigner";
+    const faits = Object.values(choix).filter(Boolean).length;
+    document.getElementById("carnet-etat").textContent = `${faits + (i === 3 ? 1 : 0)} / 4`;
+    document.querySelectorAll(".carnet li").forEach((li) => {
+      const n = Number(li.dataset.etape);
+      const fait = n < 3 ? Boolean(Object.values(choix)[n]) : i === 3;
+      li.dataset.fait = String(fait);
+    });
+  }
+  function peindrePlan(){
+    const p = plans[plan];
+    document.getElementById("carnet-plan").textContent = p.nom;
+    document.getElementById("nom-plan").textContent = p.nom;
+    document.getElementById("resume-plan").textContent = p.resume;
+    document.getElementById("v-forfait").textContent = p.nom;
+    document.getElementById("p-projets").textContent = p.projet;
+    document.getElementById("p-sieges").textContent = p.siege;
+    document.getElementById("p-exec").textContent = p.exec;
+    const prix = periode === "an" ? p.mois * 12 * 0.8 : p.mois;
+    document.getElementById("ligne-prix").textContent = fr(prix) + (periode === "an" ? " / an" : "");
+    document.getElementById("total").textContent = fr(prix);
+    document.getElementById("duree").textContent = periode === "an" ? "12 mois" : "1 mois";
+    document.getElementById("p-prix").textContent = `${p.mois} $ / mois`;
+    document.getElementById("justif").textContent =
+      (plan === "developer"
+        ? "Un siège et deux projets suffisent pour commencer à prouver : vous montez de forfait sans changer de compte."
+        : plan === "studio"
+          ? "Deux à cinq personnes partagent un dossier : Studio couvre les sièges, les projets et les audits IA."
+          : "Plusieurs équipes et un besoin d'audit : Atelier ajoute les rôles, la rétention longue et l'API.")
+      + " Le montant est relu sur le serveur au moment de payer.";
+  }
+  function aller(n){
+    i = Math.max(0, Math.min(pas.length - 1, n));
+    pas.forEach((p, k) => (p.hidden = k !== i));
+    document.getElementById("jauge").style.width = `${((i + 1) / pas.length) * 100}%`;
+    document.querySelectorAll(".pas").forEach((p, k) => {
+      const b = p.querySelector("[data-next]");
+      const cle = p.querySelector(".opt")?.dataset.q;
+      if (b) b.setAttribute("aria-disabled", String(cle ? !choix[cle] : false));
+      p.querySelector("[data-back]")?.toggleAttribute("hidden", k === 0);
+    });
+    if (i === 3) { plan = cible(); peindrePlan(); }
+    peindre();
+    (pas[i].querySelector(".opt, #payer"))?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  document.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => {
+    choix[b.dataset.q] = b.dataset.v;
+    b.parentElement.querySelectorAll(".opt").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    pas[i].querySelector("[data-next]")?.setAttribute("aria-disabled", "false");
+    peindre();
+    if (i === 3) peindrePlan();
+  }));
+  document.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-disabled") !== "true") aller(i + 1);
+  }));
+  document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => aller(i - 1)));
+  document.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-plan]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    plan = b.dataset.plan; peindrePlan();
+  }));
+  document.querySelectorAll("[data-periode]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-periode]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    periode = b.dataset.periode; peindrePlan();
+  }));
+  document.getElementById("payer").addEventListener("click", () => {
+    const b = document.getElementById("payer");
+    b.textContent = "Ouverture de la caisse SasPay…";
+    b.setAttribute("aria-disabled", "true");
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") aller(i - 1); });
+  aller(0);
+</script>
+</body>
+</html>

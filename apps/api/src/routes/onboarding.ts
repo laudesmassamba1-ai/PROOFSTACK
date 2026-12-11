@@ -1,3 +1,4 @@
+import { onboardingEventSchema } from "@proofcore/contracts";
 import {
   EXPERIENCE_LEVELS,
   EXPERIENCE_MODES,
@@ -13,6 +14,7 @@ import { z } from "zod";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
+import { buildOnboardingFunnel } from "../onboarding-funnel.js";
 import type { OnboardingRecord } from "../store/app-store.js";
 
 /**
@@ -78,6 +80,56 @@ export function onboardingRoutes(services: Services) {
     const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     const record = await services.store.getOnboarding(workspace.id);
     return c.json(payload(stateOf(record)));
+  });
+
+  /**
+   * First-party funnel events.
+   *
+   * The body is a closed schema: names, steps and plan keys are bounded, and nothing
+   * free-form is stored. A failure here must never cost the person a saved answer, so the
+   * client sends these fire-and-forget — but the endpoint still refuses an unknown event
+   * rather than keeping a row no report can read.
+   */
+  app.post("/onboarding/events", async (c) => {
+    const body = await readBody(c, onboardingEventSchema);
+    const { workspace, role } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    if (role === "viewer") {
+      throw new HttpError(403, "insufficient_role", "Viewers cannot record onboarding events.");
+    }
+    await services.store.appendOnboardingEvent({
+      workspaceId: workspace.id,
+      userId: c.get("user").id,
+      sessionId: body.sessionId,
+      name: body.name,
+      step: body.step ?? null,
+      planKey: body.planKey ?? null,
+      recommendedKey: body.recommendedKey ?? null,
+      period: body.period ?? null,
+      currency: body.currency ?? null,
+      projectCount: body.projectCount ?? null,
+      surface: body.surface ?? null,
+    });
+    return c.json({ ok: true }, 202);
+  });
+
+  /**
+   * The funnel for one workspace, over the last 30 days.
+   *
+   * Owners and admins only: these rows say what a named colleague did during onboarding.
+   * The window is fixed rather than a query parameter so two reports read from the same
+   * period cannot quietly disagree.
+   */
+  app.get("/onboarding/metrics", async (c) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"), [
+      "owner",
+      "admin",
+    ]);
+    const windowDays = 30;
+    const since = new Date(
+      services.clock().getTime() - windowDays * 24 * 60 * 60 * 1000
+    ).toISOString();
+    const rows = await services.store.listOnboardingEvents(workspace.id, since);
+    return c.json(buildOnboardingFunnel(rows, windowDays));
   });
 
   app.put("/onboarding", async (c) => {

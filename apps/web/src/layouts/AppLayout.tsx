@@ -25,6 +25,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  TrendingUp,
+  Wifi,
   X,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +41,7 @@ import { useI18n } from "../i18n/index.js";
 import { API_BASE, apiFetch } from "../lib/api.js";
 import { initReveals, teardownReveals } from "../lib/reveal.js";
 import { useSession } from "../lib/session.js";
+import { useReconnectNotice } from "../lib/useReconnectNotice.js";
 
 interface ShellProject {
   id: string;
@@ -65,6 +68,7 @@ export function AppLayout() {
   const { locale, t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
+  const showReconnected = useReconnectNotice(session.offline);
   const [projects, setProjects] = useState<ShellProject[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -333,6 +337,18 @@ export function AppLayout() {
       [t("ws.nav.billing"), "/app/billing", <CreditCard key="billing" size={15} />],
       [t("ws.nav.settings"), "/app/settings", <SettingsIcon key="settings" size={15} />],
     ];
+    // The funnel is owner/admin-only on the server, so the link follows the same rule:
+    // a nav entry that answers 403 teaches people the product is broken.
+    const canReadFunnel =
+      session.workspaces.find((item) => item.id === session.workspaceId)?.role === "owner" ||
+      session.workspaces.find((item) => item.id === session.workspaceId)?.role === "admin";
+    if (canReadFunnel) {
+      list.push([
+        locale === "fr" ? "Tunnel" : "Funnel",
+        "/app/funnel",
+        <TrendingUp key="funnel" size={15} />,
+      ]);
+    }
     if (window.proofcoreDesktop) {
       list.splice(9, 0, ["Terminal", "/app/terminal", <Terminal key="terminal" size={15} />]);
     }
@@ -349,12 +365,13 @@ export function AppLayout() {
               to === "/app/analyses" ||
               to === "/app/remediations" ||
               to === "/app/onboarding" ||
+              to === "/app/funnel" ||
               to === "/app/modules" ||
               to === "/app/guide"
           )
         : list;
     return visible.map(([label, to, icon]) => ({ label, to, icon, group: "routes" as const }));
-  }, [session.isAdmin, t, uiMode, locale]);
+  }, [session.isAdmin, session.workspaceId, session.workspaces, t, uiMode, locale]);
 
   const commands = useMemo<CommandEntry[]>(
     () => [
@@ -434,6 +451,7 @@ export function AppLayout() {
               <button
                 type="button"
                 className="app-btn app-btn-sm"
+                data-haptic="light"
                 onClick={() => void session.refresh()}
               >
                 <RotateCw size={13} /> {t("ws.offline.retry")}
@@ -467,6 +485,7 @@ export function AppLayout() {
             <button
               type="button"
               className="app-btn app-btn-primary"
+              data-haptic="light"
               onClick={() => void session.refresh()}
             >
               <RotateCw size={14} /> {t("ws.service.retry")}
@@ -475,6 +494,7 @@ export function AppLayout() {
               <button
                 type="button"
                 className="app-btn"
+                data-haptic="light"
                 onClick={() => void window.proofcoreDesktop?.action("open-agent")}
               >
                 {t("ws.service.openLocal")}
@@ -522,6 +542,7 @@ export function AppLayout() {
               <select
                 id="workspace-switcher"
                 className="app-shell-pill app-shell-select"
+                data-haptic="selection"
                 value={session.workspaceId ?? ""}
                 onChange={(event) => session.setWorkspaceId(event.target.value)}
               >
@@ -538,6 +559,7 @@ export function AppLayout() {
               to="/app/notifications"
               className="notif-button"
               aria-label={t("app.nav.notifications")}
+              data-haptic="light"
             >
               <svg className="notif-bell" viewBox="0 0 448 512" aria-hidden="true">
                 <path d="M224 0c-17.7 0-32 14.3-32 32V49.9C119.5 61.4 64 124.2 64 200v33.4c0 45.4-15.5 89.5-43.8 124.9L5.3 377c-5.8 7.2-6.9 17.1-2.9 25.4S14.8 416 24 416H424c9.2 0 17.6-5.3 21.6-13.6s2.9-18.2-2.9-25.4l-14.9-18.6C399.5 322.9 384 278.8 384 233.4V200c0-75.8-55.5-138.6-128-150.1V32c0-17.7-14.3-32-32-32zm0 96h8c57.4 0 104 46.6 104 104v33.4c0 47.9 13.9 94.6 39.7 134.6H72.3C98.1 328 112 281.3 112 233.4V200c0-57.4 46.6-104 104-104h8zm64 352H224 160c0 17 6.7 33.3 18.7 45.3s28.3 18.7 45.3 18.7s33.3-6.7 45.3-18.7s18.7-28.3 18.7-45.3z" />
@@ -556,6 +578,7 @@ export function AppLayout() {
             <button
               type="button"
               className="app-command-trigger"
+              data-haptic="light"
               onClick={() => setPaletteOpen(true)}
               aria-keyshortcuts="Meta+K Control+K"
               aria-label={`${t("ws.shell.command")} ⌘K`}
@@ -568,6 +591,7 @@ export function AppLayout() {
             <button
               type="button"
               className="app-shell-pill app-mode-toggle"
+              data-haptic="light"
               onClick={toggleMode}
               aria-pressed={uiMode === "studio"}
               title={
@@ -597,6 +621,7 @@ export function AppLayout() {
                 className="app-account"
                 aria-label={`${t("ws.shell.account")} ${initials || "PS"}`}
                 aria-expanded={accountOpen}
+                data-haptic="light"
                 onClick={() => setAccountOpen((value) => !value)}
               >
                 {/* Initials are decoration; the accessible name is the label. */}
@@ -628,15 +653,16 @@ export function AppLayout() {
                         ? "Aucun espace"
                         : "No workspace"}
                   </p>
-                  <NavLink to="/app/settings" className="app-account-link">
+                  <NavLink to="/app/settings" className="app-account-link" data-haptic="light">
                     <SettingsIcon size={14} /> {t("ws.nav.settings")}
                   </NavLink>
-                  <NavLink to="/app/billing" className="app-account-link">
+                  <NavLink to="/app/billing" className="app-account-link" data-haptic="light">
                     <CreditCard size={14} /> {t("ws.nav.billing")}
                   </NavLink>
                   <button
                     type="button"
                     className="app-account-link app-account-signout"
+                    data-haptic="light"
                     onClick={() => void session.signOut()}
                   >
                     <LogOut size={14} /> {t("ws.shell.signOut")}
@@ -650,6 +676,7 @@ export function AppLayout() {
               className="app-menu-trigger"
               aria-label={t("ws.nav.menu")}
               aria-expanded={mobileOpen}
+              data-haptic="medium"
               onClick={() => setMobileOpen(true)}
             >
               <Menu size={19} />
@@ -666,9 +693,18 @@ export function AppLayout() {
                 <span>
                   <strong>{t("ws.offline.banner")}</strong> {t("ws.offline.bannerBody")}
                 </span>
-                <button type="button" onClick={() => void session.refresh()}>
+                <button type="button" data-haptic="light" onClick={() => void session.refresh()}>
                   <RotateCw size={13} /> {t("ws.offline.retry")}
                 </button>
+              </div>
+            ) : null}
+
+            {showReconnected ? (
+              <div className="app-online-banner" role="status" aria-live="polite">
+                <Wifi size={15} aria-hidden />
+                <span>
+                  <strong>{t("ws.online.restored")}</strong> {t("ws.online.restoredBody")}
+                </span>
               </div>
             ) : null}
 
@@ -706,7 +742,13 @@ export function AppLayout() {
             },
             { to: "/app/analyses", label: "Analyses", end: false },
           ].map((entry, index) => (
-            <NavLink key={entry.to} to={entry.to} end={entry.end} className="app-tabbar-link">
+            <NavLink
+              key={entry.to}
+              to={entry.to}
+              end={entry.end}
+              className="app-tabbar-link"
+              data-haptic="medium"
+            >
               <span className="app-tabbar-index" aria-hidden="true">
                 {String(index + 1).padStart(2, "0")}
               </span>
@@ -716,6 +758,7 @@ export function AppLayout() {
           <button
             type="button"
             className="app-tabbar-link"
+            data-haptic="medium"
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
           >
@@ -745,6 +788,7 @@ export function AppLayout() {
               className="app-mobile-close"
               onClick={() => setMobileOpen(false)}
               aria-label={t("ws.nav.close")}
+              data-haptic="light"
             >
               <X size={22} />
             </button>
@@ -756,6 +800,7 @@ export function AppLayout() {
                 to={entry.to}
                 end={entry.to === "/app"}
                 className="app-mobile-link"
+                data-haptic="medium"
               >
                 <span className="app-mobile-index" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")}
@@ -765,7 +810,12 @@ export function AppLayout() {
             ))}
           </nav>
           <div className="app-mobile-foot">
-            <button type="button" className="app-btn app-btn-sm" onClick={toggleMode}>
+            <button
+              type="button"
+              className="app-btn app-btn-sm"
+              data-haptic="light"
+              onClick={toggleMode}
+            >
               {uiMode === "simple"
                 ? locale === "fr"
                   ? "Afficher le mode expert"
@@ -781,6 +831,7 @@ export function AppLayout() {
               <select
                 id="mobile-workspace"
                 className="app-shell-pill app-shell-select"
+                data-haptic="selection"
                 value={session.workspaceId ?? ""}
                 onChange={(event) => session.setWorkspaceId(event.target.value)}
               >
@@ -791,7 +842,12 @@ export function AppLayout() {
                 ))}
               </select>
             </div>
-            <button type="button" className="app-btn" onClick={() => void session.signOut()}>
+            <button
+              type="button"
+              className="app-btn"
+              data-haptic="light"
+              onClick={() => void session.signOut()}
+            >
               <LogOut size={14} /> {t("ws.shell.signOut")}
             </button>
           </div>
@@ -853,6 +909,7 @@ export function AppLayout() {
                           key={`${group}-${entry.to}`}
                           type="button"
                           className={`app-command-item ${index === selected ? "is-selected" : ""}`}
+                          data-haptic="selection"
                           onMouseEnter={() => setSelected(index)}
                           onClick={() => activate(entry)}
                         >

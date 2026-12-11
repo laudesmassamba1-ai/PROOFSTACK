@@ -46,7 +46,7 @@ export function Footer() {
           ]}
         />
       </div>
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-2 border-t border-white/12 px-5 py-6 text-[0.76rem] text-white/45 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-2 border-t border-white/12 px-5 py-6 text-[0.76rem] text-white/50 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <p>{t("footer.rights").replace("{year}", String(year))}</p>
         <p>{t("footer.notAffiliated")}</p>
       </div>

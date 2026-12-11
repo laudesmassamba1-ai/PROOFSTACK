@@ -69,6 +69,11 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "proofcore-product-experience": {
+      "skillPath": ".agents/skills/proofcore-product-experience/SKILL.md",
+      "source": "PROOFCORE/local",
+      "sourceType": "project"
+    },
     "proofstack-product-experience": {
       "skillPath": ".agents/skills/proofstack-product-experience/SKILL.md",
       "source": "PROOFCORE/local",

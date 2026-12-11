@@ -39,6 +39,10 @@ const changePlanSchema = z
   .object({ workspaceId: z.string().min(1), planKey: z.string().min(1) })
   .strict();
 
+const startTrialSchema = z
+  .object({ workspaceId: z.string().min(1), planKey: z.string().min(1) })
+  .strict();
+
 const settleSchema = z
   .object({ outcome: z.enum(["success", "declined", "cancelled", "expired"]) })
   .strict();
@@ -269,6 +273,84 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     });
   });
 
+  /**
+   * Start the trial the catalogue already advertises.
+   *
+   * `plan.trialDays` has been in the plan seeds (14 days) and `startTrial` has been in
+   * the billing engine since the beginning, but no route exposed it: the trial was a
+   * number in a catalogue nobody could act on. This is that route, and it is
+   * deliberately narrow.
+   *
+   *   - **Once per workspace, ever.** The engine enforces it and returns null; the
+   *     route turns that into a 409 that says so, rather than silently extending.
+   *   - **No payment method.** A trial that needs a card is a subscription with a
+   *     delay, and this deployment cannot auto-charge anyway (SasPay is prepaid).
+   *   - **It is a real subscription row**, state TRIALING, so every gate in the product
+   *     resolves it through the same entitlements code as a paid plan. Nothing about
+   *     the trial is special-cased downstream.
+   */
+  app.post("/billing/trial", async (c) => {
+    const body = await readBody(c, startTrialSchema);
+    const { workspace } = await requireWorkspace(c, services, body.workspaceId, ["owner", "admin"]);
+    const user = c.get("user");
+
+    const plan = findPlan(body.planKey);
+    if (!plan) throw new HttpError(404, "unknown_plan", `No plan named ${body.planKey}.`);
+    if (!plan.active || !plan.publiclyAvailable) {
+      throw new HttpError(
+        400,
+        "plan_not_purchasable",
+        "This plan is not available for self-serve checkout."
+      );
+    }
+    if (plan.trialDays <= 0) {
+      throw new HttpError(
+        400,
+        "trial_not_offered",
+        `${plan.name} does not include a trial period.`
+      );
+    }
+
+    const existing = await resolveEntitlements(services.billing, workspace.id, services.clock());
+    if (existing.entitled) {
+      throw new HttpError(
+        409,
+        "already_subscribed",
+        `This workspace already has access through ${existing.planName}.`
+      );
+    }
+
+    const subscription = await services.checkout.startTrial({
+      workspaceId: workspace.id,
+      planKey: plan.key,
+      customer: { email: user.email, name: user.name },
+      provider: services.provider.getCapabilities().provider,
+      now: services.clock(),
+    });
+
+    if (!subscription) {
+      // The engine refuses a second trial. Saying "already used" is the honest answer;
+      // extending it silently would make the one-trial rule a lie.
+      throw new HttpError(
+        409,
+        "trial_already_used",
+        "This workspace has already used its trial period."
+      );
+    }
+
+    return c.json(
+      {
+        subscription: {
+          planKey: subscription.planKey,
+          state: subscription.state,
+          trialEndsAt: subscription.trialEndsAt,
+        },
+        trialDays: plan.trialDays,
+      },
+      201
+    );
+  });
+
   app.post("/billing/cancel", async (c) => {
     const body = await readBody(c, cancelSchema);
     const { workspace } = await requireWorkspace(c, services, body.workspaceId, ["owner", "admin"]);
@@ -478,6 +560,16 @@ export function planRoutes(services: Services): Hono<AppEnv> {
       displayCurrency: findPrice("developer", currency, "monthly") ? currency : "USD",
       recurringSupported: capabilities.automatedRecurring,
       provider: capabilities.provider,
+      // `currencies` is what the configured gateway can actually charge, which is not the
+      // same as what the catalogue displays. The onboarding journey names a currency when
+      // it starts a checkout, and sending one the provider refuses fails before the
+      // provider is even called (`no_chargeable_currency`).
+      currencies: capabilities.currencies,
+      // A deployment whose provider is the sandbox cannot take money. Saying so here keeps
+      // the journey from offering "pay now" as if a card were going to be charged. This is
+      // the condition `/checkout/start` enforces, read from the same helper rather than
+      // restated: a second copy would eventually disagree with the one that refuses.
+      paymentAvailable: capabilities.provider !== "sandbox" || sandboxBillingAllowed(services),
       billingModelNote: capabilities.automatedRecurring
         ? "Recurring charges are supported by the configured provider."
         : `The configured provider (${capabilities.displayName}) cannot charge a saved mandate on a schedule. Paid plans are prepaid periods renewed manually; no automatic renewal is implied.`,

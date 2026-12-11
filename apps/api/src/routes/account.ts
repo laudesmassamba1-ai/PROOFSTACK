@@ -66,6 +66,7 @@ const supportSchema = z
     workspaceId: z.string().max(80).optional(),
   })
   .strict();
+const preferencesSchema = z.object({ haptics: z.boolean() }).strict();
 
 const RESET_TTL_MS = 60 * 60_000;
 const VERIFY_TTL_MS = 24 * 60 * 60_000;
@@ -497,6 +498,23 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(409, "invitation_already_answered", "This invitation was answered.");
     }
     return c.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------- preferences
+
+  /**
+   * Account-scoped interface preferences.
+   *
+   * Haptics were the one setting stored only in localStorage, so turning them off on a
+   * phone did nothing on a desktop. The value is returned by `/api/auth/session` and a
+   * client applies it on sign-in; a PATCH that only echoed the request would let two
+   * tabs disagree with the database, so the stored value is read back.
+   */
+  app.patch("/preferences", async (c) => {
+    const user = await requireUser(c, services);
+    const body = await readBody(c, preferencesSchema);
+    const haptics = await services.store.updateUserHaptics(user.id, body.haptics);
+    return c.json({ haptics });
   });
 
   // ------------------------------------------------------------- sessions

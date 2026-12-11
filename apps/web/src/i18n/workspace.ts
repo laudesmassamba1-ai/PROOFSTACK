@@ -41,6 +41,8 @@ export const workspaceEn = {
   "ws.offline.banner": "Offline.",
   "ws.offline.bannerBody": "Showing the last data received from the server.",
   "ws.offline.retry": "Reconnect",
+  "ws.online.restored": "Back online.",
+  "ws.online.restoredBody": "The connection is back. Interrupted actions can be tried again.",
   "ws.overview.eyebrow": "Workspace",
   "ws.overview.noProject": "No project yet.",
   "ws.overview.noRun": "No run yet.",
@@ -441,6 +443,9 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "ws.offline.banner": "Hors ligne.",
   "ws.offline.bannerBody": "Affichage des dernières données reçues du serveur.",
   "ws.offline.retry": "Se reconnecter",
+  "ws.online.restored": "De nouveau en ligne.",
+  "ws.online.restoredBody":
+    "La connexion est rétablie. Les actions interrompues peuvent être relancées.",
   "ws.overview.eyebrow": "Espace de travail",
   "ws.overview.noProject": "Aucun projet.",
   "ws.overview.noRun": "Aucune exécution.",

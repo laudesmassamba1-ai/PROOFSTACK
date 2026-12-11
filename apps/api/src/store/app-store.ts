@@ -29,6 +29,7 @@ import {
   type Row,
   str,
 } from "../db/types.js";
+import type { OnboardingEventRecord } from "../onboarding-funnel.js";
 
 /**
  * Tenant data.
@@ -217,6 +218,8 @@ export interface UserRecord {
   passwordHash: string;
   createdAt: string;
   emailVerifiedAt: string | null;
+  /** Account-scoped so the choice follows the person across devices. */
+  hapticsEnabled: boolean;
 }
 
 export interface InvitationRecord {
@@ -449,6 +452,7 @@ export class AppStore {
       passwordHash: input.passwordHash,
       createdAt: iso(this.clock()),
       emailVerifiedAt: null,
+      hapticsEnabled: true,
     };
     try {
       await this.db
@@ -491,6 +495,24 @@ export class AppStore {
   async findUserById(id: string): Promise<UserRecord | null> {
     const row = await this.db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first<Row>();
     return row ? mapUser(row) : null;
+  }
+
+  /**
+   * Persist the account-scoped haptics preference.
+   *
+   * Returns the stored value rather than trusting the caller: two tabs may race, and the
+   * session payload a client reads must be the value the database actually holds.
+   */
+  async updateUserHaptics(id: string, enabled: boolean): Promise<boolean> {
+    await this.db
+      .prepare("UPDATE users SET haptics_enabled = ? WHERE id = ?")
+      .bind(enabled ? 1 : 0, id)
+      .run();
+    const row = await this.db
+      .prepare("SELECT haptics_enabled FROM users WHERE id = ?")
+      .bind(id)
+      .first<Row>();
+    return row ? Number(row.haptics_enabled) === 1 : enabled;
   }
 
   // ---------------------------------------------------- account lifecycle
@@ -832,7 +854,7 @@ export class AppStore {
         `SELECT s.id AS session_id, s.user_id, s.token_hash, s.created_at AS session_created_at,
                 s.expires_at, s.last_seen_at,
                 u.id AS user_id_ref, u.email, u.email_normalized, u.name, u.password_hash,
-                u.created_at AS user_created_at, u.email_verified_at
+                u.created_at AS user_created_at, u.email_verified_at, u.haptics_enabled
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ?`
       )
@@ -856,6 +878,7 @@ export class AppStore {
         passwordHash: str(row, "password_hash"),
         createdAt: str(row, "user_created_at"),
         emailVerifiedAt: nullableStr(row, "email_verified_at"),
+        hapticsEnabled: Number(row.haptics_enabled) === 1,
       },
     };
   }
@@ -3606,6 +3629,84 @@ export class AppStore {
       )
       .run();
   }
+
+  /**
+   * Append one onboarding event.
+   *
+   * Append-only by construction: there is no update path, so a corrected screen state
+   * cannot rewrite what was observed. The columns are fixed rather than a JSON blob so
+   * the funnel query stays readable and no caller can smuggle an unexpected field into
+   * a report.
+   */
+  async appendOnboardingEvent(entry: {
+    workspaceId: string;
+    userId: string;
+    sessionId: string;
+    name: string;
+    step: string | null;
+    planKey: string | null;
+    recommendedKey: string | null;
+    period: string | null;
+    currency: string | null;
+    projectCount: number | null;
+    /** Null for rows written before the column existed: those are onboarding rows. */
+    surface: string | null;
+  }): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO onboarding_events
+           (id, workspace_id, user_id, session_id, name, step, plan_key, recommended_key, period, currency, project_count, surface, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        uuid(),
+        entry.workspaceId,
+        entry.userId,
+        entry.sessionId,
+        entry.name,
+        entry.step,
+        entry.planKey,
+        entry.recommendedKey,
+        entry.period,
+        entry.currency,
+        entry.projectCount,
+        entry.surface,
+        iso(this.clock())
+      )
+      .run();
+  }
+
+  async listOnboardingEvents(
+    workspaceId: string,
+    sinceIso: string
+  ): Promise<OnboardingEventRecord[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT session_id, name, step, plan_key, recommended_key, surface, at
+           FROM onboarding_events
+          WHERE workspace_id = ? AND at >= ?
+          ORDER BY at ASC`
+      )
+      .bind(workspaceId, sinceIso)
+      .all<{
+        session_id: string;
+        name: string;
+        step: string | null;
+        plan_key: string | null;
+        recommended_key: string | null;
+        surface: string | null;
+        at: string;
+      }>();
+    return rows.map((row) => ({
+      sessionId: row.session_id,
+      name: row.name,
+      step: row.step,
+      planKey: row.plan_key,
+      recommendedKey: row.recommended_key,
+      surface: row.surface,
+      at: row.at,
+    }));
+  }
 }
 
 // -------------------------------------------------------------------- mappers
@@ -3634,6 +3735,7 @@ function mapUser(row: Row): UserRecord {
     passwordHash: str(row, "password_hash"),
     createdAt: str(row, "created_at"),
     emailVerifiedAt: nullableStr(row, "email_verified_at"),
+    hapticsEnabled: Number(row.haptics_enabled) === 1,
   };
 }
 

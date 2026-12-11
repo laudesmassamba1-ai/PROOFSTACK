@@ -391,3 +391,47 @@ describe("email delivery", () => {
     }
   });
 });
+
+describe("account preferences", () => {
+  it("ships haptics on by default and persists a change across session reads", async () => {
+    const cookie = await signUp(harness, "haptics@example.com");
+
+    const initial = await harness.request("/api/auth/session", { headers: { cookie } });
+    expect(initial.status).toBe(200);
+    const initialBody = (await initial.json()) as {
+      user: { hapticsEnabled: boolean } | null;
+    };
+    expect(initialBody.user?.hapticsEnabled).toBe(true);
+
+    const patched = await harness.request("/api/account/preferences", {
+      method: "PATCH",
+      headers: { cookie },
+      body: JSON.stringify({ haptics: false }),
+    });
+    expect(patched.status).toBe(200);
+    expect(await patched.json()).toEqual({ haptics: false });
+
+    const after = await harness.request("/api/auth/session", { headers: { cookie } });
+    const afterBody = (await after.json()) as {
+      user: { hapticsEnabled: boolean } | null;
+    };
+    expect(afterBody.user?.hapticsEnabled).toBe(false);
+  });
+
+  it("rejects an unknown preference key and a missing session", async () => {
+    const cookie = await signUp(harness, "haptics-guard@example.com");
+
+    const extraKey = await harness.request("/api/account/preferences", {
+      method: "PATCH",
+      headers: { cookie },
+      body: JSON.stringify({ haptics: true, theme: "dark" }),
+    });
+    expect(extraKey.status).toBe(400);
+
+    const anonymous = await harness.request("/api/account/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ haptics: false }),
+    });
+    expect(anonymous.status).toBe(401);
+  });
+});

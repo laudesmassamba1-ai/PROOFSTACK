@@ -185,6 +185,7 @@ export function ProjectDetail() {
             <button
               type="button"
               className="app-btn app-btn-primary"
+              data-haptic="light"
               onClick={() => void runModules()}
               disabled={running}
             >
@@ -209,6 +210,7 @@ export function ProjectDetail() {
             <button
               type="button"
               className="app-btn app-btn-danger"
+              data-haptic="warning"
               onClick={() => setConfirmingDelete(true)}
               disabled={busy}
             >
@@ -247,12 +249,18 @@ export function ProjectDetail() {
             <button
               type="button"
               className="app-btn app-btn-danger"
+              data-haptic="warning"
               onClick={() => void remove()}
               disabled={busy}
             >
               {fr ? "Supprimer" : "Delete"}
             </button>
-            <button type="button" className="app-btn" onClick={() => setConfirmingDelete(false)}>
+            <button
+              type="button"
+              className="app-btn"
+              data-haptic="light"
+              onClick={() => setConfirmingDelete(false)}
+            >
               {fr ? "Conserver" : "Keep"}
             </button>
           </div>
@@ -279,6 +287,7 @@ export function ProjectDetail() {
             role="tab"
             aria-selected={tab === id}
             className={`app-btn ${tab === id ? "app-btn-primary" : ""}`}
+            data-haptic="selection"
             onClick={() => chooseTab(id)}
           >
             {icon} {label}
@@ -302,6 +311,7 @@ export function ProjectDetail() {
               <button
                 type="button"
                 className="app-btn app-btn-sm"
+                data-haptic="light"
                 onClick={() => void runModules()}
                 disabled={running}
               >

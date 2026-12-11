@@ -69,6 +69,7 @@ export default defineConfig(() => ({
   },
   preview: { port: 5173, strictPort: true, host: true },
   optimizeDeps: {
+    include: ["zod"],
     exclude: [
       "@proofcore/billing",
       "@proofcore/contracts",

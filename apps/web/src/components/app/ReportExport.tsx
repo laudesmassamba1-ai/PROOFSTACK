@@ -5,7 +5,6 @@
  */
 import { Download, FileDown, FileJson, FileText, Printer } from "lucide-react";
 import { useState } from "react";
-import { downloadPdfReport } from "../../lib/pdf-report.js";
 import {
   buildReportJson,
   buildReportMarkdown,
@@ -95,6 +94,7 @@ export function ReportExport({
           setPdfBusy(true);
           setPdfError(null);
           try {
+            const { downloadPdfReport } = await import("../../lib/pdf-report.js");
             await downloadPdfReport(scan, controls, fr);
             flash("pdf");
           } catch (error) {

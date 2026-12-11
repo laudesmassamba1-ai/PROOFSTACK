@@ -89,6 +89,9 @@ export function migrationFiles(): { id: string; sql: string }[] {
     "0025_flow_scenarios.sql",
     "0026_ai_orchestration.sql",
     "0027_browser_control.sql",
+    "0028_user_preferences.sql",
+    "0029_onboarding_events.sql",
+    "0030_onboarding_event_surface.sql",
   ];
   return names.map((name) => ({ id: name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 }

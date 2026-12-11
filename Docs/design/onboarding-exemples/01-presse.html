@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROOFCORE — Onboarding · Épreuve « presse »</title>
+<style>
+  :root{
+    --papier:#eef0ec; --surface:#fff; --encre:#0b0b0b; --rouge:#b3120f;
+    --rouge-tx:#c01512; --meta:#5f645d; --filet:#d8dcd6; --filet-fort:#b8bdb7;
+    --sans:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--papier);color:var(--encre);font-family:var(--sans);
+       -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  .trame{position:fixed;inset:0;pointer-events:none;z-index:3;
+    background-image:linear-gradient(90deg,rgba(11,11,11,.05) 1px,transparent 1px);
+    background-size:calc(100% / 6) 100%;}
+  .ecran{min-height:100dvh;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+  /* ---------- panneau gauche : la feuille de calage ---------- */
+  .calage{position:relative;background:var(--encre);color:#f4f4f1;padding:34px 40px 40px;
+    display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+  .calage::after{content:"";position:absolute;inset:16px;border:1px solid rgba(244,244,241,.18);pointer-events:none}
+  .rep{position:absolute;width:13px;height:13px;opacity:.5}
+  .rep::before,.rep::after{content:"";position:absolute;background:#f4f4f1}
+  .rep::before{width:13px;height:1px;top:6px}
+  .rep::after{width:1px;height:13px;left:6px}
+  .rep.a{top:9px;left:9px}.rep.b{top:9px;right:9px}.rep.c{bottom:9px;left:9px}.rep.d{bottom:9px;right:9px}
+  .marque{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:10px;
+    letter-spacing:.16em;text-transform:uppercase;color:rgba(244,244,241,.66);position:relative;z-index:1}
+  .marque b{color:#f4f4f1;font-weight:600;letter-spacing:.2em}
+  .marque span.dot{width:5px;height:5px;background:var(--rouge);flex:0 0 auto}
+  .titre{margin:0;font-size:clamp(2.5rem,4.6vw,4.4rem);line-height:.92;letter-spacing:-.045em;
+    font-weight:600;position:relative;z-index:1}
+  .titre em{font-style:normal;color:#ff7059}
+  .chapo{margin:22px 0 0;max-width:34ch;font-size:.95rem;line-height:1.55;color:rgba(244,244,241,.72);
+    position:relative;z-index:1}
+  .fiche{position:relative;z-index:1;border-top:1px solid rgba(244,244,241,.2);padding-top:14px;
+    font-family:var(--mono);font-size:11px;line-height:2;letter-spacing:.02em}
+  .fiche div{display:flex;justify-content:space-between;gap:14px;color:rgba(244,244,241,.5)}
+  .fiche output{color:#f4f4f1;text-align:right;max-width:60%}
+  .fiche output.vide{color:rgba(244,244,241,.28)}
+  .fiche output.vide::after{content:"—"}
+  /* ---------- panneau droit : le formulaire ---------- */
+  .travail{padding:34px 48px 44px;display:flex;flex-direction:column;gap:26px;max-width:720px;width:100%}
+  .rail{display:flex;gap:0;align-items:center;font-family:var(--mono);font-size:10px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--meta)}
+  .rail button{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;padding:8px 0;flex:1}
+  .rail button:first-child{flex:0 0 auto;margin-right:26px}
+  .rail .n{width:17px;height:17px;border:1px solid var(--filet-fort);display:grid;place-items:center;
+    font-size:9px;color:var(--meta);transition:background .2s,color .2s,border-color .2s}
+  .rail button[aria-current="step"] .n{background:var(--rouge);border-color:var(--rouge);color:#fff}
+  .rail button[data-done="true"] .n{border-color:var(--encre);color:var(--encre)}
+  .rail button[aria-current="step"]{color:var(--encre)}
+  .rail .t{display:none}
+  .corps{flex:1;display:block}
+  .step[hidden]{display:none}
+  .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--rouge-tx);margin:0 0 12px}
+  h1{font-size:clamp(1.6rem,2.5vw,2.15rem);line-height:1.05;letter-spacing:-.03em;margin:0 0 8px;font-weight:600}
+  .sous{margin:0 0 24px;color:var(--meta);font-size:.92rem;line-height:1.5;max-width:52ch}
+  .note{display:block;margin:0 0 18px;font-family:var(--mono);font-size:10.5px;
+    color:var(--meta);letter-spacing:.01em;line-height:1.65;max-width:58ch}
+  .note b{color:var(--rouge-tx);font-weight:600}
+  .choix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 8px}
+  .choix.un{grid-template-columns:1fr}
+  label.opt{position:relative;display:flex;gap:12px;align-items:flex-start;background:var(--surface);
+    border:1px solid var(--filet);padding:15px 16px;cursor:pointer;
+    transition:border-color .18s var(--ease),background .18s var(--ease),transform .18s var(--ease)}
+  label.opt:hover{border-color:var(--filet-fort)}
+  label.opt:active{transform:translateY(1px)}
+  label.opt input{appearance:none;width:15px;height:15px;margin:1px 0 0;flex:0 0 auto;
+    border:1px solid var(--filet-fort);position:relative;cursor:pointer}
+  label.opt input:checked{border-color:var(--encre);background:var(--encre)}
+  label.opt input:checked::after{content:"";position:absolute;inset:3px;background:var(--papier)}
+  label.opt:has(input:checked){border-color:var(--encre);background:#fff}
+  label.opt:has(input:focus-visible){outline:2px solid var(--rouge);outline-offset:2px}
+  .opt .txt{display:flex;flex-direction:column;gap:3px}
+  .opt strong{font-size:.92rem;font-weight:600;letter-spacing:-.01em}
+  .opt span{font-size:.79rem;color:var(--meta);line-height:1.45}
+  .opt .k{position:absolute;top:12px;right:14px;font-family:var(--mono);font-size:9px;color:var(--filet-fort)}
+  .suite{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;
+    border-top:1px solid var(--filet);padding-top:18px}
+  .bouton{all:unset;cursor:pointer;background:var(--encre);color:#fff;font-size:.86rem;font-weight:600;
+    letter-spacing:.01em;padding:0 22px;height:44px;display:inline-flex;align-items:center;gap:10px;
+    transition:background .18s var(--ease),transform .09s ease}
+  .bouton:hover{background:#000}
+  .bouton:active{transform:translateY(1px)}
+  .bouton[aria-disabled="true"]{background:#e0e2de;color:#71756e;cursor:not-allowed}
+  .bouton svg{width:15px;height:15px}
+  .retour{all:unset;cursor:pointer;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--meta);padding:6px 0}
+  .retour:hover{color:var(--encre)}
+  .retour[hidden]{display:none}
+  /* offres */
+  .offres{display:grid;gap:10px;margin:4px 0 0}
+  .offre{display:grid;grid-template-columns:1fr auto;gap:4px 18px;align-items:center;text-align:left;
+    background:var(--surface);border:1px solid var(--filet);padding:16px 18px;cursor:pointer;
+    position:relative;transition:border-color .18s,background .18s}
+  .offre:hover{border-color:var(--filet-fort)}
+  .offre[aria-pressed="true"]{border-color:var(--encre);background:#fff}
+  .offre .nom{font-size:.95rem;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+  .offre .quoi{grid-column:1;font-size:.78rem;color:var(--meta)}
+  .offre .prix{grid-column:2;grid-row:1/span 2;font-family:var(--mono);font-size:.95rem;text-align:right}
+  .offre .prix small{display:block;font-size:9.5px;color:var(--meta);letter-spacing:.04em}
+  .reco{font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:#fff;background:var(--rouge);padding:3px 6px;transform:rotate(-1.5deg)}
+  .total{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 0;
+    border-top:1px solid var(--filet);padding-top:12px;font-family:var(--mono);font-size:11px;color:var(--meta)}
+  .total b{font-size:1rem;color:var(--encre);font-weight:600}
+  .fin{font-family:var(--mono);font-size:10px;color:var(--meta);margin:18px 0 0;line-height:1.7}
+  @media (max-width:900px){
+    .ecran{grid-template-columns:1fr}
+    .calage{min-height:auto;padding:24px 22px 26px;gap:20px}
+    .chapo{display:none}
+    .titre{font-size:clamp(2rem,9vw,2.6rem)}
+    .fiche{display:none}
+    .travail{padding:22px 20px 32px}
+    .choix{grid-template-columns:1fr}
+    .trame{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="trame"></div>
+<main class="ecran">
+  <section class="calage">
+    <span class="rep a"></span><span class="rep b"></span><span class="rep c"></span><span class="rep d"></span>
+    <div class="marque"><b>PROOFCORE</b><span class="dot"></span><span>épreuve 01 · calage</span></div>
+    <div>
+      <h1 class="titre">Prouvez votre<br /><em>logiciel</em><br />avant qu'on<br />vous croie.</h1>
+      <p class="chapo">Quatre passes et votre première épreuve est sur presse. On ne demande que ce qui change le résultat.</p>
+    </div>
+    <div class="fiche" aria-live="polite">
+      <div><span>atelier</span><output id="f-atelier" class="vide"></output></div>
+      <div><span>contrôle</span><output id="f-controle" class="vide"></output></div>
+      <div><span>surface</span><output id="f-surface" class="vide"></output></div>
+      <div><span>tirage</span><output id="f-tirage" class="vide"></output></div>
+    </div>
+  </section>
+
+  <section class="travail">
+    <nav class="rail" aria-label="Étapes">
+      <button type="button" data-go="0"><span class="n">01</span><span class="t">Atelier</span></button>
+      <button type="button" data-go="1"><span class="n">02</span><span class="t">Contrôle</span></button>
+      <button type="button" data-go="2"><span class="n">03</span><span class="t">Surface</span></button>
+      <button type="button" data-go="3"><span class="n">04</span><span class="t">Tirage</span></button>
+    </nav>
+
+    <div class="corps">
+      <section class="step" data-step="0">
+        <p class="kicker">01 — Atelier</p>
+        <h1>Vous imprimez pour qui&nbsp;?</h1>
+        <p class="sous">La taille de l'atelier décide du forfait proposé à la dernière passe, pas de la qualité de l'épreuve.</p>
+        <p class="note"><b>Pourquoi&nbsp;?</b> Une équipe de six ne paie pas comme un indépendant&nbsp;: on ajuste le siège et le quota de preuves.</p>
+        <div class="choix" role="radiogroup" aria-label="Taille de l'atelier">
+          <label class="opt"><input type="radio" name="atelier" value="Solo" /><span class="txt"><strong>Je travaille seul</strong><span>Indépendant, un produit, une échéance.</span></span><span class="k">1</span></label>
+          <label class="opt"><input type="radio" name="atelier" value="Duo" /><span class="txt"><strong>À deux ou trois</strong><span>Petit studio, décisions rapides.</span></span><span class="k">2</span></label>
+          <label class="opt"><input type="radio" name="atelier" value="Équipe" /><span class="txt"><strong>Une équipe</strong><span>4 à 15 personnes, revues croisées.</span></span><span class="k">3</span></label>
+          <label class="opt"><input type="radio" name="atelier" value="Organisation" /><span class="txt"><strong>Une organisation</strong><span>Plusieurs équipes, plusieurs produits.</span></span><span class="k">4</span></label>
+        </div>
+        <div class="suite"><button type="button" class="retour" data-back hidden>← Retour</button>
+          <button type="button" class="bouton" data-next aria-disabled="true">Continuer
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          </button></div>
+      </section>
+
+      <section class="step" data-step="1" hidden>
+        <p class="kicker">02 — Contrôle</p>
+        <h1>Qu'est-ce qui doit tenir&nbsp;?</h1>
+        <p class="sous">Un seul contrôle pour commencer. L'épreuve suivante se choisit depuis le dossier, pas ici.</p>
+        <p class="note" id="n-controle"><b>Pourquoi&nbsp;?</b> Un parcours de paiement ne se teste pas comme un agent&nbsp;: les jeux d'essai changent.</p>
+        <div class="choix" role="radiogroup" aria-label="Type de contrôle">
+          <label class="opt"><input type="radio" name="controle" value="Une API" /><span class="txt"><strong>Une API</strong><span>Contrats, codes, latence, erreurs.</span></span></label>
+          <label class="opt"><input type="radio" name="controle" value="Un agent IA" /><span class="txt"><strong>Un agent IA</strong><span>Outils, refus, fuites, coût.</span></span></label>
+          <label class="opt"><input type="radio" name="controle" value="Un paiement" /><span class="txt"><strong>Un parcours de paiement</strong><span>Webhooks, idempotence, reprises.</span></span></label>
+          <label class="opt"><input type="radio" name="controle" value="Une release" /><span class="txt"><strong>Une release mobile</strong><span>Parcours critique, appareils réels.</span></span></label>
+        </div>
+        <div class="suite"><button type="button" class="retour" data-back>← Retour</button>
+          <button type="button" class="bouton" data-next aria-disabled="true">Continuer
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          </button></div>
+      </section>
+
+      <section class="step" data-step="2" hidden>
+        <p class="kicker">03 — Surface</p>
+        <h1>Où travaille l'épreuve&nbsp;?</h1>
+        <p class="sous">Le dépôt sert à lier chaque preuve au code exact qui a été contrôlé.</p>
+        <div class="choix un" role="radiogroup" aria-label="Origine du code">
+          <label class="opt"><input type="radio" name="surface" value="GitHub lié" /><span class="txt"><strong>Lier un dépôt GitHub</strong><span>Chaque preuve porte le commit contrôlé.</span></span><span class="k">★</span></label>
+          <label class="opt"><input type="radio" name="surface" value="En ligne de commande" /><span class="txt"><strong>Envoyer depuis la CLI</strong><span>Aucun accès au dépôt, la CLI pousse les preuves.</span></span></label>
+          <label class="opt"><input type="radio" name="surface" value="Plus tard" /><span class="txt"><strong>Voir d'abord un dossier vide</strong><span>On peut lier le dépôt après l'essai.</span></span></label>
+        </div>
+        <div class="suite"><button type="button" class="retour" data-back>← Retour</button>
+          <button type="button" class="bouton" data-next aria-disabled="true">Voir le tirage
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          </button></div>
+      </section>
+
+      <section class="step" data-step="3" hidden>
+        <p class="kicker">04 — Tirage</p>
+        <h1 id="titre-offre">Le forfait qui tient à votre tirage.</h1>
+        <p class="sous" id="sous-offre">Recommandé d'après vos réponses. Changez quand vous voulez&nbsp;: rien n'est verrouillé.</p>
+        <div class="offres" role="group" aria-label="Forfaits">
+          <button type="button" class="offre" aria-pressed="false" data-plan="developer" data-prix="19">
+            <span class="nom">Développeur</span><span class="prix">19 $<small>/ mois</small></span>
+            <span class="quoi">1 siège · 2 projets · 200 exécutions par mois</span>
+          </button>
+          <button type="button" class="offre" aria-pressed="true" data-plan="studio" data-prix="49" id="offre-reco">
+            <span class="nom">Studio <span class="reco">recommandé</span></span><span class="prix">49 $<small>/ mois</small></span>
+            <span class="quoi">5 sièges · 10 projets · preuves illimitées · audits IA</span>
+          </button>
+          <button type="button" class="offre" aria-pressed="false" data-plan="atelier" data-prix="129">
+            <span class="nom">Atelier</span><span class="prix">129 $<small>/ mois</small></span>
+            <span class="quoi">15 sièges · projets illimités · rétention longue · API</span>
+          </button>
+        </div>
+        <p class="total"><span>à régler aujourd'hui</span><b id="total">49,00 $</b></p>
+        <p class="fin">Paiement par carte via SasPay. Facture immédiate, annulation en un clic. Aucun prélèvement sans votre accord&nbsp;: les périodes payées ne se renouvellent pas seules.</p>
+        <div class="suite"><button type="button" class="retour" data-back>← Retour</button>
+          <button type="button" class="bouton" id="payer">Passer au paiement
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          </button></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script>
+  const steps = [...document.querySelectorAll(".step")];
+  const railBtns = [...document.querySelectorAll(".rail button")];
+  const fiche = {atelier:"f-atelier", controle:"f-controle", surface:"f-surface"};
+  let courant = 0;
+  let premierRendu = true;
+  let plan = "studio", prix = 49;
+
+  function lire(){
+    return {
+      atelier: document.querySelector('input[name="atelier"]:checked')?.value,
+      controle: document.querySelector('input[name="controle"]:checked')?.value,
+      surface: document.querySelector('input[name="surface"]:checked')?.value,
+    };
+  }
+  function peindreFiche(){
+    const r = lire();
+    for (const [k,id] of Object.entries(fiche)){
+      const el = document.getElementById(id);
+      el.textContent = r[k] || "";
+      el.classList.toggle("vide", !r[k]);
+    }
+    document.getElementById("f-tirage").textContent = r.atelier && r.controle ? "prêt" : "";
+    document.getElementById("f-tirage").classList.toggle("vide", !(r.atelier && r.controle));
+  }
+  function recommander(){
+    const r = lire();
+    const grand = r.atelier === "Équipe" || r.atelier === "Organisation";
+    const carte = {};
+    for (const b of document.querySelectorAll(".offre")) carte[b.dataset.plan] = b;
+    const cible = grand ? "atelier" : r.atelier === "Solo" ? "developer" : "studio";
+    for (const [code, b] of Object.entries(carte)){
+      b.setAttribute("aria-pressed", String(code === cible));
+      const r0 = b.querySelector(".reco");
+      if (code === cible && !r0) b.querySelector(".nom").insertAdjacentHTML("beforeend", ' <span class="reco">recommandé</span>');
+      if (code !== cible && r0) r0.remove();
+    }
+    plan = cible; prix = Number(carte[cible].dataset.prix);
+    document.getElementById("total").textContent = prix.toFixed(2).replace(".", ",") + " $";
+    const phrase = {
+      developer: "Un siège suffit. Le forfait Développeur couvre deux projets et 200 exécutions : de quoi prouver avant de payer plus.",
+      studio: "À plusieurs, les preuves se partagent : Studio ouvre 5 sièges et les audits IA sans plafond d'exécutions.",
+      atelier: "Une organisation a besoin de rôles, de rétention et de l'API : c'est Atelier.",
+    }[cible];
+    document.getElementById("sous-offre").textContent = phrase;
+  }
+  function montrer(i){
+    courant = Math.max(0, Math.min(steps.length - 1, i));
+    steps.forEach((s, n) => (s.hidden = n !== courant));
+    railBtns.forEach((b, n) => {
+      b.toggleAttribute("aria-current", n === courant);
+      if (n === courant) b.setAttribute("aria-current", "step");
+      b.dataset.done = String(n < courant);
+    });
+    const valide = Object.values(lire()).filter(Boolean).length;
+    document.querySelectorAll(".step").forEach((s, n) => {
+      const b = s.querySelector("[data-next]");
+      if (b) b.setAttribute("aria-disabled", String(n === 0 ? !lire().atelier : n === 1 ? !lire().controle : !lire().surface));
+      s.querySelector("[data-back]")?.toggleAttribute("hidden", n === 0);
+    });
+    if (courant === 3) recommander();
+    if (premierRendu) premierRendu = false;
+    else steps[courant].querySelector("input, button.offre")?.focus({preventScroll:true});
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  document.querySelectorAll('input[type="radio"]').forEach((i) =>
+    i.addEventListener("change", () => {
+      peindreFiche();
+      const b = steps[courant].querySelector("[data-next]");
+      b?.setAttribute("aria-disabled", "false");
+    })
+  );
+  document.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-disabled") === "true") return;
+    montrer(courant + 1);
+  }));
+  document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => montrer(courant - 1)));
+  railBtns.forEach((b) => b.addEventListener("click", () => montrer(Number(b.dataset.go))));
+  document.querySelectorAll(".offre").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".offre").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    plan = b.dataset.plan; prix = Number(b.dataset.prix);
+    document.getElementById("total").textContent = prix.toFixed(2).replace(".", ",") + " $";
+  }));
+  document.getElementById("payer").addEventListener("click", () => {
+    document.getElementById("payer").textContent = "Redirection vers SasPay…";
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches(".step input")) return;
+    if (e.key === "Escape") montrer(courant - 1);
+  });
+  montrer(0);
+</script>
+</body>
+</html>

@@ -206,6 +206,50 @@ test.describe("dashboard", () => {
     ).toBeVisible();
   });
 
+  test("the top module card opens its page in one click", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the module deck is desktop-only");
+    await signUp(page, uniqueEmail("module-click"));
+
+    const stack = page.locator(".app-module-stack");
+    await expect(stack).toBeVisible();
+    const top = stack.locator(".card-stack-card[data-top]");
+    const href = await top.locator("a").getAttribute("href");
+    expect(href).toMatch(/^\/app\/modules\/[a-z]+$/);
+
+    // Clicking the face must follow the link, not unfold a pile: the link is the
+    // whole point of the card, and the expansion used to swallow this gesture.
+    await top.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+  });
+
+  test("the module deck steps both ways and names its position", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the module deck is desktop-only");
+    await signUp(page, uniqueEmail("module-deck-controls"));
+
+    const position = page.getByTestId("module-position");
+    const next = page.getByTestId("module-next");
+    const previous = page.getByTestId("module-previous");
+    await expect(position).toContainText("01 / 06 · WORLD");
+    await expect(previous).toBeVisible();
+    await expect(next).toBeVisible();
+
+    const top = page.locator(".app-module-stack .card-stack-card[data-top]");
+    await next.click();
+    await expect(position).toContainText("02 / 06 · FLOW");
+    await expect(top.locator("a")).toHaveAttribute("href", "/app/modules/flow");
+    // The flight to the back owns the deck until it lands; the buttons say so.
+    await expect(next).toBeEnabled();
+
+    await previous.click();
+    await expect(position).toContainText("01 / 06 · WORLD");
+    await expect(top.locator("a")).toHaveAttribute("href", "/app/modules/world");
+
+    // Previous from the first card wraps to the last, so both ends are reachable.
+    await previous.click();
+    await expect(position).toContainText("06 / 06 · OFFENSE");
+    await expect(top.locator("a")).toHaveAttribute("href", "/app/modules/offense");
+  });
+
   test("billing shows the provider cannot auto-charge", async ({ page }) => {
     await signUp(page, uniqueEmail("billing"));
     await page.goto("/app/billing");

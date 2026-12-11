@@ -1,4 +1,14 @@
-import { CreditCard, KeyRound, Moon, RefreshCw, Sun, Trash2, Webhook } from "lucide-react";
+import {
+  CreditCard,
+  KeyRound,
+  Moon,
+  RefreshCw,
+  Sun,
+  Trash2,
+  Vibrate,
+  VibrateOff,
+  Webhook,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Cannot, Card, Empty, ErrorState, Loading } from "../../components/app/ui.js";
@@ -7,6 +17,12 @@ import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { planLabel } from "../../lib/appLabels.js";
 import { formatDay, relativeTime } from "../../lib/format.js";
+import {
+  getHapticsEnabled,
+  haptic,
+  hapticsSupported,
+  setHapticsEnabled,
+} from "../../lib/haptics.js";
 import { useSession } from "../../lib/session.js";
 import { useTheme } from "../../lib/theme.js";
 
@@ -82,6 +98,10 @@ export function Settings() {
   const { locale, setLocale, t } = useI18n();
   const fr = locale === "fr";
   const session = useSession();
+  const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
+  const [hapticsAvailable] = useState(() => hapticsSupported());
+  const [savingHaptics, setSavingHaptics] = useState(false);
+  const [hapticsSaveFailed, setHapticsSaveFailed] = useState(false);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [workspace, setWorkspace] = useState<{ name: string; slug: string; myRole: string } | null>(
     null
@@ -654,7 +674,9 @@ export function Settings() {
         <Card
           title={fr ? "Apparence" : "Appearance"}
           description={
-            fr ? "S'applique uniquement à ce navigateur." : "Applies to this browser only."
+            fr
+              ? "Le thème suit ce navigateur ; le retour haptique suit votre compte sur les appareils compatibles."
+              : "The theme follows this browser; haptic feedback follows your account on compatible devices."
           }
         >
           <div className="flex flex-wrap gap-2 px-5 py-4">
@@ -669,12 +691,70 @@ export function Settings() {
                 type="button"
                 className={`app-btn ${theme === option.value ? "app-btn-primary" : ""}`}
                 aria-pressed={theme === option.value}
+                data-haptic="selection"
                 onClick={() => setTheme(option.value)}
               >
                 <option.icon size={14} /> {option.label}
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line px-5 py-4">
+            <span className="text-sm">{fr ? "Retour haptique" : "Haptic feedback"}</span>
+            <button
+              type="button"
+              className={`app-btn app-btn-sm ${hapticsOn ? "app-btn-primary" : ""}`}
+              aria-pressed={hapticsOn}
+              aria-busy={savingHaptics}
+              aria-label={`${fr ? "Retour haptique" : "Haptic feedback"} : ${
+                hapticsOn ? (fr ? "activé" : "on") : fr ? "désactivé" : "off"
+              }`}
+              disabled={savingHaptics}
+              onClick={() => {
+                const next = !hapticsOn;
+                setSavingHaptics(true);
+                setHapticsSaveFailed(false);
+                void apiFetch<{ haptics: boolean }>("/api/account/preferences", {
+                  method: "PATCH",
+                  body: { haptics: next },
+                })
+                  .then((stored) => {
+                    setHapticsEnabled(stored.haptics);
+                    setHapticsOn(stored.haptics);
+                    if (stored.haptics) haptic("selection");
+                  })
+                  .catch(() => setHapticsSaveFailed(true))
+                  .finally(() => setSavingHaptics(false));
+              }}
+            >
+              {savingHaptics ? (
+                <RefreshCw size={14} className="animate-spin" aria-hidden />
+              ) : hapticsOn ? (
+                <Vibrate size={14} aria-hidden />
+              ) : (
+                <VibrateOff size={14} aria-hidden />
+              )}
+              {hapticsOn ? (fr ? "Activé" : "On") : fr ? "Désactivé" : "Off"}
+              {savingHaptics ? (
+                <span className="sr-only">{fr ? "Enregistrement en cours" : "Saving"}</span>
+              ) : null}
+            </button>
+            <span className="text-xs text-muted" data-testid="haptics-support">
+              {hapticsAvailable
+                ? fr
+                  ? "Vibrations courtes sur les appareils tactiles compatibles."
+                  : "Short vibrations on supported touch devices."
+                : fr
+                  ? "Cet appareil n'expose pas le retour haptique (ordinateur ou Safari iOS). Le réglage reste enregistré pour vos autres appareils."
+                  : "This device does not expose haptic feedback (desktop or iOS Safari). The setting stays saved for your other devices."}
+            </span>
+          </div>
+          {hapticsSaveFailed ? (
+            <p role="alert" className="border-t border-danger/20 px-5 py-3 text-xs text-danger">
+              {fr
+                ? "Impossible d'enregistrer ce réglage. Le choix précédent reste actif ; réessayez."
+                : "Could not save this setting. The previous choice stays active; try again."}
+            </p>
+          ) : null}
           <Cannot
             reason={
               fr
@@ -704,6 +784,7 @@ export function Settings() {
                 type="button"
                 className={`app-btn ${locale === option.value ? "app-btn-primary" : ""}`}
                 aria-pressed={locale === option.value}
+                data-haptic="selection"
                 onClick={() => setLocale(option.value)}
               >
                 {option.label}
