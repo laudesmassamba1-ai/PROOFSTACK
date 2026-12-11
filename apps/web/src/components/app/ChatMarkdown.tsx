@@ -2,6 +2,7 @@ import { Check, Copy, Download } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { type Token, tokenize } from "./highlight.js";
+import { isExternalHref, safeHref } from "./safeHref.js";
 
 /**
  * The assistant's text surface, at the standard set by Claude/GPT.
@@ -42,12 +43,27 @@ function Inline({ text }: { text: string }): React.ReactNode[] {
       nodes.push(<em key={k}>{token.slice(1, -1)}</em>);
     } else {
       const label = token.slice(1, token.indexOf("]"));
-      const href = token.slice(token.indexOf("(") + 1, -1);
-      nodes.push(
-        <a key={k} href={href} target="_blank" rel="noreferrer" className="chat-link">
-          {label}
-        </a>
-      );
+      const raw = token.slice(token.indexOf("(") + 1, -1);
+      // Model output is untrusted: a scheme that is not a web page keeps its text and
+      // loses its target rather than becoming script in this origin.
+      const base = typeof window === "undefined" ? undefined : window.location.href;
+      const href = safeHref(raw, base);
+      if (!href) {
+        nodes.push(label);
+      } else if (isExternalHref(href, base)) {
+        nodes.push(
+          <a key={k} href={href} target="_blank" rel="noreferrer" className="chat-link">
+            {label}
+          </a>
+        );
+      } else {
+        // A link inside the app stays in the tab it was clicked from.
+        nodes.push(
+          <a key={k} href={href} className="chat-link">
+            {label}
+          </a>
+        );
+      }
     }
     last = match.index + token.length;
   }
