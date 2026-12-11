@@ -46,6 +46,9 @@ COPY --from=build /app/node_modules ./node_modules
 # copiés au même endroit, donc ils restent valides.
 COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
+# Les migrations SQL sont lues au démarrage depuis dist/db/../../migrations :
+# sans ce dossier, le serveur plante avant d'écouter.
+COPY --from=build /app/apps/api/migrations ./apps/api/migrations
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/packages ./packages
