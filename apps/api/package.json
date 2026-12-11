@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "deploy": "wrangler deploy",
     "db:migrate:local": "node --experimental-sqlite --import tsx/esm src/migrate.ts --local",
-    "db:migrate:remote": "wrangler d1 migrations apply proofcore --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply proofcore --remote",
+    "build:node": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",

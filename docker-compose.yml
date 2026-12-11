@@ -1,0 +1,50 @@
+# ProofCore en production sur le VPS.
+#
+# Un service applicatif, un port privé. nginx (sur l'hôte) est le seul
+# chemin d'entrée : le conteneur n'écoute que sur 127.0.0.1, jamais sur
+# Internet. SQLite vit dans un volume nommé — recréer le conteneur ne
+# perd aucune donnée.
+#
+# Secrets : passer par un fichier d'environnement externe
+# (`docker compose --env-file /opt/proofcore/secrets.env up -d`) ou
+# `docker compose run -e …`. Aucune valeur sensible n'est écrite ici.
+
+name: proofcore
+
+services:
+  app:
+    build: .
+    image: proofcore/app:latest
+    container_name: proofcore-app
+    restart: unless-stopped
+    ports:
+      # Lié explicitement à l'interface locale : un scan réseau depuis
+      # l'extérieur ne doit même pas voir le port ouvert.
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # L'origine qui parle à l'API : les mêmes URLs que le visiteur utilise.
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://proofcore.online}
+      API_ORIGIN: ${API_ORIGIN:-https://proofcore.online}
+      # Secrets applicatifs (fournis par --env-file, jamais committés).
+      OWNERSHIP_SECRET: ${OWNERSHIP_SECRET:-}
+      AI_KEYS_SECRET: ${AI_KEYS_SECRET:-}
+      SASPAY_API_KEY: ${SASPAY_API_KEY:-}
+      SASPAY_WEBHOOK_SECRET: ${SASPAY_WEBHOOK_SECRET:-}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+    volumes:
+      - proofcore-data:/data
+    # Garde-fou mémoire : sans swap possible sur ce VPS (LXC), la limite
+    # protège l'hôte d'une fuite qui s'étalerait sur les autres services.
+    mem_limit: 2g
+    memswap_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+volumes:
+  proofcore-data:

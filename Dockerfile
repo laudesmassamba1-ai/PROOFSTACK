@@ -1,0 +1,59 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ProofCore — un seul conteneur, un seul port.
+#
+# Étape 1 (build) : pnpm installe le workspace, Vite construit le web, tsc
+# compile l'API. Étape 2 (runtime) : Node + Chromium uniquement — FLOW
+# pilotera /usr/bin/chromium via l'auto-détection de l'adaptateur navigateur
+# (PROOFCORE_CHROMIUM / CHROME_PATH / chemins système connus).
+#
+# Une seule étape de build plutôt qu'un calque « deps » fragmenté : le
+# workspace declare des globs multiples (packages/*, packages/modules/*,
+# packages/adapters/*, apps/*, tooling/*) — recopier chaque manifeste à la
+# main finirait par en oublier un. Le coût est un cache de build moins
+# récompensé ; la correction, elle, est garantie.
+# ─────────────────────────────────────────────────────────────────────────────
+
+FROM node:22-bookworm-slim AS build
+RUN corepack enable
+WORKDIR /app
+COPY . .
+# Le lockfile fait foi : --frozen-lockfile refuse toute dérive silencieuse.
+RUN pnpm install --frozen-lockfile \
+  && pnpm --filter @proofcore/web build \
+  && pnpm --filter @proofcore/api build:node
+
+FROM node:22-bookworm-slim AS runtime
+# Chromium : requis par FLOW (scénarios navigateur). `--no-install-recommends`
+# garde l'image raisonnable ; les polices évitent des rendus de texte vides
+# dans les captures.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends chromium fonts-dejavu-core tini \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+ENV NODE_ENV=production \
+    PROOFCORE_CHROMIUM=/usr/bin/chromium \
+    PORT=3000 \
+    HOST=0.0.0.0 \
+    DATA_PATH=/data/proofcore.db \
+    WEB_DIST=/app/apps/web/dist
+
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build /app/apps/api/package.json ./apps/api/package.json
+COPY --from=build /app/apps/web/dist ./apps/web/dist
+COPY --from=build /app/packages ./packages
+
+# SQLite + uploads vivent dans un volume : le conteneur peut être recréé
+# sans perdre une seule donnée.
+RUN mkdir -p /data && chown -R node:node /data /app
+USER node
+VOLUME ["/data"]
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/v1/capabilities').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+# tini : le PID 1 reçoit et relaie SIGTERM — arrêts propres, pas de zombies.
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "--experimental-sqlite", "apps/api/dist/server.js"]

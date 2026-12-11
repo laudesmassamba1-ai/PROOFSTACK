@@ -1,0 +1,18 @@
+# Ce que le contexte de build n'a jamais besoin d'embarquer.
+node_modules
+**/node_modules
+**/dist
+**/tsconfig.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+test-results
+anti-ai-design-main
+ref_visuelles
+Docs
+docs
+*.log
+qa-*.mjs
+.audit*.mjs
+visual-audit.tmp.mjs
