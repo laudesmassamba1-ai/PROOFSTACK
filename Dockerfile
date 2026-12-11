@@ -40,6 +40,11 @@ ENV NODE_ENV=production \
     WEB_DIST=/app/apps/web/dist
 
 COPY --from=build /app/node_modules ./node_modules
+# pnpm lie les dépendances par paquet : sans ce dossier, dist/server.js ne
+# résout ni @hono/node-server ni les paquets workspace (@proofcore/*).
+# Les liens symboliques sont relatifs — le store racine et packages/ sont
+# copiés au même endroit, donc ils restent valides.
+COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/web/dist ./apps/web/dist
