@@ -39,6 +39,27 @@ const STATIC_ROOT = resolve(process.env.WEB_DIST ?? "apps/web/dist");
  */
 const FORBIDDEN = ["/.env", "/.git", "/id_rsa", ".pem", "credentials"];
 
+/**
+ * The policy the SPA is served under.
+ *
+ * `app.ts` scopes its `default-src 'none'` to `/api/*` because that one is for JSON. A
+ * page needs more: its own bundle, its inline styles, its fonts and images, and one
+ * cross-origin Worker for the places that still call it directly. Kept identical to the
+ * edge (nginx, `vercel.json`) so no layer disagrees with another.
+ */
+const WEB_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://proofcore-api.laudesmassamba1.workers.dev",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
 /** Extension-only request = asset. A missing asset is a 404, not the shell. */
 const ASSET_PATTERN = /\.(js|css|json|svg|png|jpg|jpeg|webp|ico|woff|woff2|txt|webmanifest|map)$/i;
 
@@ -62,6 +83,10 @@ async function main(): Promise<void> {
 
   // Hashed assets are immutable; the shell is revalidated so a new deploy
   // is picked up on the next visit.
+  app.use("/assets/*", async (c, next) => {
+    c.header("Cache-Control", "public, max-age=31536000, immutable");
+    await next();
+  });
   app.use("*", serveStatic({ root: relativeRoot, index: "index.html" }));
 
   // History fallback + explicit misses.
@@ -88,6 +113,10 @@ async function main(): Promise<void> {
     return c.body(new Uint8Array(html), 200, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-cache",
+      "content-security-policy": WEB_CSP,
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "referrer-policy": "strict-origin-when-cross-origin",
     });
   });
 

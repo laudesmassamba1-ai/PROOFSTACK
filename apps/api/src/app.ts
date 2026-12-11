@@ -67,19 +67,33 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
 
   const app = new Hono<AppEnv>();
 
+  // The API only returns JSON and never renders HTML, so a maximally strict policy
+  // costs nothing and removes an entire class of reflected-content attacks.
+  //
+  // It is scoped to the API on purpose. This middleware used to sit on `*`, and the Node
+  // production server then served the whole SPA from the same app: every visitor
+  // received `default-src 'none'`, which blocks the app's own scripts, stylesheets,
+  // fonts and images. The page arrived blank (nginx strips the header today, which is a
+  // fix at the wrong layer — the cause was here), and any deployment that does not
+  // rewrite headers must not be able to break the app again.
+  const isApiPath = (path: string): boolean =>
+    path.startsWith("/api/") || path === "/health" || path.startsWith("/v1/");
+
   app.use("*", async (c, next) => {
     const requestId =
       c.req.header("x-request-id") ?? `req_${uuid().replaceAll("-", "").slice(0, 16)}`;
     c.set("requestId", requestId);
     c.header("X-Request-Id", requestId);
     c.header("X-Content-Type-Options", "nosniff");
+    // A JSON answer must never be reused as a stale verdict, so the API is never cached
+    // by a browser or a proxy.
+    if (isApiPath(c.req.path)) c.header("Cache-Control", "no-store");
+    if (isApiPath(c.req.path)) {
+      c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+      c.header("X-Frame-Options", "DENY");
+      c.header("Cross-Origin-Resource-Policy", "same-site");
+    }
     c.header("Referrer-Policy", "no-referrer");
-    c.header("Cache-Control", "no-store");
-    // The API only returns JSON and never renders HTML, so a maximally strict policy
-    // costs nothing and removes an entire class of reflected-content attacks.
-    c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
-    c.header("X-Frame-Options", "DENY");
-    c.header("Cross-Origin-Resource-Policy", "same-site");
     c.header("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
     // HSTS is set on every response; the Worker is only reachable over https.
     c.header("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
