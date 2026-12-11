@@ -2,7 +2,7 @@
 // Do not edit by hand: this is the last release verified from the public source, used
 // only when the live GitHub call is rate-limited. Regenerate with `pnpm releases:sync`.
 export const RELEASE_MANIFEST = {
-  fetchedAt: "2026-12-03T20:45:53.766Z",
+  fetchedAt: "2026-12-11T03:48:01.452Z",
   release: {
     tag: "v0.6.3",
     name: "v0.6.3",
