@@ -13,9 +13,19 @@
  * `/health`, so the base is intentionally empty. A localhost fallback in a built
  * bundle would send production visitors to their own machine.
  */
-export const API_BASE: string =
-  (import.meta.env?.VITE_API_URL as string | undefined)?.replace(/\/+$/, "") ??
-  (import.meta.env.DEV ? "http://localhost:8787" : "");
+export const API_BASE: string = resolveApiBase(import.meta.env);
+
+/** Exported so a test can prove the production branch without a Vite build. */
+export function resolveApiBase(
+  env:
+    | {
+        VITE_API_URL?: string;
+        DEV?: boolean;
+      }
+    | undefined
+): string {
+  return env?.VITE_API_URL?.replace(/\/+$/, "") ?? (env?.DEV ? "http://localhost:8787" : "");
+}
 
 const CACHE_PREFIX = "proofcore.api-cache.v1:";
 const CACHE_MAX_BYTES = 1_500_000;
@@ -83,11 +93,22 @@ function csrfToken(): string | undefined {
 
 export type Probe = { status: "checking" | "reachable" | "unreachable"; detail?: string };
 
-export async function probeApi(base = API_BASE, timeoutMs = 1500): Promise<Probe> {
+/**
+ * Production `/health` depends on two remote databases (D1, Neon) and answers in
+ * 250–950 ms. A 1500 ms deadline left no room for a single bad round trip: the probe
+ * reported "unreachable" on a page that then loaded a session without a hiccup, and the
+ * sign-in button refused to submit against a server that was answering fine.
+ */
+export const PROBE_TIMEOUT_MS = 6000;
+
+export async function probeApi(base = API_BASE, timeoutMs = PROBE_TIMEOUT_MS): Promise<Probe> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${base}/health`, {
+      // No `no-store` on purpose: the behind-the-scenes round trip it would force
+      // cannot be skipped, but a cacheable probe must not leave a stale health in the
+      // browser cache. The response carries `no-store` from the API already.
       signal: controller.signal,
       headers: { accept: "application/json" },
     });

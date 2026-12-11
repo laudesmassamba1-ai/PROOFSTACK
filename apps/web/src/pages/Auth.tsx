@@ -22,6 +22,12 @@ export function Auth({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [probe, setProbe] = useState<Probe>({ status: "checking" });
+  // Re-probe used when a stale verdict would block a form the visitor has filled.
+  const refreshProbe = async (): Promise<Probe> => {
+    const result = await probeApi();
+    setProbe(result);
+    return result;
+  };
   const [values, setValues] = useState({ email: "", password: "", name: "", workspace: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
@@ -64,7 +70,10 @@ export function Auth({ mode }: { mode: Mode }) {
       setErrors(next);
       return;
     }
-    if (probe.status !== "reachable") {
+    // `probe` is a verdict from page load. A tab left open for an hour, or a probe
+    // that raced a deploy, would refuse a filled-in form for a server that answers
+    // fine right now. Ask again before refusing; refuse only on a fresh "unreachable".
+    if (probe.status !== "reachable" && (await refreshProbe()).status !== "reachable") {
       setState("failed");
       setMessage(t("auth.noBackend"));
       return;
@@ -241,7 +250,9 @@ export function Auth({ mode }: { mode: Mode }) {
               ? mode === "up"
                 ? t("auth.reachable.up")
                 : t("auth.reachable.in")
-              : t("auth.noBackend")}
+              : mode === "up"
+                ? t("auth.unreachable.up")
+                : t("auth.unreachable.in")}
           {import.meta.env.DEV && probe.status === "unreachable" ? (
             <code className="mt-1 block text-[0.75rem] opacity-65">
               {API_BASE}

@@ -261,6 +261,13 @@ export const en = {
   "auth.company": "Workspace name",
   "auth.submit.in": "Sign in",
   "auth.submit.up": "Create account",
+  // Shown before anyone tries anything, so it must not claim a failure that did not
+  // happen: a visitor who only opened the form was told "nothing was sent" about a
+  // request they never sent. It says the neutral truth instead.
+  "auth.unreachable.in":
+    "Sign-in is unavailable right now. Nothing has been sent. Retry in a moment.",
+  "auth.unreachable.up":
+    "Account creation is unavailable right now. Nothing has been sent. Retry in a moment.",
   "auth.noBackend":
     "The server connection did not complete. No account was created and nothing was sent. Try again in a moment.",
   "auth.reachable.in": "API reachable. Secure sign-in is live.",
@@ -615,6 +622,10 @@ export const fr: Messages = {
   "auth.company": "Nom de l'espace de travail",
   "auth.submit.in": "Se connecter",
   "auth.submit.up": "Créer le compte",
+  "auth.unreachable.in":
+    "La connexion est momentanément indisponible. Rien n'a été envoyé. Réessayez dans un instant.",
+  "auth.unreachable.up":
+    "La création de compte est momentanément indisponible. Rien n'a été envoyé. Réessayez dans un instant.",
   "auth.noBackend":
     "La connexion au serveur n'a pas abouti. Aucun compte n'a été créé et rien n'a été envoyé. Réessayez dans un instant.",
   "auth.reachable.in": "API joignable. Connexion sécurisée.",
