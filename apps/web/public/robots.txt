@@ -1,14 +1,25 @@
+# PROOFCORE — https://proofcore.online
+#
+# Un seul groupe pour tous les robots : la plupart ne lisent que le premier
+# `User-agent: *`, donc une seconde section n'aurait appliqué aucune de ses règles.
+
 User-agent: *
 Allow: /
+# L'application authentifiée n'existe que pour un visiteur connecté.
 Disallow: /app
-Disallow: /app/
+# Formulaires d'identité et pages de session : aucun contenu à indexer.
 Disallow: /signin
 Disallow: /signup
 Disallow: /forgot-password
 Disallow: /reset-password
 Disallow: /verify-email
 Disallow: /device
-Disallow: /legal
+# Page de partage : elle ne fait que rediriger vers les trois textes.
+Disallow: /legal$
+# Rien de ce que sert l'API n'a vocation à être indexé.
+Disallow: /api/
+Disallow: /v1/
+Disallow: /health
 Disallow: /admin
 
-Sitemap: https://proofstack-iota.vercel.app/sitemap.xml
+Sitemap: https://proofcore.online/sitemap.xml

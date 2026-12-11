@@ -1,0 +1,169 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { resolveMeta, SITE } from "./page-meta.js";
+import { INDEXABLE, PAGES } from "./pages.js";
+
+/**
+ * Indexation, held to what a search engine actually reads.
+ *
+ * The site answered on `proofcore.online` while every canonical URL, Open Graph image and
+ * sitemap entry still named the historical Vercel host: the real domain was declared a
+ * duplicate of another origin, and `robots.txt` sent crawlers to a sitemap of that other
+ * host. These assertions are the guard against that returning, and against a sitemap that
+ * disagrees with the pages.
+ */
+
+const publicFile = (name: string) =>
+  readFileSync(fileURLToPath(new URL(`../../public/${name}`, import.meta.url)), "utf8");
+
+const sitemap = publicFile("sitemap.xml");
+const robots = publicFile("robots.txt");
+const shell = readFileSync(fileURLToPath(new URL("../../index.html", import.meta.url)), "utf8");
+
+const sitemapLocations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
+
+describe("canonical origin", () => {
+  it("is the domain the site actually answers on", () => {
+    expect(SITE).toBe("https://proofcore.online");
+  });
+
+  it("is the only host named in robots.txt, the sitemap and the shell", () => {
+    for (const [name, text] of [
+      ["robots.txt", robots],
+      ["sitemap.xml", sitemap],
+      ["index.html", shell],
+    ] as const) {
+      expect(text).not.toMatch(/vercel\.app/);
+      expect(text).not.toMatch(/pages\.dev/);
+      if (name !== "index.html") {
+        // The shell links to nothing external but the Open Graph image, which must be ours.
+        expect(text).not.toMatch(/https:\/\/(?!proofcore\.online)[a-z0-9.-]+/i);
+      }
+    }
+    expect(shell).toContain(`<link rel="canonical" href="${SITE}/" />`);
+    expect(shell).toContain(`content="${SITE}/og.png"`);
+  });
+});
+
+describe("robots.txt", () => {
+  it("points at the sitemap of this domain, exactly once", () => {
+    const entries = [...robots.matchAll(/^Sitemap:\s*(\S+)$/gim)].map((m) => m[1]);
+    expect(entries).toEqual(["https://proofcore.online/sitemap.xml"]);
+  });
+
+  it("keeps crawlers out of the app and the API, and inside the marketing pages", () => {
+    expect(robots).toMatch(/^User-agent: \*$/m);
+    expect(robots).toMatch(/^Allow: \/$/m);
+    for (const path of ["/app", "/signin", "/api/", "/v1/", "/health"]) {
+      expect(robots).toContain(`Disallow: ${path}`);
+    }
+    // One group only: a second `User-agent: *` is ignored by most crawlers.
+    expect(robots.match(/^User-agent:/gm)).toHaveLength(1);
+  });
+});
+
+describe("sitemap.xml", () => {
+  it("lists exactly the indexable pages, once each", () => {
+    const expected = INDEXABLE.map((page) => `${SITE}${page.path === "/" ? "/" : page.path}`);
+    expect(new Set(sitemapLocations).size).toBe(sitemapLocations.length);
+    expect(sitemapLocations).toEqual(expected);
+  });
+
+  it("is well formed", () => {
+    expect(sitemap).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+    expect(sitemap).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect((sitemap.match(/<url>/g) ?? []).length).toBe(sitemapLocations.length);
+  });
+});
+
+describe("page metadata", () => {
+  it("gives every indexable page a distinct title and a real description", () => {
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
+    for (const page of INDEXABLE) {
+      for (const locale of ["en", "fr"] as const) {
+        const copy = page[locale];
+        expect(copy.title.length).toBeGreaterThan(15);
+        expect(copy.title.length).toBeLessThanOrEqual(75);
+        // A description too short is ignored by most engines; too long is cut.
+        expect(copy.description.length).toBeGreaterThanOrEqual(70);
+        expect(copy.description.length).toBeLessThanOrEqual(200);
+        titles.add(copy.title);
+        descriptions.add(copy.description);
+      }
+    }
+    expect(titles.size).toBe(INDEXABLE.length * 2);
+    expect(descriptions.size).toBe(INDEXABLE.length * 2);
+  });
+
+  it("gives the two languages their own copy", () => {
+    for (const page of Object.values(PAGES)) {
+      expect(page.fr.title).not.toBe(page.en.title);
+      expect(page.fr.description).not.toBe(page.en.description);
+    }
+  });
+
+  it("marks every identity and session page noindex", () => {
+    for (const page of [
+      PAGES.signin,
+      PAGES.signup,
+      PAGES.forgotPassword,
+      PAGES.resetPassword,
+      PAGES.verifyEmail,
+      PAGES.device,
+      PAGES.notFound,
+    ]) {
+      expect(resolveMeta(page, "en").noindex).toBe(true);
+      expect(INDEXABLE).not.toContain(page);
+    }
+  });
+
+  it("resolves to absolute URLs on the canonical origin", () => {
+    expect(resolveMeta(PAGES.home, "en").url).toBe(`${SITE}/`);
+    expect(resolveMeta(PAGES.world, "fr").url).toBe(`${SITE}/world`);
+    expect(resolveMeta(PAGES.terms, "en").url).toBe(`${SITE}/legal/terms`);
+  });
+});
+
+describe("the shell a crawler receives", () => {
+  it("declares icons that exist in the build", () => {
+    for (const icon of [
+      "/favicon.svg",
+      "/icon-32.png",
+      "/apple-touch-icon.png",
+      "/site.webmanifest",
+    ]) {
+      expect(shell).toContain(icon);
+    }
+    // Every file the shell promises must be part of the deployed public directory.
+    for (const file of [
+      "favicon.svg",
+      "icon-32.png",
+      "icon-192.png",
+      "icon-512.png",
+      "apple-touch-icon.png",
+      "site.webmanifest",
+      "browserconfig.xml",
+      "og.png",
+      "robots.txt",
+      "sitemap.xml",
+    ]) {
+      expect(publicFile(file).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("declares a manifest whose icons are the ones that ship", () => {
+    const manifest = JSON.parse(publicFile("site.webmanifest")) as {
+      name: string;
+      start_url: string;
+      icons: { src: string; sizes: string }[];
+    };
+    expect(manifest.name).toBe("PROOFCORE");
+    expect(manifest.start_url.startsWith("/")).toBe(true);
+    expect(manifest.icons.some((i) => i.sizes === "192x192")).toBe(true);
+    expect(manifest.icons.some((i) => i.sizes === "512x512")).toBe(true);
+    for (const icon of manifest.icons)
+      expect(publicFile(icon.src.replace(/^\//, "")).length).toBeGreaterThan(0);
+  });
+});

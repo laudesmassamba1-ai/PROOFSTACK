@@ -14,6 +14,16 @@
       content="PROOFCORE is an integrated software quality suite: verify global compatibility (WORLD), transaction reliability (FLOW) and data portability (EXIT) from one engine, one CLI and one dashboard."
     />
     <meta name="color-scheme" content="dark light" />
+    <!-- Création, indexation, canonique : une seule adresse fait foi. Les anciennes
+         pointaient vers l'hôte Vercel historique, ce qui déclarait le vrai domaine
+         dupliqué et empêchait son indexation. -->
+    <link rel="canonical" href="https://proofcore.online/" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="application-name" content="PROOFCORE" />
+    <link rel="alternate" hreflang="en" href="https://proofcore.online/" />
+    <link rel="alternate" hreflang="fr" href="https://proofcore.online/" />
+    <link rel="alternate" hreflang="x-default" href="https://proofcore.online/" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
     <!-- The brand typefaces are served from this origin: the Content-Security-Policy allows
          fonts from 'self' only, and a Google Fonts link is refused by it, which left every
          page rendering in fallback system fonts. Regenerate with
@@ -21,16 +31,26 @@
     <link rel="preload" as="style" href="/fonts.css" />
     <link rel="stylesheet" href="/fonts.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="msapplication-config" content="/browserconfig.xml" />
+    <meta name="msapplication-TileColor" content="#07070a" />
+    <meta property="og:site_name" content="PROOFCORE" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="fr_FR" />
     <meta property="og:title" content="PROOFCORE — Make Software Work Everywhere" />
     <meta property="og:description" content="One unified platform to validate global compatibility, transaction reliability and data portability." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://proofstack-iota.vercel.app/og.png" />
+    <meta property="og:url" content="https://proofcore.online/" />
+    <meta property="og:image" content="https://proofcore.online/og.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:url" content="https://proofstack-iota.vercel.app/" />
+    <meta property="og:image:alt" content="PROOFCORE — an integrated software quality suite: WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://proofstack-iota.vercel.app/og.png" />
+    <meta name="twitter:title" content="PROOFCORE — Make Software Work Everywhere" />
+    <meta name="twitter:description" content="One unified platform to validate global compatibility, transaction reliability and data portability." />
+    <meta name="twitter:image" content="https://proofcore.online/og.png" />
   </head>
   <body>
     <div id="root"></div>

@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from "react-router";
 import { useI18n } from "./i18n/index.js";
 import { BrandLayout } from "./layouts/BrandLayout.js";
 import { installHapticDelegation } from "./lib/haptics.js";
+import { type PageMeta, usePageMeta } from "./lib/page-meta.js";
+import { PAGES } from "./lib/pages.js";
 
 /** Route-level splitting keeps marketing, docs, the workspace and admin apart. */
 const Home = lazy(() => import("./pages/Home.js").then((m) => ({ default: m.Home })));
@@ -120,18 +122,48 @@ function RouteFallback() {
   );
 }
 
+/**
+ * One route's page, under the metadata a crawler reads.
+ *
+ * The app is one HTML document for every address, so without this `/world`, `/pricing`
+ * and `/docs` all announced the home page: the same title, the same description, the same
+ * canonical link. The wrapper is what makes each route a page of its own.
+ */
+function Page({ meta, children }: { meta: PageMeta; children: React.ReactNode }) {
+  const { locale } = useI18n();
+  usePageMeta(meta, locale);
+  return <>{children}</>;
+}
+
 /** The gallery is the site: every route uses the shared, DA-aware pages.
     The dark mode remains available as the alternate "instrument noir". */
 function HomeGate() {
-  return <Home />;
+  return (
+    <Page meta={PAGES.home}>
+      <Home />
+    </Page>
+  );
 }
 
 function ProductGate() {
-  return <Product />;
+  return (
+    <Page meta={PAGES.product}>
+      <Product />
+    </Page>
+  );
 }
 
 function ModuleGate({ name }: { name: "world" | "flow" | "exit" | "fail" | "clean" | "offense" }) {
-  return <MarketingModulePage name={name} />;
+  return (
+    <Page meta={PAGES[name]}>
+      <MarketingModulePage name={name} />
+    </Page>
+  );
+}
+
+/** A route whose component already exists: the wrapper only adds its metadata. */
+function gated(meta: PageMeta, element: React.ReactNode) {
+  return <Page meta={meta}>{element}</Page>;
 }
 
 export function App() {
@@ -155,28 +187,28 @@ export function App() {
           <Route path="fail" element={<ModuleGate name="fail" />} />
           <Route path="clean" element={<ModuleGate name="clean" />} />
           <Route path="offense" element={<ModuleGate name="offense" />} />
-          <Route path="pricing" element={<Pricing />} />
-          <Route path="download" element={<DownloadPage />} />
-          <Route path="docs" element={<Docs />} />
-          <Route path="changelog" element={<Changelog />} />
-          <Route path="security" element={<Security />} />
-          <Route path="forgot-password" element={<ForgotPassword />} />
-          <Route path="reset-password" element={<ResetPassword />} />
-          <Route path="verify-email" element={<VerifyEmail />} />
-          <Route path="support" element={<Support />} />
+          <Route path="pricing" element={gated(PAGES.pricing, <Pricing />)} />
+          <Route path="download" element={gated(PAGES.download, <DownloadPage />)} />
+          <Route path="docs" element={gated(PAGES.docs, <Docs />)} />
+          <Route path="changelog" element={gated(PAGES.changelog, <Changelog />)} />
+          <Route path="security" element={gated(PAGES.security, <Security />)} />
+          <Route path="forgot-password" element={gated(PAGES.forgotPassword, <ForgotPassword />)} />
+          <Route path="reset-password" element={gated(PAGES.resetPassword, <ResetPassword />)} />
+          <Route path="verify-email" element={gated(PAGES.verifyEmail, <VerifyEmail />)} />
+          <Route path="support" element={gated(PAGES.support, <Support />)} />
           {/* Ancienne URL publique sans page propre : elle menait au 404. */}
           <Route path="legal" element={<Navigate to="/legal/terms" replace />} />
-          <Route path="legal/terms" element={<Terms />} />
-          <Route path="legal/privacy" element={<Privacy />} />
-          <Route path="legal/cookies" element={<Cookies />} />
-          <Route path="device" element={<DeviceApproval />} />
-          <Route path="*" element={<NotFound />} />
+          <Route path="legal/terms" element={gated(PAGES.terms, <Terms />)} />
+          <Route path="legal/privacy" element={gated(PAGES.privacy, <Privacy />)} />
+          <Route path="legal/cookies" element={gated(PAGES.cookies, <Cookies />)} />
+          <Route path="device" element={gated(PAGES.device, <DeviceApproval />)} />
+          <Route path="*" element={gated(PAGES.notFound, <NotFound />)} />
         </Route>
 
         {/* Authenticated application. AppLayout redirects when there is no session. */}
         {/* Écrans d'authentification plein écran (composant modern-login-signup). */}
-        <Route path="signin" element={<Auth mode="in" />} />
-        <Route path="signup" element={<Auth mode="up" />} />
+        <Route path="signin" element={gated(PAGES.signin, <Auth mode="in" />)} />
+        <Route path="signup" element={gated(PAGES.signup, <Auth mode="up" />)} />
 
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Overview />} />

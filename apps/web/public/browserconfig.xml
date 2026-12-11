@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Windows : tuile et couleur de barre. Chromium et Bing lisent ce fichier. -->
+<browserconfig>
+  <msapplication>
+    <tile>
+      <square150x150logo src="/icon-192.png"/>
+      <TileColor>#07070a</TileColor>
+    </tile>
+  </msapplication>
+</browserconfig>
