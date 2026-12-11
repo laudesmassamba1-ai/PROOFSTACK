@@ -88,16 +88,12 @@ export function Auth({ mode }: { mode: Mode }) {
       // of the session. Copy the freshly issued cookie there before the window reloads.
       await window.proofcoreDesktop?.sessionUpdated().catch(() => undefined);
       const next = params.get("next");
-      // A brand-new account lands on the onboarding, not on an empty dashboard. The
-      // dashboard of a workspace with no project is six walls of "not tested", which is
-      // an honest screen and a terrible first impression: the four questions are what
-      // turn it into something measurable. An explicit `next` still wins, and a sign-in
-      // (mode "in") always goes straight to the workspace.
-      const destination = next?.startsWith("/app")
-        ? next
-        : mode === "up"
-          ? "/app/onboarding"
-          : "/app";
+      // A brand-new account lands where the promise was made: the hero says "analyse my
+      // site", so the first screen asks for the address and returns a result. The six-screen
+      // dossier is still one link away, for the person who wants to configure the target
+      // properly; it is no longer the price of admission. An explicit `next` still wins,
+      // and a sign-in (mode "in") always goes straight to the workspace.
+      const destination = next?.startsWith("/app") ? next : mode === "up" ? "/app/start" : "/app";
       navigate(destination, { replace: true });
     } catch (error) {
       setState("failed");
@@ -120,6 +116,12 @@ export function Auth({ mode }: { mode: Mode }) {
         </div>
       }
     >
+      {mode === "up" ? (
+        <p className="mt-4 w-full max-w-[360px] text-left text-[0.82rem] leading-relaxed text-[var(--da-fond)]/62">
+          {t("auth.signup.subtitle")}
+        </p>
+      ) : null}
+
       {plan ? (
         <p className="mt-4 w-full  border border-line/12 bg-surface px-3 py-2 text-[0.82rem] leading-normal text-ink/74">
           {t("mkt.auth.selected")

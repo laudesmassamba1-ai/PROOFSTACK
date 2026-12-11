@@ -9934,6 +9934,26 @@ hairline,
   color: #b4b8b1;
 }
 
+/* Le constat d'exemple : la preuve avant l'argument. Un filet à gauche, pas
+   d'encadré — c'est une citation du produit, pas une carte de plus. */
+.ascii-example {
+  margin: 1.1rem 0 0;
+  max-width: 46ch;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--ascii-glyph);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: #9a9e97;
+}
+
+/* Ce que le bouton engage, à côté de lui : le prix de l'action, pas un slogan. */
+.ascii-cta-note {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: #8b8f88;
+}
+
 .ascii-cli {
   display: flex;
   align-items: center;
@@ -14432,6 +14452,40 @@ html::-webkit-scrollbar-thumb:hover {
   color: var(--ink);
 }
 
+/* Ce qui est caché, en clair : un nom de module et un compte. Une liste
+   d'identifiants internes ne dit rien à la personne qui décide de payer. */
+.scan-paywall-locked-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.scan-paywall-locked-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0.42rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.76rem;
+}
+
+.scan-paywall-locked-name {
+  color: var(--ink);
+  font-weight: 520;
+}
+
+.scan-paywall-locked-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .scan-paywall > .app-btn {
   justify-self: start;
 }
@@ -15189,4 +15243,254 @@ html::-webkit-scrollbar-thumb:hover {
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-secondary);
+}
+
+/* ── Parcours guidé ─────────────────────────────────────────────────────────
+   Le service qui accompagne un compte neuf. Il ne remplace pas l'espace de
+   travail : il le précède, sur une colonne, et disparaît dès que le parcours
+   est fini. Papier, encre, un seul vermillon pour l'étape en cours — le même
+   vocabulaire que le reste de l'instrument, aucune couleur inventée.
+
+   La barre ouvre à 25 % : créer le compte est une étape réelle (Nunes &
+   Drèze, 2006). Une barre vide dirait « vous n'avez pas commencé » à
+   quelqu'un qui a déjà commencé. */
+
+.journey-rail {
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  padding: 16px 16px 14px;
+  margin-bottom: 18px;
+  min-width: 0;
+}
+
+.journey-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.journey-icon {
+  color: var(--ink-soft);
+  flex: none;
+}
+
+.journey-kicker {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.journey-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+}
+
+.journey-dismiss {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: color 140ms var(--ease-standard);
+}
+
+.journey-dismiss:hover {
+  color: var(--ink);
+}
+
+.journey-dismiss:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* La barre : un filet plein, pas une pilule. Le remplissage est le seul
+   élément coloré, et il ne bouge qu'entre deux états réels. */
+.journey-bar {
+  position: relative;
+  height: 3px;
+  margin: 12px 0 14px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+
+.journey-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 420ms var(--ease-emphasized);
+}
+
+.journey-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.journey-step {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.journey-step:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* L'étape en cours occupe la ligne entière : elle porte l'action. */
+.journey-step.is-next {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.journey-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  flex: none;
+}
+
+.journey-step.is-done .journey-marker {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+
+.journey-step.is-next .journey-marker {
+  border-color: var(--vermillon);
+  color: var(--vermillon);
+}
+
+.journey-step-body {
+  min-width: 0;
+}
+
+.journey-step-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 540;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.journey-step.is-done .journey-step-title {
+  color: var(--ink-soft);
+}
+
+.journey-step-reason {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-width: 46ch;
+}
+
+.journey-step-proof {
+  margin: 3px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--ink-soft) 78%, transparent);
+}
+
+.journey-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--vermillon);
+  background: var(--vermillon);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background 140ms var(--ease-standard),
+    transform 90ms var(--ease-standard);
+}
+
+.journey-cta:hover {
+  background: var(--da-accent-fort);
+  border-color: var(--da-accent-fort);
+}
+
+.journey-cta:active {
+  transform: translateY(1px);
+}
+
+.journey-cta:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.journey-cta svg {
+  transition: transform 160ms var(--ease-standard);
+}
+
+.journey-cta:hover svg {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-bar-fill,
+  .journey-cta,
+  .journey-cta svg {
+    transition: none;
+  }
+}
+
+/* Sur un téléphone, l'action passe sous le texte : deux colonnes et un bouton
+   collé à droite écrasent le titre sur trois lignes. */
+@media (max-width: 640px) {
+  .journey-step.is-next {
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .journey-step.is-next .journey-cta {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 8px;
+    min-height: 40px;
+  }
+}
+
+/* L'accueil, une seule fois : deux lignes, pas un panneau. Il nomme la personne
+   et le lieu, puis s'efface derrière le parcours. */
+.journey-welcome {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--vermillon);
+  background: color-mix(in srgb, var(--vermillon) 4%, transparent);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink);
+  max-width: 52ch;
 }

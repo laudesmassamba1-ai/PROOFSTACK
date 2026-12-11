@@ -18,16 +18,19 @@ export const en = {
   "nav.theme": "Theme",
   "nav.language": "Language",
   "hero.eyebrow": "Integrated software quality suite",
-  "hero.position": "A CLI and reports for five modules: WORLD, FLOW, EXIT, FAIL, CLEAN",
+  "hero.position": "Paste your site's address. Read what breaks, in 30 seconds.",
   "hero.scene.aria":
     "The pigments assemble into a P, the P becomes the turning Earth, then the scene becomes each module in turn.",
-  "hero.title.pre": "Make",
-  "hero.title.pre2": "your software",
-  "hero.title.mid": "work ",
-  "hero.title.accent": "everywhere.",
+  "hero.title.pre": "What breaks",
+  "hero.title.pre2": "on your site,",
+  "hero.title.mid": "before your ",
+  "hero.title.accent": "users find it.",
   "hero.lede":
-    "Your software has to work for a user in Abidjan, one in Paris and one in Montréal, on a phone as much as on a desktop. PROOFCORE tests what they actually live through: locale formats, checkout journeys, exports, security headers, interface quality. It runs on your machine; the report is yours.",
-  "hero.cta.primary": "Start for free",
+    "PROOFCORE tests your site the way your customers live it — languages, prices, checkout, exports, security — and returns a report that names each problem and the command that reproduces it.",
+  "hero.example":
+    "Example finding: a price shown as “12,500.00” to a customer in Dakar instead of “12 500 F CFA” — the value, the locale, and the exact page.",
+  "hero.cta.primary": "Analyse my site free",
+  "hero.cta.note": "2 free analyses · no card required",
   "hero.cta.explore": "See how it works",
   "hero.cta.docs": "Read the docs",
   "hero.cta.download": "Download the app",
@@ -214,7 +217,7 @@ export const en = {
   "pricing.perMonth": "/ month",
   "pricing.perYear": "/ year",
   "pricing.save": "Save {percent}%",
-  "pricing.free": "One free site analysis",
+  "pricing.free": "2 free site analyses",
   "pricing.founding":
     "Founding-member pricing: your rate stays locked as long as you keep the subscription.",
   "pricing.guarantee":
@@ -249,6 +252,8 @@ export const en = {
     "Six modules, one engine: global compatibility, journey reliability, export integrity, security, interface quality and public attack surface.",
   "auth.signin.title": "Sign in to PROOFCORE",
   "auth.signup.title": "Create your account",
+  "auth.signup.subtitle":
+    "Next: your site's address. PROOFCORE scans it and shows what breaks — about 30 seconds. No card, no install.",
   "auth.email": "Email",
   "auth.password": "Password",
   "auth.forgot": "Forgot your password?",
@@ -358,16 +363,19 @@ export const fr: Messages = {
   "nav.theme": "Thème",
   "nav.language": "Langue",
   "hero.eyebrow": "Suite intégrée de qualité logicielle",
-  "hero.position": "CLI et rapports pour cinq modules : WORLD, FLOW, EXIT, FAIL, CLEAN",
+  "hero.position": "Collez l'adresse de votre site. Lisez ce qui casse, en 30 secondes.",
   "hero.scene.aria":
     "Les pigments s\u2019assemblent en un P, le P devient la Terre qui tourne, puis la scène devient chaque module à tour de rôle.",
-  "hero.title.pre": "Faites",
-  "hero.title.pre2": "fonctionner",
-  "hero.title.mid": "vos logiciels ",
-  "hero.title.accent": "partout.",
+  "hero.title.pre": "Ce qui casse",
+  "hero.title.pre2": "sur votre site,",
+  "hero.title.mid": "avant vos ",
+  "hero.title.accent": "utilisateurs.",
   "hero.lede":
-    "Un même logiciel doit marcher pour un utilisateur à Abidjan, un à Paris et un à Montréal, sur mobile comme sur ordinateur. PROOFCORE joue leurs parcours dans un navigateur avec des données locales : montants en XOF, dates au format du pays, paiements refusés, exports reimportés. L'exécution reste sur votre machine ou votre CI.",
-  "hero.cta.primary": "Commencer gratuitement",
+    "PROOFCORE teste votre site comme vos clients le vivent — langues, prix, paiement, exports, sécurité — et vous rend un rapport qui nomme chaque problème et la commande qui le reproduit.",
+  "hero.example":
+    "Exemple de constat : un prix affiché « 12 500,00 » à un client à Dakar au lieu de « 12 500 F CFA » — la valeur, la langue, et la page exacte.",
+  "hero.cta.primary": "Analyser mon site gratuitement",
+  "hero.cta.note": "2 analyses offertes · sans carte bancaire",
   "hero.cta.explore": "Voir comment ça marche",
   "hero.cta.docs": "Lire la documentation",
   "hero.cta.download": "Télécharger l’app",
@@ -561,7 +569,7 @@ export const fr: Messages = {
   "pricing.perMonth": "/ mois",
   "pricing.perYear": "/ an",
   "pricing.save": "Économisez {percent} %",
-  "pricing.free": "1 analyse de site gratuite",
+  "pricing.free": "2 analyses de site gratuites",
   "pricing.founding":
     "Prix membre fondateur : votre tarif reste gelé tant que vous gardez l'abonnement.",
   "pricing.guarantee":
@@ -598,6 +606,8 @@ export const fr: Messages = {
     "Six modules, un moteur : compatibilité mondiale, fiabilité des parcours, intégrité des exports, sécurité, qualité d'interface et surface d'attaque publique.",
   "auth.signin.title": "Connectez-vous à PROOFCORE",
   "auth.signup.title": "Créez votre compte",
+  "auth.signup.subtitle":
+    "Ensuite : l'adresse de votre site. PROOFCORE la scanne et montre ce qui casse — environ 30 secondes. Sans carte, sans installation.",
   "auth.email": "E-mail",
   "auth.password": "Mot de passe",
   "auth.forgot": "Mot de passe oublié ?",

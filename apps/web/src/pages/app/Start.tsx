@@ -1,7 +1,8 @@
 import { ArrowRight, Info, Loader2, ScanLine } from "lucide-react";
 import type React from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { JourneyRail } from "../../components/app/JourneyRail.js";
 import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
 import { Card, ErrorState } from "../../components/app/ui.js";
@@ -30,6 +31,23 @@ import { useSession } from "../../lib/session.js";
  */
 
 type ScanStatus = "PASS" | "WARN" | "FAIL" | "SKIPPED";
+
+/**
+ * The registry copy for one control, in the reader's language.
+ *
+ * The engine writes its `why` in English because it is a library that runs in a terminal,
+ * a CI job and a Worker with no locale. The catalogue at /api/v1/controls carries the same
+ * sentence in French, so the screen renders that instead of showing an English line in a
+ * French page. When the catalogue is unreachable the engine's sentence stays: a finding is
+ * never left without its reason.
+ */
+interface ControlCopy {
+  title: string;
+  objective: string;
+  consequence: string;
+  fix: string;
+  verify: string;
+}
 
 interface GuidedFinding {
   module: string;
@@ -217,6 +235,37 @@ export function StartPage(): React.ReactElement {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState<string | null>(null);
+  /** Registry copy by `module:id`, in the current language. */
+  const [controls, setControls] = useState<Record<string, ControlCopy>>({});
+
+  // The catalogue is fetched once per language, and a failure is silent on purpose: the
+  // findings keep the engine's own sentence rather than losing their reason.
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch<{ items: (ControlCopy & { module: string; id: string })[] }>(
+      `/api/v1/controls?locale=${locale}`,
+      { cache: "no-cache" }
+    )
+      .then((body) => {
+        if (cancelled) return;
+        const index: Record<string, ControlCopy> = {};
+        for (const item of body.items) index[`${item.module}:${item.id}`] = item;
+        setControls(index);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
+
+  /** The reason a finding matters, in the reader's language when the catalogue has it. */
+  const whyOf = useCallback(
+    (item: GuidedFinding): string =>
+      controls[`${item.module}:${item.id}`]?.objective ??
+      controls[`${item.module}:${item.id}`]?.consequence ??
+      item.why,
+    [controls]
+  );
 
   const interpret = useCallback(
     async (result: GuidedScan) => {
@@ -320,27 +369,12 @@ export function StartPage(): React.ReactElement {
         }
       />
 
-      <fieldset className="start-targets">
-        <legend className="sr-only">
-          {fr ? "Ce que tu veux analyser" : "What you want to analyse"}
-        </legend>
-        {TARGETS.map((item) => {
-          const active = choice === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={active ? "start-target is-active" : "start-target"}
-              aria-pressed={active}
-              disabled={busy}
-              onClick={() => setChoice(item.id)}
-            >
-              <span className="start-target-name">{fr ? item.fr : item.en}</span>
-              <span className="start-target-scope">{fr ? item.scopeFr : item.scopeEn}</span>
-            </button>
-          );
-        })}
-      </fieldset>
+      {/* Le parcours guidé vit ici, dans la page, et seulement tant qu'aucun résultat
+          n'est affiché. Dès qu'un scan rend sa réponse, le guide s'efface : la personne
+          est en train de faire la chose, et un panneau qui parle par-dessus le résultat
+          qu'elle vient d'obtenir est un bruit. Sur la vue d'ensemble, le même rail
+          reprend la main — c'est le seul autre endroit où il a un sens. */}
+      {!scan ? <JourneyRail /> : null}
 
       {choice === "page" || choice === "site" ? (
         <>
@@ -433,6 +467,32 @@ export function StartPage(): React.ReactElement {
           );
         })()
       )}
+
+      {/* Les cinq cibles viennent après le champ, pas avant : la première chose
+          qu'on demande est l'adresse, la seule que la plupart des gens ont en tête.
+          Choisir parmi cinq périmètres avant d'avoir rien vu, c'est une décision
+          qu'on ne peut pas encore prendre. */}
+      <fieldset className="start-targets">
+        <legend className="app-eyebrow">
+          {fr ? "Ou analyser autre chose" : "Or analyse something else"}
+        </legend>
+        {TARGETS.map((item) => {
+          const active = choice === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={active ? "start-target is-active" : "start-target"}
+              aria-pressed={active}
+              disabled={busy}
+              onClick={() => setChoice(item.id)}
+            >
+              <span className="start-target-name">{fr ? item.fr : item.en}</span>
+              <span className="start-target-scope">{fr ? item.scopeFr : item.scopeEn}</span>
+            </button>
+          );
+        })}
+      </fieldset>
 
       {/* A refused scan is either a plan limit or a real failure, and the two need
           opposite screens: an offer for the first, a retry for the second. Showing both
@@ -570,19 +630,28 @@ export function StartPage(): React.ReactElement {
                       ? "Les autres résultats n'ont jamais quitté le serveur. Un abonnement débloque l'analyse complète et toutes les fonctionnalités."
                       : "The other results never left the server. A subscription unlocks the full analysis and every feature."}
                   </p>
+                  {/* Ce qui est caché, nommé par module et compté — pas une liste
+                      d'identifiants internes. « fail:csp » ne dit rien à un
+                      non-expert ; « Sécurité · 12 contrôles » dit ce qu'il
+                      manque et pourquoi cela vaut un abonnement. */}
                   {preview.locked.length > 0 ? (
-                    <details className="scan-paywall-locked">
-                      <summary>
-                        {preview.locked.length} {fr ? "tests restants" : "remaining tests"}
-                      </summary>
-                      <ul>
-                        {preview.locked.slice(0, 40).map((item) => (
-                          <li key={`${item.module}:${item.id}`}>
-                            <code>{item.module.toUpperCase()}</code> {item.id}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
+                    <ul className="scan-paywall-locked-list">
+                      {Object.entries(
+                        preview.locked.reduce<Record<string, number>>((acc, item) => {
+                          acc[item.module] = (acc[item.module] ?? 0) + 1;
+                          return acc;
+                        }, {})
+                      ).map(([module, count]) => (
+                        <li key={module}>
+                          <span className="scan-paywall-locked-name">
+                            {LABELS[module] ? (fr ? LABELS[module].fr : LABELS[module].en) : module}
+                          </span>
+                          <span className="scan-paywall-locked-count">
+                            {count} {fr ? (count === 1 ? "contrôle" : "contrôles") : "checks"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                   <Link to="/app/billing" className="app-btn app-btn-primary">
                     {fr ? "Voir les offres" : "See plans"} <ArrowRight size={14} />
@@ -639,7 +708,7 @@ export function StartPage(): React.ReactElement {
                 <ol className="space-y-1 text-sm">
                   {failing.slice(0, 3).map((item) => (
                     <li key={`${item.module}-${item.id}`}>
-                      <span className="app-mono text-xs">{item.id}</span> — {item.why}
+                      <span className="app-mono text-xs">{item.id}</span> — {whyOf(item)}
                     </li>
                   ))}
                 </ol>

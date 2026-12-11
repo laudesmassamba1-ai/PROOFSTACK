@@ -1032,8 +1032,11 @@ export function AsciiHeroCopy({
   titleMid,
   titleAccent,
   lede,
+  example,
   cli,
   cta,
+  ctaNote,
+  to,
 }: {
   /** Ligne de position, pas un surtitre : une phrase, en bas de casse. */
   eyebrow: string;
@@ -1042,8 +1045,13 @@ export function AsciiHeroCopy({
   titleMid: string;
   titleAccent: string;
   lede: string;
+  /** Un constat réel, en clair : la preuve avant l'argument. */
+  example?: string;
   cli: string;
   cta: string;
+  /** Ce que le bouton engage : analyses offertes, pas de carte. */
+  ctaNote?: string;
+  to?: string;
 }) {
   const { t } = useI18n();
   const MODULES = ["world", "flow", "exit", "fail", "clean"] as const;
@@ -1053,10 +1061,13 @@ export function AsciiHeroCopy({
 
   return (
     <>
-      {/* Bandeau de presse : ce que la page est, en données, pas en slogan. */}
+      {/* Bandeau de presse : ce que la page est, en données, pas en slogan.
+          Il portait la liste des modules — la taxonomie interne, lue avant toute
+          autre chose par un visiteur qui ne sait pas encore ce qu'est le produit.
+          Il dit maintenant la promesse mesurable : une adresse, un délai, un résultat. */}
       <div className="ascii-meta">
         <span>PROOFCORE / v0.1</span>
-        <span className="ascii-meta-set">WORLD · FLOW · EXIT · FAIL · CLEAN</span>
+        <span className="ascii-meta-set">{eyebrow}</span>
         <span className="ascii-meta-year">2026</span>
       </div>
 
@@ -1081,12 +1092,15 @@ export function AsciiHeroCopy({
             ))}
           </h1>
           <p className="ascii-lede">{lede}</p>
-          <p className="ascii-cli">{cli}</p>
+          {/* Le constat d'exemple : ce que le produit rend, pas ce qu'il promet. */}
+          {example ? <p className="ascii-example">{example}</p> : null}
           <div className="ascii-actions">
-            <Link to="/signup" className="ascii-cta">
+            <Link to={to ?? "/signup"} className="ascii-cta">
               {cta}
             </Link>
+            {ctaNote ? <span className="ascii-cta-note">{ctaNote}</span> : null}
           </div>
+          <p className="ascii-cli">{cli}</p>
         </div>
 
         {/* L'index est l'ordre réel de traversée d'un projet, pas une

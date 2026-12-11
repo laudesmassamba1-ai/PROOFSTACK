@@ -55,8 +55,11 @@ export function Home() {
           titleMid={t("hero.title.mid")}
           titleAccent={t("hero.title.accent")}
           lede={t("hero.lede")}
+          example={t("hero.example")}
           cli={t("hero.cli")}
           cta={t("hero.cta.primary")}
+          ctaNote={t("hero.cta.note")}
+          to="/signup?next=/app/start"
         />
       </AsciiHero>
 

@@ -34,6 +34,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-route
 import { CookieConsent } from "../components/app/CookieConsent.js";
 import { DesktopTools } from "../components/app/DesktopTools.js";
 import { InvitationBanner } from "../components/app/InvitationBanner.js";
+import { JourneyRail } from "../components/app/JourneyRail.js";
 import { QuickDock } from "../components/app/QuickDock.js";
 import { WindowControls } from "../components/app/WindowControls.js";
 import { Mark } from "../components/brand/Logo.js";
@@ -709,6 +710,13 @@ export function AppLayout() {
             ) : null}
 
             <InvitationBanner />
+
+            {/* Le parcours guidé : il précède l'espace de travail et se retire de
+                lui-même une fois les quatre étapes faites. Il ne vit que sur la vue
+                d'ensemble — pas sur l'écran d'analyse, où la personne est déjà en
+                train de faire la chose : un guide qui parle par-dessus le résultat
+                qu'on vient d'obtenir est un bruit, pas une aide. */}
+            {location.pathname === "/app" ? <JourneyRail /> : null}
 
             <main
               id="main"
