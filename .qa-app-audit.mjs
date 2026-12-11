@@ -105,7 +105,8 @@ for (const width of widths) {
     if (report.overflow > 0) failures.push(`${width} ${route} overflow — ${report.overflow}px`);
     if (width >= 1024 && !report.dockVisible) failures.push(`${width} ${route} dock — absent`);
     if (width >= 1024 && report.tabbarVisible) failures.push(`${width} ${route} tabbar — visible`);
-    if (width < 1024 && report.tabbarVisible === false) failures.push(`${width} ${route} tabbar — absente`);
+    if (width < 1024 && report.tabbarVisible === false)
+      failures.push(`${width} ${route} tabbar — absente`);
   }
 
   await context.close();

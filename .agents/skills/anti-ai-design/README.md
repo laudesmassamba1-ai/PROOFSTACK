@@ -18,27 +18,28 @@ An auto-orchestrating UI design skill for Claude Code, Gemini CLI, Cursor, Codex
 
 13 hero section archetypes with complete specs:
 
-| Archetype | Best For |
-|-----------|----------|
-| Full-Width Text | SaaS, Minimal, Docs |
-| Split Asymmetric | Product, Startup, App |
-| Full-Bleed Image | Luxury, Creative, Editorial |
-| Centered Cinematic | Film, AI, Crypto, Dark UI |
-| Bento Hero | Dashboard, Analytics, Fintech |
-| Product Screenshot | App Launch, SaaS, Dev Tools |
-| Scroll-Trigger Reveal | Portfolio, Agency, Creative |
-| Dashboard Metric | Fintech, Analytics, Admin |
-| Text-Only Masthead | Editorial, Magazine, Blog |
-| Stacked Cards | Premium SaaS, Fintech |
-| Gradient Mesh | Premium, AI, Music, Crypto |
-| Video Ambient | Entertainment, Brand, Lifestyle |
-| Illustration-Led | Education, Kids, Startup, Health |
+| Archetype             | Best For                         |
+| --------------------- | -------------------------------- |
+| Full-Width Text       | SaaS, Minimal, Docs              |
+| Split Asymmetric      | Product, Startup, App            |
+| Full-Bleed Image      | Luxury, Creative, Editorial      |
+| Centered Cinematic    | Film, AI, Crypto, Dark UI        |
+| Bento Hero            | Dashboard, Analytics, Fintech    |
+| Product Screenshot    | App Launch, SaaS, Dev Tools      |
+| Scroll-Trigger Reveal | Portfolio, Agency, Creative      |
+| Dashboard Metric      | Fintech, Analytics, Admin        |
+| Text-Only Masthead    | Editorial, Magazine, Blog        |
+| Stacked Cards         | Premium SaaS, Fintech            |
+| Gradient Mesh         | Premium, AI, Music, Crypto       |
+| Video Ambient         | Entertainment, Brand, Lifestyle  |
+| Illustration-Led      | Education, Kids, Startup, Health |
 
 Each archetype includes: content hierarchy, HTML skeleton, Tailwind CSS patterns, responsive collapse, motion specs, anti-patterns, and LLM prompt snippets.
 
 ### DESIGN.md Compatibility (NEW in v1.1.0)
 
 Automatically detects and parses VoltAgent-format `DESIGN.md` files:
+
 - Maps brand tokens to frozen foundation tokens
 - Skips style selection if DESIGN.md is comprehensive
 - Uses partial tokens as constraints during style selection
@@ -46,6 +47,7 @@ Automatically detects and parses VoltAgent-format `DESIGN.md` files:
 ### Self-Critique Quality Gate (NEW in v1.1.0)
 
 Scores generated output on 5 dimensions before presenting:
+
 - Visual Hierarchy (≥7)
 - Anti-AI Compliance (≥8)
 - Typography Quality (≥7)
@@ -119,11 +121,11 @@ anti-ai-design/
 
 The skill uses selective loading to stay within context limits:
 
-| Phase | Files Loaded | ~Tokens |
-|-------|--------------|---------|
-| Phase 2 (style selection) | SKILL + styles-catalog | ~32K |
-| Phase 3 (hero + forms) | SKILL + platform + output + hero + ux + tokens | ~21K |
-| Phase 3 (non-hero) | SKILL + platform + output + ux | ~12K |
+| Phase                     | Files Loaded                                   | ~Tokens |
+| ------------------------- | ---------------------------------------------- | ------- |
+| Phase 2 (style selection) | SKILL + styles-catalog                         | ~32K    |
+| Phase 3 (hero + forms)    | SKILL + platform + output + hero + ux + tokens | ~21K    |
+| Phase 3 (non-hero)        | SKILL + platform + output + ux                 | ~12K    |
 
 Safe for models with 128K+ context (Claude, Gemini, GPT-4o, Codex).
 

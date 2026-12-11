@@ -48,15 +48,15 @@ une terrible première impression : les quatre questions sont ce qui le rend mes
 
 ## 4. Preuves
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Inscription → onboarding | `Auth.tsx` | `node .qa-dash.mjs 1440` et `390`, 11/12/2026 | Oui : `/app/onboarding` | Oui, deux largeurs | **ABSENT** : non déployé |
-| Simulateur réactif | `Simulator.tsx` | même script | Oui : `[5,3,0]` → API `[0,0,3]` → site `[5,3,0]` → module coupé `[4,2,0]` | Oui | **NON VÉRIFIÉ** |
-| Anneau dessiné | `charts.tsx` | même script | Oui : 100×100 px, `strokeDasharray` 314.159 | Oui | **NON VÉRIFIÉ** |
-| Colonnes + survol | `StackedBars` | `node .qa-charts.mjs 1440` et `390` | Oui : 12 colonnes, 65×75 px, survol « 24 mesurés · 0 en échec » | Oui | **NON VÉRIFIÉ** |
-| Courbe + survol | `LineChart` | même script | Oui : tracé 353×9 px, survol « 12-05 100 % » | Oui | **NON VÉRIFIÉ** |
-| Données réelles | `.qa-seed-runs.mjs` | même script | Oui : 17 exécutions écrites, KPI à 17 | Oui | — |
-| Suite complète | — | `npx vitest run`, 11/12/2026 | Oui, 1233 tests / 124 fichiers | — | — |
+| Fonction                 | Code présent        | Test exécuté                                  | Test réussi                                                               | Parcours vérifié   | Production vérifiée      |
+| ------------------------ | ------------------- | --------------------------------------------- | ------------------------------------------------------------------------- | ------------------ | ------------------------ |
+| Inscription → onboarding | `Auth.tsx`          | `node .qa-dash.mjs 1440` et `390`, 11/12/2026 | Oui : `/app/onboarding`                                                   | Oui, deux largeurs | **ABSENT** : non déployé |
+| Simulateur réactif       | `Simulator.tsx`     | même script                                   | Oui : `[5,3,0]` → API `[0,0,3]` → site `[5,3,0]` → module coupé `[4,2,0]` | Oui                | **NON VÉRIFIÉ**          |
+| Anneau dessiné           | `charts.tsx`        | même script                                   | Oui : 100×100 px, `strokeDasharray` 314.159                               | Oui                | **NON VÉRIFIÉ**          |
+| Colonnes + survol        | `StackedBars`       | `node .qa-charts.mjs 1440` et `390`           | Oui : 12 colonnes, 65×75 px, survol « 24 mesurés · 0 en échec »           | Oui                | **NON VÉRIFIÉ**          |
+| Courbe + survol          | `LineChart`         | même script                                   | Oui : tracé 353×9 px, survol « 12-05 100 % »                              | Oui                | **NON VÉRIFIÉ**          |
+| Données réelles          | `.qa-seed-runs.mjs` | même script                                   | Oui : 17 exécutions écrites, KPI à 17                                     | Oui                | —                        |
+| Suite complète           | —                   | `npx vitest run`, 11/12/2026                  | Oui, 1233 tests / 124 fichiers                                            | —                  | —                        |
 
 Les graphiques sont prouvés avec de vraies lignes dans la base de la stack, pas avec des
 valeurs injectées dans le composant : `.qa-seed-runs.mjs` écrit dans

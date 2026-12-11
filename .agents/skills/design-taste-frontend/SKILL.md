@@ -1,22 +1,21 @@
 ---
+
 name: design-taste-frontend
 description: >-
-  tasteskill 2.5.1, the anti-slop frontend skill. Builds professional company websites at the level
-  of figma.com and x.ai: plain copy in a voice of its own, one system, one section per screen,
-  equal edges, real photographs and real product UI (licensed stand-in photographs when the client
-  has none; a product render only when the brief asks for 3D), a hero entrance and one or two dealt
-  moments on every page, shader effects and scenes only on tech, gaming and software pages, quiet
-  micro-interactions, and a checker and finish gate that enforce it in a real browser. Use this
-  whenever you build, design, redesign, restyle, polish or review a landing page, company,
-  product, shop, cafe, hotel, studio, SaaS, AI, developer-tool or game site, as static HTML/CSS or
-  inside an existing React, Next.js, Vue, Svelte, Astro or Tailwind project, or when the user says
-  a page looks generic, templated or "AI-made".
+tasteskill 2.5.1, the anti-slop frontend skill. Builds professional company websites at the level
+of figma.com and x.ai: plain copy in a voice of its own, one system, one section per screen,
+equal edges, real photographs and real product UI (licensed stand-in photographs when the client
+has none; a product render only when the brief asks for 3D), a hero entrance and one or two dealt
+moments on every page, shader effects and scenes only on tech, gaming and software pages, quiet
+micro-interactions, and a checker and finish gate that enforce it in a real browser. Use this
+whenever you build, design, redesign, restyle, polish or review a landing page, company,
+product, shop, cafe, hotel, studio, SaaS, AI, developer-tool or game site, as static HTML/CSS or
+inside an existing React, Next.js, Vue, Svelte, Astro or Tailwind project, or when the user says
+a page looks generic, templated or "AI-made".
 hooks:
-  Stop:
-    - hooks:
-        - type: command
-          command: 'for f in ${CLAUDE_SKILL_DIR:+"$CLAUDE_SKILL_DIR/scripts/gate.mjs"} ${CLAUDE_PLUGIN_ROOT:+"$CLAUDE_PLUGIN_ROOT/scripts/gate.mjs" "$CLAUDE_PLUGIN_ROOT/skills/taste-skill/scripts/gate.mjs"} ${CLAUDE_PROJECT_DIR:+"$CLAUDE_PROJECT_DIR/.claude/skills/design-taste-frontend/scripts/gate.mjs" "$CLAUDE_PROJECT_DIR/.agents/skills/design-taste-frontend/scripts/gate.mjs"} ${HOME:+"$HOME/.claude/skills/design-taste-frontend/scripts/gate.mjs" "$HOME/.agents/skills/design-taste-frontend/scripts/gate.mjs"}; do if [ -f "$f" ]; then exec node "$f" --hook claude; fi; done; if [ -d .taste-skill ]; then printf "%s gate.mjs not found; CLAUDE_PLUGIN_ROOT=%s CLAUDE_PROJECT_DIR=%s HOME=%s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${CLAUDE_PLUGIN_ROOT-}" "${CLAUDE_PROJECT_DIR-}" "${HOME-}" > .taste-skill/gate-hook-missing.txt 2>/dev/null; fi; for d in .taste-skill */.taste-skill; do if [ -f "$d/build.json" ]; then echo "tasteskill gate: gate.mjs not found (CLAUDE_PLUGIN_ROOT=${CLAUDE_PLUGIN_ROOT-}); the build in $d is not checked" >&2; break; fi; done; exit 0'
-          timeout: 600
+Stop: - hooks: - type: command
+command: 'for f in ${CLAUDE_SKILL_DIR:+"$CLAUDE_SKILL_DIR/scripts/gate.mjs"} ${CLAUDE_PLUGIN_ROOT:+"$CLAUDE_PLUGIN_ROOT/scripts/gate.mjs" "$CLAUDE_PLUGIN_ROOT/skills/taste-skill/scripts/gate.mjs"} ${CLAUDE_PROJECT_DIR:+"$CLAUDE_PROJECT_DIR/.claude/skills/design-taste-frontend/scripts/gate.mjs" "$CLAUDE_PROJECT_DIR/.agents/skills/design-taste-frontend/scripts/gate.mjs"} ${HOME:+"$HOME/.claude/skills/design-taste-frontend/scripts/gate.mjs" "$HOME/.agents/skills/design-taste-frontend/scripts/gate.mjs"}; do if [ -f "$f" ]; then exec node "$f" --hook claude; fi; done; if [ -d .taste-skill ]; then printf "%s gate.mjs not found; CLAUDE_PLUGIN_ROOT=%s CLAUDE_PROJECT_DIR=%s HOME=%s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${CLAUDE_PLUGIN_ROOT-}" "${CLAUDE_PROJECT_DIR-}" "${HOME-}" > .taste-skill/gate-hook-missing.txt 2>/dev/null; fi; for d in .taste-skill */.taste-skill; do if [ -f "$d/build.json" ]; then echo "tasteskill gate: gate.mjs not found (CLAUDE_PLUGIN_ROOT=${CLAUDE_PLUGIN_ROOT-}); the build in $d is not checked" >&2; break; fi; done; exit 0'
+timeout: 600
 ---
 
 # tasteskill 2.5
@@ -63,14 +62,14 @@ a place adds `<meta name="page-kind" content="place">`. The dealers take the las
 (`start.mjs --page`, `moments.mjs --page`), the hero dealer the page type; `consistency.mjs` reads
 the metas.
 
-| Brief | page type | site-kind | kind |
-|---|---|---|---|
-| App, SaaS, AI, developer tool, fintech or banking app, a studio selling its own software | software | software | software |
-| A game, a studio launching its game | software | gaming | gaming |
-| Hardware or a tech device (a drone, a robot arm, a keyboard) | product | tech | tech |
-| Any other physical product or brand (a chair, a bike, coffee beans sold online) | product | other | product |
-| People are hired: clinic, law firm, agency, creative studio, trade | service | other | service |
-| People come to it: cafe, bar, bakery, restaurant, guesthouse, small hotel, shop, florist, bike shop, gym, local studio | place | other | place |
+| Brief                                                                                                                  | page type | site-kind | kind     |
+| ---------------------------------------------------------------------------------------------------------------------- | --------- | --------- | -------- |
+| App, SaaS, AI, developer tool, fintech or banking app, a studio selling its own software                               | software  | software  | software |
+| A game, a studio launching its game                                                                                    | software  | gaming    | gaming   |
+| Hardware or a tech device (a drone, a robot arm, a keyboard)                                                           | product   | tech      | tech     |
+| Any other physical product or brand (a chair, a bike, coffee beans sold online)                                        | product   | other     | product  |
+| People are hired: clinic, law firm, agency, creative studio, trade                                                     | service   | other     | service  |
+| People come to it: cafe, bar, bakery, restaurant, guesthouse, small hotel, shop, florist, bike shop, gym, local studio | place     | other     | place    |
 
 A maker that also opens its door or teaches (a ceramics studio, a bakery with a web shop) is a
 **place**; its web shop becomes the goods section. It is a product only when nothing happens at the door.
@@ -132,26 +131,26 @@ The full plans, deal lists and section order: `references/sections.md`.
 
 Open the reference of every asset family the page uses first. A dash means never.
 
-| Need | Asset | Software, gaming | Hardware | Product, service | Place | Reference |
-|---|---|---|---|---|---|---|
-| Heights, edges, heroes, type | `system.css`, `assets/layout` | dealt hero | dealt hero | dealt hero | place hero | `layout-v4.md` |
-| Sections and recipes | `starter.html` | its plan | product plan | its plan | place plan | `sections.md`, `sections-library.md` |
-| Tokens, grid, buttons, nav, footer, colour | `system.css`, `system.js` | yes | yes | yes | place tokens | `system.md` |
-| Forms, keyboard, head and share tags | `starter.html`, `system.css`, `system.js` | yes | yes | yes | yes | `system.md` |
-| Copy, contacts, credits | `scripts/copy-lint.mjs` | yes | yes | yes | yes | `copy.md`, `copy-voice.md` |
-| Hero entrance, hover, press, focus, nav, tabs | `assets/motion` | yes | yes | yes | yes | `motion.md` |
-| Card loops, a count | `assets/motion`, `assets/ui` | yes | yes | - | - | `motion.md`, `cards.md` |
-| Photographs | `scripts/photos.mjs` | people, customers; a game's art, else stand-ins of its setting | lead | lead | lead, 12-20 | `photos.md` |
-| Real tool, app and file icons | `scripts/icons.mjs` | yes | yes | tools really used | - | `icons.md` |
-| Feature cards, UI fragments | `assets/ui` | lead (gaming: none) | its app | an app the client runs | - | `cards.md` |
-| Diagram cards (hub, lanes, pulses) | `assets/diagrams` | 0-2, pulsing | 0-2, pulsing | 0-1, still | - | `diagrams.md` |
-| CSS grounds | `assets/backgrounds` | 0-2 dealt | 0-2 dealt | flat tokens | flat tokens | `backgrounds.md` |
-| Shader grounds | `assets/effects` | the one effect | the one effect | - | - | `effects-usage.md` |
-| Creative parts (`fx-*`) | `assets/components` | yes | yes | `fx-photo` plain, `fx-map` still | `fx-map` still | `effects-creative.md` |
-| Objects and prints | `assets/objects` | one, as the effect; a render when the brief asks for 3D | its render when the brief asks for 3D | its render when the brief asks for 3D | - | `effects-objects.md` |
-| Award-site moments | `assets/moments` | 1-2 | 1-2 | 1-2 (photo, type) | 1-2 (photo, type) | `moments.md` |
-| Big scenes | `assets/scenes` | 0-1 | 0-1 | - | - | `scenes.md` |
-| Speed and weight | `scripts/perf.mjs` | yes | yes | yes | yes | `perf.md` |
+| Need                                          | Asset                                     | Software, gaming                                               | Hardware                              | Product, service                      | Place             | Reference                            |
+| --------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- | ------------------------------------- | ------------------------------------- | ----------------- | ------------------------------------ |
+| Heights, edges, heroes, type                  | `system.css`, `assets/layout`             | dealt hero                                                     | dealt hero                            | dealt hero                            | place hero        | `layout-v4.md`                       |
+| Sections and recipes                          | `starter.html`                            | its plan                                                       | product plan                          | its plan                              | place plan        | `sections.md`, `sections-library.md` |
+| Tokens, grid, buttons, nav, footer, colour    | `system.css`, `system.js`                 | yes                                                            | yes                                   | yes                                   | place tokens      | `system.md`                          |
+| Forms, keyboard, head and share tags          | `starter.html`, `system.css`, `system.js` | yes                                                            | yes                                   | yes                                   | yes               | `system.md`                          |
+| Copy, contacts, credits                       | `scripts/copy-lint.mjs`                   | yes                                                            | yes                                   | yes                                   | yes               | `copy.md`, `copy-voice.md`           |
+| Hero entrance, hover, press, focus, nav, tabs | `assets/motion`                           | yes                                                            | yes                                   | yes                                   | yes               | `motion.md`                          |
+| Card loops, a count                           | `assets/motion`, `assets/ui`              | yes                                                            | yes                                   | -                                     | -                 | `motion.md`, `cards.md`              |
+| Photographs                                   | `scripts/photos.mjs`                      | people, customers; a game's art, else stand-ins of its setting | lead                                  | lead                                  | lead, 12-20       | `photos.md`                          |
+| Real tool, app and file icons                 | `scripts/icons.mjs`                       | yes                                                            | yes                                   | tools really used                     | -                 | `icons.md`                           |
+| Feature cards, UI fragments                   | `assets/ui`                               | lead (gaming: none)                                            | its app                               | an app the client runs                | -                 | `cards.md`                           |
+| Diagram cards (hub, lanes, pulses)            | `assets/diagrams`                         | 0-2, pulsing                                                   | 0-2, pulsing                          | 0-1, still                            | -                 | `diagrams.md`                        |
+| CSS grounds                                   | `assets/backgrounds`                      | 0-2 dealt                                                      | 0-2 dealt                             | flat tokens                           | flat tokens       | `backgrounds.md`                     |
+| Shader grounds                                | `assets/effects`                          | the one effect                                                 | the one effect                        | -                                     | -                 | `effects-usage.md`                   |
+| Creative parts (`fx-*`)                       | `assets/components`                       | yes                                                            | yes                                   | `fx-photo` plain, `fx-map` still      | `fx-map` still    | `effects-creative.md`                |
+| Objects and prints                            | `assets/objects`                          | one, as the effect; a render when the brief asks for 3D        | its render when the brief asks for 3D | its render when the brief asks for 3D | -                 | `effects-objects.md`                 |
+| Award-site moments                            | `assets/moments`                          | 1-2                                                            | 1-2                                   | 1-2 (photo, type)                     | 1-2 (photo, type) | `moments.md`                         |
+| Big scenes                                    | `assets/scenes`                           | 0-1                                                            | 0-1                                   | -                                     | -                 | `scenes.md`                          |
+| Speed and weight                              | `scripts/perf.mjs`                        | yes                                                            | yes                                   | yes                                   | yes               | `perf.md`                            |
 
 Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` in full before the first page.
 
@@ -301,15 +300,15 @@ Each line names its checks: `consistency.mjs` ids in brackets, `check.mjs` findi
 `perf.mjs` rows. The last line is for your eyes.
 
 - **First screen:** says what is sold, for whom or where, with one hard fact [copy-headline,
-  copy-fact]; the hero fills it alone at every width, its main button inside it [hero-screen,
-  hero-fill, fold-action, fold-cut] {hero-fold}.
+copy-fact]; the hero fills it alone at every width, its main button inside it [hero-screen,
+hero-fill, fold-action, fold-cut] {hero-fold}.
 - **One section per screen:** every section 1 or 2 screens, its h2 first and top-aligned, no
   neighbour's heading or picture in its tile, nothing sparse, no section half empty [section-height, one-section,
-  one-heading, section-air, one-screen, section-gaps, empty-area] {screen-short, screen-height, sparse,
+one-heading, section-air, one-screen, section-gaps, empty-area] {screen-short, screen-height, sparse,
   neighbour, neighbour-ground}.
 - **Equal edges:** every block on the `.wrap` lines or the grid's columns, nothing out to one side,
   no sideways scroll [container-edges, row-lines, split-pair, off-grid, right-edge, col-edge,
-  spill, off-viewport, stagger, top-stagger] {edge-left, edge-right, spill, bleed-one-side,
+spill, off-viewport, stagger, top-stagger] {edge-left, edge-right, spill, bleed-one-side,
   one-sided, lines}.
 - **Every visual draws** at 1440, 1024, 768 and 390; a refused effect shows its still fallback
   [visual-empty, empty-visual, gl-fallback, shader-lint, no-visual, photo-weight].
@@ -320,7 +319,7 @@ Each line names its checks: `consistency.mjs` ids in brackets, `check.mjs` findi
   dealt photo- or type-led moments (WebGL only for a product render the brief asked for)
   [effect-kind, effects-fit, photo-print]; the subject itself
   shows: the product big, whole in three sections at most, a new picture each [product-shown,
-  same-object, photo-repeat]; each asset the brief names in its slot; a game's name and its world as key art,
+same-object, photo-repeat]; each asset the brief names in its slot; a game's name and its world as key art,
   the diff of a code-review tool, software's `app-frame`;
   real photographs where they fit, none twice [photo-set, photo-repeat, photo-upscale]; real icons in their own
   colours; flat grounds on other [grounds]; a place deals two different compositions and one type
@@ -338,11 +337,11 @@ Each line names its checks: `consistency.mjs` ids in brackets, `check.mjs` findi
   level at a time, no tabindex above 0; Tab reaches the skip link first, its ring shows at once and
   never under the header; the menu button says its state; lang, title, description and share tags
   [a11y-name, img-alt, field-label, heading-order, tabindex, skip-link, focus-ring, focus-visible,
-  focus-hidden, menu-toggle, lang, page-meta, share-meta].
+focus-hidden, menu-toggle, lang, page-meta, share-meta].
 - **One system:** one button pair, one card style, one radius scale, one link look [button-styles,
-  button-shape, card-family, card-layout, link-styles]; two boxes deep at most [nesting]; one
+button-shape, card-family, card-layout, link-styles]; two boxes deep at most [nesting]; one
   heading scale, its faces loaded [heading-scale, font-load]; text contrast [text-contrast,
-  contrast].
+contrast].
 - **Copy and links:** headings name things, buttons a verb and an object, at most two hero actions
   [copy-headings, copy-buttons, copy-actions, action-count]; one action twice a screen at most
   [action-repeat]; a heading's grey half is its own sentence [run-on]; one fact, one wording

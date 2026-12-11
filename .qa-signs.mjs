@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test";
+
 const routes = process.argv.slice(2);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -11,8 +12,15 @@ for (const r of routes) {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
-    const rounded = {}, shadows = {}, anims = {}, bgs = {}, fonts = {};
-    const bump = (o, k) => { if (!k) return; o[k] = (o[k] ?? 0) + 1; };
+    const rounded = {},
+      shadows = {},
+      anims = {},
+      bgs = {},
+      fonts = {};
+    const bump = (o, k) => {
+      if (!k) return;
+      o[k] = (o[k] ?? 0) + 1;
+    };
     for (const el of vis) {
       const s = getComputedStyle(el);
       if (s.borderTopLeftRadius !== "0px") bump(rounded, s.borderTopLeftRadius);
@@ -26,15 +34,29 @@ for (const r of routes) {
     const h1s = h1 ? getComputedStyle(h1) : null;
     return {
       route: location.pathname,
-      rounded, shadows, anims, bgs, fonts,
-      h1: h1 ? { text: h1.textContent.trim().slice(0, 60), align: h1s.textAlign, size: h1s.fontSize, family: h1s.fontFamily.split(",")[0] } : null,
+      rounded,
+      shadows,
+      anims,
+      bgs,
+      fonts,
+      h1: h1
+        ? {
+            text: h1.textContent.trim().slice(0, 60),
+            align: h1s.textAlign,
+            size: h1s.fontSize,
+            family: h1s.fontFamily.split(",")[0],
+          }
+        : null,
       buttons: [...document.querySelectorAll("a.btn, button.btn, .btn")].length,
       eyebrows: [...document.querySelectorAll(".eyebrow")].length,
       svgs: document.querySelectorAll("svg").length,
       sections: document.querySelectorAll("section").length,
       cards: document.querySelectorAll("[class*=card], [class*=panel]").length,
       reveal: document.querySelectorAll(".reveal").length,
-      transitionDur: [...new Set(vis.map((e) => getComputedStyle(e).transitionDuration))].slice(0, 8),
+      transitionDur: [...new Set(vis.map((e) => getComputedStyle(e).transitionDuration))].slice(
+        0,
+        8
+      ),
     };
   });
   console.log(JSON.stringify(facts, null, 1));

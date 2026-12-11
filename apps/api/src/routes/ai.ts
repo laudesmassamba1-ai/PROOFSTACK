@@ -25,6 +25,7 @@ import {
   type ProviderDefinition,
 } from "../ai-providers.js";
 import { AnalysisBudget, MAX_ANALYSIS_CALLS_PER_TURN, permissionOf } from "../ai-tool-policy.js";
+import { renderChart, renderLayout, renderTable } from "../ai-visuals.js";
 import { suggestAnalysisProfile } from "../analysis-profile-suggest.js";
 import { type AgentAction, type AgentView, createCloudflareAgent } from "../browser-agent.js";
 import { browsePage, describeBrowsedPage } from "../browser-render.js";
@@ -1333,6 +1334,84 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
       additionalProperties: false,
     },
   },
+  {
+    name: "make_chart",
+    description:
+      "Draw a chart from real numbers you already have. Use it instead of describing a trend in prose: a bar chart for a ranking, a line for a progression over time, a donut for a share of a total. The result is an SVG the interface renders inline. Never invent values: every number must come from a tool result in this conversation.",
+    parameters: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["bar", "line", "donut"] },
+        title: { type: "string", description: "Short title, in the user's language." },
+        caption: { type: "string", description: "One sentence under the title. Optional." },
+        unit: { type: "string", description: "Shown after each value: €, %, contrôles." },
+        series: {
+          type: "array",
+          description: "The data points, in display order.",
+          items: {
+            type: "object",
+            properties: {
+              label: { type: "string" },
+              value: { type: "number" },
+              tone: {
+                type: "string",
+                enum: ["ink", "red", "muted"],
+                description: "red for what alerts, ink for the rest.",
+              },
+            },
+            required: ["label", "value"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["kind", "title", "series"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "make_table",
+    description:
+      "Render a comparison or a list of figures as a table. Use it when the user compares several things (modules, projects, analyses, offers) and a paragraph would make them count rows themselves.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        columns: { type: "array", items: { type: "string" } },
+        rows: {
+          type: "array",
+          description: "One array per row, cells in the order of the columns.",
+          items: { type: "array", items: { type: ["string", "number"] } },
+        },
+      },
+      required: ["title", "columns", "rows"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "make_layout",
+    description:
+      "Lay out an answer as titled blocks instead of a wall of text. Use it for a plan, a diagnosis with several causes, or steps to follow. Three to six blocks; beyond that, write a document instead.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        blocks: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              heading: { type: "string" },
+              body: { type: "string" },
+            },
+            required: ["heading", "body"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["title", "blocks"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function systemPrompt(
@@ -1971,7 +2050,7 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
       messages.push({ role: message.role, content: message.content });
     }
 
-    const trace: { tool: string; summary: string; view?: unknown }[] = [];
+    const trace: { tool: string; summary: string; view?: unknown; visual?: unknown }[] = [];
     // The scan budget belongs to the turn, not the tool: a loop has to stop wherever it
     // is, not after each tool independently allowed itself one more call.
     const scanBudget = new AnalysisBudget();
@@ -2044,6 +2123,9 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
           tool: call.name,
           summary: outcome.summary,
           ...(outcome.view ? { view: outcome.view } : {}),
+          // A chart, a table or a layout: the interface draws it inline, so the answer
+          // is shown and not only described.
+          ...(outcome.visual ? { visual: outcome.visual } : {}),
         });
         messages.push({
           role: "tool",
@@ -2753,7 +2835,13 @@ async function executeTool(
   maxFetchChars: number,
   userId: string,
   browserBinding?: unknown
-): Promise<{ content: string; summary: string; view?: unknown }> {
+): Promise<{
+  content: string;
+  summary: string;
+  view?: unknown;
+  /** A rendered visual (SVG chart, HTML table or layout) the interface draws inline. */
+  visual?: unknown;
+}> {
   let args: Record<string, unknown> = {};
   try {
     args = JSON.parse(rawArguments || "{}") as Record<string, unknown>;
@@ -3670,6 +3758,73 @@ async function executeTool(
           };
         }
         return { content: stableStringify(report, 2), summary: "report payload" };
+      }
+      case "make_chart": {
+        const chart = renderChart({
+          kind: (args.kind as "bar" | "line" | "donut") ?? "bar",
+          title: String(args.title ?? ""),
+          caption: args.caption === undefined ? undefined : String(args.caption),
+          unit: args.unit === undefined ? undefined : String(args.unit),
+          series: Array.isArray(args.series)
+            ? (args.series as { label: unknown; value: unknown; tone?: unknown }[]).map((row) => ({
+                label: String(row.label ?? ""),
+                value: Number(row.value ?? 0),
+                tone: (row.tone as "ink" | "red" | "muted" | undefined) ?? "ink",
+              }))
+            : [],
+        });
+        if (!chart.svg) {
+          return { content: stableStringify({ error: chart.note }), summary: "no data" };
+        }
+        // The SVG travels as its own field: the interface renders it, and the model
+        // gets a short confirmation instead of a wall of markup it cannot use.
+        return {
+          content: stableStringify({
+            rendered: "chart",
+            title: String(args.title ?? ""),
+            points: Array.isArray(args.series) ? args.series.length : 0,
+          }),
+          summary: "chart drawn",
+          visual: { kind: "svg", svg: chart.svg, title: String(args.title ?? "") },
+        };
+      }
+      case "make_table": {
+        const columns = Array.isArray(args.columns) ? args.columns.map(String) : [];
+        const rows = Array.isArray(args.rows)
+          ? (args.rows as unknown[][]).map((row) => row.map((cell) => String(cell ?? "")))
+          : [];
+        if (!columns.length || !rows.length) {
+          return { content: stableStringify({ error: "empty table" }), summary: "no data" };
+        }
+        return {
+          content: stableStringify({ rendered: "table", rows: rows.length }),
+          summary: "table drawn",
+          visual: {
+            kind: "table",
+            html: renderTable({ title: String(args.title ?? ""), columns, rows }),
+            title: String(args.title ?? ""),
+          },
+        };
+      }
+      case "make_layout": {
+        const blocks = Array.isArray(args.blocks)
+          ? (args.blocks as { heading?: unknown; body?: unknown }[]).map((block) => ({
+              heading: String(block.heading ?? ""),
+              body: String(block.body ?? ""),
+            }))
+          : [];
+        if (!blocks.length) {
+          return { content: stableStringify({ error: "empty layout" }), summary: "no blocks" };
+        }
+        return {
+          content: stableStringify({ rendered: "layout", blocks: blocks.length }),
+          summary: "layout drawn",
+          visual: {
+            kind: "layout",
+            html: renderLayout({ title: String(args.title ?? ""), blocks }),
+            title: String(args.title ?? ""),
+          },
+        };
       }
       case "project_code":
         return projectCode(args, workspaceId, services, maxFetchChars);

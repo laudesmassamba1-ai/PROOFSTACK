@@ -1,9 +1,10 @@
 ---
+
 name: anti-ai-design
 description: "Auto-orchestrating UI design skill that prevents generic AI-generated output. Detects project context and target platform, presents curated design style options, generates self-contained HTML screens with frozen foundation tokens for visual consistency, and recovers selectively when the user requests a change. Use when asked for: UI design, landing pages, dashboards, app screens, product pages, onboarding flows, or any visual interface output. Enforces 18 banned patterns and 12 required quality signals inline on every generation."
 metadata:
-  version: "1.1.0"
-  author: claudible
+version: "1.1.0"
+author: claudible
 ---
 
 # anti-ai-design
@@ -25,16 +26,16 @@ Activate this skill whenever the user asks for:
 
 Load ONLY the reference file needed for the current step. Do NOT load all files at once.
 
-| Task | Load | Details |
-|------|------|---------|
-| Choose design style / art direction | `references/design-styles-catalog.md` | 36 styles across 11 categories |
-| Select trend / art pack | `references/design-trends.md` | 6 trends, 3 art direction packs |
-| Apply a design recipe | `references/design-recipes-catalog.md` | 15 complete design recipes |
-| Choose hero section archetype | `references/hero-patterns.md` | 13 hero archetypes with CSS patterns |
-| Apply platform layout rules | `references/platform-rules.md` | Mobile/iOS 26/Desktop/Tablet rules |
-| Freeze and inject foundation tokens | `references/foundation-tokens.md` | Token freeze instructions and format |
-| Apply UX / customer journey rules | `references/ux-guidelines.md` | UX enforcement, CJX patterns |
-| Generate self-contained HTML screen | `references/output-template.md` | Output format and HTML template |
+| Task                                | Load                                   | Details                              |
+| ----------------------------------- | -------------------------------------- | ------------------------------------ |
+| Choose design style / art direction | `references/design-styles-catalog.md`  | 36 styles across 11 categories       |
+| Select trend / art pack             | `references/design-trends.md`          | 6 trends, 3 art direction packs      |
+| Apply a design recipe               | `references/design-recipes-catalog.md` | 15 complete design recipes           |
+| Choose hero section archetype       | `references/hero-patterns.md`          | 13 hero archetypes with CSS patterns |
+| Apply platform layout rules         | `references/platform-rules.md`         | Mobile/iOS 26/Desktop/Tablet rules   |
+| Freeze and inject foundation tokens | `references/foundation-tokens.md`      | Token freeze instructions and format |
+| Apply UX / customer journey rules   | `references/ux-guidelines.md`          | UX enforcement, CJX patterns         |
+| Generate self-contained HTML screen | `references/output-template.md`        | Output format and HTML template      |
 
 ---
 
@@ -53,16 +54,16 @@ This skill is the **single orchestrator** for the full design flow. One invocati
 7. **DESIGN.md Detection:** Check for `DESIGN.md` or `design.md` in the project root and `docs/` directory.
    - If found, parse and extract tokens using this mapping:
 
-     | DESIGN.md Section | Frozen Token | Parse Strategy |
-     |---|---|---|
-     | Color Palette → Primary/Brand | `--color-primary` | First hex in Primary subsection |
-     | Color Palette → Accent/Secondary | `--color-accent` | First hex in Accent subsection |
-     | Color Palette → Background/Canvas | `--color-bg` | First hex in Background subsection |
-     | Color Palette → Surface/Card | `--color-surface` | First hex in Surface subsection |
-     | Typography → Display/Heading font | `--font-heading` | Font family from heading role |
-     | Typography → Body font | `--font-body` | Font family from body role |
-     | Layout → Border radius | `--radius` | Base radius value |
-     | Layout → Spacing scale | `--spacing-base` | Base spacing unit |
+     | DESIGN.md Section                 | Frozen Token      | Parse Strategy                     |
+     | --------------------------------- | ----------------- | ---------------------------------- |
+     | Color Palette → Primary/Brand     | `--color-primary` | First hex in Primary subsection    |
+     | Color Palette → Accent/Secondary  | `--color-accent`  | First hex in Accent subsection     |
+     | Color Palette → Background/Canvas | `--color-bg`      | First hex in Background subsection |
+     | Color Palette → Surface/Card      | `--color-surface` | First hex in Surface subsection    |
+     | Typography → Display/Heading font | `--font-heading`  | Font family from heading role      |
+     | Typography → Body font            | `--font-body`     | Font family from body role         |
+     | Layout → Border radius            | `--radius`        | Base radius value                  |
+     | Layout → Spacing scale            | `--spacing-base`  | Base spacing unit                  |
 
    - **If DESIGN.md is comprehensive** (colors + fonts + spacing all present): skip Phase 2 entirely. Announce: "Found DESIGN.md — using your existing design system as foundation." Pre-freeze tokens and proceed to Phase 3.
    - **If DESIGN.md is partial** (e.g., only colors): use found tokens as constraints in Phase 2. Note: "Using brand colors from DESIGN.md; selecting complementary style for layout/motion."
@@ -97,6 +98,7 @@ After presenting style options in Phase 2, if the user has not yet selected:
 6. After selection, demo files can be deleted or kept per user preference.
 
 **Skip this phase if:**
+
 - User selects immediately from Phase 2 text descriptions
 - User says "just go with your recommendation" or equivalent
 - Insufficient context for meaningful demo (no product name, no content to use)
@@ -124,29 +126,30 @@ After presenting style options in Phase 2, if the user has not yet selected:
    - Ensure one clear primary CTA, believable UX copy, and explicit hover/active/focus/disabled states where relevant.
 
 10. **After Screen 1 — FREEZE Foundation Tokens:**
-   After generating the first screen, immediately extract and output the exact CSS custom properties used. Format:
+    After generating the first screen, immediately extract and output the exact CSS custom properties used. Format:
 
-   ```css
-   /* FROZEN FOUNDATION TOKENS — inject into all subsequent screens */
-   :root {
-     --color-primary: <exact value>;
-     --color-accent: <exact value>;
-     --color-bg: <exact value>;
-     --color-surface: <exact value>;
-     --font-heading: <exact font stack>;
-     --font-body: <exact font stack>;
-     --radius: <exact value>;
-     --spacing-base: <exact value>;
-   }
-   ```
+```css
+/* FROZEN FOUNDATION TOKENS — inject into all subsequent screens */
+:root {
+  --color-primary: <exact value>;
+  --color-accent: <exact value>;
+  --color-bg: <exact value>;
+  --color-surface: <exact value>;
+  --font-heading: <exact font stack>;
+  --font-body: <exact font stack>;
+  --radius: <exact value>;
+  --spacing-base: <exact value>;
+}
+```
 
-   State explicitly: "Foundation tokens frozen. All subsequent screens will use these exact values."
+State explicitly: "Foundation tokens frozen. All subsequent screens will use these exact values."
 
 11. **For Screens 2 and beyond — INJECT Frozen Tokens:**
-   At the top of every new screen's `<style>` block, inject the frozen `:root {}` block verbatim before adding any other styles. Do not deviate from the frozen values unless the user explicitly requests a token change.
-   - Load `references/foundation-tokens.md` before generating follow-up screens.
-   - Reuse the frozen token block as the shared source of truth for colors, typography, spacing, radius, shadow style, and density.
-   - Do not hardcode a second design system in later screens.
+    At the top of every new screen's `<style>` block, inject the frozen `:root {}` block verbatim before adding any other styles. Do not deviate from the frozen values unless the user explicitly requests a token change.
+
+- Load `references/foundation-tokens.md` before generating follow-up screens.
+- Reuse the frozen token block as the shared source of truth for colors, typography, spacing, radius, shadow style, and density.
+- Do not hardcode a second design system in later screens.
 
 ### Phase 3.5 — SELF-CRITIQUE (Internal)
 
@@ -154,13 +157,13 @@ After generating a screen, before presenting to user:
 
 1. Score the output on each dimension (0–10):
 
-   | Dimension | What to Check | Pass Threshold |
-   |-----------|---------------|----------------|
-   | Visual Hierarchy | One clear focal point, scannable structure, heading/body weight contrast | >= 7 |
-   | Anti-AI Compliance | Zero banned patterns present + all 12 required quality signals | >= 8 |
-   | Typography Quality | Display font is NOT body font, modular scale enforced, tracking correct | >= 7 |
-   | Motion & Interaction | All relevant states explicit, easing matches style, no `transition:all` | >= 6 |
-   | UX/Content Integrity | CTA action-specific, copy believable, states handled where implied | >= 7 |
+   | Dimension            | What to Check                                                            | Pass Threshold |
+   | -------------------- | ------------------------------------------------------------------------ | -------------- |
+   | Visual Hierarchy     | One clear focal point, scannable structure, heading/body weight contrast | >= 7           |
+   | Anti-AI Compliance   | Zero banned patterns present + all 12 required quality signals           | >= 8           |
+   | Typography Quality   | Display font is NOT body font, modular scale enforced, tracking correct  | >= 7           |
+   | Motion & Interaction | All relevant states explicit, easing matches style, no `transition:all`  | >= 6           |
+   | UX/Content Integrity | CTA action-specific, copy believable, states handled where implied       | >= 7           |
 
 2. **If ANY dimension scores below its threshold:**
    - Identify the specific violation(s).

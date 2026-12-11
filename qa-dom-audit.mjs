@@ -91,11 +91,18 @@ const probe = () =>
 
     const parse = (value) => {
       const m = /rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(value ?? "");
-      return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null;
+      return m
+        ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
+        : null;
     };
     const over = (fg, bg) => {
       const a = fg[3];
-      return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
+      return [
+        fg[0] * a + bg[0] * (1 - a),
+        fg[1] * a + bg[1] * (1 - a),
+        fg[2] * a + bg[2] * (1 - a),
+        1,
+      ];
     };
     const lum = (rgb) => {
       const [r, g, b] = rgb.slice(0, 3).map((v) => {
@@ -146,7 +153,11 @@ const probe = () =>
       if (el instanceof HTMLImageElement && el.complete && el.naturalWidth === 0 && el.src) {
         out.brokenImages.push({ src: el.getAttribute("src")?.slice(0, 80) });
       }
-      if (el instanceof HTMLAnchorElement && !el.textContent?.trim() && !el.getAttribute("aria-label")) {
+      if (
+        el instanceof HTMLAnchorElement &&
+        !el.textContent?.trim() &&
+        !el.getAttribute("aria-label")
+      ) {
         const svgOnly = el.querySelector("svg,img");
         if (!svgOnly) out.emptyLinks.push({ href: el.getAttribute("href")?.slice(0, 60) });
       }
@@ -168,11 +179,21 @@ const probe = () =>
         // overflow hidden/clip means the text is genuinely cut; auto/scroll is fine.
       }
       if (el.scrollWidth > el.clientWidth + 3) {
-        out.clipped.push({ what: describe(el), text, scroll: el.scrollWidth, client: el.clientWidth });
+        out.clipped.push({
+          what: describe(el),
+          text,
+          scroll: el.scrollWidth,
+          client: el.clientWidth,
+        });
       }
 
       if (rect.right > innerWidth + 2 || rect.left < -2) {
-        out.offscreen.push({ what: describe(el), text, left: Math.round(rect.left), right: Math.round(rect.right) });
+        out.offscreen.push({
+          what: describe(el),
+          text,
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+        });
       }
 
       if (size < 11) out.tiny.push({ what: describe(el), text, size });
@@ -191,7 +212,13 @@ const probe = () =>
       const bold = Number(style.fontWeight) >= 700;
       const large = size >= 24 || (size >= 18.66 && bold);
       const min = large ? 3 : 4.5;
-      if (r < min) out.lowContrast.push({ what: describe(el), text, ratio: Number(r.toFixed(2)), size: Math.round(size) });
+      if (r < min)
+        out.lowContrast.push({
+          what: describe(el),
+          text,
+          ratio: Number(r.toFixed(2)),
+          size: Math.round(size),
+        });
     }
     return out;
   })();
@@ -219,7 +246,12 @@ async function walk(routes, viewport) {
     try {
       await page.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded", timeout: 20_000 });
     } catch (error) {
-      defects.push({ viewport: viewport.name, route, type: "navigation", value: error.message.slice(0, 120) });
+      defects.push({
+        viewport: viewport.name,
+        route,
+        type: "navigation",
+        value: error.message.slice(0, 120),
+      });
       continue;
     }
     // Pages that stream or poll never reach networkidle: settle by time, not by events.

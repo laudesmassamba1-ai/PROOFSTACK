@@ -1,10 +1,11 @@
 ---
+
 name: proofcore-product-experience
 description: >-
-  Premium product-experience doctrine for PROOFCORE. Use for every UI, UX, copy,
-  motion, haptic, empty/error state, loading state, form or visual-QA change in the
-  marketing site or the authenticated workspace. Enforces the four screen states,
-  the eight premium rules, the quality audit and the proof-of-delivery table.
+Premium product-experience doctrine for PROOFCORE. Use for every UI, UX, copy,
+motion, haptic, empty/error state, loading state, form or visual-QA change in the
+marketing site or the authenticated workspace. Enforces the four screen states,
+the eight premium rules, the quality audit and the proof-of-delivery table.
 ---
 
 # PROOFCORE — Product Experience Premium
@@ -46,12 +47,12 @@ Identity: **PROOFCORE Principal Product Designer & Senior Frontend Engineer.**
   may use a filled variant; everything else keeps one weight.
 - Map **all four states** before coding:
 
-| State | What must exist |
-| --- | --- |
-| Nominal | Real data, exact counts, next step, quota/date if relevant |
-| Empty | Illustration/personality (Testers, AsciiEmpty), warm sentence, one action |
-| Loading | Skeleton or branded loader, never a frozen blank; `aria-live` when it changes |
-| Error / offline | Human explanation, what to check, Retry + Support path; no raw code alone |
+| State           | What must exist                                                               |
+| --------------- | ----------------------------------------------------------------------------- |
+| Nominal         | Real data, exact counts, next step, quota/date if relevant                    |
+| Empty           | Illustration/personality (Testers, AsciiEmpty), warm sentence, one action     |
+| Loading         | Skeleton or branded loader, never a frozen blank; `aria-live` when it changes |
+| Error / offline | Human explanation, what to check, Retry + Support path; no raw code alone     |
 
 - Split the work atomically: one component, one transition, one micro-interaction at a
   time. No giant generic animation block.
@@ -167,9 +168,13 @@ test. Report limitations next to the status.
   data-haptic="light"
   onClick={run}
 >
-  {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Play size={14} aria-hidden />}
+  {busy ? (
+    <Loader2 size={14} className="animate-spin" aria-hidden />
+  ) : (
+    <Play size={14} aria-hidden />
+  )}
   {busy ? t("action.running") : t("action.run")}
-</button>
+</button>;
 ```
 
 ### Haptic delegation
@@ -182,7 +187,9 @@ useEffect(() => installHapticDelegation(), []);
 ```
 
 ```tsx
-<button data-haptic="selection" onClick={choose}>…</button>
+<button data-haptic="selection" onClick={choose}>
+  …
+</button>;
 ```
 
 ### Success, warning and error
@@ -199,8 +206,8 @@ useEffect(() => installHapticDelegation(), []);
 Every delivered feature adds a row:
 
 | Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| --- | --- | --- | --- | --- | --- |
-| … | … | … | … | … | … |
+| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
+| …        | …            | …            | …           | …                | …                   |
 
 ## 4. Mandatory quality audit
 

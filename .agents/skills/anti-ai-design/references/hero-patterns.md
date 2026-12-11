@@ -25,21 +25,21 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 
 ## Archetype Index
 
-| # | Archetype | Layout | Best For | Motion | Media |
-|---|-----------|--------|----------|--------|-------|
-| 1 | Full-Width Text | single-col centered or left | SaaS, Minimal, Docs | FADE_UP | none |
-| 2 | Split Asymmetric | 60/40 or 55/45 grid | Product, Startup, App | FADE_UP | image/mockup right |
-| 3 | Full-Bleed Image | image fills viewport, text overlaid | Luxury, Creative, Editorial | CLIP_REVEAL | full-bleed bg image |
-| 4 | Centered Cinematic | centered, dramatic vertical spacing | Film, AI, Crypto, Dark UI | CLIP_REVEAL | optional dark media |
-| 5 | Bento Hero | bento grid cells | Dashboard, Analytics, Fintech | SCALE_IN | metric cards |
-| 6 | Product Screenshot | product image as centerpiece | App Launch, SaaS, Dev Tools | SPRING_SOFT | product screenshot |
-| 7 | Scroll-Trigger Reveal | hidden until scroll, parallax | Portfolio, Agency, Creative | CLIP_REVEAL | layered parallax |
-| 8 | Dashboard Metric | KPI stats hero, no traditional headline | Fintech, Analytics, Admin | SCALE_IN | sparklines/charts |
-| 9 | Text-Only Masthead | pure typography, decorative rules | Editorial, Magazine, Blog | FADE_UP | none |
-| 10 | Stacked Cards | layered cards behind headline | Premium SaaS, Fintech | SPRING_SOFT | card stack |
-| 11 | Gradient Mesh | Apple-style aurora/mesh bg | Premium, AI, Music, Crypto | SCALE_IN | gradient |
-| 12 | Video Ambient | background video with overlay | Entertainment, Brand, Lifestyle | CLIP_REVEAL | video/animation |
-| 13 | Illustration-Led | custom SVG as visual anchor | Education, Kids, Startup, Health | SPRING_BOUNCY | illustration |
+| #   | Archetype             | Layout                                  | Best For                         | Motion        | Media               |
+| --- | --------------------- | --------------------------------------- | -------------------------------- | ------------- | ------------------- |
+| 1   | Full-Width Text       | single-col centered or left             | SaaS, Minimal, Docs              | FADE_UP       | none                |
+| 2   | Split Asymmetric      | 60/40 or 55/45 grid                     | Product, Startup, App            | FADE_UP       | image/mockup right  |
+| 3   | Full-Bleed Image      | image fills viewport, text overlaid     | Luxury, Creative, Editorial      | CLIP_REVEAL   | full-bleed bg image |
+| 4   | Centered Cinematic    | centered, dramatic vertical spacing     | Film, AI, Crypto, Dark UI        | CLIP_REVEAL   | optional dark media |
+| 5   | Bento Hero            | bento grid cells                        | Dashboard, Analytics, Fintech    | SCALE_IN      | metric cards        |
+| 6   | Product Screenshot    | product image as centerpiece            | App Launch, SaaS, Dev Tools      | SPRING_SOFT   | product screenshot  |
+| 7   | Scroll-Trigger Reveal | hidden until scroll, parallax           | Portfolio, Agency, Creative      | CLIP_REVEAL   | layered parallax    |
+| 8   | Dashboard Metric      | KPI stats hero, no traditional headline | Fintech, Analytics, Admin        | SCALE_IN      | sparklines/charts   |
+| 9   | Text-Only Masthead    | pure typography, decorative rules       | Editorial, Magazine, Blog        | FADE_UP       | none                |
+| 10  | Stacked Cards         | layered cards behind headline           | Premium SaaS, Fintech            | SPRING_SOFT   | card stack          |
+| 11  | Gradient Mesh         | Apple-style aurora/mesh bg              | Premium, AI, Music, Crypto       | SCALE_IN      | gradient            |
+| 12  | Video Ambient         | background video with overlay           | Entertainment, Brand, Lifestyle  | CLIP_REVEAL   | video/animation     |
+| 13  | Illustration-Led      | custom SVG as visual anchor             | Education, Kids, Startup, Health | SPRING_BOUNCY | illustration        |
 
 ---
 
@@ -50,12 +50,14 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Luxury, entertainment, portfolio (needs visual weight)
 
 **Content Hierarchy:**
+
 - Headline: 48–72px, weight 600–700, tight tracking (-0.02em to -0.04em), max 8 words
 - Subhead: 18–22px, weight 400, max 120 characters, muted color (50-60% opacity of heading)
 - CTA: single pill or filled button, weight 500-600, 14-16px
 - Supporting: optional trust logos below CTA at 40% opacity
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="min-h-[80dvh] flex items-center">
   <div class="max-w-3xl mx-auto px-6 py-24 space-y-6">
@@ -69,6 +71,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `text-left max-w-3xl space-y-6` · heading: `text-5xl md:text-6xl font-bold tracking-tight` · sub: `text-lg md:text-xl text-[color]/60 max-w-xl`
 
 **Responsive Collapse:**
+
 - Desktop: full-width text, generous vertical padding (py-24 to py-32)
 - Tablet: same structure, reduce heading to text-4xl
 - Mobile: text-3xl heading, py-16, CTA full-width
@@ -76,6 +79,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** FADE_UP — heading enters first (opacity 0→1, translateY 20px→0, 400ms), subhead 80ms later, CTA 160ms later. Easing: cubic-bezier(0.16, 1, 0.3, 1).
 
 **Anti-Patterns:**
+
 - Centering text without purpose (left-align by default for readability)
 - Using body font weight for headline
 - Adding decorative background gradients that distract from typography
@@ -91,11 +95,13 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Data-heavy dashboards, editorial, text-only brands
 
 **Content Hierarchy:**
+
 - Left (60%): headline 40–60px weight 600–700 + subhead 16–20px + CTA group
 - Right (40%): product image/mockup/illustration, vertically centered
 - Optional: badge or label above headline (12px uppercase tracking-widest)
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="min-h-[85dvh] grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] items-center gap-12">
   <div data-ai-id="hero-content" class="space-y-6 px-6 lg:pl-16">
@@ -113,6 +119,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] items-center gap-12 lg:gap-16` · left: `space-y-6` · right: `relative overflow-hidden rounded-xl`
 
 **Responsive Collapse:**
+
 - Desktop: side-by-side 60/40 grid
 - Tablet: stack with image below text, image at 80% width centered
 - Mobile: full-width stack, image hidden or shrunk to 60% as accent
@@ -120,6 +127,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** FADE_UP — text side fades up (300ms). Media side scales from 0.95→1.0 + opacity (400ms, 150ms delay). Easing: cubic-bezier(0.16, 1, 0.3, 1).
 
 **Anti-Patterns:**
+
 - Perfect 50/50 split (creates visual stalemate)
 - Image smaller than text column (undermines purpose)
 - Stacking at tablet without rebalancing visual weight
@@ -135,12 +143,14 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** SaaS dashboards, developer tools, data-heavy products
 
 **Content Hierarchy:**
+
 - Background: full-viewport image with 40-60% dark overlay
 - Headline: 48–80px serif or display font, weight 600–700, light/white color, positioned at 70-90% height
 - Subhead: 16–20px, light/white at 80% opacity, max 100 chars
 - CTA: ghost button (border-only, light) or subtle filled button
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="relative min-h-[100dvh] flex items-end">
   <div class="absolute inset-0 bg-cover bg-center" style="background-image:url(...)">
@@ -157,6 +167,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `relative min-h-[100dvh] flex items-end` · overlay: `absolute inset-0 bg-black/50` · content: `relative z-10 p-8 lg:p-16 pb-24 max-w-2xl text-white`
 
 **Responsive Collapse:**
+
 - Desktop: content positioned bottom-left with generous padding
 - Tablet: same position, reduce heading size
 - Mobile: content centered at bottom, heading text-3xl, full-width CTA
@@ -164,6 +175,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** CLIP_REVEAL — image reveals via clip-path inset(100% 0 0 0)→inset(0) over 700ms. Text fades up 200ms after image settles. Easing: cubic-bezier(0.16, 1, 0.3, 1).
 
 **Anti-Patterns:**
+
 - Overlay lighter than 35% (text unreadable)
 - Centering all text over a busy image without contained background
 - Using sans-serif body font as headline on editorial images
@@ -180,6 +192,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** E-commerce, kids products, healthcare, education
 
 **Content Hierarchy:**
+
 - Dark background (near-black or deep brand color)
 - Headline: 56–96px, centered, tight line-height (1.0–1.1), weight 500–700, white or light
 - Subhead: 16–20px, centered, 60% opacity white, max 80 chars
@@ -187,6 +200,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 - Optional: ambient particles, grain texture, or gradient accent
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="relative min-h-[100dvh] flex items-center justify-center bg-gray-950 text-white overflow-hidden">
   <div class="absolute inset-0 pointer-events-none">[ambient effect]</div>
@@ -201,6 +215,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `min-h-[100dvh] flex items-center justify-center bg-gray-950 text-white` · heading: `text-6xl md:text-7xl lg:text-8xl font-bold tracking-tighter leading-none text-center` · CTA: glow via `shadow-[0_0_20px_rgba(accent,0.4)]`
 
 **Responsive Collapse:**
+
 - Desktop: massive heading (text-8xl), 100dvh, dramatic spacing
 - Tablet: text-6xl, maintain centering
 - Mobile: text-4xl, py-20 instead of full viewport if content below
@@ -208,6 +223,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** CLIP_REVEAL — headline characters stagger in (30ms per char, opacity 0→1). Background ambient effect loops. CTA pulses glow subtly. Easing: cubic-bezier(0.16, 1, 0.3, 1).
 
 **Anti-Patterns:**
+
 - Generic starfield or floating orbs (banned by anti-AI rules)
 - Headline under 48px (undermines cinematic impact)
 - Light background (defeats cinematic mood)
@@ -224,12 +240,14 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Minimalist brands, editorial, luxury, single-product launches
 
 **Content Hierarchy:**
+
 - Lead cell (spans 2 cols): headline 32–48px + subhead + CTA
 - Supporting cells: metric cards, feature previews, mini-charts
 - Each cell: independent content with own surface treatment
 - No traditional hero structure — the grid IS the hero
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="min-h-[85dvh] grid grid-cols-2 lg:grid-cols-4 grid-rows-[auto] gap-3 p-4 lg:p-8">
   <div data-ai-id="hero-lead" class="col-span-2 row-span-2 rounded-2xl p-8 flex flex-col justify-end">
@@ -246,6 +264,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `grid grid-cols-2 lg:grid-cols-4 gap-3 p-4` · lead cell: `col-span-2 row-span-2 bg-[surface] rounded-2xl` · supporting: `rounded-xl bg-[surface] border border-white/10`
 
 **Responsive Collapse:**
+
 - Desktop: 4-column bento grid with lead spanning 2×2
 - Tablet: 2-column grid, lead still spans 2 cols
 - Mobile: single-column stack, lead cell first, others as compact cards
@@ -253,6 +272,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** SCALE_IN — cells appear with scale(0.95)→scale(1) + opacity, staggered 60ms apart. Easing: cubic-bezier(0.25, 1, 0.5, 1).
 
 **Anti-Patterns:**
+
 - All cells same size (no hierarchy — one must dominate)
 - Empty cells or filler content
 - Cells without distinct content purpose
@@ -269,11 +289,13 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Abstract/brand-only pages, editorial, lifestyle
 
 **Content Hierarchy:**
+
 - Top section: headline 40–56px + subhead 16–18px + CTA group (centered or left)
 - Below: large product screenshot/mockup (80-100% width, perspective-tilted or flat with shadow)
 - Screenshot is the visual weight — headline sets up, screenshot delivers proof
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="pt-20 lg:pt-32 pb-0 overflow-hidden">
   <div data-ai-id="hero-content" class="text-center max-w-2xl mx-auto px-6 space-y-6 mb-12">
@@ -292,6 +314,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `pt-20 lg:pt-32 pb-0 overflow-hidden` · screenshot container: `rounded-t-xl border shadow-2xl` · screenshot fades into page bottom (gradient mask or cut-off)
 
 **Responsive Collapse:**
+
 - Desktop: centered text + large screenshot below (perspective tilt optional)
 - Tablet: same structure, screenshot fills width
 - Mobile: text-left, smaller heading, screenshot clipped at bottom with fade
@@ -299,6 +322,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** SPRING_SOFT — text fades up (400ms), screenshot rises from below (translateY 40px→0, 500ms, 200ms delay). Optional subtle float animation on screenshot. Easing: cubic-bezier(0.25, 1, 0.5, 1).
 
 **Anti-Patterns:**
+
 - Screenshot from picsum or placeholder (must show real UI)
 - Screenshot without border/shadow (floats without grounding)
 - Screenshot fully visible without any compositional tension (crop bottom for intrigue)
@@ -315,12 +339,14 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Utility products, B2B SaaS, e-commerce (users need info fast)
 
 **Content Hierarchy:**
+
 - Initial viewport: minimal tease (brand mark + scroll indicator)
 - On scroll: elements reveal in sequence (headline → media → details)
 - Each reveal layer adds depth — builds narrative as user scrolls
 - CTA appears last, after story is told
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="relative">
   <div class="min-h-[100dvh] flex items-center justify-center">
@@ -342,6 +368,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** First viewport: `min-h-[100dvh] flex items-center justify-center` · reveal section: `min-h-[80dvh]` · each `.reveal-item`: initially `opacity-0 translate-y-8`, revealed via intersection observer or scroll-linked animation
 
 **Responsive Collapse:**
+
 - Desktop: full parallax experience with layered reveals
 - Tablet: simplified parallax, fewer layers
 - Mobile: reduce to 2 reveals max, faster transitions, smaller total scroll distance
@@ -349,6 +376,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** CLIP_REVEAL — each element uses clip-path or translateY reveal triggered by scroll position. Stagger 200ms between elements. Parallax at 0.3x–0.5x speed. Easing: cubic-bezier(0.16, 1, 0.3, 1).
 
 **Anti-Patterns:**
+
 - Revealing everything at once (defeats the purpose)
 - Scroll distance > 3 viewports before CTA (user loses patience)
 - No fallback for users who don't scroll (must have minimal content in first viewport)
@@ -365,6 +393,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Marketing pages, creative brands, consumer apps
 
 **Content Hierarchy:**
+
 - No traditional headline — metrics ARE the headline
 - Lead metric: 48–64px tabular-nums font, prominent position
 - Supporting metrics: 24–32px, row of 3-4 secondary KPIs
@@ -372,6 +401,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 - CTA: subtle, inline action (not hero-style button)
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="p-6 lg:p-8 space-y-6">
   <div data-ai-id="hero-lead-metric" class="space-y-2">
@@ -389,6 +419,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `p-6 lg:p-8 space-y-6` · lead: `text-5xl lg:text-6xl font-bold tabular-nums` · metric cards: `bg-[surface] rounded-xl p-4 border border-[border-color]` · trend indicator: `text-sm text-emerald-500`
 
 **Responsive Collapse:**
+
 - Desktop: lead metric prominent + 4-col grid of secondary metrics
 - Tablet: same structure, 2-col grid for secondaries
 - Mobile: lead metric + 2-col grid, reduce to 2-3 most important secondaries
@@ -396,6 +427,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** SCALE_IN — lead metric counts up (odometer effect, 800ms). Secondary cards stagger in (scale 0.95→1, 60ms apart). Easing: cubic-bezier(0.25, 1, 0.5, 1).
 
 **Anti-Patterns:**
+
 - Adding a marketing headline above metrics (this IS the hero)
 - All metrics same size (one must dominate)
 - Metrics without context (no timeframe, no comparison)
@@ -412,6 +444,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Tech products, dashboards, app launches
 
 **Content Hierarchy:**
+
 - Headline: 56–96px serif display font, dominant, editorial weight
 - Deck/standfirst: 18–22px, max 2 lines, contrasting font (sans-serif if headline is serif)
 - Byline or date: 12–14px, uppercase tracking-widest, decorative rule above or below
@@ -419,6 +452,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 - Decorative elements: hairline rules, numbered issue markers, pull-quotes
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="py-16 lg:py-24 px-6 lg:px-16 border-b border-gray-200">
   <div class="max-w-4xl">
@@ -436,6 +470,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `py-16 lg:py-24 px-6 lg:px-16 border-b` · heading: `text-5xl lg:text-7xl font-serif leading-tight tracking-tight` · deck: `text-xl text-[muted] max-w-2xl` · meta: `text-xs uppercase tracking-widest`
 
 **Responsive Collapse:**
+
 - Desktop: oversized headline with generous whitespace
 - Tablet: text-5xl, same structure
 - Mobile: text-3xl serif, tighter padding, meta stacks above headline
@@ -443,6 +478,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** FADE_UP — headline fades up (400ms), deck 100ms later, meta line already visible (no animation). Easing: cubic-bezier(0.16, 1, 0.3, 1). Minimal — let typography breathe.
 
 **Anti-Patterns:**
+
 - Sans-serif headline (loses editorial character)
 - Background colors or images (this archetype lives on pure whitespace)
 - CTA buttons (editorial doesn't sell — it invites)
@@ -459,12 +495,14 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Minimal brands, editorial, text-only contexts
 
 **Content Hierarchy:**
+
 - Headline + subhead + CTA in foreground (standard hero text)
 - Behind: 2-3 cards stacked with perspective depth (rotated, offset, layered shadows)
 - Cards show product features, screenshots, or abstract UI elements
 - Depth creates visual interest and premium feel without images
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="min-h-[85dvh] relative flex items-center overflow-hidden">
   <div data-ai-id="hero-cards-bg" class="absolute right-0 top-1/2 -translate-y-1/2 w-[50%]">
@@ -485,6 +523,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `min-h-[85dvh] relative flex items-center overflow-hidden` · cards: `absolute right-0 perspective-[1000px]` · each card: offset via `translate + rotate + opacity` · front card: full opacity, no rotation
 
 **Responsive Collapse:**
+
 - Desktop: text left, stacked cards right with perspective depth
 - Tablet: cards above text, reduced rotation, 2 cards only
 - Mobile: hide card stack entirely, show single feature card below text
@@ -492,6 +531,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** SPRING_SOFT — cards float up individually with 100ms stagger, slight rotation animation settles. Text fades up simultaneously. Easing: cubic-bezier(0.25, 1, 0.5, 1).
 
 **Anti-Patterns:**
+
 - Cards with no meaningful content (empty cards = cheap)
 - All cards same rotation/offset (needs variety)
 - Flat cards without shadow depth (defeats stacking concept)
@@ -508,6 +548,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Healthcare, education, conservative brands, editorial
 
 **Content Hierarchy:**
+
 - Background: multi-stop mesh gradient (3-4 colors, anchored to corners/edges, NOT floating blobs)
 - Headline: 48–72px, white or dark depending on gradient, centered or left
 - Subhead: 16–20px, 70% opacity
@@ -515,6 +556,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 - Optional: subtle grain texture overlay (1-2% opacity)
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="relative min-h-[90dvh] flex items-center justify-center overflow-hidden">
   <div class="absolute inset-0">
@@ -532,6 +574,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** gradient: multiple `radial-gradient` layers anchored to specific positions (NOT centered blobs) · grain: SVG noise at 1.5% opacity · content: `relative z-10 text-center`
 
 **Responsive Collapse:**
+
 - Desktop: full gradient backdrop, centered content
 - Tablet: same structure, simplify gradient to 2 stops
 - Mobile: further simplify gradient, ensure text contrast maintained
@@ -539,6 +582,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** SCALE_IN — gradient layers shift subtly on load (CSS animation, 20s loop, translateX 5%). Content fades in after 300ms. Easing: cubic-bezier(0.16, 1, 0.3, 1).
 
 **Anti-Patterns:**
+
 - Centered symmetrical blob (banned: generic gradient blob)
 - Gradient with fewer than 3 hues (too flat)
 - Missing grain texture (gradient feels digital/raw)
@@ -555,6 +599,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** B2B SaaS, developer tools, data products, accessibility-critical contexts
 
 **Content Hierarchy:**
+
 - Background: looping ambient video (muted, no audio, 5-15s loop)
 - Static poster frame for load state and reduced-motion preference
 - Dark overlay (40-60%) for text contrast
@@ -563,6 +608,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 - Minimal supporting text — video provides context
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="relative min-h-[100dvh] flex items-center justify-center overflow-hidden">
   <video class="absolute inset-0 w-full h-full object-cover" autoplay muted loop playsinline poster="poster.jpg">
@@ -580,6 +626,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** video: `absolute inset-0 w-full h-full object-cover` · overlay: `absolute inset-0 bg-black/50` · content: `relative z-10 text-center text-white`
 
 **Responsive Collapse:**
+
 - Desktop: full video background, centered content
 - Tablet: same, consider lighter video quality
 - Mobile: replace video with poster image (bandwidth), maintain same overlay + text layout
@@ -587,6 +634,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** CLIP_REVEAL — content fades in after 500ms (video needs time to start). No competing motion — video IS the motion. Easing: ease-out.
 
 **Anti-Patterns:**
+
 - Video without poster frame (blank flash on load)
 - Auto-playing audio (never)
 - Bright/busy video that competes with text
@@ -604,6 +652,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Avoid for:** Enterprise, fintech, luxury, dark-mode products
 
 **Content Hierarchy:**
+
 - Central illustration: custom SVG or generated image (hero-sized, 300-500px)
 - Headline: 36–52px, friendly/rounded font, weight 600-700
 - Subhead: 16–18px, warm tone, max 100 chars
@@ -611,6 +660,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 - Layout: illustration above text (centered) or side-by-side (60 illus/40 text)
 
 **HTML Skeleton:**
+
 ```html
 <section data-ai-id="hero-section" class="py-16 lg:py-24 px-6">
   <div class="max-w-5xl mx-auto text-center space-y-8">
@@ -629,6 +679,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **CSS Pattern:** `py-16 lg:py-24 text-center` · illustration: `mx-auto w-64 lg:w-80` · heading: `text-3xl lg:text-4xl font-bold` · CTA: `rounded-full px-8 py-3`
 
 **Responsive Collapse:**
+
 - Desktop: illustration centered above text, generous spacing
 - Tablet: same layout, reduce illustration to 60% width
 - Mobile: illustration 50% width, heading text-2xl, tighter spacing
@@ -636,6 +687,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 **Motion:** SPRING_BOUNCY — illustration bounces in (scale 0.8→1.0 with overshoot, 500ms). Text fades up 200ms after. CTA subtle pulse on appear. Easing: cubic-bezier(0.34, 1.56, 0.64, 1).
 
 **Anti-Patterns:**
+
 - Generic Undraw/Blush illustrations (banned by anti-AI rules)
 - Illustration smaller than 200px (loses impact)
 - Dark/moody illustration with a bright playful layout (mood mismatch)
@@ -648,6 +700,7 @@ These supplement the global BANNED PATTERNS in SKILL.md. All apply to every hero
 ## Cross-Reference with Design Styles
 
 When both this file and `design-styles-catalog.md` are loaded:
+
 - **This file** provides the structural archetype (layout grid, content hierarchy, responsive collapse, HTML skeleton).
 - **design-styles-catalog.md** provides the visual flavor (specific fonts, exact colors, materiality, surface recipes, CSS cues).
 - The **LLM Prompt Snippet** in each archetype above uses placeholder tokens like `[heading font]`, `[primary color]`, `[accent color]`. Replace these with the actual values from the chosen style or frozen tokens.

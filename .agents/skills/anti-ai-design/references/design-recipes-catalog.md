@@ -11,23 +11,23 @@ LLM-readable recipe reference extracted from the legacy-but-still-useful `design
 
 ## Recipe Index
 
-| Recipe | Product Types | Vibe Archetype | Layout | Motion | Compatible Art Packs |
-|---|---|---|---|---|---|
-| Nordic Minimal | SaaS, Minimal | Clean Scandinavian | left-aligned-hero | FADE_UP | warm-editorial |
-| Editorial Luxury | Luxury, Creative | Magazine premium | full-bleed-hero | CLIP_REVEAL | warm-editorial, glass-premium |
-| Electric Dashboard | Dashboard, Fintech | Data-dense dark | bento-grid | SCALE_IN | glass-premium |
-| Warm Craft | Nature, Healthcare | Handmade organic | split-hero | SPRING_SOFT | warm-editorial |
-| Playful Pop | Education, E-commerce | Fun bouncy | centered-hero | SPRING_BOUNCY | warm-editorial |
-| Swiss Precision | SaaS, Dashboard | Grid-perfect | 12-col-grid | FADE_UP | warm-editorial |
-| Noir Cinema | Creative, Luxury | Dramatic dark | centered-cinematic | CLIP_REVEAL | glass-premium |
-| Soft Cloud | Healthcare, Education | Airy pastel | floating-cards | SPRING_SOFT | warm-editorial |
-| Bold Commerce | E-commerce | Conversion-focused | split-hero-scroll | SPRING_SNAPPY | neo-brutalist-light, warm-editorial |
-| Retro Terminal | Fintech, Dashboard | Nostalgic tech | sticky-sidebar | FADE_UP | glass-premium |
-| Neo-Brutalist Raw |  | Punk graphic | dense-grid | SPRING_SNAPPY | neo-brutalist-light |
-| Glass Aurora |  | Ethereal premium | centered-floating | SCALE_IN | glass-premium |
-| Kinetic Magazine |  | Motion-editorial | asymmetric-scroll | CLIP_REVEAL | warm-editorial, glass-premium |
-| Tactile Clay |  | Physical 3D | floating-cards-3d | SPRING_BOUNCY | warm-editorial |
-| Futurist Holo |  | Sci-fi chrome | split-screen | SCALE_IN | glass-premium |
+| Recipe             | Product Types         | Vibe Archetype     | Layout             | Motion        | Compatible Art Packs                |
+| ------------------ | --------------------- | ------------------ | ------------------ | ------------- | ----------------------------------- |
+| Nordic Minimal     | SaaS, Minimal         | Clean Scandinavian | left-aligned-hero  | FADE_UP       | warm-editorial                      |
+| Editorial Luxury   | Luxury, Creative      | Magazine premium   | full-bleed-hero    | CLIP_REVEAL   | warm-editorial, glass-premium       |
+| Electric Dashboard | Dashboard, Fintech    | Data-dense dark    | bento-grid         | SCALE_IN      | glass-premium                       |
+| Warm Craft         | Nature, Healthcare    | Handmade organic   | split-hero         | SPRING_SOFT   | warm-editorial                      |
+| Playful Pop        | Education, E-commerce | Fun bouncy         | centered-hero      | SPRING_BOUNCY | warm-editorial                      |
+| Swiss Precision    | SaaS, Dashboard       | Grid-perfect       | 12-col-grid        | FADE_UP       | warm-editorial                      |
+| Noir Cinema        | Creative, Luxury      | Dramatic dark      | centered-cinematic | CLIP_REVEAL   | glass-premium                       |
+| Soft Cloud         | Healthcare, Education | Airy pastel        | floating-cards     | SPRING_SOFT   | warm-editorial                      |
+| Bold Commerce      | E-commerce            | Conversion-focused | split-hero-scroll  | SPRING_SNAPPY | neo-brutalist-light, warm-editorial |
+| Retro Terminal     | Fintech, Dashboard    | Nostalgic tech     | sticky-sidebar     | FADE_UP       | glass-premium                       |
+| Neo-Brutalist Raw  |                       | Punk graphic       | dense-grid         | SPRING_SNAPPY | neo-brutalist-light                 |
+| Glass Aurora       |                       | Ethereal premium   | centered-floating  | SCALE_IN      | glass-premium                       |
+| Kinetic Magazine   |                       | Motion-editorial   | asymmetric-scroll  | CLIP_REVEAL   | warm-editorial, glass-premium       |
+| Tactile Clay       |                       | Physical 3D        | floating-cards-3d  | SPRING_BOUNCY | warm-editorial                      |
+| Futurist Holo      |                       | Sci-fi chrome      | split-screen       | SCALE_IN      | glass-premium                       |
 
 ## Nordic Minimal
 
@@ -283,7 +283,7 @@ LLM-readable recipe reference extracted from the legacy-but-still-useful `design
 
 - **Recipe ID:** `neo-brutalist-raw`
 - **Description:** Punk graphic design — hard grid, zero radius, thick black borders, neon accent.
-- **Product types:** 
+- **Product types:**
 - **Priority:** 10
 - **Vibe archetype:** Punk graphic
 - **Layout preference:** dense-grid
@@ -309,7 +309,7 @@ LLM-readable recipe reference extracted from the legacy-but-still-useful `design
 
 - **Recipe ID:** `glass-aurora`
 - **Description:** Ethereal premium glassmorphism — layered frosted panels over aurora gradient background.
-- **Product types:** 
+- **Product types:**
 - **Priority:** 10
 - **Vibe archetype:** Ethereal premium
 - **Layout preference:** centered-floating
@@ -334,7 +334,7 @@ LLM-readable recipe reference extracted from the legacy-but-still-useful `design
 
 - **Recipe ID:** `kinetic-magazine`
 - **Description:** Motion-editorial with asymmetric scroll — text layers, parallax depth, clip-path reveals.
-- **Product types:** 
+- **Product types:**
 - **Priority:** 10
 - **Vibe archetype:** Motion-editorial
 - **Layout preference:** asymmetric-scroll
@@ -359,7 +359,7 @@ LLM-readable recipe reference extracted from the legacy-but-still-useful `design
 
 - **Recipe ID:** `tactile-clay`
 - **Description:** Physical 3D clay aesthetic — inflated rounded shapes, multi-layer shadows, bouncy spring physics.
-- **Product types:** 
+- **Product types:**
 - **Priority:** 10
 - **Vibe archetype:** Physical 3D
 - **Layout preference:** floating-cards-3d
@@ -384,7 +384,7 @@ LLM-readable recipe reference extracted from the legacy-but-still-useful `design
 
 - **Recipe ID:** `futurist-holo`
 - **Description:** Sci-fi chrome split-screen — holographic gradients, sharp icon geometry, neon glow accents.
-- **Product types:** 
+- **Product types:**
 - **Priority:** 10
 - **Vibe archetype:** Sci-fi chrome
 - **Layout preference:** split-screen

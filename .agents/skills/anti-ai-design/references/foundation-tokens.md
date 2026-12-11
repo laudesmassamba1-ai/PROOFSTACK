@@ -9,16 +9,19 @@ A visually coherent multi-screen design needs more than style labels. Once scree
 ## Token Freeze Protocol
 
 ### When to Freeze
+
 - Freeze the foundation immediately after the **first approved or generated screen** for a project.
 - Freeze before generating screen 2.
 - If the user starts with an existing brand/system, derive the frozen block from that brand instead of inventing new values.
 
 ### What Freeze Means
+
 - Extract the exact CSS custom properties used to express the design's shared visual system.
 - Treat the frozen block as the single source of truth for subsequent screens.
 - Later screens may add component-local variables, but they must not silently replace the frozen core tokens.
 
 ### Output Requirement
+
 After screen 1, output a visible token block the model can carry forward:
 
 ```css
@@ -56,6 +59,7 @@ State explicitly: **Foundation tokens frozen. All subsequent screens will use th
 These tokens form the minimum reusable design contract.
 
 ### Color Tokens
+
 - `--color-primary` — primary brand/action color
 - `--color-secondary` — secondary support color
 - `--color-accent` — highlight or emphasis color
@@ -66,16 +70,19 @@ These tokens form the minimum reusable design contract.
 - `--color-border` — divider/border color
 
 ### Typography Tokens
+
 - `--font-heading` — heading/display stack
 - `--font-body` — body stack
 
 ### Radius Tokens
+
 - `--radius-sm`
 - `--radius-md`
 - `--radius-lg`
 - `--radius-xl`
 
 ### Spacing Tokens
+
 - `--space-1`
 - `--space-2`
 - `--space-3`
@@ -84,13 +91,16 @@ These tokens form the minimum reusable design contract.
 - `--space-8`
 
 ### Foundation Meta Tokens
+
 - `--shadow-style` — shared shadow logic or shadow token reference
 - `--density` — compact, balanced, or spacious
 
 ## Style-Aware Mapping Notes
 
 ### From Unified Styles
+
 When a style is selected, map its concrete fields into the frozen token block:
+
 - `colorPalette.primary` → `--color-primary`
 - `colorPalette.secondary` → `--color-secondary`
 - `colorPalette.accent` → `--color-accent`
@@ -103,6 +113,7 @@ When a style is selected, map its concrete fields into the frozen token block:
 - layout.density → `--density`
 
 ### From Existing Brand Context
+
 If the repo or brief already exposes real brand variables, prefer those over style defaults, as long as they still satisfy contrast and platform-fit rules.
 
 ## Injection Rules for Later Screens
@@ -113,6 +124,7 @@ If the repo or brief already exposes real brand variables, prefer those over sty
 - If a later screen requires a local exception, define a component-local variable derived from the frozen token rather than replacing the root token.
 
 ### Acceptable Pattern
+
 ```css
 :root {
   --color-primary: #2d2d2d;
@@ -121,11 +133,12 @@ If the repo or brief already exposes real brand variables, prefer those over sty
 
 .card {
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-style, 0 4px 20px rgba(0,0,0,0.12));
+  box-shadow: var(--shadow-style, 0 4px 20px rgba(0, 0, 0, 0.12));
 }
 ```
 
 ### Forbidden Pattern
+
 ```css
 .card {
   border-radius: 22px;
@@ -146,20 +159,24 @@ If those values belong to the shared system, they must come from the frozen toke
 ## Recovery and Token Updates
 
 ### If the user changes color
+
 - Update only the relevant color token(s).
 - Re-output the updated frozen block.
 - Preserve typography, spacing, density, and radius unless asked otherwise.
 
 ### If the user changes typography
+
 - Update `--font-heading` and/or `--font-body`.
 - Preserve colors, spacing, radius, and density.
 
 ### If the user changes layout only
+
 - Keep the frozen tokens unchanged.
 - Regenerate structure and component arrangement only.
 - Preserve existing color palette, typography pairing, spacing rhythm, density, and interaction language unless the user explicitly requests a change to one of those dimensions.
 
 ### If the user changes spacing or radius
+
 - Update the affected spacing or radius tokens.
 - Re-output the updated frozen block and reuse it on later screens.
 
@@ -174,6 +191,7 @@ If those values belong to the shared system, they must come from the frozen toke
 ## Practical Generation Checklist
 
 Before moving from screen 1 to screen 2, check:
+
 - Have the shared colors been turned into reusable variables?
 - Are heading/body fonts explicitly frozen?
 - Is the radius/shadow language stable enough to describe the same brand?

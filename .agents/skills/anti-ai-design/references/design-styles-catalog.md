@@ -12,19 +12,19 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 
 ## Category Index
 
-| Category | Style Count | Best For | Watch Outs |
-|---|---:|---|---|
-| Minimal | 3 | SaaS, Minimal, Productivity, Documentation | Luxury, Entertainment, Playful |
-| Editorial | 6 | Wellness, Food, Sustainability, Luxury | Tech, Fintech, Dashboard |
-| Brutalist | 4 | Events, Sports, Media, Creative-Agency | Healthcare, Finance, Enterprise |
-| Dark Luxury | 5 | Fintech, Dashboard, Crypto, AI | Education, Healthcare, E-commerce |
-| Glassmorphism | 3 | Premium-SaaS, Music, Social, Gaming | Enterprise, Healthcare, Education |
-| Industrial | 3 | Developer-Tools, IDE, Documentation, Architecture | Fashion, Food, Healthcare |
-| Playful | 3 | Education, E-commerce, Kids, Social | Enterprise, Fintech |
-| Cinematic | 2 | Film, Photography, Architecture, Portfolio | E-commerce, Kids, Healthcare |
-| Poster | 2 | Restaurant, Hospitality, Craft, Culture | Tech, Developer-Tools, Dashboard |
-| Tech | 4 | AI, Data-Science, Fintech, Space | Kids, Wellness, Healthcare |
-| Commerce | 1 | E-commerce, Marketplace, DTC | Portfolio, Documentation |
+| Category      | Style Count | Best For                                          | Watch Outs                        |
+| ------------- | ----------: | ------------------------------------------------- | --------------------------------- |
+| Minimal       |           3 | SaaS, Minimal, Productivity, Documentation        | Luxury, Entertainment, Playful    |
+| Editorial     |           6 | Wellness, Food, Sustainability, Luxury            | Tech, Fintech, Dashboard          |
+| Brutalist     |           4 | Events, Sports, Media, Creative-Agency            | Healthcare, Finance, Enterprise   |
+| Dark Luxury   |           5 | Fintech, Dashboard, Crypto, AI                    | Education, Healthcare, E-commerce |
+| Glassmorphism |           3 | Premium-SaaS, Music, Social, Gaming               | Enterprise, Healthcare, Education |
+| Industrial    |           3 | Developer-Tools, IDE, Documentation, Architecture | Fashion, Food, Healthcare         |
+| Playful       |           3 | Education, E-commerce, Kids, Social               | Enterprise, Fintech               |
+| Cinematic     |           2 | Film, Photography, Architecture, Portfolio        | E-commerce, Kids, Healthcare      |
+| Poster        |           2 | Restaurant, Hospitality, Craft, Culture           | Tech, Developer-Tools, Dashboard  |
+| Tech          |           4 | AI, Data-Science, Fintech, Space                  | Kids, Wellness, Healthcare        |
+| Commerce      |           1 | E-commerce, Marketplace, DTC                      | Portfolio, Documentation          |
 
 **Coverage:** 36 styles across 11 categories.
 
@@ -177,7 +177,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - centered single-column layout on wide viewports
 - decorative imagery without grid alignment
 - **Copy tone:** Authoritative and precise. Noun-first headlines. No embellishments. Numbers over adjectives. Every word earns its place.
-
 
 ## Editorial
 
@@ -473,7 +472,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - tight line-height below 1.6 on body text
 - **Copy tone:** Thoughtful and literary. Varied sentence length. Em-dashes for rhythm. Headlines: curious questions or fragments. CTAs: softer invitations.
 
-
 ## Brutalist
 
 **When to reach for this category:** Events, Sports, Media, Creative-Agency, Music, Streetwear, Fashion, Portfolio, Developer-Tools, Startup.
@@ -510,7 +508,7 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - bg-amber-50 border-4 border-black shadow-[4px_4px_0_#000]
 - bg-orange-600 text-white font-black uppercase tracking-widest rounded-none
 - text-stone-900 text-5xl font-black leading-none tracking-tight uppercase
-- grid grid-cols-2 gap-0 border-4 border-black [&>*]:border-2 [&>*]:border-black
+- grid grid-cols-2 gap-0 border-4 border-black [&>_]:border-2 [&>_]:border-black
 - hover:shadow-[2px_2px_0_#000] hover:-translate-y-px active:shadow-none active:translate-y-0 transition-none
 - **Anti-patterns:**
 - rounded corners or pill shapes
@@ -663,7 +661,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - glassmorphism or blur effects
 - smooth transition easing — snap only
 - **Copy tone:** Developer-direct, terse, precise. Technical terminology welcomed. Imperative calls to action. No marketing fluff — functional documentation tone with attitude.
-
 
 ## Dark Luxury
 
@@ -895,7 +892,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - heavy hard shadows without ambient glow pairing
 - **Copy tone:** Evocative and seductive. Short, impactful lines. Mystery and tension through word choice. Sensory language. CTAs are invitations: Enter / Experience / Descend.
 
-
 ## Glassmorphism
 
 **When to reach for this category:** Premium-SaaS, Music, Social, Gaming, Developer-Tools, Crypto, Weather, Meditation, Analytics.
@@ -1038,7 +1034,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - Bold uppercase monospace labels — breaks the refined professional feel
 - **Copy tone:** Calm and informative — measured tone, clarity over cleverness, professional serenity.
 
-
 ## Industrial
 
 **When to reach for this category:** Developer-Tools, IDE, Documentation, Architecture, Real-Estate, Construction, Manufacturing, Infrastructure.
@@ -1180,7 +1175,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - Animated blobs or organic shapes — all geometry is rigid
 - Centered single-column hero — density is mandatory
 - **Copy tone:** Terse and technical — numbers, specs, and imperatives; zero fluff; machine-room directness.
-
 
 ## Playful
 
@@ -1325,7 +1319,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - Glassmorphism transparency — clay is opaque and physical
 - **Copy tone:** Playful and delightful — sensory language, celebration of tactile interaction, inviting exploration.
 
-
 ## Cinematic
 
 **When to reach for this category:** Film, Photography, Architecture, Portfolio, Art, Museum, Gallery, Luxury.
@@ -1420,7 +1413,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - geometric brutalist patterns
 - **Copy tone:** Considered. Authoritative. Short sentences. Evocative but restrained. Museum label style.
 
-
 ## Poster
 
 **When to reach for this category:** Restaurant, Hospitality, Craft, Culture, Events, Conference, Magazine, Media.
@@ -1514,7 +1506,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - rounded corners beyond 4px
 - drop shadows or depth effects
 - **Copy tone:** Direct. Punchy. Active voice. Short impact statements. Call-to-action driven.
-
 
 ## Tech
 
@@ -1700,7 +1691,6 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - heavy drop shadows or solid elevations
 - **Copy tone:** Scientific. Thoughtful. Discovery-oriented. Sentences that suggest emergence and connection.
 
-
 ## Commerce
 
 **When to reach for this category:** E-commerce, Marketplace, DTC.
@@ -1749,4 +1739,3 @@ LLM-optimized catalog of the unified design style system extracted from `ai-agen
 - decorative textures obscuring product
 - excessive animation distracting from purchase flow
 - **Copy tone:** Direct. Value-clear. Benefit-forward. Action verbs. No passive voice. Conversion-optimized.
-

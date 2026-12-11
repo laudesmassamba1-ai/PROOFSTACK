@@ -65,16 +65,16 @@ les contredit.
 
 ## 2. Preuves
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Décision de paywall | `apps/web/src/lib/paywall.ts` | `npx vitest run apps/web/src/lib/paywall.test.ts`, 10/12/2026 | Oui, 12 tests | — | **NON VÉRIFIÉ** |
-| Rendu du mur + prix serveur | `apps/web/src/components/app/Paywall.tsx` | `node .qa-paywall-style.mjs`, 10/12/2026 | Oui : bordure 3 px, padding, CTA cliquable, identique au bouton de page (9,5 px / 38 px) | Oui, 1440 px | **NON VÉRIFIÉ** |
-| Mur atteint sur quota épuisé | `Start.tsx`, `Scan.tsx` | `node .qa-paywall.mjs 1440` et `390`, 10/12/2026 | Oui : `2 / 2`, forfait, `15,00 $`, 0 px débordement, 0 erreur console hors réseau | Oui, deux largeurs | **NON VÉRIFIÉ** |
-| Pas de mur hors limite | `paywallOffer` | `node .qa-paywall-negative.mjs`, 10/12/2026 | Oui : adresse invalide → erreur, hôte injoignable → erreur, jamais de mur | Oui | **NON VÉRIFIÉ** |
-| Essai gratuit | `POST /api/v1/billing/trial` | `npx vitest run apps/api/test/billing-trial.test.ts`, 10/12/2026 | Oui, 5 tests | Oui : « Essai de 14 jours ouvert » dans le navigateur | **ABSENT** : aucun déploiement |
-| Essai refusé deux fois | `CheckoutService.startTrial` | même commande | Oui, y compris après annulation | Oui | **NON VÉRIFIÉ** |
-| CTA → bon forfait | `Billing.tsx` (`?plan=`) | `node .qa-billing-plan.mjs`, 10/12/2026 | Oui : Studio et Developer mis en avant correctement | Oui | **NON VÉRIFIÉ** |
-| Suite complète | — | `npx vitest run`, 10/12/2026 | Oui, 1233 tests / 124 fichiers | — | — |
+| Fonction                     | Code présent                              | Test exécuté                                                     | Test réussi                                                                              | Parcours vérifié                                      | Production vérifiée            |
+| ---------------------------- | ----------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------ |
+| Décision de paywall          | `apps/web/src/lib/paywall.ts`             | `npx vitest run apps/web/src/lib/paywall.test.ts`, 10/12/2026    | Oui, 12 tests                                                                            | —                                                     | **NON VÉRIFIÉ**                |
+| Rendu du mur + prix serveur  | `apps/web/src/components/app/Paywall.tsx` | `node .qa-paywall-style.mjs`, 10/12/2026                         | Oui : bordure 3 px, padding, CTA cliquable, identique au bouton de page (9,5 px / 38 px) | Oui, 1440 px                                          | **NON VÉRIFIÉ**                |
+| Mur atteint sur quota épuisé | `Start.tsx`, `Scan.tsx`                   | `node .qa-paywall.mjs 1440` et `390`, 10/12/2026                 | Oui : `2 / 2`, forfait, `15,00 $`, 0 px débordement, 0 erreur console hors réseau        | Oui, deux largeurs                                    | **NON VÉRIFIÉ**                |
+| Pas de mur hors limite       | `paywallOffer`                            | `node .qa-paywall-negative.mjs`, 10/12/2026                      | Oui : adresse invalide → erreur, hôte injoignable → erreur, jamais de mur                | Oui                                                   | **NON VÉRIFIÉ**                |
+| Essai gratuit                | `POST /api/v1/billing/trial`              | `npx vitest run apps/api/test/billing-trial.test.ts`, 10/12/2026 | Oui, 5 tests                                                                             | Oui : « Essai de 14 jours ouvert » dans le navigateur | **ABSENT** : aucun déploiement |
+| Essai refusé deux fois       | `CheckoutService.startTrial`              | même commande                                                    | Oui, y compris après annulation                                                          | Oui                                                   | **NON VÉRIFIÉ**                |
+| CTA → bon forfait            | `Billing.tsx` (`?plan=`)                  | `node .qa-billing-plan.mjs`, 10/12/2026                          | Oui : Studio et Developer mis en avant correctement                                      | Oui                                                   | **NON VÉRIFIÉ**                |
+| Suite complète               | —                                         | `npx vitest run`, 10/12/2026                                     | Oui, 1233 tests / 124 fichiers                                                           | —                                                     | —                              |
 
 La preuve d'échec a été faite : route retirée, 4 des 5 tests de l'essai échouent. Les tests
 ne passent pas à vide.
@@ -102,12 +102,12 @@ Un défaut réel a été trouvé par ce test : le mur émettait `paywall_shown` 
 (un remontage React). Corrigé par un verrou `useRef` qui survit au remontage. Sans la
 mesure, ce défaut aurait divisé le taux de conversion par deux en silence.
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Événements du mur | `lib/funnel.ts`, `Paywall.tsx` | `node .qa-paywall-events.mjs`, 10/12/2026 | Oui : 1 `paywall_shown`, 1 `trial_started`, funnel `shown:1, trialStarted:1, 100 %` | Oui, 1440 px | **ABSENT** : non déployé |
-| Séparation des surfaces | `onboarding-funnel.ts`, migration `0030` | `npx vitest run apps/api/test/onboarding.test.ts`, 10/12/2026 | Oui, 16 tests dont 6 nouveaux | Oui | **NON VÉRIFIÉ** |
-| Le mur ne gonfle pas l'onboarding | même | même commande | Oui : `sessions` reste à 0 après un mur | Oui | **NON VÉRIFIÉ** |
-| Un mur = un événement | `Paywall.tsx` (`shownRef`) | `node .qa-paywall-events.mjs` | Oui, après correction d'un double émission réelle | Oui | **NON VÉRIFIÉ** |
+| Fonction                          | Code présent                             | Test exécuté                                                  | Test réussi                                                                         | Parcours vérifié | Production vérifiée      |
+| --------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------- | ------------------------ |
+| Événements du mur                 | `lib/funnel.ts`, `Paywall.tsx`           | `node .qa-paywall-events.mjs`, 10/12/2026                     | Oui : 1 `paywall_shown`, 1 `trial_started`, funnel `shown:1, trialStarted:1, 100 %` | Oui, 1440 px     | **ABSENT** : non déployé |
+| Séparation des surfaces           | `onboarding-funnel.ts`, migration `0030` | `npx vitest run apps/api/test/onboarding.test.ts`, 10/12/2026 | Oui, 16 tests dont 6 nouveaux                                                       | Oui              | **NON VÉRIFIÉ**          |
+| Le mur ne gonfle pas l'onboarding | même                                     | même commande                                                 | Oui : `sessions` reste à 0 après un mur                                             | Oui              | **NON VÉRIFIÉ**          |
+| Un mur = un événement             | `Paywall.tsx` (`shownRef`)               | `node .qa-paywall-events.mjs`                                 | Oui, après correction d'un double émission réelle                                   | Oui              | **NON VÉRIFIÉ**          |
 
 Preuve d'échec faite : séparation des surfaces retirée, le test de séparation tombe.
 
@@ -133,11 +133,11 @@ entrée qui répond 403 apprend aux gens que le produit est cassé. Elle passe p
 de commandes et la feuille mobile, et elle est présente en mode Simple comme en Studio —
 sans quoi le propriétaire ne la trouvait pas.
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Écran `/app/funnel` | `Funnel.tsx`, route, CSS | `node .qa-funnel.mjs 1440` et `390`, 10/12/2026 | Oui : tunnel vide en mots, puis `Murs 1`, `Essais 1`, `100 % (1 / 1)`, barre dessinée, 0 px débordement | Oui, deux largeurs | **ABSENT** : non déployé |
-| Entrée de navigation | `AppLayout.tsx` | `node .qa-funnel-guard.mjs`, 10/12/2026 | Oui : la palette du propriétaire contient « Tunnel » | Oui | **NON VÉRIFIÉ** |
-| Refus de rôle | `onboarding.ts` (owner/admin) | `npx vitest run apps/api/test/onboarding.test.ts`, 10/12/2026 | Oui, 19 tests dont 3 nouveaux : membre 403, viewer 403, admin 200, viewer ne peut pas écrire | Oui (API) | **NON VÉRIFIÉ** |
+| Fonction             | Code présent                  | Test exécuté                                                  | Test réussi                                                                                             | Parcours vérifié   | Production vérifiée      |
+| -------------------- | ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------ |
+| Écran `/app/funnel`  | `Funnel.tsx`, route, CSS      | `node .qa-funnel.mjs 1440` et `390`, 10/12/2026               | Oui : tunnel vide en mots, puis `Murs 1`, `Essais 1`, `100 % (1 / 1)`, barre dessinée, 0 px débordement | Oui, deux largeurs | **ABSENT** : non déployé |
+| Entrée de navigation | `AppLayout.tsx`               | `node .qa-funnel-guard.mjs`, 10/12/2026                       | Oui : la palette du propriétaire contient « Tunnel »                                                    | Oui                | **NON VÉRIFIÉ**          |
+| Refus de rôle        | `onboarding.ts` (owner/admin) | `npx vitest run apps/api/test/onboarding.test.ts`, 10/12/2026 | Oui, 19 tests dont 3 nouveaux : membre 403, viewer 403, admin 200, viewer ne peut pas écrire            | Oui (API)          | **NON VÉRIFIÉ**          |
 
 Preuve d'échec faite sur la séparation des surfaces (§3). Le refus de rôle est prouvé côté
 API plutôt que dans le navigateur : c'est là qu'on peut créer une vraie ligne de membre, et

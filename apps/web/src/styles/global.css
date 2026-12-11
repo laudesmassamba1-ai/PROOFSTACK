@@ -15092,3 +15092,101 @@ html::-webkit-scrollbar-thumb:hover {
     transition: none !important;
   }
 }
+
+/* ============================================================
+   Les visuels de l'assistant — graphes, tableaux, mises en page.
+   Charte : papier, encre, un seul rouge, angles droits.
+   ============================================================ */
+.chat-visual {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: auto;
+}
+
+.chat-visual-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chat-visual figcaption {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Le tableau : des filets, pas de zébrures. */
+.chat-visual .ai-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.chat-visual .ai-table caption {
+  padding: 10px 12px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-visual .ai-table th {
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 2px solid var(--text-primary);
+  white-space: nowrap;
+}
+
+.chat-visual .ai-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-visual .ai-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* La mise en page : des blocs titrés, séparés par un filet. */
+.chat-visual .ai-layout {
+  padding: 14px 16px;
+}
+
+.chat-visual .ai-layout > h2 {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.chat-visual .ai-block {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.chat-visual .ai-block:first-of-type {
+  border-top: 0;
+}
+
+.chat-visual .ai-block h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chat-visual .ai-block p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}

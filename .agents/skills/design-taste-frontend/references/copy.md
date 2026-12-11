@@ -60,12 +60,12 @@ page as a static check: its FAILs block like the checker's (ids `copy-*`), its W
 When a line is vague: the category noun first, then one count, place or price from the brief, no
 figure of speech.
 
-| Vague | Plain |
-| --- | --- |
-| "Every shift, sorted" | Shift planning for restaurant teams |
-| "Where the city climbs" | Climbing gym with 180 routes in Leipzig-Plagwitz |
-| "Come climb" | Day pass 14 €, shoes included |
-| "A second read of every word" | AI proofreader for book publishers |
+| Vague                         | Plain                                            |
+| ----------------------------- | ------------------------------------------------ |
+| "Every shift, sorted"         | Shift planning for restaurant teams              |
+| "Where the city climbs"       | Climbing gym with 180 routes in Leipzig-Plagwitz |
+| "Come climb"                  | Day pass 14 €, shoes included                    |
+| "A second read of every word" | AI proofreader for book publishers               |
 
 ## Headlines and text
 

@@ -39,10 +39,7 @@ test("the desktop module deck controls keep their layout", async ({ page, isMobi
   });
 });
 
-test("the 320px remaining-tokens popover opens above the composer", async ({
-  page,
-  isMobile,
-}) => {
+test("the 320px remaining-tokens popover opens above the composer", async ({ page, isMobile }) => {
   test.skip(!isMobile, "phone layout only");
   await page.setViewportSize({ width: 320, height: 700 });
   await signUp(page);

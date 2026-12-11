@@ -5,12 +5,15 @@ Prompt-optimized HTML output contract for `anti-ai-design`. Use this reference d
 ## Output Modes
 
 ### Full Screen / Page Generation
+
 Use a complete HTML document when the user asks for a page, screen, dashboard, landing page, or any primary deliverable.
 
 ### Targeted Edit / Recovery
+
 If the user is editing one specific element inside an existing artifact, return only the changed HTML fragment for that targeted surface.
 
 ### Component-Only Generation
+
 Use an isolated fragment only when the user explicitly asks for a reusable component rather than a full screen.
 
 ## Core Output Principles
@@ -27,7 +30,9 @@ Use an isolated fragment only when the user explicitly asks for a reusable compo
 ## Required Document Structure
 
 ### Head Requirements
+
 A full document should include:
+
 - `<!DOCTYPE html>`
 - `<html lang="en">`
 - `<meta charset="UTF-8">`
@@ -38,6 +43,7 @@ A full document should include:
 - `<style>` block containing the frozen token block and any required CSS
 
 ### Body Requirements
+
 - `<body>` should reference the shared background/token system
 - App shell or top-level layout structure should appear before page-specific content when the screen implies persistent navigation
 - Major content regions should be grouped into semantic sections (`header`, `nav`, `main`, `section`, `article`, `aside`, `footer`) where appropriate
@@ -72,6 +78,7 @@ A full document should include:
 ## Allowed External Resources
 
 Allowed because they still preserve the self-contained artifact model:
+
 - Tailwind CDN script
 - Google Fonts stylesheet links when the selected style requires them
 - One approved icon font/library CDN when the chosen recipe/style needs it
@@ -91,6 +98,7 @@ Avoid everything else by default.
 Every major structural element must get a meaningful `data-ai-id` so later edits can target it safely.
 
 ### Good Examples
+
 - `app-header`
 - `primary-nav`
 - `hero-section`
@@ -102,6 +110,7 @@ Every major structural element must get a meaningful `data-ai-id` so later edits
 - `page-footer`
 
 ### Rules
+
 - IDs should be semantic, stable, and human-readable.
 - Do not remove existing `data-ai-id` values during recovery/edit flows.
 - Do not assign random GUID-like ids.
@@ -126,6 +135,7 @@ Every major structural element must get a meaningful `data-ai-id` so later edits
 ## Output Validity Checklist
 
 Before considering an artifact done, check:
+
 - Is it a complete HTML document when the user asked for a screen/page?
 - Does it include the required meta/title/head structure?
 - Is the frozen token block present at the top of `<style>` when a foundation exists?
@@ -157,7 +167,7 @@ Before considering an artifact done, check:
 - Make major structures editable with `data-ai-id`.
 - Use semantic HTML before ARIA.
 - Do not smuggle in a second design system.
-able with `data-ai-id`.
+  able with `data-ai-id`.
 - Use semantic HTML before ARIA.
 - Do not smuggle in a second design system.
- system.
+  system.

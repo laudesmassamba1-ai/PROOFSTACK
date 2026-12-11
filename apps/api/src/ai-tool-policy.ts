@@ -46,6 +46,11 @@ export const AI_TOOL_PERMISSIONS: Record<string, PermissionClass> = {
   browser_open: "analysis",
   browser_read: "read",
 
+  // Visuals: pure rendering of numbers the model already has. No network, no write.
+  make_chart: "read",
+  make_table: "read",
+  make_layout: "read",
+
   // Writes: changes the tenant. Each tool still requires its own confirm flag.
   module_configure: "write",
   browser_act: "write",

@@ -11,12 +11,14 @@ Platform-aware layout contracts extracted from `pipeline/prompts/platform-rules.
 **Viewport:** max-width 390px, mobile-first single column.
 
 ### Navigation
+
 - Navigation model: fixed **bottom tab bar** with text labels (max 5 tabs)
 - Bottom tab bar is the canonical mobile archetype across all art packs
 - Glass-premium variant: glass-morphic bottom tab with `backdrop-blur`
 - Forbidden: sidebars, horizontal nav bars, persistent top nav patterns
 
 ### Layout & Content Density
+
 - Single-column layout; no multi-column grids (> 2 cols)
 - Comfortable density — min 16px body text, generous vertical padding
 - `<div class="max-w-[390px] mx-auto min-h-screen pb-16">` as wrapper
@@ -24,15 +26,18 @@ Platform-aware layout contracts extracted from `pipeline/prompts/platform-rules.
 - Forbidden modules: `sidebar`, `data-table`, `multi-column-grid`, `persistent-sidebar`
 
 ### Touch & Thumb Zone
+
 - Minimum touch target: **44×44px** with 8px gap between tappable elements
 - Critical actions must sit in **bottom 60%** of screen (thumb zone)
 - Forbidden: hover-only interactions (no hover states as primary UX)
 
 ### CTA Placement
+
 - Primary CTA: sticky bottom bar or inline at section end
 - Filter/sort: collapsed behind filter button; slide-up panel on tap
 
 ### Patterns
+
 - Modals: bottom sheets (full-width), swipe-to-dismiss
 - Pull-to-refresh for list views
 - Sticky bottom CTA or floating action button (glass-premium: FAB)
@@ -64,12 +69,14 @@ treatment, apply Apple's Liquid Glass design language:
 **Viewport:** max-width 768px. Split-view layout preferred.
 
 ### Navigation
+
 - Navigation model: **collapsible sidebar** table-of-contents (w-64 expanded, w-16 collapsed)
 - Toggle via hamburger button; slide-in drawer from left
 - Glass-premium variant: adaptive sidebar (w-64, collapses to icon rail)
 - Tablet is a hybrid input environment — provide tap alternative for all hover states
 
 ### Layout & Content Density
+
 - Moderate density — 2-column asymmetric grid (60/40 or 50/50 split)
 - Master-detail split: sidebar 280px + content flex-1 OR 2-col grid
 - `<div class="max-w-[768px] mx-auto min-h-screen">` as wrapper
@@ -77,10 +84,12 @@ treatment, apply Apple's Liquid Glass design language:
 - Forbidden modules: `data-table`, `command-palette`, `editorial-masthead` (glass-premium)
 
 ### CTA Placement
+
 - Inline with content, repeated at section boundaries
 - Right sidebar sticky OR inline after lead paragraph
 
 ### Patterns
+
 - Collapsible panels, tabbed content areas
 - Detail/preview panel to right of list views
 - Filter bar visible above content, collapsible on scroll
@@ -93,12 +102,14 @@ treatment, apply Apple's Liquid Glass design language:
 **Viewport:** max-width 1280px. Multi-column information-dense layout.
 
 ### Navigation
+
 - Navigation model: persistent top nav bar (64px) + optional persistent sidebar (w-60)
 - Horizontal editorial nav with category dropdowns (warm-editorial art pack)
 - Persistent sidebar (w-64) + horizontal top bar (glass-premium art pack)
 - Hover states are **REQUIRED** on all interactive elements
 
 ### Layout & Content Density
+
 - Dense — 3–4 column grids, data tables, compact spacing
 - 12-column grid (Ant Design baseline); bento-box or dashboard layout for data screens
 - Editorial variant: 3-col grid 50/25/25
@@ -107,11 +118,13 @@ treatment, apply Apple's Liquid Glass design language:
 - Forbidden modules: `bottom-tab-bar`, `pull-to-refresh`, `full-screen-modal`
 
 ### CTA Placement
+
 - Top-right of sections, inline in toolbars
 - Keyboard shortcut hints for power users
 - CTA: above-fold in hero, repeated at article end (editorial)
 
 ### Patterns
+
 - Breadcrumbs for deep hierarchies
 - Inline editing where applicable
 - Tooltips on hover, context menus on right-click
@@ -123,11 +136,11 @@ treatment, apply Apple's Liquid Glass design language:
 
 ## Navigation Archetypes by Platform
 
-| Platform | Warm-Editorial Pack | Glass-Premium Pack | Default |
-|----------|--------------------|--------------------|---------|
-| **Mobile** | Bottom tab bar with text labels | Bottom tab (glass-morphic, backdrop-blur) | Fixed bottom tab bar |
-| **Tablet** | Sidebar TOC (w-56, collapsible) | Adaptive sidebar (w-64, collapses to icons) | Collapsible sidebar |
-| **Desktop** | Horizontal editorial nav with dropdowns | Persistent sidebar + horizontal top bar | Persistent top nav + sidebar |
+| Platform    | Warm-Editorial Pack                     | Glass-Premium Pack                          | Default                      |
+| ----------- | --------------------------------------- | ------------------------------------------- | ---------------------------- |
+| **Mobile**  | Bottom tab bar with text labels         | Bottom tab (glass-morphic, backdrop-blur)   | Fixed bottom tab bar         |
+| **Tablet**  | Sidebar TOC (w-56, collapsible)         | Adaptive sidebar (w-64, collapses to icons) | Collapsible sidebar          |
+| **Desktop** | Horizontal editorial nav with dropdowns | Persistent sidebar + horizontal top bar     | Persistent top nav + sidebar |
 
 ---
 
@@ -136,22 +149,26 @@ treatment, apply Apple's Liquid Glass design language:
 These rules apply to all platforms regardless of art pack.
 
 ### Scaling Philosophy
+
 - **Fluid over rigid:** prioritize liquid/fluid scaling over rigid breakpoints
 - CSS Grid over flex percentage math for multi-column layouts
 - `min-h-[100dvh]` instead of `h-screen` (accounts for mobile browser chrome)
 - Mobile-first progressive enhancement: base styles for mobile, enhance for larger viewports
 
 ### Typography
+
 - Use modular type scales (Major Third or Golden Ratio) for rhythmic font sizing
 - Dynamic line-heights: tighter on headings (1.1–1.2), looser on body (1.5–1.7)
 - Minimum 16px body text on mobile; 14px minimum on tablet; never smaller
 
 ### Spatial Rhythm
+
 - 4px/8px grid for spacing increments
 - Intentional whitespace — do not fill every pixel
 - OKLCH color spaces for perceptually uniform gradients
 
 ### Motion
+
 - `transition: all` is forbidden — list properties explicitly
 - Spring easing for hover: `cubic-bezier(0.25, 1, 0.5, 1)`
 - Staggered motion for sequential lists/grids (30ms delay increments)

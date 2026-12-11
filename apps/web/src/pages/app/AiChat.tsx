@@ -37,6 +37,7 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { AssistantVisualView } from "../../components/app/AssistantVisual.js";
 import { BrowserPanel } from "../../components/app/BrowserPanel.js";
 import {
   ChatMarkdown,
@@ -185,6 +186,8 @@ interface ProviderOption {
  */
 interface AgentTraceStep {
   tool: string;
+  /** A chart, table or layout the server rendered for this step. */
+  visual?: { kind: "svg" | "table" | "layout"; title?: string; svg?: string; html?: string };
   summary: string;
   view?: {
     kind: "browser";
@@ -2440,6 +2443,15 @@ export function AiChatPage(): React.ReactElement {
                                 })}
                               </div>
                             )}
+                            {message.trace
+                              ?.filter((step) => step.visual)
+                              .map((step) => (
+                                <AssistantVisualView
+                                  key={`visual:${step.tool}:${step.visual?.title ?? ""}`}
+                                  visual={step.visual as NonNullable<AgentTraceStep["visual"]>}
+                                  fr={fr}
+                                />
+                              ))}
                             {message.trace
                               ?.filter((step) => step.view?.kind === "browser")
                               .map((step) => (

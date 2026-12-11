@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test";
+
 const routes = process.argv.slice(2);
 const browser = await chromium.launch();
 for (const width of [1440, 390]) {

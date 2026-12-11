@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 #### Hero Patterns Reference (`references/hero-patterns.md`)
+
 - 13 hero section archetypes with complete specifications:
   - Full-Width Text, Split Asymmetric, Full-Bleed Image, Centered Cinematic
   - Bento Hero, Product Screenshot, Scroll-Trigger Reveal, Dashboard Metric
@@ -24,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 8 hero-specific global anti-patterns supplementing SKILL.md banned patterns
 
 #### DESIGN.md Compatibility (Phase 1)
+
 - Auto-detection of `DESIGN.md` or `design.md` in project root and `docs/`
 - Token mapping from VoltAgent DESIGN.md format:
   - Color Palette → `--color-primary`, `--color-accent`, `--color-bg`, `--color-surface`
@@ -34,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Conflict resolution: Anti-AI banned patterns override DESIGN.md
 
 #### Visual Demo Generation (Phase 2.5)
+
 - Optional phase after style selection
 - Generates 2-3 mini HTML demos (hero + one section each)
 - Self-contained HTML (~150 lines), applies anti-AI rules
@@ -41,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Skip conditions: immediate selection, "go with recommendation", insufficient context
 
 #### Self-Critique Quality Gate (Phase 3.5)
+
 - Internal quality check before presenting output to user
 - 5 scoring dimensions (0-10 scale):
   - Visual Hierarchy (threshold ≥7)
@@ -62,11 +66,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Context Budget
 
-| Scenario | Tokens |
-|----------|--------|
-| Phase 2 (styles catalog) | ~32K |
-| Phase 3 hero + forms | ~21K |
-| Phase 3 non-hero | ~12K |
+| Scenario                 | Tokens |
+| ------------------------ | ------ |
+| Phase 2 (styles catalog) | ~32K   |
+| Phase 3 hero + forms     | ~21K   |
+| Phase 3 non-hero         | ~12K   |
 
 Safe for 128K+ context models.
 

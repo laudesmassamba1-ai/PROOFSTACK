@@ -1120,7 +1120,7 @@
       try {
         const mod = (await import(A(`objects/${t.o.id}/object.js`))).default;
         if (!t.lazy.on) return;
-        let params = {};
+        const params = {};
         if (t !== things[0]) params.turn = 0;
         ctrl = mod.mount(t.host, { place: 'tile', params, palette: JSON.parse(t.host.dataset.printPalette) });
         t.ctrl = ctrl;

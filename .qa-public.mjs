@@ -18,7 +18,9 @@ const page = await context.newPage();
 const probe = (route) => {
   const parse = (value) => {
     const m = /rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(value ?? "");
-    return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null;
+    return m
+      ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
+      : null;
   };
   const over = (fg, bg) => [
     fg[0] * fg[3] + bg[0] * (1 - fg[3]),
@@ -107,7 +109,12 @@ const probe = (route) => {
     const bold = Number(style.fontWeight) >= 700;
     const large = size >= 24 || (size >= 18.66 && bold);
     if (r < (large ? 3 : 4.5))
-      out.lowContrast.push({ el: describe(el), text: ownText.slice(0, 28), r: Number(r.toFixed(2)), size: Math.round(size) });
+      out.lowContrast.push({
+        el: describe(el),
+        text: ownText.slice(0, 28),
+        r: Number(r.toFixed(2)),
+        size: Math.round(size),
+      });
   }
   const h1 = document.querySelector("h1");
   if (h1) out.h1 = h1.textContent.trim().replace(/\s+/g, " ").slice(0, 48);
@@ -129,7 +136,16 @@ for (const vp of VIEWPORTS) {
 }
 await browser.close();
 
-const totals = { overflow: 0, clipped: 0, offscreen: 0, tiny: 0, lowContrast: 0, rounded: 0, shadows: 0, hoverGlow: 0 };
+const totals = {
+  overflow: 0,
+  clipped: 0,
+  offscreen: 0,
+  tiny: 0,
+  lowContrast: 0,
+  rounded: 0,
+  shadows: 0,
+  hoverGlow: 0,
+};
 for (const r of results) {
   totals.overflow += Math.max(0, r.overflow);
   totals.clipped += r.clipped;

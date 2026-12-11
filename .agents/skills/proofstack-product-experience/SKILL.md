@@ -1,8 +1,9 @@
 ---
+
 name: proofstack-product-experience
 description: >-
-  Deprecated pointer. Use proofcore-product-experience for all PROOFCORE UI, UX,
-  design-system, motion, haptics and visual-QA work.
+Deprecated pointer. Use proofcore-product-experience for all PROOFCORE UI, UX,
+design-system, motion, haptics and visual-QA work.
 ---
 
 # Deprecated — use `proofcore-product-experience`
