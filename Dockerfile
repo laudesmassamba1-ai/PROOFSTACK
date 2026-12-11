@@ -19,6 +19,7 @@ WORKDIR /app
 COPY . .
 # Le lockfile fait foi : --frozen-lockfile refuse toute dérive silencieuse.
 RUN pnpm install --frozen-lockfile \
+  && pnpm build:packages \
   && pnpm --filter @proofcore/web build \
   && pnpm --filter @proofcore/api build:node
 
