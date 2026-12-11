@@ -14917,3 +14917,178 @@ html::-webkit-scrollbar-thumb:hover {
     transition: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- key guide
+ *
+ * Three numbered steps, not a grid of eleven names. The recommendation is the order:
+ * free providers first, the rest folded away. Someone who already has a key scrolls
+ * past it; someone who does not is walked to the page that makes one.
+ */
+.keyguide {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.keyguide-steps {
+  display: grid;
+  gap: 0.9rem;
+  counter-reset: none;
+}
+
+.keyguide-step {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.keyguide-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--ink);
+}
+
+.keyguide-body {
+  min-width: 0;
+}
+
+.keyguide-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.keyguide-hint {
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 58ch;
+}
+
+.keyguide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.keyguide-card {
+  display: grid;
+  gap: 0.2rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.keyguide-card:hover {
+  border-color: var(--ink);
+}
+
+.keyguide-card.is-active {
+  border-color: var(--ink);
+  background: var(--surface-alt);
+}
+
+.keyguide-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.keyguide-card-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.keyguide-free {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.keyguide-paid {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.keyguide-why {
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.keyguide-more {
+  margin-top: 0.45rem;
+  font-size: 0.7rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.keyguide-more:hover {
+  color: var(--ink);
+}
+
+.keyguide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  border: 1px solid var(--ink);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.74rem;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background 140ms ease;
+}
+
+.keyguide-link:hover {
+  background: var(--surface-alt);
+}
+
+.keyguide-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keyguide-card,
+  .keyguide-link {
+    transition: none !important;
+  }
+}

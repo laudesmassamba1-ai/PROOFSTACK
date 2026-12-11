@@ -80,6 +80,39 @@ const server = createServer((request, response) => {
     response.end(page("Settings", `<h1>Settings</h1>`));
     return;
   }
+  if (url.pathname === "/connexion-lente") {
+    // A single-page app that boots slowly: the first screen says "Chargement",
+    // the form only exists four seconds later. The old settle() returned on the
+    // iframe count (zero) and read an empty shell, so the login detection
+    // reported "no field" on a page that has one.
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(
+      page(
+        "Connexion",
+        `<div id="root">Chargement de l'application</div><script>
+          setTimeout(() => {
+            document.getElementById("root").innerHTML =
+              '<form id="f"><label>Adresse e-mail <input type="email" name="email"></label>' +
+              '<label>Mot de passe <input type="password" name="password"></label>' +
+              '<button type="submit">Se connecter</button></form>';
+            document.getElementById("f").addEventListener("submit", async (event) => {
+              event.preventDefault();
+              const r = await fetch("/api/login", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ email: event.target.email.value, password: event.target.password.value }),
+              });
+              if (r.ok) {
+                document.getElementById("root").innerHTML = "<h1>Tableau de bord</h1>";
+                localStorage.setItem("auth", "ok");
+              }
+            });
+          }, 4000);
+        </script>`
+      )
+    );
+    return;
+  }
   if (url.pathname === "/app") {
     // Eleven declared destinations, one destructive control: the explorer must open the
     // first ten and never click "supprimer".
@@ -155,6 +188,18 @@ describe.skipIf(!hasChromium)("audit sign-in in a real browser", () => {
     // Success is the hidden login form and the visible app; the URL never changed.
     expect(result.login?.ok).toBe(true);
     expect(result.login?.landedOn).toBe(`${origin}/welcome`);
+  }, 60_000);
+
+  it("waits for a slow single-page app before declaring there is no form", async () => {
+    // Regression: a SPA that shows "Chargement" for four seconds used to be read
+    // as an empty shell, and the sign-in reported "no email/password field in the
+    // rendered form" on a page that does have one.
+    const signIn = await localRenderer.signIn?.({
+      url: `${origin}/connexion-lente`,
+      email: "qa@example.com",
+      password: "correct horse",
+    });
+    expect(signIn?.ok).toBe(true);
   }, 60_000);
 
   it("opens the screens a control declares, refuses the destructive one and stops at ten", async () => {

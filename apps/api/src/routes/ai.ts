@@ -1632,6 +1632,9 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
         label: provider.label,
         kind: provider.kind,
         docsUrl: provider.docsUrl ?? null,
+        // The guide is what makes the list usable by someone who has never created a
+        // key: where to get one, whether it costs anything, and how long it takes.
+        guide: provider.guide ?? null,
       })),
     })
   );

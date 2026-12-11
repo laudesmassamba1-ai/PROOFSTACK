@@ -21,35 +21,177 @@ export interface ProviderDefinition {
   /** Some providers expose the catalogue at a different path. */
   modelsPath?: string;
   docsUrl?: string;
+  /**
+   * What a person who has never created an API key needs to know, in their words.
+   *
+   * The panel used to list eleven provider names and a field. Someone who does not know
+   * what an API key is had no way to choose, no idea which ones are free, and no idea
+   * where the key is created. These fields answer those three questions, and they are
+   * served by the API so adding a provider never needs a web release.
+   */
+  guide?: {
+    /** Where the key is created, straight to the page. */
+    keysUrl: string;
+    /** Free tier exists, in plain words. `null` means "no free tier we can promise". */
+    freeTier: { fr: string; en: string } | null;
+    /** Roughly how long creating the key takes. */
+    minutes: number;
+    /** One line on when to pick this one. */
+    why: { fr: string; en: string };
+  };
 }
 
 export const PROVIDERS: ProviderDefinition[] = [
-  { id: "openai", label: "OpenAI", kind: "openai", baseUrl: "https://api.openai.com/v1" },
   {
-    id: "anthropic",
-    label: "Anthropic (Claude)",
-    kind: "anthropic",
-    baseUrl: "https://api.anthropic.com/v1",
+    id: "groq",
+    label: "Groq",
+    kind: "openai",
+    baseUrl: "https://api.groq.com/openai/v1",
+    guide: {
+      keysUrl: "https://console.groq.com/keys",
+      freeTier: { fr: "Gratuit, sans carte bancaire", en: "Free, no credit card" },
+      minutes: 2,
+      why: {
+        fr: "Le plus simple pour commencer : gratuit et très rapide.",
+        en: "The easiest start: free and very fast.",
+      },
+    },
   },
   {
     id: "google",
     label: "Google Gemini",
     kind: "openai",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    guide: {
+      keysUrl: "https://aistudio.google.com/apikey",
+      freeTier: { fr: "Gratuit, sans carte bancaire", en: "Free, no credit card" },
+      minutes: 3,
+      why: {
+        fr: "Gratuit et généreux, si vous avez déjà un compte Google.",
+        en: "Free and generous, if you already have a Google account.",
+      },
+    },
   },
-  { id: "groq", label: "Groq", kind: "openai", baseUrl: "https://api.groq.com/openai/v1" },
-  { id: "mistral", label: "Mistral", kind: "openai", baseUrl: "https://api.mistral.ai/v1" },
-  { id: "deepseek", label: "DeepSeek", kind: "openai", baseUrl: "https://api.deepseek.com/v1" },
-  { id: "xai", label: "xAI (Grok)", kind: "openai", baseUrl: "https://api.x.ai/v1" },
+  {
+    id: "cerebras",
+    label: "Cerebras",
+    kind: "openai",
+    baseUrl: "https://api.cerebras.ai/v1",
+    guide: {
+      keysUrl: "https://cloud.cerebras.ai/",
+      freeTier: { fr: "Gratuit, sans carte bancaire", en: "Free, no credit card" },
+      minutes: 3,
+      why: { fr: "Très rapide, gratuit pour essayer.", en: "Very fast, free to try." },
+    },
+  },
+  {
+    id: "openai",
+    label: "OpenAI",
+    kind: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    guide: {
+      keysUrl: "https://platform.openai.com/api-keys",
+      freeTier: null,
+      minutes: 4,
+      why: {
+        fr: "Payant à l'usage. Le plus connu, très fiable.",
+        en: "Pay per use. The best known, very reliable.",
+      },
+    },
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic (Claude)",
+    kind: "anthropic",
+    baseUrl: "https://api.anthropic.com/v1",
+    guide: {
+      keysUrl: "https://console.anthropic.com/settings/keys",
+      freeTier: null,
+      minutes: 4,
+      why: {
+        fr: "Payant à l'usage. Excellent pour lire et expliquer du code.",
+        en: "Pay per use. Excellent at reading and explaining code.",
+      },
+    },
+  },
+  {
+    id: "mistral",
+    label: "Mistral",
+    kind: "openai",
+    baseUrl: "https://api.mistral.ai/v1",
+    guide: {
+      keysUrl: "https://console.mistral.ai/api-keys/",
+      freeTier: { fr: "Offre gratuite limitée", en: "Limited free tier" },
+      minutes: 3,
+      why: { fr: "Européen, données en Europe.", en: "European, data in Europe." },
+    },
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    kind: "openai",
+    baseUrl: "https://api.deepseek.com/v1",
+    guide: {
+      keysUrl: "https://platform.deepseek.com/api_keys",
+      freeTier: null,
+      minutes: 3,
+      why: { fr: "Très bon marché à l'usage.", en: "Very cheap per use." },
+    },
+  },
+  {
+    id: "xai",
+    label: "xAI (Grok)",
+    kind: "openai",
+    baseUrl: "https://api.x.ai/v1",
+    guide: {
+      keysUrl: "https://console.x.ai/",
+      freeTier: null,
+      minutes: 4,
+      why: { fr: "Payant à l'usage.", en: "Pay per use." },
+    },
+  },
   {
     id: "openrouter",
     label: "OpenRouter",
     kind: "openai",
     baseUrl: "https://openrouter.ai/api/v1",
+    guide: {
+      keysUrl: "https://openrouter.ai/keys",
+      freeTier: { fr: "Quelques modèles gratuits", en: "A few free models" },
+      minutes: 3,
+      why: {
+        fr: "Une seule clé pour tous les modèles du marché.",
+        en: "One key for every model on the market.",
+      },
+    },
   },
-  { id: "together", label: "Together", kind: "openai", baseUrl: "https://api.together.xyz/v1" },
-  { id: "cerebras", label: "Cerebras", kind: "openai", baseUrl: "https://api.cerebras.ai/v1" },
-  { id: "custom", label: "Autre (compatible OpenAI)", kind: "openai", baseUrl: "" },
+  {
+    id: "together",
+    label: "Together",
+    kind: "openai",
+    baseUrl: "https://api.together.xyz/v1",
+    guide: {
+      keysUrl: "https://api.together.xyz/settings/api-keys",
+      freeTier: { fr: "Crédits offerts au départ", en: "Starting credits" },
+      minutes: 4,
+      why: { fr: "Beaucoup de modèles ouverts.", en: "Many open models." },
+    },
+  },
+  {
+    id: "custom",
+    label: "Autre (compatible OpenAI)",
+    kind: "openai",
+    baseUrl: "",
+    guide: {
+      keysUrl: "",
+      freeTier: null,
+      minutes: 5,
+      why: {
+        fr: "Un serveur local (Ollama, LM Studio) ou un fournisseur non listé.",
+        en: "A local server (Ollama, LM Studio) or an unlisted provider.",
+      },
+    },
+  },
 ];
 
 export function findProvider(id: string): ProviderDefinition | undefined {

@@ -43,6 +43,7 @@ import {
   MessageActions,
   printConversation,
 } from "../../components/app/ChatMarkdown.js";
+import { KeyGuide } from "../../components/app/KeyGuide.js";
 import { LoadMore } from "../../components/app/LoadMore.js";
 import { useI18n } from "../../i18n/index.js";
 import {
@@ -162,18 +163,17 @@ const TOOL_ICONS: Record<string, typeof BadgeCheck> = {
 };
 
 /** Short notes only. The provider list itself is read from /api/v1/ai/providers. */
-const PROVIDER_HINTS: Record<string, { fr: string; en: string }> = {
-  groq: { fr: "très rapide, gratuit", en: "very fast, free tier" },
-  openrouter: { fr: "tous les modèles", en: "every model" },
-  cerebras: { fr: "le plus rapide", en: "the fastest" },
-  anthropic: { fr: "Claude", en: "Claude" },
-  google: { fr: "Gemini", en: "Gemini" },
-};
-
 interface ProviderOption {
   id: string;
   label: string;
   kind: string;
+  /** Served by the API: where the key is made, whether it is free, how long it takes. */
+  guide?: {
+    keysUrl: string;
+    freeTier: { fr: string; en: string } | null;
+    minutes: number;
+    why: { fr: string; en: string };
+  } | null;
 }
 
 /**
@@ -1842,6 +1842,25 @@ export function AiChatPage(): React.ReactElement {
     const text = draft.trim();
     if ((!text && attachments.length === 0) || busy || !activeWorkspaceId) return;
     if (!profile?.configured) {
+      // Sending with no model connected used to swallow the message and slide a settings
+      // panel open: the question vanished and nothing said why. The message now stays in
+      // the thread, answered by a bubble that explains the one missing piece and offers
+      // the button that fixes it.
+      const kept = text;
+      setDraft("");
+      setAttachments([]);
+      setMessages((items) => [
+        ...items,
+        { id: uid(), role: "user", content: kept },
+        {
+          id: uid(),
+          role: "assistant",
+          content: "",
+          error: fr
+            ? "Aucun modèle n'est connecté, donc je ne peux pas répondre : votre question est gardée ci-dessus. Connectez une clé (la vôtre, chiffrée) et renvoyez-la."
+            : "No model is connected, so I cannot answer: your question is kept above. Connect a key (yours, encrypted) and send it again.",
+        },
+      ]);
       setSettingsOpen(true);
       return;
     }
@@ -2605,36 +2624,17 @@ export function AiChatPage(): React.ReactElement {
 
               {!profile?.configured || replacingKey ? (
                 <>
-                  <div>
-                    <p className="app-label">
-                      1. {fr ? "Choisis le fournisseur" : "Choose the provider"}
-                    </p>
-                    <div className="chat-provider-grid">
-                      {providers.map((preset) => {
-                        const active = activePreset === preset.id;
-                        const note = PROVIDER_HINTS[preset.id];
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => {
-                              setActivePreset(preset.id);
-                              setModelDraft("");
-                              setTestResult(null);
-                              setProfileError(null);
-                            }}
-                            title={note?.[fr ? "fr" : "en"] ?? preset.label}
-                            className={`chat-provider ${active ? "is-active" : ""}`}
-                          >
-                            <span className="truncate">{preset.label}</span>
-                            {note ? (
-                              <span className="chat-provider-note">{note[fr ? "fr" : "en"]}</span>
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <KeyGuide
+                    providers={providers}
+                    activeId={activePreset}
+                    fr={fr}
+                    onPick={(id) => {
+                      setActivePreset(id);
+                      setModelDraft("");
+                      setTestResult(null);
+                      setProfileError(null);
+                    }}
+                  />
 
                   {activePreset === "custom" ? (
                     <label className="block text-xs font-medium">
@@ -2650,7 +2650,6 @@ export function AiChatPage(): React.ReactElement {
 
                   <div className="chat-key-form">
                     <p className="app-label">
-                      2.{" "}
                       {profile?.configured
                         ? fr
                           ? "Nouvelle clé (vide = garder l'actuelle)"
@@ -2670,8 +2669,8 @@ export function AiChatPage(): React.ReactElement {
                     />
                     <p className="chat-key-hint">
                       {fr
-                        ? "Créée chez le fournisseur, jamais stockée en clair ici. PROOFCORE lit la liste des modèles de la clé et choisit le meilleur modèle de conversation — tu n'as rien à connaître."
-                        : "Created at the provider, never stored in clear here. PROOFCORE reads the key's model list and picks the best chat model — nothing to know on your side."}
+                        ? "Collez la clé entière, sans espace avant ni après. Elle est lue une fois pour vérifier qu'elle fonctionne."
+                        : "Paste the whole key, no leading or trailing space. It is read once to check that it works."}
                     </p>
                   </div>
                 </>

@@ -40,8 +40,16 @@ const RENDERED_DOM_SCRIPT = `(() => {
 })()`;
 
 const SETTLE_MS = 1_200;
-/** A page that mounts an iframe can take seconds to fill it; never wait without a bound. */
-const MAX_SETTLE_MS = 6_000;
+/**
+ * A page that mounts an iframe can take seconds to fill it, and a single-page app can
+ * take longer still to render its first screen: never wait without a bound.
+ *
+ * 6 s was the ceiling for iframes alone. A SPA that boots in 8 s (a Netlify-hosted
+ * React app, a Vite build behind a cold CDN) handed back an empty shell, so the login
+ * detection found no field on a page that does have one. The ceiling is now 12 s, and
+ * the loop below also waits for real content, not only for iframes.
+ */
+const MAX_SETTLE_MS = 12_000;
 const POLL_MS = 250;
 
 function delay(ms: number): Promise<void> {
@@ -74,6 +82,50 @@ async function settle(page: {
       )
       .catch(() => null)) as { frames?: number; filled?: number } | null;
     if (!state || state.frames === 0 || state.filled === state.frames) return;
+    await delay(POLL_MS);
+  }
+}
+
+/**
+ * Wait until the page shows something a person could act on.
+ *
+ * `settle` above answers "are the iframes filled?". That is the wrong question for a
+ * single-page app: the iframe count is zero from the first frame, so it returned
+ * immediately on a screen that still read "Chargement…". This waits for the two things
+ * a login flow actually needs — a form field, or text that is no longer a loading
+ * notice — and gives up at the same ceiling.
+ */
+async function settleForContent(
+  page: {
+    evaluateScript(expression: string): Promise<unknown>;
+  },
+  /**
+   * How long to wait. A login page needs the long ceiling (a SPA can boot in
+   * eight seconds). A page during a crawl needs a short one: the content is
+   * usually already there, and twelve seconds per page turns a ten-page crawl
+   * into two minutes.
+   */
+  ceilingMs: number = MAX_SETTLE_MS
+): Promise<void> {
+  const deadline = Date.now() + ceilingMs;
+  while (Date.now() < deadline) {
+    const state = (await page
+      .evaluateScript(
+        `(() => {
+          const fields = document.querySelectorAll(
+            'input:not([type=hidden]), textarea, select, [contenteditable="true"]'
+          ).length;
+          const text = (document.body ? document.body.innerText : '').trim();
+          const loading = /^(chargement|loading|please wait|patientez|initialisation)\b/i.test(text);
+          return { fields, textLength: text.length, loading };
+        })()`
+      )
+      .catch(() => null)) as { fields?: number; textLength?: number; loading?: boolean } | null;
+    if (!state) return;
+    // A field is the strongest signal: the form is there, whatever the copy says.
+    if ((state.fields ?? 0) > 0) return;
+    // Otherwise: real text that is not a loading notice.
+    if ((state.textLength ?? 0) > 40 && !state.loading) return;
     await delay(POLL_MS);
   }
 }
@@ -141,6 +193,12 @@ export const localRenderer: PageRenderer = {
         settle: true,
       });
       await settle(current.page);
+      // A single-page app answers before its first screen exists. Without this wait the
+      // rendered HTML is the empty shell, and the login detection sees no field on a
+      // page that has one.
+      // A short ceiling here: this runs once per crawled page, and the content is
+      // usually already rendered by the time `settle` returns.
+      await settleForContent(current.page, 3_000);
       const raw = (await current.page.evaluateScript(RENDERED_DOM_SCRIPT)) as {
         html?: string;
         url?: string;
@@ -163,7 +221,11 @@ export const localRenderer: PageRenderer = {
         timeoutMs: input.timeoutMs ?? 20_000,
         settle: true,
       });
+      // A single-page app answers before its first screen exists. Waiting for the
+      // iframes alone returned an empty shell on a site that boots in eight seconds,
+      // so the login detection reported "no field" on a page that has one.
       await settle(current.page);
+      await settleForContent(current.page);
       const readFields = async () => {
         const snapshot = (await current.page.snapshot({ maxElements: 200 })) as {
           elements?: { selector: string; type?: string; name: string; role: string }[];
@@ -204,10 +266,15 @@ export const localRenderer: PageRenderer = {
       if (!email || !password) {
         // Many sites open on a welcome screen and only render the form after a
         // "Sign in" control. Click it before declaring that the page has no form.
+        // The control that opens the form is not always called "Se connecter": a site
+        // can say "Mon compte", "Espace membre", "Accéder", or show only an icon with an
+        // accessible name. The list below is the vocabulary actually seen in the wild,
+        // and the match is anchored so "Se connecter avec Google" is not preferred over
+        // the plain one.
         const trigger = elements.find(
           (element) =>
             (element.role === "button" || element.role === "link") &&
-            /^(se connecter|s'identifier|sign in|log in|login|connexion)\b/i.test(
+            /^(se connecter|s'identifier|s identifier|sign in|signin|log in|login|connexion|connecter|mon compte|my account|espace membre|espace client|acc[eé]der|continuer)\b/i.test(
               element.name.trim()
             )
         );
@@ -215,6 +282,7 @@ export const localRenderer: PageRenderer = {
           await current.page.click({ selector: trigger.selector });
           await delay(800);
           await settle(current.page);
+          await settleForContent(current.page);
           ({ elements, email, password } = await readFields());
         }
       }
