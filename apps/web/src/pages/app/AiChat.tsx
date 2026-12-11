@@ -1250,7 +1250,10 @@ export function AiChatPage(): React.ReactElement {
   const [profile, setProfile] = useState<ProfileState | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [baseUrlDraft, setBaseUrlDraft] = useState("https://api.openai.com/v1");
-  const [activePreset, setActivePreset] = useState<string>("openai");
+  // The guide puts the three free providers first and says so. Preselecting a paid
+  // one made the first screen contradict its own promise, and sent the "open the key
+  // page" link to the paid provider. Start on the recommended free one.
+  const [activePreset, setActivePreset] = useState<string>("groq");
   const [modelDraft, setModelDraft] = useState("gpt-4o-mini");
   const [keyDraft, setKeyDraft] = useState("");
   /** Catalogue of the *connected* provider, loaded when the dialog opens. */
