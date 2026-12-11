@@ -39,6 +39,36 @@ describe("offense probes", () => {
     expect(surface.contentHosts).toContain("www.youtube.com");
   });
 
+  it("does not count a plain link as a third-party call", () => {
+    // Regression: example.com's bundle carries `href=https://iana.org/help/...` — a
+    // documentation link. Counting it as a network call reported a host the page never
+    // contacts, which is a false positive on the most-scanned page on the web.
+    const surface = readApiSurface(
+      [
+        {
+          url: "https://site.test/s.js",
+          text: 'document.body.insertAdjacentHTML("beforeend","<a href=https://iana.org/help/example-domain>x</a>"); fetch("https://api.site.test/session");',
+        },
+      ],
+      "https://site.test"
+    );
+    expect(surface.thirdParty).not.toContain("iana.org");
+    expect(surface.contentHosts).toContain("iana.org");
+  });
+
+  it("still counts a script src as a real load", () => {
+    const surface = readApiSurface(
+      [
+        {
+          url: "https://site.test/s.js",
+          text: 'const s = "<script src=https://cdn.example/lib.js></script>";',
+        },
+      ],
+      "https://site.test"
+    );
+    expect(surface.thirdParty).toContain("cdn.example");
+  });
+
   it("marks an unreadable bundle as a warning, never a pass", () => {
     const [finding] = surfaceFindings(
       { paths: [], absolute: [], thirdParty: [], bundles: 0 },

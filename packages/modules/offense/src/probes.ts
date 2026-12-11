@@ -51,10 +51,26 @@ export interface ApiSurface {
 
 const API_PATH =
   /["'`](\/(?:api|v\d+|graphql|rest|internal|admin|auth|users?|accounts?|orders?|payments?|invoices?|webhooks?)(?:\/[A-Za-z0-9_\-{}$:.]*)*)["'`]/g;
-const ABSOLUTE_URL = /["'`](https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^"'`\s]*)?)["'`]/g;
-/** An absolute URL is a network call only in a call/load position. */
+/**
+ * An absolute URL in the bundle, quoted or not.
+ *
+ * HTML written into a string often leaves the attribute unquoted:
+ * `<a href=https://iana.org/help>`. Requiring quotes missed those, so a documentation
+ * link was invisible to the content list and only the call regex could see it — which
+ * is how it ended up counted as a third-party call.
+ */
+const ABSOLUTE_URL =
+  /(?:["'`](https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^"'`\s]*)?)["'`]|=\s*(https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[^"'`\s>]*)?))/g;
+/**
+ * An absolute URL is a network call only in a call/load position.
+ *
+ * `href=` is deliberately absent: a link is content, not a call. The bundle of
+ * example.com contains `href=https://iana.org/help/example-domain` — a documentation
+ * link — and counting it as a third-party call reported a host the page never contacts.
+ * `src=` stays: a script, an image or an iframe is fetched by the browser itself.
+ */
 const RUNTIME_URL =
-  /(?:fetch\s*\(|axios\.(?:get|post)\s*\(|new\s+WebSocket\s*\(|src\s*=|href\s*=)\s*["'`]?(https?:\/\/[A-Za-z0-9.-]+)/gi;
+  /(?:fetch\s*\(|axios\.(?:get|post)\s*\(|new\s+WebSocket\s*\(|src\s*=)\s*["'`]?(https?:\/\/[A-Za-z0-9.-]+)/gi;
 
 /**
  * Reads the API surface out of one or more JavaScript bundles.
@@ -86,7 +102,7 @@ export function readApiSurface(
       paths.add(path);
     }
     for (const match of bundle.text.matchAll(ABSOLUTE_URL)) {
-      const raw = match[1];
+      const raw = match[1] ?? match[2];
       if (!raw) continue;
       try {
         const url = new URL(raw);

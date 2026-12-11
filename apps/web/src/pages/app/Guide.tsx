@@ -185,8 +185,8 @@ const CHECKS: {
       en: "What does the site show an attacker?",
     },
     what: {
-      fr: "Chemins d’administration, fichiers de configuration exposés, points d’API, en-têtes défensifs et cohérence de l’authentification. Les sondes actives exigent une preuve de propriété.",
-      en: "Administration paths, exposed configuration files, API endpoints, defensive headers and authentication consistency. Active probes require proof of ownership.",
+      fr: "Points d’API lus dans le JavaScript public, chemins d’administration jamais liés, fichiers de configuration exposés, empreinte de plateforme et cohérence des réponses d’authentification. Les en-têtes défensifs (CSP, HSTS) sont mesurés par FAIL. Les sondes actives exigent une preuve de propriété.",
+      en: "API endpoints read from the public JavaScript, unlinked administration paths, exposed configuration files, platform fingerprint and authentication response consistency. Defensive headers (CSP, HSTS) are measured by FAIL. Active probes require proof of ownership.",
     },
     limit: {
       fr: "Le scan cartographie la surface visible ; il n’exploite aucune faille et ne lance aucune attaque.",
