@@ -133,7 +133,8 @@ export const PAGES = {
         "audit de site web",
         "site hacké",
       ],
-    ]
+    ],
+    { navKey: "nav.home" }
   ),
   product: page(
     "/product",
@@ -146,7 +147,8 @@ export const PAGES = {
       `Produit — un moteur d'exécution, six familles de contrôles | ${SUFFIX}`,
       "Comment PROOFCORE fonctionne : un moteur partagé, un format de rapport et un tableau de bord pour six familles de contrôles, avec la règle de preuve qui garde chaque résultat honnête.",
       [...SHARED_FR, "plateforme de test", "qualité logicielle", "devops", "go live"],
-    ]
+    ],
+    { navKey: "nav.product" }
   ),
   world: page(
     "/world",
@@ -179,7 +181,8 @@ export const PAGES = {
         "bug de format de date",
         "affichage en arabe",
       ],
-    ]
+    ],
+    { navKey: "nav.world" }
   ),
   flow: page(
     "/flow",
@@ -210,7 +213,8 @@ export const PAGES = {
         "test de parcours utilisateur",
         "test navigateur",
       ],
-    ]
+    ],
+    { navKey: "nav.flow" }
   ),
   exit: page(
     "/exit",
@@ -241,7 +245,8 @@ export const PAGES = {
         "export corrompu",
         "sauvegarde et restauration",
       ],
-    ]
+    ],
+    { navKey: "nav.exit" }
   ),
   fail: page(
     "/fail",
@@ -274,7 +279,8 @@ export const PAGES = {
         "clickjacking",
         "faille XSS",
       ],
-    ]
+    ],
+    { navKey: "nav.fail" }
   ),
   clean: page(
     "/clean",
@@ -305,7 +311,8 @@ export const PAGES = {
         "validation HTML",
         "contenu dupliqué",
       ],
-    ]
+    ],
+    { navKey: "nav.clean" }
   ),
   offense: page(
     "/offense",
@@ -335,7 +342,8 @@ export const PAGES = {
         "fuite d'information",
         "limitation de requêtes",
       ],
-    ]
+    ],
+    { navKey: "nav.offense" }
   ),
   pricing: page(
     "/pricing",
@@ -355,7 +363,8 @@ export const PAGES = {
       `Tarifs — plans, limites et contenu de chaque formule | ${SUFFIX}`,
       "Les plans PROOFCORE et leurs limites exactes : projets, exécutions par mois, profils WORLD, scénarios FLOW, audits IA. Prix et contenu de chaque plan, sans formule fictive.",
       [...SHARED_FR, "tarifs", "prix outil de test", "coût des tests automatisés", "essai gratuit"],
-    ]
+    ],
+    { navKey: "nav.pricing" }
   ),
   download: page(
     "/download",
@@ -368,7 +377,8 @@ export const PAGES = {
       `Télécharger — installer le CLI PROOFCORE | ${SUFFIX}`,
       "Installez le CLI PROOFCORE et exécutez les contrôles sur votre machine ou en CI : une commande, rapports JSON, JUnit et HTML, aucun compte requis pour une exécution locale.",
       [...SHARED_FR, "outil en ligne de commande", "github actions", "test en local"],
-    ]
+    ],
+    { navKey: "nav.download" }
   ),
   docs: page(
     "/docs",
@@ -388,7 +398,8 @@ export const PAGES = {
       `Documentation — CLI, configuration et API | ${SUFFIX}`,
       "Documentation PROOFCORE : installer le CLI, écrire la configuration d'un projet, lire un rapport, appeler l'API et brancher les contrôles dans la CI.",
       [...SHARED_FR, "documentation", "référence API", "prise en main", "exemple de configuration"],
-    ]
+    ],
+    { navKey: "nav.docs" }
   ),
   changelog: page(
     "/changelog",
@@ -401,7 +412,8 @@ export const PAGES = {
       `Journal des versions — ce qui est livré, et quand | ${SUFFIX}`,
       "Le journal des versions PROOFCORE : chaque livraison, ce qui a réellement changé et quelles limites subsistent.",
       [...SHARED_FR, "notes de version", "mises à jour", "nouveautés", "historique des versions"],
-    ]
+    ],
+    { navKey: "nav.changelog" }
   ),
   security: page(
     "/security",
@@ -428,7 +440,8 @@ export const PAGES = {
         "gestion des secrets",
         "vie privée dès la conception",
       ],
-    ]
+    ],
+    { navKey: "nav.security" }
   ),
   support: page(
     "/support",
@@ -441,7 +454,8 @@ export const PAGES = {
       `Support — contact et aide au compte | ${SUFFIX}`,
       "Contacter le support PROOFCORE, récupérer l'accès à un compte ou poser une question sur une formule.",
       [...SHARED_FR, "contact", "aide", "support client", "récupérer un compte"],
-    ]
+    ],
+    { navKey: "nav.support" }
   ),
   terms: page(
     "/legal/terms",
@@ -454,7 +468,8 @@ export const PAGES = {
       `Conditions d'utilisation | ${SUFFIX}`,
       "Les conditions qui encadrent l'usage de PROOFCORE : comptes, usage acceptable, abonnements, responsabilité.",
       [...SHARED_FR, "conditions générales", "CGU", "CGV", "abonnement"],
-    ]
+    ],
+    { navKey: "nav.terms" }
   ),
   privacy: page(
     "/legal/privacy",
@@ -467,7 +482,8 @@ export const PAGES = {
       `Politique de confidentialité | ${SUFFIX}`,
       "Ce que PROOFCORE collecte, pourquoi, combien de temps et comment en obtenir la suppression.",
       [...SHARED_FR, "politique de confidentialité", "données personnelles", "cookies", "RGPD"],
-    ]
+    ],
+    { navKey: "nav.privacy" }
   ),
   cookies: page(
     "/legal/cookies",
@@ -480,7 +496,8 @@ export const PAGES = {
       `Cookies — ce que PROOFCORE pose, et pourquoi | ${SUFFIX}`,
       "Les cookies posés par PROOFCORE, leur utilité, et pourquoi aucun ne vous suit d'un site à l'autre.",
       [...SHARED_FR, "politique de cookies", "traceurs", "consentement"],
-    ]
+    ],
+    { navKey: "nav.cookies" }
   ),
   /* ---- pages a crawler must not index ---- */
   signin: page(

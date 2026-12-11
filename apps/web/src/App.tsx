@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
-import { useI18n } from "./i18n/index.js";
+import { type MessageKey, useI18n } from "./i18n/index.js";
 import { BrandLayout } from "./layouts/BrandLayout.js";
 import { installHapticDelegation } from "./lib/haptics.js";
 import { type PageMeta, usePageMeta } from "./lib/page-meta.js";
@@ -130,10 +130,13 @@ function RouteFallback() {
  * canonical link. The wrapper is what makes each route a page of its own.
  */
 function Page({ meta, children }: { meta: PageMeta; children: React.ReactNode }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   // The site's sections, so the structured data describes the outline a crawler would
   // otherwise have to rebuild by crawling every page.
-  const sections = INDEXABLE.map((page) => ({ to: page.path, label: page[locale].title }));
+  const sections = INDEXABLE.map((page) => ({
+    to: page.path,
+    label: page.navKey ? t(page.navKey as MessageKey) : page[locale].title,
+  }));
   usePageMeta(meta, locale, sections);
   return <>{children}</>;
 }

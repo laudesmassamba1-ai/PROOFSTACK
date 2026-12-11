@@ -32,6 +32,8 @@ export interface PageMeta {
   en: PageCopy;
   fr: PageCopy;
   noindex?: boolean;
+  /** The page's short name in the site's navigation, as an i18n key. */
+  navKey?: string;
   /** Open Graph type; only article-like pages differ. */
   type?: "website" | "article";
 }

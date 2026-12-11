@@ -182,6 +182,11 @@ describe("search terms", () => {
     }
   });
 
+  it("gives every indexed page a short name for the site's navigation", () => {
+    for (const page of INDEXABLE) expect(page.navKey).toMatch(/^nav\.[a-z]+$/);
+    expect(new Set(INDEXABLE.map((page) => page.navKey)).size).toBe(INDEXABLE.length);
+  });
+
   it("leaves the session pages out of the index, hence out of the keyword sets", () => {
     expect(PAGES.signin.en.keywords).toEqual(["sign in", "login"]);
     expect(PAGES.notFound.fr.keywords).toEqual([]);
