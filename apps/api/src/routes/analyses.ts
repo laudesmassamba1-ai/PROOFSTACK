@@ -1168,6 +1168,8 @@ export async function recordScanAnalysis(
     modules: string[];
     /** Site crawl totals, when a crawl ran. */
     pages?: { discovered: number; scanned: number };
+    /** The execution this analysis produced, when the scan also wrote a test run. */
+    runId?: string | null;
     environment: string;
     result: unknown;
     freePreview: boolean;
@@ -1213,6 +1215,7 @@ export async function recordScanAnalysis(
       endedAt: input.endedAt,
       durationMs: analysisDurationMs(input.startedAt, input.endedAt),
       result: input.result,
+      ...(input.runId ? { runId: input.runId } : {}),
     },
   });
   return id;

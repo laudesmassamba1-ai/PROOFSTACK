@@ -18,6 +18,7 @@ import { HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
 import { pageBody, readPage } from "../http/pagination.js";
 import type { AppEnv, Services } from "../http/services.js";
+import { recordScanExecution } from "../scan-execution.js";
 import { recordScanAnalysis } from "./analyses.js";
 
 /**
@@ -663,6 +664,21 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       freePreview: isFree,
     });
 
+    // The same scan is an execution. Without this projection a scan stayed invisible to
+    // every counter, module card and history the tracker owns: the work happened, and the
+    // dashboards said nothing had run. Recording it here, before the analysis, lets the
+    // analysis point at the very run it produced.
+    const execution = await recordScanExecution(services, {
+      auditId: id,
+      workspaceId: workspace.id,
+      projectId: body.projectId ?? null,
+      url: result.url,
+      startedAt: scanStartedAt,
+      endedAt: services.clock().toISOString(),
+      result,
+      freePreview: isFree,
+    });
+
     // The scan is now in the canonical history too. Recorded after the payload exists so
     // the analysis always points at evidence that can be read back.
     await recordScanAnalysis(services, {
@@ -691,6 +707,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         passed: result.findings.filter((item) => item.status === "PASS").length,
         httpStatus: result.status,
       },
+      runId: execution.runId,
       freePreview: isFree,
     });
 

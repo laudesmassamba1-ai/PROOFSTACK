@@ -792,31 +792,43 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     const snapshot = await services.meter.snapshot(workspace.id, services.clock());
     const subscription = await subscriptionView(services, workspace.id, snapshot.entitlements);
 
-    const modules = (["world", "flow", "exit"] as ModuleId[]).map((module) => {
-      const latest = recentRuns.find((run) => run.totals[module] !== undefined);
-      const totals = latest?.totals[module];
-      if (!latest || !totals) {
-        // Nothing has been verified for this module yet. Not a pass, not an error.
-        return { module, status: "NOTHING_VERIFIED", passed: 0, failed: 0, warnings: 0, errors: 0 };
+    // Every family that can appear in a run, not only the engine's three: a web scan
+    // records FAIL, CLEAN and OFFENSE, and a card that ignored them would say "nothing
+    // verified" about the very checks the person just ran.
+    const modules = (["world", "flow", "exit", "fail", "clean", "offense"] as ModuleId[]).map(
+      (module) => {
+        const latest = recentRuns.find((run) => run.totals[module] !== undefined);
+        const totals = latest?.totals[module];
+        if (!latest || !totals) {
+          // Nothing has been verified for this module yet. Not a pass, not an error.
+          return {
+            module,
+            status: "NOTHING_VERIFIED",
+            passed: 0,
+            failed: 0,
+            warnings: 0,
+            errors: 0,
+          };
+        }
+        const status =
+          totals.failed > 0
+            ? "FAILED"
+            : totals.errors > 0
+              ? "ERROR"
+              : totals.warnings > 0
+                ? "PARTIAL"
+                : "COMPLETED";
+        return {
+          module,
+          status,
+          passed: totals.passed,
+          failed: totals.failed,
+          warnings: totals.warnings,
+          errors: totals.errors,
+          lastRunAt: latest.startedAt,
+        };
       }
-      const status =
-        totals.failed > 0
-          ? "FAILED"
-          : totals.errors > 0
-            ? "ERROR"
-            : totals.warnings > 0
-              ? "PARTIAL"
-              : "COMPLETED";
-      return {
-        module,
-        status,
-        passed: totals.passed,
-        failed: totals.failed,
-        warnings: totals.warnings,
-        errors: totals.errors,
-        lastRunAt: latest.startedAt,
-      };
-    });
+    );
 
     return c.json({
       workspace: { ...workspace, myRole: role },
