@@ -92,7 +92,10 @@ Mesures relevées par le script : 0 erreur JavaScript, 0 px de débordement hori
 ## 6. Décisions à trancher
 
 - **Signature du message d'accueil** : la maquette signe « L'équipe Kichub ». Le produit s'appelle PROOFCORE ; si la signature doit être « L'équipe PROOFCORE », c'est une ligne à changer dans l'écran 05.
-- **Prix et codes de forfaits** : à reprendre du catalogue serveur.
+- ~~**Prix et codes de forfaits** : à reprendre du catalogue serveur.~~ **Fait le
+  12/12/2026** — `GET /api/v1/plans` sert Starter / Developer / Team / Agency (Enterprise
+  masqué) et les prix 5 / 9 / 29 / 99 $, 3 300 / 5 900 / 19 000 / 65 000 XOF. Vérifié en
+  production par `curl` ; les prix de la maquette HTML restent des traces historiques.
 - **Nom de l'espace** : déduit de l'adresse dans la maquette ; dans l'app, le déduire de l'email ou du domaine du compte, sans jamais écraser une saisie.
 
 ## 7. Intégration dans l'app — 10/12/2026

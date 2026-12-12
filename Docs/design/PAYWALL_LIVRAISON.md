@@ -8,6 +8,17 @@ Start et Scan — n'avait **aucune règle CSS**, donc s'affichait comme du texte
 
 Ce document décrit ce qui a été ajouté, et ce qui reste faux.
 
+> **Mise à jour du 12/12/2026 — le catalogue a changé, ce document est daté.**
+> Les exemples de prix ci-dessous (15 $, Studio, etc.) sont des traces du 10/12, pas
+> l'offre courante. Depuis le commit `4f0efcc`, l'offre publique est Starter 5 $ /
+> Developer 9 $ / Team 29 $ / Agency 99 $ (XOF 3 300 / 5 900 / 19 000 / 65 000), paiement
+> annuel = dix mois, Enterprise 299 $ sur devis et non listé. Vérifié en production le
+> 12/12/2026 : `curl https://proofcore.online/api/v1/plans` renvoie ces cinq clés
+> (`enterprise` avec `publiclyAvailable: false`) et la page `/pricing` rend quatre
+> forfaits aux prix 5/9/29/99 $ (Playwright, 1 280 px). Le Worker `proofcore-api` a été
+> déployé pour cela ; l'image VPS seule ne sert pas l'API publique (voir
+> `docs/deployment/VPS_RUNBOOK.md` §3.9.1).
+
 ## 1. Ce qui a été construit
 
 ### Le paywall contextuel
