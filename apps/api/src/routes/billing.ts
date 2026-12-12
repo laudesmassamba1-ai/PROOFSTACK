@@ -620,7 +620,10 @@ function chooseCurrency(
   requested: string | undefined,
   supported: readonly string[]
 ): string | null {
-  const candidates = requested ? [requested.toUpperCase()] : ["USD", "EUR", "XOF"];
+  // No currency asked for: take the provider's own order. A hard-coded list would keep
+  // proposing a currency the provider cannot charge, and would forget every currency
+  // added to the catalogue later (XAF, GBP).
+  const candidates = requested ? [requested.toUpperCase()] : [...supported];
   for (const currency of candidates) {
     if (!supported.includes(currency)) continue;
     if (findPrice(planKey, currency, period)) return currency;

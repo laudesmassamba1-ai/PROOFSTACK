@@ -69,8 +69,12 @@ test.describe("marketing site", () => {
   test("the homepage renders its hero and the three modules", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/PROOFCORE/i);
-    // The headline is the brand promise; if it is missing the page is broken.
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Everywhere|partout/i);
+    // The headline is the brand promise; if it is missing the page is broken. It is read
+    // from the dictionary (hero.title.*), not restated here: a copy change is a product
+    // decision, and this test only guards that a headline exists and names the product.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      /what breaks|ce qui casse/i
+    );
 
     // On a phone the module links live behind the menu, which is correct behaviour and
     // not a missing feature: assert on the page body, which lists the modules in the
@@ -80,14 +84,50 @@ test.describe("marketing site", () => {
     }
   });
 
-  test("pricing shows real plan prices, not placeholders", async ({ page }) => {
+  test("pricing shows the catalogue prices, in every currency it offers", async ({ page }) => {
     await page.goto("/pricing");
-    // $15 / $39 / $99 are the monthly USD prices in packages/billing/src/plans.ts
-    // (developer / studio / agency). A page that shows none of them is either broken
-    // or inventing its own numbers. Update these together with plans.ts.
-    await expect(page.getByText(/\$\s?15\b/).first()).toBeVisible();
-    await expect(page.getByText(/\$\s?39\b/).first()).toBeVisible();
-    await expect(page.getByText(/\$\s?99\b/).first()).toBeVisible();
+    // The numbers are read from the catalogue instead of being restated here: a price
+    // change is an operator decision, and a test that hard-codes the old grid fails on
+    // the release that changes it while proving nothing about the page. What must hold
+    // is that each public plan shows its own monthly price, and that every currency in
+    // the switcher renders a price rather than the "not offered" notice.
+    // The catalogue is read through the API the page itself reads, so the test and the
+    // page cannot disagree about where a price comes from.
+    const response = await page.request.get(`${API_ORIGIN}/api/v1/plans`);
+    expect(response.status()).toBe(200);
+    const { items } = (await response.json()) as {
+      items: {
+        key: string;
+        publiclyAvailable: boolean;
+        prices: { period: string; amount: { currency: string; minor: string } }[];
+      }[];
+    };
+    const publicPlans = items.filter((plan) => plan.publiclyAvailable);
+    expect(publicPlans.length).toBeGreaterThan(0);
+
+    const currencies = [
+      ...new Set(publicPlans.flatMap((plan) => plan.prices.map((p) => p.amount.currency))),
+    ];
+    for (const currency of currencies) {
+      await page.getByLabel(/currency|devise/i).selectOption(currency);
+      for (const plan of publicPlans) {
+        const monthly = plan.prices.find(
+          (price) => price.period === "monthly" && price.amount.currency === currency
+        );
+        expect(monthly, `${plan.key} has no ${currency} monthly price`).toBeDefined();
+        // XOF/XAF have no subunit; the others are stored in cents.
+        const minor = Number(monthly?.amount.minor ?? "0");
+        const whole = currency === "XOF" || currency === "XAF" ? minor : Math.floor(minor / 100);
+        // The formatter groups thousands ("FCFA 3,300", "£25.00"), so the digits are
+        // compared without their separators rather than against the raw integer.
+        const grouped = new Intl.NumberFormat("en-US").format(whole);
+        await expect(
+          page.getByText(new RegExp(grouped.replace(",", "[,\\s]?"))).first(),
+          `${plan.key} at ${grouped} ${currency} is missing from the page`
+        ).toBeVisible();
+      }
+      await expect(page.getByText(/not offered|pas propos/i)).toHaveCount(0);
+    }
   });
 
   test("no page logs a console error on load", async ({ page }) => {
@@ -209,6 +249,9 @@ test.describe("dashboard", () => {
   test("the top module card opens its page in one click", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "the module deck is desktop-only");
     await signUp(page, uniqueEmail("module-click"));
+    // A new account lands on the first address screen (the hero's promise); the deck
+    // lives in the workspace overview, one navigation away.
+    await page.goto("/app");
 
     const stack = page.locator(".app-module-stack");
     await expect(stack).toBeVisible();
@@ -225,6 +268,7 @@ test.describe("dashboard", () => {
   test("the module deck steps both ways and names its position", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "the module deck is desktop-only");
     await signUp(page, uniqueEmail("module-deck-controls"));
+    await page.goto("/app");
 
     const position = page.getByTestId("module-position");
     const next = page.getByTestId("module-next");

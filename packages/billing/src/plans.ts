@@ -21,6 +21,8 @@ import {
 const usd = (minor: number) => ({ currency: "USD", minor: String(minor) });
 const eur = (minor: number) => ({ currency: "EUR", minor: String(minor) });
 const xof = (whole: number) => ({ currency: "XOF", minor: String(whole) });
+const xaf = (whole: number) => ({ currency: "XAF", minor: String(whole) });
+const gbp = (minor: number) => ({ currency: "GBP", minor: String(minor) });
 
 export const FREE_ENTITLEMENTS: Record<EntitlementKey, number | boolean> = {
   workspace_limit: 1,
@@ -116,6 +118,10 @@ const PLAN_SEEDS: PlanSeed[] = [
       { id: "price_starter_monthly_eur", period: "monthly", amount: eur(500) },
       { id: "price_starter_yearly_eur", period: "yearly", amount: eur(5000) },
       { id: "price_starter_monthly_xof", period: "monthly", amount: xof(3300) },
+      { id: "price_starter_monthly_xaf", period: "monthly", amount: xaf(3300) },
+      { id: "price_starter_yearly_xaf", period: "yearly", amount: xaf(33000) },
+      { id: "price_starter_monthly_gbp", period: "monthly", amount: gbp(400) },
+      { id: "price_starter_yearly_gbp", period: "yearly", amount: gbp(4000) },
       { id: "price_starter_yearly_xof", period: "yearly", amount: xof(33000) },
     ],
     entitlements: {
@@ -157,6 +163,10 @@ const PLAN_SEEDS: PlanSeed[] = [
       // XOF is quoted at the euro peg (655.957), not converted at a made-up rate:
       // 9 USD is about 5 900 CFA, so the three currencies tell the same story.
       { id: "price_developer_monthly_xof", period: "monthly", amount: xof(5900) },
+      { id: "price_developer_monthly_xaf", period: "monthly", amount: xaf(5900) },
+      { id: "price_developer_yearly_xaf", period: "yearly", amount: xaf(59000) },
+      { id: "price_developer_monthly_gbp", period: "monthly", amount: gbp(800) },
+      { id: "price_developer_yearly_gbp", period: "yearly", amount: gbp(8000) },
       { id: "price_developer_yearly_xof", period: "yearly", amount: xof(59000) },
     ],
     entitlements: {
@@ -198,6 +208,10 @@ const PLAN_SEEDS: PlanSeed[] = [
       { id: "price_team_monthly_eur", period: "monthly", amount: eur(2900) },
       { id: "price_team_yearly_eur", period: "yearly", amount: eur(29000) },
       { id: "price_team_monthly_xof", period: "monthly", amount: xof(19000) },
+      { id: "price_team_monthly_xaf", period: "monthly", amount: xaf(19000) },
+      { id: "price_team_yearly_xaf", period: "yearly", amount: xaf(190000) },
+      { id: "price_team_monthly_gbp", period: "monthly", amount: gbp(2500) },
+      { id: "price_team_yearly_gbp", period: "yearly", amount: gbp(25000) },
       { id: "price_team_yearly_xof", period: "yearly", amount: xof(190000) },
     ],
     entitlements: {
@@ -237,6 +251,10 @@ const PLAN_SEEDS: PlanSeed[] = [
       { id: "price_agency_monthly_eur", period: "monthly", amount: eur(9900) },
       { id: "price_agency_yearly_eur", period: "yearly", amount: eur(99000) },
       { id: "price_agency_monthly_xof", period: "monthly", amount: xof(65000) },
+      { id: "price_agency_monthly_xaf", period: "monthly", amount: xaf(65000) },
+      { id: "price_agency_yearly_xaf", period: "yearly", amount: xaf(650000) },
+      { id: "price_agency_monthly_gbp", period: "monthly", amount: gbp(8500) },
+      { id: "price_agency_yearly_gbp", period: "yearly", amount: gbp(85000) },
       { id: "price_agency_yearly_xof", period: "yearly", amount: xof(650000) },
     ],
     entitlements: {
@@ -279,6 +297,10 @@ const PLAN_SEEDS: PlanSeed[] = [
       { id: "price_enterprise_monthly_eur", period: "monthly", amount: eur(29900) },
       { id: "price_enterprise_yearly_eur", period: "yearly", amount: eur(299000) },
       { id: "price_enterprise_monthly_xof", period: "monthly", amount: xof(196000) },
+      { id: "price_enterprise_monthly_xaf", period: "monthly", amount: xaf(196000) },
+      { id: "price_enterprise_yearly_xaf", period: "yearly", amount: xaf(1960000) },
+      { id: "price_enterprise_monthly_gbp", period: "monthly", amount: gbp(25500) },
+      { id: "price_enterprise_yearly_gbp", period: "yearly", amount: gbp(255000) },
       { id: "price_enterprise_yearly_xof", period: "yearly", amount: xof(1960000) },
     ],
     entitlements: {
@@ -319,7 +341,7 @@ export function findPlan(key: string): Plan | undefined {
 }
 
 /** Currencies an operator can offer today, in display order. */
-export const SUPPORTED_CURRENCIES = ["USD", "EUR", "XOF"] as const;
+export const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "XOF", "XAF"] as const;
 
 export const DEFAULT_DISPLAY_CURRENCY = "USD";
 

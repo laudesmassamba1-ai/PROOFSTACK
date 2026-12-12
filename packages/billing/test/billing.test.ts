@@ -1,5 +1,5 @@
 import { SandboxProvider } from "@proofcore/adapter-payments";
-import { FixedClock } from "@proofcore/core";
+import { currencyExponent, FixedClock } from "@proofcore/core";
 import { describe, expect, it } from "vitest";
 import {
   CheckoutService,
@@ -11,6 +11,7 @@ import {
   planChangeEffect,
   plansForDisplay,
   ReconciliationService,
+  SUPPORTED_CURRENCIES,
   resolveEntitlements,
   type Subscription,
   UsageMeter,
@@ -578,7 +579,7 @@ describe("plan catalogue", () => {
       expect(plan).toBeDefined();
       for (const price of plan?.prices ?? []) {
         expect(price.amount.minor).toMatch(/^\d+$/);
-        expect(["USD", "EUR", "XOF"]).toContain(price.amount.currency);
+        expect(["USD", "EUR", "GBP", "XOF", "XAF"]).toContain(price.amount.currency);
       }
     }
   });
@@ -587,6 +588,40 @@ describe("plan catalogue", () => {
     const plan = findPlan("developer");
     const xof = plan?.prices.find((p) => p.amount.currency === "XOF" && p.period === "monthly");
     expect(xof?.amount.minor).toBe("5900");
+  });
+
+  /**
+   * One grid, five currencies, the same arithmetic everywhere.
+   *
+   * A currency offered in the switcher but missing from a plan renders an empty price,
+   * and a yearly amount that is not ten months makes the "two months free" badge a lie.
+   * The catalogue is the only place a price lives, so the invariant belongs here: it
+   * covers every publicly available plan at once instead of four hand-written checks.
+   */
+  it("prices every public plan in every offered currency, yearly = ten months", () => {
+    for (const plan of plansForDisplay().filter((entry) => entry.publiclyAvailable)) {
+      for (const currency of SUPPORTED_CURRENCIES) {
+        const monthly = plan.prices.find(
+          (p) => p.period === "monthly" && p.amount.currency === currency
+        );
+        const yearly = plan.prices.find(
+          (p) => p.period === "yearly" && p.amount.currency === currency
+        );
+        expect(monthly, `${plan.key} has no ${currency} monthly price`).toBeDefined();
+        expect(yearly, `${plan.key} has no ${currency} yearly price`).toBeDefined();
+        // Ten months paid, two offered — the badge reads the same in every currency.
+        expect(BigInt(yearly?.amount.minor ?? "0")).toBe(BigInt(monthly?.amount.minor ?? "0") * 10n);
+        // XOF and XAF have no subunit: the formatter must not divide the stored whole
+        // francs by 100 (3300 FCFA would print as 33 FCFA).
+        if (currency === "XOF" || currency === "XAF") {
+          expect(currencyExponent(currency), `${currency} must print without decimals`).toBe(0);
+          expect(monthly?.amount.minor).toMatch(/^\d{3,}$/);
+        }
+      }
+      // A duplicated (currency, period) pair means findPrice could return either one.
+      const seen = plan.prices.map((p) => `${p.period}:${p.amount.currency}`);
+      expect(new Set(seen).size).toBe(seen.length);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 import { PLANS, SUPPORTED_CURRENCIES, yearlySavingPercent } from "@proofcore/billing";
 import { type EntitlementKey, planSchema } from "@proofcore/contracts";
-import { Money } from "@proofcore/core";
+import { currencyExponent, Money } from "@proofcore/core";
 import { Check, Minus } from "lucide-react";
 import type React from "react";
 import { useMemo, useState } from "react";
@@ -127,7 +127,7 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
                       >
                         {Money.of(price.amount.currency, BigInt(price.amount.minor)).format(
                           locale === "fr" ? "fr-FR" : "en-US",
-                          { maximumFractionDigits: price.amount.currency === "XOF" ? 0 : 2 }
+                          { maximumFractionDigits: currencyExponent(price.amount.currency) }
                         )}
                       </span>
                       <span className="text-[0.84rem] opacity-60">
@@ -270,7 +270,7 @@ function UsageCalculator({ period, currency }: { period: Period; currency: strin
 
   const format = (amountMinor: bigint): string =>
     Money.of(currency, amountMinor).format(locale === "fr" ? "fr-FR" : "en-US", {
-      maximumFractionDigits: currency === "XOF" ? 0 : 2,
+      maximumFractionDigits: currencyExponent(currency),
     });
 
   return (
