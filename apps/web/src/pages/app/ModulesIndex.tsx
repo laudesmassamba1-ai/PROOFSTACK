@@ -6,6 +6,7 @@ import { ModuleGlyph } from "../../components/brand/GlyphArt.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
+import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
 import { useTheme } from "../../lib/theme.js";
 
@@ -85,6 +86,8 @@ export function ModulesIndexPage() {
       setError(caught as ApiError);
     }
   }, [session.workspaceId]);
+
+  useAutoRefresh(load);
 
   useEffect(() => {
     void load();

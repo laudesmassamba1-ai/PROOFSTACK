@@ -2,6 +2,7 @@ import { ArrowRight, Info, Loader2, ScanLine } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ScanMarkdown } from "../../components/app/ChatMarkdown.js";
 import { JourneyRail } from "../../components/app/JourneyRail.js";
 import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
@@ -10,6 +11,8 @@ import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { paywallOffer } from "../../lib/paywall.js";
+import { announceDataChanged } from "../../lib/refresh.js";
+import { scanQuestion } from "../../lib/scanQuestion.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -279,9 +282,9 @@ export function StartPage(): React.ReactElement {
           body: {
             workspaceId: session.workspaceId,
             effort: "balanced",
-            message: fr
-              ? `Voici le résultat brut d'un scan PROOFCORE. Explique-le à quelqu'un qui n'est pas expert : quels sont les trois problèmes les plus coûteux, pourquoi ils comptent pour ce site précis, et dans quel ordre les corriger. Cite les constats par leur identifiant et dis clairement ce que le scan n'a pas pu mesurer.\n\n${report(result)}`
-              : `Here is the raw result of a PROOFCORE scan. Explain it to someone who is not an expert: which three problems cost the most, why they matter for this site, and in what order to fix them. Cite findings by their id and state clearly what the scan could not measure.\n\n${report(result)}`,
+            // The question first, on a line of its own: it is what the history will show.
+            // The report follows after a blank line, for the model only.
+            message: `${scanQuestion(fr, result.finalUrl)}\n\n${report(result)}`,
           },
         });
         setExplanation(body.message);
@@ -338,6 +341,9 @@ export function StartPage(): React.ReactElement {
       setScan(body.audit);
       setPreview(body.preview ?? null);
       setAuditId(body.audit.id);
+      // The scan is now a run: every counter, module card and history on the other
+      // screens reads it. Saying so here is what keeps them from showing yesterday.
+      announceDataChanged({ reason: "scan.completed", auditId: body.audit.id });
       void interpret(body.audit);
     } catch (caught) {
       setError(caught as ApiError);
@@ -737,9 +743,7 @@ export function StartPage(): React.ReactElement {
                   {fr ? "Lecture en cours…" : "Reading…"}
                 </p>
               ) : null}
-              {explanation ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{explanation}</p>
-              ) : null}
+              {explanation ? <ScanMarkdown text={explanation} /> : null}
               {explainError ? (
                 <div className="space-y-2 text-sm">
                   <p className="text-muted">{explainError}</p>

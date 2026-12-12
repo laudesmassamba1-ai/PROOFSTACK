@@ -19,6 +19,7 @@ import { PageHeader } from "../../layouts/AppLayout.js";
 import { API_BASE, type ApiError, apiFetch } from "../../lib/api.js";
 import { environmentLabel } from "../../lib/appLabels.js";
 import { duration, formatDate, relativeTime } from "../../lib/format.js";
+import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
 
 interface Project {
@@ -98,6 +99,8 @@ export function ProjectDetail() {
       setError(caught as ApiError);
     }
   }, [projectId, workspaceId]);
+
+  useAutoRefresh(load);
 
   useEffect(() => {
     void load();

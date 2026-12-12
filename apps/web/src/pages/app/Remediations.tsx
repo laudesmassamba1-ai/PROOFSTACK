@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { formatDate, relativeTime } from "../../lib/format.js";
+import { useAutoRefresh } from "../../lib/refresh.js";
 import {
   REMEDIATION_OUTCOME_LABEL,
   REMEDIATION_STATUS_LABEL,
@@ -106,6 +107,8 @@ export function RemediationsPage() {
       setError(caught as ApiError);
     }
   }, [session.workspaceId]);
+
+  useAutoRefresh(load);
 
   useEffect(() => {
     void load();

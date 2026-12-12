@@ -8,6 +8,7 @@ import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { errorText } from "../../lib/errorText.js";
 import { formatDate, relativeTime } from "../../lib/format.js";
+import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -179,6 +180,8 @@ export function AnalysesPage() {
       setListError(caught as ApiError);
     }
   }, [requested, session.workspaceId]);
+
+  useAutoRefresh(loadList);
 
   useEffect(() => {
     void loadList();

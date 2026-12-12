@@ -2811,9 +2811,45 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
   return app;
 }
 
+/**
+ * The title a conversation gets from its first message.
+ *
+ * The first message is not always a question. The web scan opens a chat by pasting a whole
+ * report, and taking the first 60 characters named forty conversations "Voici le résultat
+ * brut d'un scan PROOFCORE. Explique-le…" — a history nobody can tell apart. So the pasted
+ * report is dropped, and what is left has to stand on its own: the question, otherwise
+ * the address the report is about.
+ */
+const RAW_REPORT = /(?:here is the raw result|voici le r[ée]sultat brut)/i;
+/** A phrase that points at its object instead of naming it: useless as a title alone. */
+const INCOMPLETE = /(?:\b(?:le|la|les|ce|cette|cet|the|this|that|of|de|du|des)\s*)$/i;
+
+export function titleFromFirstMessage(content: string): string {
+  const normalised = content.replace(/\r\n?/g, "\n");
+  const question = (normalised.split(/\n\s*\n/)[0] ?? "").replace(/\s+/g, " ").trim();
+  const target = normalised.match(/https?:\/\/[^\s)"]+/)?.[0] ?? "";
+  const host = target ? safeHost(target) : "";
+  const usable = question.length > 0 && !RAW_REPORT.test(question) && !INCOMPLETE.test(question);
+  const candidate = usable ? question : host || question;
+  return (
+    candidate
+      .replace(/[.,;:]+$/, "")
+      .slice(0, 60)
+      .trim() || "New conversation"
+  );
+}
+
+function safeHost(value: string): string {
+  try {
+    return new URL(value).host.replace(/^www\./, "");
+  } catch {
+    return value;
+  }
+}
+
 function bodyTitleOf(history: { role: string; content: string }[]): string {
-  const first = history.find((message) => message.role === "user")?.content ?? "New conversation";
-  return first.replace(/\s+/g, " ").trim().slice(0, 60) || "New conversation";
+  const first = history.find((message) => message.role === "user")?.content ?? "";
+  return titleFromFirstMessage(first) || "New conversation";
 }
 
 function stableId(): string {

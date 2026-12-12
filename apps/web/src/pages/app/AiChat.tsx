@@ -58,6 +58,7 @@ import {
 import { useSession } from "../../lib/session.js";
 import { type AnswerFact, memoryQuery, splitAnswer, usageLine } from "./aiScope.js";
 import "../../styles/chat-browser.css";
+import { useAutoRefresh } from "../../lib/refresh.js";
 
 interface EffortLevel {
   id: "quick" | "balanced" | "deep" | "ultra";
@@ -508,6 +509,11 @@ function EffortPicker({
  * information the reader needs before trusting the answer above it. Collapsed by default:
  * the notes are evidence, not the product.
  */
+/** One word, two forms: a count of one takes the singular. */
+function plural(count: number, one: string, many: string): string {
+  return count > 1 ? many : one;
+}
+
 function ReviewPanel({
   reviews,
   skipped = [],
@@ -518,19 +524,27 @@ function ReviewPanel({
   fr: boolean;
 }): React.ReactElement {
   const failed = reviews.filter((review) => !review.ok).length;
+  const answered = reviews.length - failed;
+  // Two denominators on one line read as a contradiction: "3/3 relecteurs ont répondu ·
+  // 2 non exécutées" says the same lens both answered and never ran. The lenses the
+  // effort level did not launch are not reviewers here, so they get their own line and
+  // their own words.
+  const summary = fr
+    ? `${answered}/${reviews.length} relecteurs ont répondu`
+    : `${answered}/${reviews.length} reviewers answered`;
   return (
     <details className="chat-review">
       <summary className="chat-review-summary">
         <Users size={12} />
-        {fr
-          ? `${reviews.length - failed}/${reviews.length} relecteurs ont répondu`
-          : `${reviews.length - failed}/${reviews.length} reviewers answered`}
+        {summary}
         {failed > 0 ? (
           <span className="chat-review-warn">{fr ? "· certains ont échoué" : "· some failed"}</span>
         ) : null}
         {skipped.length > 0 ? (
-          <span className="chat-review-warn">
-            {fr ? `· ${skipped.length} non exécutées` : `· ${skipped.length} not run`}
+          <span className="chat-review-skipped">
+            {fr
+              ? `${skipped.length} ${plural(skipped.length, "autre", "autres")} ${plural(skipped.length, "lentille", "lentilles")} ${plural(skipped.length, "non lancée", "non lancées")} à ce niveau d'effort`
+              : `${skipped.length} other ${plural(skipped.length, "lens", "lenses")} not launched at this effort level`}
           </span>
         ) : null}
       </summary>
@@ -1296,23 +1310,32 @@ export function AiChatPage(): React.ReactElement {
   const [mcpTab, setMcpTab] = useState(MCP_RECIPES[0]?.id ?? "claude-code");
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const loadConversations = useCallback(async () => {
     if (!activeWorkspaceId) return;
     // The list is paged now: it used to stop at 50 rows with no way to reach an older
     // conversation, and nothing in the UI said so.
-    fetch(`/api/v1/ai/conversations?workspaceId=${activeWorkspaceId}&limit=50`, {
-      credentials: "include",
-    })
-      .then((response) => (response.ok ? response.json() : { items: [], total: 0 }))
-      .then((data) => {
-        setConversations(data.items ?? []);
-        setConversationTotal(data.total ?? data.items?.length ?? 0);
-      })
-      .catch(() => {
-        setConversations([]);
-        setConversationTotal(0);
-      });
+    try {
+      const response = await fetch(
+        `/api/v1/ai/conversations?workspaceId=${activeWorkspaceId}&limit=50`,
+        { credentials: "include" }
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as { items: ConversationSummary[]; total: number };
+      setConversations(data.items ?? []);
+      setConversationTotal(data.total ?? data.items?.length ?? 0);
+    } catch {
+      // An offline read keeps the list it already had: emptying it would look like the
+      // person's conversations were deleted.
+    }
   }, [activeWorkspaceId]);
+
+  // A scan started from another screen writes a conversation here. Re-reading on return
+  // is what makes the history say so without a reload.
+  useAutoRefresh(loadConversations);
+
+  useEffect(() => {
+    void loadConversations();
+  }, [loadConversations]);
 
   const loadMoreConversations = async () => {
     if (!activeWorkspaceId || loadingMoreConversations) return;

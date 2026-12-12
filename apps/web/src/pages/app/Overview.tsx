@@ -16,6 +16,7 @@ import { useI18n } from "../../i18n/index.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { planLabel, severityLabel, usageLabel } from "../../lib/appLabels.js";
 import { duration, formatDate, relativeTime } from "../../lib/format.js";
+import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
 import { useTheme } from "../../lib/theme.js";
 
@@ -151,6 +152,8 @@ export function Overview() {
       setError(caught as ApiError);
     }
   }, [workspaceId]);
+
+  useAutoRefresh(load);
 
   useEffect(() => {
     void load();

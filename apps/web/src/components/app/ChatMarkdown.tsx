@@ -283,6 +283,34 @@ function renderBlocks(source: string): React.ReactNode[] {
   return out;
 }
 
+/**
+ * The scan reading, on the same surface as the chat.
+ *
+ * The AI's answer used to arrive in a `<p class="whitespace-pre-wrap">`: headings shown as
+ * literal `##`, lists collapsed into one block of text, code on one line. The reading of a
+ * scan is exactly the place where structure carries the meaning — three problems, in
+ * order, each with its finding id — so it is rendered by the same parser as the assistant.
+ *
+ * Models come back with their own habits: `**Titre**` alone on a line, or `1.` swallowed
+ * by a bold line. Both are turned into a real heading first, so the reader gets sections
+ * instead of a flat paragraph with stars in it.
+ */
+export function ScanMarkdown({ text }: { text: string }): React.ReactElement {
+  const normalised = text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => {
+      const boldOnly = line.match(/^\s*\*\*([^*]{2,80})\*\*\s*:?\s*$/);
+      if (boldOnly) return `## ${boldOnly[1]?.trim()}`;
+      // `1. **Problem**` keeps its number: it is the order the person asked for.
+      const numbered = line.match(/^\s*(\d+)[.)]\s*\*\*([^*]{2,80})\*\*\s*:?\s*$/);
+      if (numbered) return `${numbered[1]}. **${numbered[2]?.trim()}**`;
+      return line;
+    })
+    .join("\n");
+  return <ChatMarkdown text={normalised} />;
+}
+
 export function ChatMarkdown({ text }: { text: string }): React.ReactElement {
   // Providers answer with CRLF endings sometimes; the block parser splits on \n
   // and a stray \r would break the table and fence matches at line end.

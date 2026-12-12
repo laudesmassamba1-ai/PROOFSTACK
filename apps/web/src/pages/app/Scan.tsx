@@ -13,6 +13,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
+import { ScanMarkdown } from "../../components/app/ChatMarkdown.js";
 import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
 import { SiteResources } from "../../components/app/SiteResources.js";
@@ -23,6 +24,8 @@ import { PageHeader } from "../../layouts/AppLayout.js";
 import { API_BASE, ApiError, apiFetch } from "../../lib/api.js";
 import { groupCorrections } from "../../lib/correctionGroups.js";
 import { paywallOffer } from "../../lib/paywall.js";
+import { announceDataChanged } from "../../lib/refresh.js";
+import { scanQuestion } from "../../lib/scanQuestion.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -891,9 +894,9 @@ export function ScanPage(): React.ReactElement {
         body: {
           workspaceId: session.workspaceId,
           effort: "balanced",
-          message: fr
-            ? `Voici le résultat brut d'un scan PROOFCORE. Interprète-le pour quelqu'un qui n'est pas expert : quels sont les trois problèmes les plus coûteux, pourquoi ils comptent pour ce site précis, et dans quel ordre les corriger. Sois concret, cite les constats par leur identifiant, et dis clairement ce que le scan n'a pas pu mesurer.\n\n${reportForModel()}`
-            : `Here is the raw result of a PROOFCORE scan. Interpret it for someone who is not an expert: which three problems cost the most, why they matter for this site, and in what order to fix them. Be concrete, cite findings by their id, and state clearly what the scan could not measure.\n\n${reportForModel()}`,
+          // The question first, on its own line: it becomes the title of the
+          // conversation, which a pasted report must never do.
+          message: `${scanQuestion(fr, scan.finalUrl)}\n\n${reportForModel()}`,
         },
       });
       setExplanation(body.message);
@@ -1740,7 +1743,11 @@ export function ScanPage(): React.ReactElement {
           {explanation || explainError ? (
             <Card className="scan-ai">
               <p className="scan-ai-head">{fr ? "Lecture de l'IA" : "AI reading"}</p>
-              {explanation ? <p className="scan-ai-body">{explanation}</p> : null}
+              {explanation ? (
+                <div className="scan-ai-body">
+                  <ScanMarkdown text={explanation} />
+                </div>
+              ) : null}
               {explainError ? (
                 <p className="scan-ai-error">
                   {explainError}{" "}
