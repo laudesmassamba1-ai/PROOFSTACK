@@ -93,3 +93,27 @@ The distinction the monitor is built on:
 
 A monitor that cries wolf is a monitor nobody reads: anything the server cannot observe
 from outside stays out of it.
+
+## Signing secret
+
+The payment workflow signs with `signature`. Two traps, both found on the live server:
+
+1. The API sends `x-proofcore-signature: sha256=<hex>` over `timestamp.body`; the n8n
+   credential arrives hex-decoded, so comparing it raw to the header can never match.
+2. The Code node sandbox has **no** `require` and **no** `process`. The original node used
+   `require('crypto')`, so every payment failed before verifying anything — and n8n
+   answered `200` with an empty body, which looks exactly like success.
+
+The node now carries its own SHA-256/HMAC, pinned against `node:crypto` by
+`apps/api/test/n8n-hmac.test.ts` (including the 55/56/63/64-byte padding edges). A rejected
+signature answers `401 {"error":"invalid_signature","reason":…}` instead of `200` with no
+body, so a caller can tell a refusal from an acceptance.
+
+## Webhook only
+
+n8n listens on `127.0.0.1:5678`; nginx publishes `POST /hooks/n8n/webhook/*` and nothing
+else (the editor and the REST API stay unreachable from outside). Each workflow verifies
+its own signature: the narrow door, the lock in the workflow.
+
+To run a workflow by hand, use its `…manual.workflow.json` companion: `n8n execute` cannot
+start a workflow from a Code node.
