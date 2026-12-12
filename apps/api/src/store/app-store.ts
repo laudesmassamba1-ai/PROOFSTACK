@@ -332,6 +332,10 @@ export interface OnboardingRecord {
   goal: string | null;
   level: string | null;
   target: string | null;
+  teamScale: string | null;
+  role: string | null;
+  risk: string | null;
+  deadline: string | null;
   completed: boolean;
   completedAt: string | null;
   updatedBy: string | null;
@@ -1768,6 +1772,10 @@ export class AppStore {
     goal: string | null;
     level: string | null;
     target: string | null;
+    teamScale: string | null;
+    role: string | null;
+    risk: string | null;
+    deadline: string | null;
     completed: boolean;
     updatedBy: string;
     now: Date;
@@ -1776,14 +1784,18 @@ export class AppStore {
     await this.db
       .prepare(
         `INSERT INTO workspace_onboarding
-           (workspace_id, experience, project_type, goal, level, target, completed, completed_at, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (workspace_id, experience, project_type, goal, level, target, team_scale, role, risk, deadline, completed, completed_at, updated_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(workspace_id) DO UPDATE SET
            experience = excluded.experience,
            project_type = excluded.project_type,
            goal = excluded.goal,
            level = excluded.level,
            target = excluded.target,
+           team_scale = excluded.team_scale,
+           role = excluded.role,
+           risk = excluded.risk,
+           deadline = excluded.deadline,
            completed = excluded.completed,
            completed_at = CASE
              WHEN excluded.completed = 1 AND workspace_onboarding.completed = 0 THEN excluded.completed_at
@@ -1800,6 +1812,10 @@ export class AppStore {
         input.goal,
         input.level,
         input.target,
+        input.teamScale,
+        input.role,
+        input.risk,
+        input.deadline,
         input.completed ? 1 : 0,
         input.completed ? at : null,
         input.updatedBy,
@@ -3920,6 +3936,10 @@ function mapOnboarding(row: Row): OnboardingRecord {
     goal: nullableStr(row, "goal"),
     level: nullableStr(row, "level"),
     target: nullableStr(row, "target"),
+    teamScale: nullableStr(row, "team_scale"),
+    role: nullableStr(row, "role"),
+    risk: nullableStr(row, "risk"),
+    deadline: nullableStr(row, "deadline"),
     completed: Number(row.completed) === 1,
     completedAt: nullableStr(row, "completed_at"),
     updatedBy: nullableStr(row, "updated_by"),

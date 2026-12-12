@@ -2,15 +2,22 @@ import { onboardingEventSchema } from "@proofcore/contracts";
 import {
   EXPERIENCE_LEVELS,
   EXPERIENCE_MODES,
+  goalForRisk,
+  levelForRole,
+  ONBOARDING_DEADLINES,
   ONBOARDING_GOALS,
+  ONBOARDING_RISKS,
+  ONBOARDING_ROLES,
   ONBOARDING_STEPS,
   type OnboardingState,
   onboardingProgress,
   PROJECT_TYPES,
   recommendProfile,
+  TEAM_SCALES,
 } from "@proofcore/core";
 import { Hono } from "hono";
 import { z } from "zod";
+import { FREE_PREVIEW_LIMIT } from "../free-preview.js";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -32,6 +39,10 @@ const updateSchema = z
     goal: z.enum(ONBOARDING_GOALS).optional(),
     level: z.enum(EXPERIENCE_LEVELS).optional(),
     target: z.string().trim().min(1).max(2048).optional(),
+    teamScale: z.enum(TEAM_SCALES).optional(),
+    role: z.enum(ONBOARDING_ROLES).optional(),
+    risk: z.enum(ONBOARDING_RISKS).optional(),
+    deadline: z.enum(ONBOARDING_DEADLINES).optional(),
   })
   .strict();
 
@@ -43,6 +54,10 @@ function stateOf(record: OnboardingRecord | null): OnboardingState {
       goal: null,
       level: null,
       target: null,
+      teamScale: null,
+      role: null,
+      risk: null,
+      deadline: null,
       completed: false,
       completedAt: null,
     };
@@ -53,12 +68,19 @@ function stateOf(record: OnboardingRecord | null): OnboardingState {
     goal: record.goal as OnboardingState["goal"],
     level: record.level as OnboardingState["level"],
     target: record.target,
+    teamScale: record.teamScale as OnboardingState["teamScale"],
+    role: record.role as OnboardingState["role"],
+    risk: record.risk as OnboardingState["risk"],
+    deadline: record.deadline as OnboardingState["deadline"],
     completed: record.completed,
     completedAt: record.completedAt,
   };
 }
 
-function payload(state: OnboardingState) {
+function payload(
+  state: OnboardingState,
+  freeAnalyses: { used: number; limit: number }
+) {
   const progress = onboardingProgress(state);
   const recommendation =
     state.projectType && state.goal
@@ -70,6 +92,7 @@ function payload(state: OnboardingState) {
     steps: ONBOARDING_STEPS[state.experience],
     progress,
     recommendation,
+    freeAnalyses,
   };
 }
 
@@ -77,9 +100,15 @@ export function onboardingRoutes(services: Services) {
   const app = new Hono<AppEnv>();
 
   app.get("/onboarding", async (c) => {
+    const user = c.get("user");
     const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     const record = await services.store.getOnboarding(workspace.id);
-    return c.json(payload(stateOf(record)));
+    return c.json(
+      payload(stateOf(record), {
+        used: await services.store.countFreePreviews(user.id),
+        limit: FREE_PREVIEW_LIMIT,
+      })
+    );
   });
 
   /**
@@ -134,17 +163,27 @@ export function onboardingRoutes(services: Services) {
 
   app.put("/onboarding", async (c) => {
     const body = await readBody(c, updateSchema);
+    const user = c.get("user");
     const { workspace, role } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     if (role === "viewer") {
       throw new HttpError(403, "insufficient_role", "Viewers cannot change the onboarding.");
     }
     const current = stateOf(await services.store.getOnboarding(workspace.id));
+    // The protocol asks a risk and a role, not the engine's goal and level. Derive the
+    // latter here so a stale client cannot store a contradictory pair; an explicit
+    // `goal`/`level` is still accepted for older clients and API consumers.
+    const goal = body.goal ?? (body.risk ? goalForRisk(body.risk) : current.goal);
+    const level = body.level ?? (body.role ? levelForRole(body.role) : current.level);
     const merged: OnboardingState = {
       experience: body.experience ?? current.experience,
       projectType: body.projectType ?? current.projectType,
-      goal: body.goal ?? current.goal,
-      level: body.level ?? current.level,
+      goal,
+      level,
       target: body.target ?? current.target,
+      teamScale: body.teamScale ?? current.teamScale,
+      role: body.role ?? current.role,
+      risk: body.risk ?? current.risk,
+      deadline: body.deadline ?? current.deadline,
       completed: current.completed,
       completedAt: current.completedAt,
     };
@@ -156,11 +195,20 @@ export function onboardingRoutes(services: Services) {
       goal: merged.goal,
       level: merged.level,
       target: merged.target,
+      teamScale: merged.teamScale,
+      role: merged.role,
+      risk: merged.risk,
+      deadline: merged.deadline,
       completed: progress.complete,
-      updatedBy: c.get("user").id,
+      updatedBy: user.id,
       now: services.clock(),
     });
-    return c.json(payload(stateOf(saved)));
+    return c.json(
+      payload(stateOf(saved), {
+        used: await services.store.countFreePreviews(user.id),
+        limit: FREE_PREVIEW_LIMIT,
+      })
+    );
   });
 
   return app;

@@ -29,6 +29,170 @@ export type OnboardingGoal = (typeof ONBOARDING_GOALS)[number];
 export const EXPERIENCE_LEVELS = ["beginner", "intermediate", "expert"] as const;
 export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 
+/**
+ * The protocol's own answers.
+ *
+ * They do not replace the four engine answers: a risk is turned into the goal the
+ * profile planner already understands, and a role into the level of detail. The
+ * mapping is fixed here, not in the browser, so two clients cannot send contradictory
+ * pairs (risk "money" with goal "security").
+ */
+export const TEAM_SCALES = ["solo", "team", "clients"] as const;
+export type TeamScale = (typeof TEAM_SCALES)[number];
+
+export const ONBOARDING_ROLES = ["founder", "developer", "quality", "client"] as const;
+export type OnboardingRole = (typeof ONBOARDING_ROLES)[number];
+
+export const ONBOARDING_RISKS = ["money", "data", "agent", "downtime"] as const;
+export type OnboardingRisk = (typeof ONBOARDING_RISKS)[number];
+
+export const ONBOARDING_DEADLINES = ["now", "month", "none"] as const;
+export type OnboardingDeadline = (typeof ONBOARDING_DEADLINES)[number];
+
+export const TEAM_SCALE_LABELS: Record<
+  TeamScale,
+  { name: { fr: string; en: string }; hint: { fr: string; en: string } }
+> = {
+  solo: {
+    name: { fr: "Moi seul", en: "Just me" },
+    hint: { fr: "Un projet, une personne aux commandes.", en: "One project, one person in charge." },
+  },
+  team: {
+    name: { fr: "Une équipe", en: "A team" },
+    hint: {
+      fr: "Plusieurs personnes livrent et valident.",
+      en: "Several people ship and review.",
+    },
+  },
+  clients: {
+    name: { fr: "Des clients", en: "Client sites" },
+    hint: {
+      fr: "Je gère les sites ou les produits d'autres personnes.",
+      en: "I manage other people's sites or products.",
+    },
+  },
+};
+
+export const ONBOARDING_ROLE_LABELS: Record<
+  OnboardingRole,
+  { name: { fr: string; en: string }; hint: { fr: string; en: string } }
+> = {
+  founder: {
+    name: { fr: "Je porte le projet", en: "I own the project" },
+    hint: {
+      fr: "La décision et le risque s'arrêtent à moi.",
+      en: "The decision and the risk stop with me.",
+    },
+  },
+  developer: {
+    name: { fr: "Je développe", en: "I build it" },
+    hint: { fr: "Je livre le code et je corrige.", en: "I ship the code and fix it." },
+  },
+  quality: {
+    name: { fr: "Je valide", en: "I review quality" },
+    hint: {
+      fr: "Je décide si une version peut partir.",
+      en: "I decide whether a release can ship.",
+    },
+  },
+  client: {
+    name: { fr: "Je gère des clients", en: "I manage client work" },
+    hint: {
+      fr: "Je dois rendre des comptes sur des sites que je ne possède pas.",
+      en: "I am accountable for sites I do not own.",
+    },
+  },
+};
+
+export const ONBOARDING_RISK_LABELS: Record<
+  OnboardingRisk,
+  { name: { fr: string; en: string }; hint: { fr: string; en: string } }
+> = {
+  money: {
+    name: { fr: "L'argent", en: "Money" },
+    hint: {
+      fr: "Un paiement peut être doublé, perdu ou bloqué.",
+      en: "A payment can be doubled, lost or blocked.",
+    },
+  },
+  data: {
+    name: { fr: "Les données", en: "Data" },
+    hint: {
+      fr: "Une page peut exposer les données d'un autre.",
+      en: "One page can expose someone else's data.",
+    },
+  },
+  agent: {
+    name: { fr: "L'agent", en: "The agent" },
+    hint: {
+      fr: "Un agent peut agir hors de son périmètre.",
+      en: "An agent can act outside its remit.",
+    },
+  },
+  downtime: {
+    name: { fr: "La disponibilité", en: "Uptime" },
+    hint: {
+      fr: "L'application peut tomber ou bloquer un parcours.",
+      en: "The app can go down or block a journey.",
+    },
+  },
+};
+
+export const ONBOARDING_DEADLINE_LABELS: Record<
+  OnboardingDeadline,
+  { name: { fr: string; en: string } }
+> = {
+  now: { name: { fr: "Cette semaine", en: "This week" } },
+  month: { name: { fr: "Ce mois-ci", en: "This month" } },
+  none: { name: { fr: "Pas de date", en: "No date" } },
+};
+
+/** Which goal the risk screen asks for, without asking the same thing twice. */
+const RISK_GOAL: Record<OnboardingRisk, OnboardingGoal> = {
+  money: "conversion",
+  data: "security",
+  agent: "security",
+  downtime: "discovery",
+};
+
+export function goalForRisk(risk: OnboardingRisk): OnboardingGoal {
+  return RISK_GOAL[risk];
+}
+
+/** The level only changes how much detail is shown; it never changes the checks. */
+const ROLE_LEVEL: Record<OnboardingRole, ExperienceLevel> = {
+  founder: "beginner",
+  developer: "expert",
+  quality: "expert",
+  client: "intermediate",
+};
+
+export function levelForRole(role: OnboardingRole): ExperienceLevel {
+  return ROLE_LEVEL[role];
+}
+
+/**
+ * Seats a profile needs beyond the owner.
+ *
+ * Starter is a solo plan (0 extra seat). Developer carries one. Team carries ten, so a
+ * team of two must not be pointed at Developer where the second person has no seat. An
+ * agency profile starts past Team's ten seats, which is exactly where Agency begins.
+ */
+const TEAM_SCALE_SEATS: Record<TeamScale, number> = {
+  solo: 0,
+  team: 2,
+  clients: 11,
+};
+
+export function requiredSeats(input: {
+  teamScale: TeamScale | null;
+  role: OnboardingRole | null;
+}): number {
+  const fromScale = input.teamScale ? TEAM_SCALE_SEATS[input.teamScale] : 0;
+  const fromRole = input.role === "client" ? TEAM_SCALE_SEATS.clients : 0;
+  return Math.max(fromScale, fromRole);
+}
+
 export const PROJECT_TYPE_LABELS: Record<
   ProjectType,
   { fr: string; en: string; hint: { fr: string; en: string } }
@@ -142,6 +306,10 @@ export interface OnboardingState {
   goal: OnboardingGoal | null;
   level: ExperienceLevel | null;
   target: string | null;
+  teamScale: TeamScale | null;
+  role: OnboardingRole | null;
+  risk: OnboardingRisk | null;
+  deadline: OnboardingDeadline | null;
   completed: boolean;
   completedAt: string | null;
 }
@@ -152,6 +320,10 @@ export const EMPTY_ONBOARDING: OnboardingState = {
   goal: null,
   level: null,
   target: null,
+  teamScale: null,
+  role: null,
+  risk: null,
+  deadline: null,
   completed: false,
   completedAt: null,
 };

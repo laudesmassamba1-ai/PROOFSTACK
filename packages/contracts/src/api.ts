@@ -438,13 +438,14 @@ export type OnboardingEventName = (typeof ONBOARDING_EVENT_NAMES)[number];
 export const ONBOARDING_SURFACES = ["onboarding", "paywall"] as const;
 export type OnboardingSurface = (typeof ONBOARDING_SURFACES)[number];
 
-/** The screens the funnel reports on, in display order. */
+/** The screens the funnel reports on, in the order the protocol opens them. */
 export const ONBOARDING_SURFACE_STEPS = [
-  "projectType",
-  "goal",
-  "level",
-  "target",
-  "diagnostic",
+  "workspace",
+  "profile",
+  "address",
+  "analysis",
+  "impact",
+  "simulation",
   "plan",
 ] as const;
 export type OnboardingSurfaceStep = (typeof ONBOARDING_SURFACE_STEPS)[number];

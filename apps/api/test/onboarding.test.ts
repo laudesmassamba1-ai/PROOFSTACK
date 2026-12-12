@@ -105,24 +105,25 @@ describe("onboarding instrumentation", () => {
 
   it("keeps a screen at zero drop-off only when it was also completed", async () => {
     const auth = await signUp("funnel@example.com");
-    await recordEvent(auth, { name: "screen_viewed", sessionId: session, step: "projectType" });
-    await recordEvent(auth, { name: "screen_completed", sessionId: session, step: "projectType" });
-    await recordEvent(auth, { name: "screen_viewed", sessionId: session, step: "goal" });
+    await recordEvent(auth, { name: "screen_viewed", sessionId: session, step: "workspace" });
+    await recordEvent(auth, { name: "screen_completed", sessionId: session, step: "workspace" });
+    await recordEvent(auth, { name: "screen_viewed", sessionId: session, step: "profile" });
 
     const funnel = await funnelOf(auth);
     expect(funnel.sessions).toBe(1);
-    expect(funnel.screens.find((row) => row.step === "projectType")).toMatchObject({
+    expect(funnel.screens.find((row) => row.step === "workspace")).toMatchObject({
       viewed: 1,
       completed: 1,
       dropOff: 0,
     });
-    expect(funnel.screens.find((row) => row.step === "goal")).toMatchObject({
+    expect(funnel.screens.find((row) => row.step === "profile")).toMatchObject({
       viewed: 1,
       completed: 0,
       dropOff: 1,
     });
-    // Every screen is reported, including the ones nobody reached.
-    expect(funnel.screens).toHaveLength(6);
+    // Every screen of the seven-step protocol is reported, including the ones nobody
+    // reached: a screen missing from the report is a screen whose drop-off is invisible.
+    expect(funnel.screens).toHaveLength(7);
   });
 
   it("counts a plan as accepted only when the recommended key was the one chosen", async () => {
@@ -199,7 +200,7 @@ describe("onboarding instrumentation", () => {
   it("never mixes two workspaces", async () => {
     const first = await signUp("first@example.com");
     const second = await signUp("second@example.com");
-    await recordEvent(first, { name: "screen_viewed", sessionId: session, step: "projectType" });
+    await recordEvent(first, { name: "screen_viewed", sessionId: session, step: "workspace" });
     expect((await funnelOf(first)).sessions).toBe(1);
     expect((await funnelOf(second)).sessions).toBe(0);
   });
@@ -317,7 +318,7 @@ describe("paywall funnel", () => {
     // Two distinct visits: one walked an onboarding screen, the other only hit the wall.
     // Distinct session ids are what makes the separation observable — with one shared id
     // the two reports would agree by accident and the test would prove nothing.
-    await recordEvent(auth, { name: "screen_viewed", sessionId: wall, step: "projectType" });
+    await recordEvent(auth, { name: "screen_viewed", sessionId: wall, step: "workspace" });
     await recordEvent(auth, {
       name: "paywall_shown",
       sessionId: "wall-visit-b",
@@ -329,7 +330,7 @@ describe("paywall funnel", () => {
 
     // The onboarding report counts one session: the wall visit is not one of its own.
     expect(funnel.sessions).toBe(1);
-    expect(funnel.screens.find((row) => row.step === "projectType")).toMatchObject({
+    expect(funnel.screens.find((row) => row.step === "workspace")).toMatchObject({
       viewed: 1,
       completed: 0,
     });
@@ -343,7 +344,7 @@ describe("paywall funnel", () => {
 
   it("reports a null conversion rate when the wall was never shown", async () => {
     const auth = await signUp("nowall@example.com");
-    await recordEvent(auth, { name: "screen_viewed", sessionId: wall, step: "projectType" });
+    await recordEvent(auth, { name: "screen_viewed", sessionId: wall, step: "workspace" });
 
     const funnel = await funnelOf(auth);
     expect(funnel.paywall.shown).toBe(0);
@@ -404,10 +405,10 @@ describe("paywall funnel", () => {
     const auth = await signUp("legacy@example.com");
     // Rows written before the column existed carry no surface. They are onboarding
     // rows, which is what the only writer at the time produced.
-    await recordEvent(auth, { name: "screen_viewed", sessionId: wall, step: "goal" });
+    await recordEvent(auth, { name: "screen_viewed", sessionId: wall, step: "profile" });
 
     const funnel = await funnelOf(auth);
-    expect(funnel.screens.find((row) => row.step === "goal")?.viewed).toBe(1);
+    expect(funnel.screens.find((row) => row.step === "profile")?.viewed).toBe(1);
     expect(funnel.paywall.shown).toBe(0);
   });
 

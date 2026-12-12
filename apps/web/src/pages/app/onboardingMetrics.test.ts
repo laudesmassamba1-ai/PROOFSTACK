@@ -7,14 +7,14 @@ import {
   recommendPlanKey,
 } from "./onboardingMetrics.js";
 
-const plan = (key: string, rank: number, projectLimit: number) => ({
+const plan = (key: string, rank: number, projectLimit: number, seats = 0) => ({
   key,
   rank,
   prices: [
     { period: "monthly" as const, amount: { currency: "USD", minor: "900" } },
     { period: "monthly" as const, amount: { currency: "XOF", minor: "5900" } },
   ],
-  entitlements: { project_limit: projectLimit },
+  entitlements: { project_limit: projectLimit, team_members: seats },
 });
 
 describe("moduleCoverage", () => {
@@ -75,6 +75,20 @@ describe("recommendPlanKey", () => {
     // the first plan in the catalogue is the entry offer, not a statement about usage.
     expect(recommendPlanKey(plans, null)).toBe("starter");
     expect(recommendPlanKey([], 3)).toBeNull();
+  });
+
+  it("moves to the first plan that actually seats the team", () => {
+    const seated = [
+      plan("starter", 1, 3, 0),
+      plan("developer", 2, 10, 1),
+      plan("team", 3, 30, 10),
+      plan("agency", 4, -1, 50),
+    ];
+    // Two people do not fit Developer's single extra seat.
+    expect(recommendPlanKey(seated, 1, 0)).toBe("starter");
+    expect(recommendPlanKey(seated, 1, 1)).toBe("developer");
+    expect(recommendPlanKey(seated, 1, 2)).toBe("team");
+    expect(recommendPlanKey(seated, 1, 11)).toBe("agency");
   });
 });
 

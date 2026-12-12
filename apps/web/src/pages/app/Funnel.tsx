@@ -51,11 +51,12 @@ interface Funnel {
 }
 
 const STEP_LABELS: Record<string, { fr: string; en: string }> = {
-  projectType: { fr: "Type de projet", en: "Project type" },
-  goal: { fr: "Objectif", en: "Goal" },
-  level: { fr: "Niveau", en: "Level" },
-  target: { fr: "Cible", en: "Target" },
-  diagnostic: { fr: "Diagnostic", en: "Diagnostic" },
+  workspace: { fr: "Espace", en: "Workspace" },
+  profile: { fr: "Rôle et risque", en: "Role and risk" },
+  address: { fr: "Adresse", en: "Address" },
+  analysis: { fr: "Analyse", en: "Analysis" },
+  impact: { fr: "Ce que ça change", en: "What changes" },
+  simulation: { fr: "90 jours", en: "90 days" },
   plan: { fr: "Forfait", en: "Plan" },
 };
 

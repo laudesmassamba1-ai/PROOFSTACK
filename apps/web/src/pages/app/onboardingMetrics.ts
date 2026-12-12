@@ -71,25 +71,34 @@ export function priceFor(
 }
 
 /**
- * The first plan whose project limit covers what the workspace already holds.
+ * The first plan whose project and seat limits cover what the profile already needs.
  *
  * The alternative — recommending the plan in the middle because it converts better —
  * would be a sales decision dressed as a calculation. This reads the live project
- * count and the catalogue's own entitlements, and returns null when either is
- * missing so the screen can stay silent rather than guess.
+ * count, the seats the protocol's answers require and the catalogue's own entitlements,
+ * and returns null when the catalogue is empty. `projectCount === null` means the count
+ * is unknown: a seat-only need can still be answered, but a project need cannot.
  */
 export function recommendPlanKey(
   plans: readonly PlanShape[],
-  projectCount: number | null
+  projectCount: number | null,
+  seatsNeeded = 0
 ): string | null {
   const ordered = [...plans].sort((a, b) => a.rank - b.rank);
   const first = ordered[0];
   if (!first) return null;
-  if (projectCount === null) return first.key;
+  if (projectCount === null && seatsNeeded === 0) return first.key;
   for (const plan of ordered) {
-    const limit = plan.entitlements?.project_limit;
+    const projects = plan.entitlements?.project_limit;
+    const seats = plan.entitlements?.team_members;
     // -1 is the catalogue's "unlimited" and covers any count.
-    if (typeof limit === "number" && (limit < 0 || limit >= projectCount)) return plan.key;
+    const projectsCovered =
+      projectCount === null ||
+      (typeof projects === "number" && (projects < 0 || projects >= projectCount));
+    const seatsCovered =
+      seatsNeeded === 0 ||
+      (typeof seats === "number" && (seats < 0 || seats >= seatsNeeded));
+    if (projectsCovered && seatsCovered) return plan.key;
   }
   return ordered[ordered.length - 1]?.key ?? null;
 }
