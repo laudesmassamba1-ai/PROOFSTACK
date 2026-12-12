@@ -6,7 +6,7 @@
   "description": "PROOFCORE web application: brand site, product pages, pricing and the SaaS dashboard.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node --import tsx scripts/prerender.js",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -39,6 +39,7 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "6.3.0",
     "tailwindcss": "4.3.5",
+    "tsx": "4.21.0",
     "typescript": "5.9.3",
     "vite": "8.3.8"
   }

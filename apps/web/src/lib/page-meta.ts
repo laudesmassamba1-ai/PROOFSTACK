@@ -64,7 +64,7 @@ export function resolveMeta(meta: PageMeta, locale: UiLocale): ResolvedMeta {
  * text: who publishes the site, what the product is, where its pages sit, what it costs.
  * One graph, one `<script type="application/ld+json">`, replaced on every route change.
  */
-function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: NavEntry[]): object {
+export function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: NavEntry[]): object {
   const lang = locale === "fr" ? "fr-FR" : "en-US";
   const organization = `${SITE}/#organization`;
   const website = `${SITE}/#website`;

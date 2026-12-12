@@ -64,15 +64,26 @@ for (const path of INDEXED) {
         title: document.title,
         lang: document.documentElement.lang,
         description: meta('meta[name="description"]'),
-        robots: meta('meta[name="robots"]'),
+        robots: [...document.head.querySelectorAll<HTMLMetaElement>('meta[name="robots"]')]
+          .map((node) => node.content)
+          // A page can legitimately carry more than one robots directive only if they
+          // agree; the check below reads the strictest one.
+          .join(", "),
         canonical: link('link[rel="canonical"]'),
         ogTitle: meta('meta[property="og:title"]'),
         ogUrl: meta('meta[property="og:url"]'),
         ogImage: meta('meta[property="og:image"]'),
         keywords: meta('meta[itemprop="keywords"]'),
+        // The build-time prerender writes one block and the app overwrites it; a stale
+        // second block would describe another route. Read the one that names this page.
         jsonLd:
-          document.head.querySelector('script[type="application/ld+json"][data-purpose="page"]')
-            ?.textContent ?? null,
+          [...document.head.querySelectorAll('script[type="application/ld+json"]')]
+            .map((node) => node.textContent ?? "")
+            .find((text) =>
+              text.includes(
+                location.pathname === "/" ? "#website" : location.pathname.replace(/\/$/, "")
+              )
+            ) ?? null,
       };
     });
 

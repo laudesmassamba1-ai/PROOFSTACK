@@ -64,3 +64,32 @@ Extend the workflow after **Verify signature** with the channels you actually ha
 (Slack, Telegram, email or an internal HTTP endpoint). Do not move payment verification
 or entitlement changes into n8n.
 ````
+
+## Morning site monitor
+
+`proofcore-site-monitor.workflow.json` runs at 06:00 UTC and checks what a crawler can
+actually obtain from the live site: `sitemap.xml` declared pages, `robots.txt`, one
+HTTP 200 per indexed page, the canonical and the structured data **served in the HTML**,
+and the public API. It returns `{ ok, problems, warnings }`.
+
+Import it inactive first, run it by hand once, then activate:
+
+```bash
+docker exec proofcore-n8n n8n import:workflow \
+  --input=/workflows/proofcore-site-monitor.workflow.json
+docker exec proofcore-n8n n8n execute --id=proofcore-site-monitor
+```
+
+The distinction the monitor is built on:
+
+- **checked here** — what arrives without JavaScript: status codes, sitemap, robots,
+  the canonical each page serves, the JSON-LD block, the API. These are the things a
+  link preview, an RSS reader or a crawler without a JS engine sees, and the prerender
+  (`apps/web/scripts/prerender.js`) writes them into every page's HTML.
+- **not checked here** — the per-page `<title>` and the metadata a browser applies at
+  runtime. A raw `fetch` of any route returns the same document, so asserting on it
+  would raise seventeen false alarms every morning. `tests/e2e/seo.spec.ts` checks those
+  in a real browser, which is the only place they exist as distinct values.
+
+A monitor that cries wolf is a monitor nobody reads: anything the server cannot observe
+from outside stays out of it.
