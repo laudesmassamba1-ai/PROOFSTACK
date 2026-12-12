@@ -8,7 +8,7 @@ Ces fichiers sont la copie versionnée de la configuration en production sur
 - `sites-enabled/00-proofcore-http.conf` → redirections HTTP et défis ACME ;
 - `sites-enabled/10-proofcore-https.conf` → le vhost applicatif (TLS, en-têtes, cache) ;
 - `snippets/proofcore-ops.conf` → les `location` partagées, dont `/api/`, `/v1/`,
-  `/hooks/n8n/webhook/proofcore-payments` et le micro-cache.
+  les cinq routes n8n et le micro-cache.
 
 ## Publier une modification
 
@@ -27,7 +27,9 @@ visiteur (sinon tout le monde paraît venir des IP Cloudflare et le rate limitin
 punirait des innocents), et l'`ssl_client_certificate` accepte le certificat d'origine
 Cloudflare en plus des clients publics.
 
-`/hooks/n8n/` est volontairement étroit : une seule route exacte, `POST` uniquement,
-64 ko. n8n écoute sur `127.0.0.1:5678` et n'est jamais joignable autrement ; les
-workflows vérifient eux-mêmes la signature HMAC. Tout le reste de `/hooks/` répond 404
-plutôt que de renvoyer l'application — un `200` HTML ressemblerait à un webhook accepté.
+`/hooks/n8n/` est volontairement étroit : cinq routes **exactes** (paiements, bienvenue,
+mot de passe, reçu, vérification), `POST` uniquement, 64 ko. Pas de préfixe : un workflow
+ajouté demain ne s'expose pas par accident. n8n écoute sur `127.0.0.1:5678` et n'est
+jamais joignable autrement ; chaque workflow vérifie la signature HMAC dans son premier
+nœud et répond `401` sinon. Tout le reste de `/hooks/` répond 404 plutôt que de renvoyer
+l'application — un `200` HTML ressemblerait à un webhook accepté.
