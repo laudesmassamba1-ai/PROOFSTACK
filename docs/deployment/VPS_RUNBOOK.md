@@ -206,10 +206,31 @@ ssh -i ~/.ssh/proofcore_vps root@104.237.11.45 '
   curl -s http://127.0.0.1:3000/health'
 ```
 
+#### 3.9.1 L'API publique tourne sur un Worker Cloudflare, pas dans ce conteneur
+
+C'est le piège de ce déploiement : nginx ne sert à Node que le SPA et les assets.
+Les emplacements `/api/`, `/v1/` et `/health` sont proxifiés vers
+`https://proofcore-api.laudesmassamba1.workers.dev` (`apps/api/wrangler.toml`, base D1
+`proofcore`). Le conteneur `proofcore-app` répond bien sur `127.0.0.1:3000`, mais ce
+n'est pas cette instance qui sert le public pour l'API.
+
+Conséquence : **déployer l'image ne déploie pas l'API publique.** Toute modification de
+serveur, de tarifs ou de schéma D1 exige aussi :
+
+```bash
+pnpm --filter @proofcore/api run deploy        # wrangler deploy, liaisons D1/BROWSER
+curl -fsS https://proofcore.online/api/v1/plans | head -c 400   # vérifier la réponse réelle
+```
+
+Le Worker n'a pas de job CI pour l'instant : son déploiement est manuel et doit être
+consigné. Vérifier les secrets Worker avec `wrangler secret list` (SasPay, n8n, admin) —
+ils ne sont ni dans le dépôt ni dans `/opt/proofcore/secrets.env`.
+
 Retour arrière : `docker tag proofcore/app:pre-<sha> proofcore/app:latest`, puis
 `docker compose --env-file /opt/proofcore/secrets.env up -d --no-build`. Les migrations
 SQL se rejouent au démarrage ; sauvegarder la base avant tout déploiement qui en ajoute
-une (voir 3.10).
+une (voir 3.10). Pour l'API, `wrangler rollback` revient à la version précédente du
+Worker.
 
 ### 3.10 Sauvegarde quotidienne de la base
 
