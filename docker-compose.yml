@@ -34,6 +34,18 @@ services:
       SASPAY_WEBHOOK_SECRET: ${SASPAY_WEBHOOK_SECRET:-}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+      # Outbound mail through the operator's own mailbox. The API speaks SMTP directly,
+      # so a self-hosted deployment does not need a third-party mail API. Without these
+      # values every password reset is journalled as `unconfigured` — the interface says
+      # "check your e-mail" and nothing ever arrives.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_HELO: ${SMTP_HELO:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     volumes:
       - proofcore-data:/data
     # Garde-fou mémoire : sans swap possible sur ce VPS (LXC), la limite

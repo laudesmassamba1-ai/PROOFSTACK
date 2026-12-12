@@ -123,3 +123,36 @@ those limits change. The API is designed to keep usage low:
 - the CLI performs all browser work locally or in CI.
 
 Re-check the current quotas before a public launch and monitor the D1 write volume.
+
+## Outbound e-mail (SMTP)
+
+A self-hosted deployment sends through the operator's own mailbox. When `SMTP_HOST` is
+set the API uses it first; otherwise it falls back to EmailJS, then Resend, and finally
+journals the message as `unconfigured` in `email_outbox` — never silently dropped.
+
+| Variable      | Example                               | Notes                                           |
+| ------------- | ------------------------------------- | ----------------------------------------------- |
+| `SMTP_HOST`   | `mail.spacemail.com`                  | Setting it enables the SMTP transport.          |
+| `SMTP_PORT`   | `465`                                 | 465 is implicit TLS; 587 uses STARTTLS.         |
+| `SMTP_USER`   | `kichub@proofcore.online`             | The authenticated mailbox.                      |
+| `SMTP_PASS`   | _(secret)_                            | Never logged, never returned in an error.       |
+| `SMTP_SECURE` | `true`                                | Defaults to true when the port is 465.          |
+| `SMTP_FROM`   | `PROOFCORE <kichub@proofcore.online>` | Most providers require it to match `SMTP_USER`. |
+| `SMTP_HELO`   | `proofcore.online`                    | Some servers reject a bare IP.                  |
+| `MAIL_FROM`   | `PROOFCORE <kichub@proofcore.online>` | Fallback sender for the EmailJS/Resend paths.   |
+
+A plaintext session to a remote host is refused: use 465 or 587. The certificate is
+verified. On a relay bound to loopback, plaintext is allowed because there is no network
+to protect.
+
+**Verification.** After deploying, trigger a password reset and check the outbox:
+
+```bash
+ssh root@<vps> 'docker exec proofcore-app node -e "
+  const {DatabaseSync}=require("node:sqlite");
+  const db=new DatabaseSync("/data/proofcore.sqlite3");
+  console.log(db.prepare("select status, provider, error from email_outbox order by created_at desc limit 5").all());
+"'
+```
+
+A row with `status=sent` and `provider=smtp` is the only proof the mail left the server.
