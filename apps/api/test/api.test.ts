@@ -544,6 +544,18 @@ describe("webhooks", () => {
     h = await bootstrap();
   });
 
+  it("answers an unsigned probe with a handshake and processes nothing", async () => {
+    // Payment dashboards validate a webhook URL before the shared secret exists:
+    // KICHUB posts a bare request and refuses the URL unless it answers 2xx.
+    // The handshake must never touch a store — a probe is not an event.
+    for (const method of ["POST", "GET", "HEAD"] as const) {
+      const response = await h.request("/api/webhooks/saspay",
+        method === "POST" ? { method, body: "" } : { method });
+      expect(response.status).toBe(200);
+    }
+    expect(await h.services.billing.listWebhooks(10)).toHaveLength(0);
+  });
+
   it("rejects a forged signature and accepts a valid duplicate only once", async () => {
     const paid = await paidWorkspace(h);
     const intents = await h.services.billing.listIntents(paid.workspaceId);

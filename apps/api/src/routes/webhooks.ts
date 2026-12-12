@@ -5,6 +5,24 @@ import type { AppEnv, Services } from "../http/services.js";
 import { notifyFinalize } from "./billing.js";
 
 /**
+ * URL-validation handshake.
+ *
+ * Before accepting a webhook URL, a payment dashboard probes it — KICHUB sends a bare
+ * `python-requests` POST with no signature, because the shared secret does not exist
+ * yet at that point. The probe is not an event: it is answered `200` without reading
+ * the body or touching a store, and that is what lets the URL be registered at all.
+ * Anything carrying signature material (`x-webhook-signature`, `x-webhook-timestamp`)
+ * is an event candidate and goes through the strict path below. Nothing is ever
+ * credited on an unsigned request.
+ */
+const HANDSHAKE = {
+  status: "ok",
+  service: "proofcore-api",
+  webhooks: "ready",
+  signatureScheme: "x-webhook-signature: sha256=HMAC-SHA256(secret, x-webhook-timestamp.body)",
+};
+
+/**
  * Webhook ingestion.
  *
  * The raw body is passed through untouched: the signature is computed over the exact
@@ -19,7 +37,20 @@ import { notifyFinalize } from "./billing.js";
 export function webhookRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
+  // Reachability check (some dashboards start with a GET on the same path): same
+  // handshake, same guarantee — no state is read or written.
+  app.on(["GET", "HEAD"], "/:provider", (c) => c.json(HANDSHAKE));
+
   app.post("/:provider", async (c) => {
+    const headers: Record<string, string> = {};
+    for (const [key, value] of Object.entries(c.req.header())) {
+      if (value !== undefined) headers[key.toLowerCase()] = value;
+    }
+    if (!headers["x-webhook-signature"] && !headers["x-webhook-timestamp"]) {
+      // Probe, not an event — see HANDSHAKE above.
+      return c.json(HANDSHAKE);
+    }
+
     const provider = c.req.param("provider");
     const configured = services.provider.getCapabilities().provider;
     if (provider !== configured) {
@@ -39,10 +70,6 @@ export function webhookRoutes(services: Services): Hono<AppEnv> {
     // `content-length` is optional on a chunked request, so check the actual body too.
     if (body.length > 256_000)
       throw new HttpError(413, "payload_too_large", "Webhook payload exceeds 256 KB.");
-    const headers: Record<string, string> = {};
-    for (const [key, value] of Object.entries(c.req.header())) {
-      if (value !== undefined) headers[key.toLowerCase()] = value;
-    }
 
     try {
       const outcome = await services.webhooks.handle({ body, headers });
