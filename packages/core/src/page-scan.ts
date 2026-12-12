@@ -692,6 +692,8 @@ function analyse(body: {
   bytes: number;
   durationMs: number;
   probes: { url: string; status: number | null }[];
+  /** True when a browser rendered `html`: the interface checks read the real page. */
+  rendered?: boolean;
 }): { findings: ScanFinding[]; checkoutUrl: URL | null } {
   const { html, headers, url } = body;
   const findings: ScanFinding[] = [];
@@ -707,7 +709,9 @@ function analyse(body: {
   // The scan keeps one reading of the response and hands it to both; the report shape, the
   // finding ids and their order are unchanged.
   findings.push(...failFindings({ html, headers, url, text }));
-  findings.push(...cleanFindings({ html, text, bytes: body.bytes }));
+  findings.push(
+    ...cleanFindings({ html, text, bytes: body.bytes, rendered: body.rendered === true })
+  );
   // Image quality without a vision model: markup and bytes answer what a visitor feels.
   findings.push(...imageFindings({ html, baseUrl: url.toString() }));
 
@@ -1273,6 +1277,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         bytes,
         durationMs,
         probes: [],
+        rendered,
       })
     : {
         findings: [

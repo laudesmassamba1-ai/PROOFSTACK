@@ -110,7 +110,9 @@ export function extractHeadings(html: string): string[] {
   for (const match of html.matchAll(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi)) {
     const text = toPlainText(match[2] ?? "").trim();
     if (text) headings.push(text.slice(0, 120));
-    if (headings.length >= 20) break;
+    // A marketing page easily carries 60 headings; stopping at 20 dropped the sections a
+    // crawl needs to reach. `page-scan` bounds the crawl itself.
+    if (headings.length >= 200) break;
   }
   return headings;
 }
@@ -125,7 +127,9 @@ export function extractLinks(html: string, base: string): { href: string; text: 
     } catch {
       // A malformed href is not worth failing the whole read.
     }
-    if (links.length >= 30) break;
+    // A rendered single-page app puts its whole navigation in one document. Capping at 30
+    // links left a 17-page site unreachable: the crawl found one page and stopped.
+    if (links.length >= 1000) break;
   }
   return links;
 }

@@ -30,6 +30,16 @@ export interface CleanInput {
   text: string;
   /** Bytes read from the response, before decoding. */
   bytes: number;
+  /**
+   * Whether a real browser ran the page before this reading.
+   *
+   * It changes nothing about the checks — it changes which document they run on, and the
+   * caller is responsible for passing the rendered one. What it changes here is the
+   * verdict of the few checks that only a browser can answer (`rendered_dom`): with a
+   * browser, "content present in the HTML" would be a claim about a file the visitor
+   * never receives whole.
+   */
+  rendered?: boolean;
 }
 
 function attrTags(html: string, tag: string): string[] {
@@ -51,7 +61,7 @@ function finding(id: string, status: ScanStatus, observed: string, why: string):
 }
 
 export function cleanFindings(input: CleanInput): CleanFinding[] {
-  const { html, text, bytes } = input;
+  const { html, text, bytes, rendered = false } = input;
   const findings: CleanFinding[] = [];
 
   const shellOnly =
@@ -364,8 +374,14 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   findings.push(
     finding(
       "rendered_dom",
-      shellOnly ? "WARN" : "PASS",
-      shellOnly ? "the response is a client-rendered shell" : "content present in the HTML",
+      // A rendered page is the only case where these checks judge what the visitor sees.
+      // Saying "content present in the HTML" there would describe the shell, not the page.
+      rendered ? "PASS" : shellOnly ? "WARN" : "PASS",
+      rendered
+        ? "measured from the JavaScript-rendered document"
+        : shellOnly
+          ? "the response is a client-rendered shell"
+          : "content present in the HTML",
       "Checks about text and layout cannot judge a page that only draws itself in a browser."
     )
   );

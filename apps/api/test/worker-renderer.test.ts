@@ -61,4 +61,32 @@ describe("Worker renderer", () => {
       globalThis.fetch = original;
     }
   });
+
+  it("crawls past the thirtieth link of a rendered single-page app", async () => {
+    // A real navigation holds more than 30 entries. While the reader capped at 30, a
+    // 17-page site looked like a one-page site: the crawl had nothing left to follow.
+    const links = Array.from(
+      { length: 45 },
+      (_, index) => `<li><a href="/section-${index + 1}">Section ${index + 1}</a></li>`
+    ).join("");
+    const page = `<!doctype html><html><head><title>Large</title></head><body><main><ul>${links}</ul></main></body></html>`;
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL | Request) =>
+      String(url).includes("/screenshot")
+        ? response("png")
+        : response(page)) as unknown as typeof fetch;
+    try {
+      const renderer = workerRenderer(undefined, {
+        CF_ACCOUNT_ID: "account",
+        CF_BROWSER_TOKEN: "token",
+      });
+      const view = await renderer.render({ url: "https://large.example/" });
+      const found = [
+        ...(view?.html ?? "").matchAll(/href="(https:\/\/large\.example\/section-\d+)"/g),
+      ];
+      expect(found).toHaveLength(45);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
 });

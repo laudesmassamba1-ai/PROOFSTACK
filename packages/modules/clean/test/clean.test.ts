@@ -166,3 +166,20 @@ describe("CLEAN", () => {
     expect(new Set(run(PAGE).map((item) => item.module))).toEqual(new Set(["clean"]));
   });
 });
+
+describe("CLEAN — rendered page", () => {
+  it("says the checks ran on the JavaScript-rendered document, not the shell", () => {
+    const html = `<!doctype html><html lang="fr"><head><title>Une page rendue par le navigateur</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+      <body><main><h1>Titre</h1><p>${"Un paragraphe réel. ".repeat(30)}</p></main></body></html>`;
+    const rendered = cleanFindings({ html, text: "contenu", bytes: 4096, rendered: true });
+    const served = cleanFindings({ html, text: "contenu", bytes: 4096 });
+    expect(rendered.find((item) => item.id === "rendered_dom")).toMatchObject({
+      status: "PASS",
+      observed: "measured from the JavaScript-rendered document",
+    });
+    expect(served.find((item) => item.id === "rendered_dom")?.observed).toBe(
+      "content present in the HTML"
+    );
+  });
+});
