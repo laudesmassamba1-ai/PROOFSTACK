@@ -53,6 +53,17 @@ export interface AppConfig {
   resendApiKey: string | undefined;
   mailFrom: string | undefined;
   /** EmailJS server-side delivery. All four values are required together. */
+  /**
+   * Self-hosted SMTP. A VPS operator already owns a mailbox, so the app sends through
+   * it instead of a third-party API. Takes precedence over EmailJS and Resend.
+   */
+  smtpHost: string | undefined;
+  smtpPort: string | undefined;
+  smtpUser: string | undefined;
+  smtpPass: string | undefined;
+  smtpSecure: string | undefined;
+  smtpFrom: string | undefined;
+  smtpHelo: string | undefined;
   emailjsServiceId: string | undefined;
   emailjsTemplateId: string | undefined;
   emailjsPublicKey: string | undefined;
@@ -178,6 +189,13 @@ export function readConfig(env: Env): AppConfig {
       env.OWNERSHIP_SECRET?.trim() || env.AI_KEYS_SECRET?.trim() || env.N8N_WEBHOOK_SECRET?.trim(),
     resendApiKey: env.RESEND_API_KEY,
     mailFrom: env.MAIL_FROM,
+    smtpHost: env.SMTP_HOST?.trim() || undefined,
+    smtpPort: env.SMTP_PORT?.trim() || undefined,
+    smtpUser: env.SMTP_USER?.trim() || undefined,
+    smtpPass: env.SMTP_PASS?.trim() || undefined,
+    smtpSecure: env.SMTP_SECURE?.trim() || undefined,
+    smtpFrom: env.SMTP_FROM?.trim() || undefined,
+    smtpHelo: env.SMTP_HELO?.trim() || undefined,
     emailjsServiceId: env.EMAILJS_SERVICE_ID?.trim() || undefined,
     emailjsTemplateId: env.EMAILJS_TEMPLATE_ID?.trim() || undefined,
     emailjsPublicKey: env.EMAILJS_PUBLIC_KEY?.trim() || undefined,

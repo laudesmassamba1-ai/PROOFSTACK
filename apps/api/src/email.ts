@@ -1,4 +1,5 @@
 import { ProofCoreError, uuid } from "@proofcore/core";
+import { type SmtpConfig, sendSmtp, smtpConfigFromEnv } from "./smtp.js";
 import type { AppStore } from "./store/app-store.js";
 
 /**
@@ -6,8 +7,9 @@ import type { AppStore } from "./store/app-store.js";
  *
  * There is exactly one rule here: what the user is told must match what happened.
  *
- *  - With the four `EMAILJS_*` values set, the message is sent through EmailJS and the
- *    outbox row records the provider.
+ *  - With `SMTP_HOST` set, the message goes out through that SMTP server — the path a
+ *    self-hosted deployment uses, where the operator already owns a mailbox.
+ *  - Otherwise, with the four `EMAILJS_*` values set, it is sent through EmailJS.
  *  - Otherwise, with `RESEND_API_KEY` set, it falls back to Resend's HTTP API.
  *  - Without either, the message is journalled with status `unconfigured` — never
  *    silently dropped, and the API says so — and an operator can deliver it by hand
@@ -45,6 +47,13 @@ export function createEmailSender(
     EMAILJS_TEMPLATE_ID?: string;
     EMAILJS_PUBLIC_KEY?: string;
     EMAILJS_PRIVATE_KEY?: string;
+    SMTP_HOST?: string;
+    SMTP_PORT?: string;
+    SMTP_USER?: string;
+    SMTP_PASS?: string;
+    SMTP_SECURE?: string;
+    SMTP_FROM?: string;
+    SMTP_HELO?: string;
   }
 ): EmailSender {
   const apiKey = env.RESEND_API_KEY?.trim();
@@ -61,7 +70,8 @@ export function createEmailSender(
   const emailjsReady = Boolean(
     emailjs.serviceId && emailjs.templateId && emailjs.publicKey && emailjs.privateKey
   );
-  const providerName = emailjsReady ? "emailjs" : apiKey ? "resend" : null;
+  const smtp: SmtpConfig | null = smtpConfigFromEnv(env);
+  const providerName = smtp ? "smtp" : emailjsReady ? "emailjs" : apiKey ? "resend" : null;
 
   const journal = async (
     message: EmailMessage,
@@ -88,6 +98,32 @@ export function createEmailSender(
   return {
     configured: providerName !== null,
     async send(message: EmailMessage): Promise<EmailDelivery> {
+      if (smtp) {
+        const result = await sendSmtp(smtp, {
+          to: message.to,
+          subject: message.subject,
+          text: message.text,
+          ...(message.html ? { html: message.html } : {}),
+          replyTo: from,
+        });
+        if (result.ok) {
+          await journal(message, "sent", "smtp", null, null);
+          return {
+            delivered: true,
+            status: "sent",
+            provider: "smtp",
+            message: `Message accepté par ${smtp.host}.`,
+          };
+        }
+        await journal(message, "failed", "smtp", null, result.detail);
+        return {
+          delivered: false,
+          status: "failed",
+          provider: "smtp",
+          message: `Le serveur SMTP a refusé le message : ${result.detail}`,
+        };
+      }
+
       if (emailjsReady) {
         try {
           const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {

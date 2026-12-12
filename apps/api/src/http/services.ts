@@ -106,6 +106,13 @@ export function createServices(input: {
   const email = createEmailSender(store, {
     ...(input.config.resendApiKey ? { RESEND_API_KEY: input.config.resendApiKey } : {}),
     ...(input.config.mailFrom ? { MAIL_FROM: input.config.mailFrom } : {}),
+    ...(input.config.smtpHost ? { SMTP_HOST: input.config.smtpHost } : {}),
+    ...(input.config.smtpPort ? { SMTP_PORT: input.config.smtpPort } : {}),
+    ...(input.config.smtpUser ? { SMTP_USER: input.config.smtpUser } : {}),
+    ...(input.config.smtpPass ? { SMTP_PASS: input.config.smtpPass } : {}),
+    ...(input.config.smtpSecure ? { SMTP_SECURE: input.config.smtpSecure } : {}),
+    ...(input.config.smtpFrom ? { SMTP_FROM: input.config.smtpFrom } : {}),
+    ...(input.config.smtpHelo ? { SMTP_HELO: input.config.smtpHelo } : {}),
     ...(input.config.emailjsServiceId ? { EMAILJS_SERVICE_ID: input.config.emailjsServiceId } : {}),
     ...(input.config.emailjsTemplateId
       ? { EMAILJS_TEMPLATE_ID: input.config.emailjsTemplateId }
