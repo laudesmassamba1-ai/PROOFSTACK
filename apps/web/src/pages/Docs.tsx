@@ -27,7 +27,7 @@ const NOW = [
   },
   {
     title: "Dashboard and billing",
-    body: "Authenticated overview, projects, module views, an AI assistant reading real workspace data, settings and a billing page that reads verified payment state across the Free, Developer, Studio and Agency plans. The sandbox provider exercises the full lifecycle without moving money.",
+    body: "Authenticated overview, projects, module views, an AI assistant reading real workspace data, settings and a billing page that reads verified payment state across the Starter, Developer, Team and Agency plans (Enterprise is quoted directly). The sandbox provider exercises the full lifecycle without moving money.",
   },
   {
     title: "Provider research",

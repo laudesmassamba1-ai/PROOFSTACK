@@ -53,7 +53,7 @@ export const en = {
   "home.start.lede":
     "No browser farm, no mandatory account: the CLI reads your configuration, runs the checks in a local browser and writes the report to disk.",
   "home.ai.eyebrow":
-    "Plug in your own model: it reads the findings from the five modules and proposes an order of repair",
+    "Plug in your own model: it reads the findings from the six modules and proposes an order of repair",
   "home.ai.title": "A report tells you what broke. The audit tells you what it costs.",
   "home.ai.lede":
     "Connect your own model: any OpenAI-compatible endpoint works, a local one included. The assistant reads the real findings of the six modules, ranks them by consequence and writes the fixes in the order to apply them. The key stays encrypted on the server; the model never sees a secret.",
@@ -84,8 +84,7 @@ export const en = {
     "Fix exit-014 first: normalise to ISO 8601 at the boundary and assert the round trip for four locales. Then add a guard test for the truncation.",
   "home.ai.sample.foot": "Example output, recorded from a real run. Not a live model call.",
   "home.signal": "Three systems. One proof.",
-  "home.engine.eyebrow":
-    "One run, one case model, one report: the five modules share the scheduler",
+  "home.engine.eyebrow": "One run, one case model, one report: the six modules share the scheduler",
   "home.engine.title": "Three dimensions of trust, one execution model",
   "home.engine.lede":
     "WORLD, FLOW and EXIT are not three tools glued together. They share one scheduler, one case model and one report, so a locale fixture, a checkout journey and an export round trip produce the same kind of evidence.",
@@ -204,6 +203,10 @@ export const en = {
   "modules.clean.tag": "Interface measured and scored out of 100",
   "modules.clean.body":
     "The interface measured, not guessed: viewport, language, semantic structure, heading order, alt coverage, form labels, page weight. Every check shows what was observed and why, then one honest 0–100 score.",
+  "modules.offense.name": "OFFENSE",
+  "modules.offense.tag": "Attack surface of the public deployment",
+  "modules.offense.body":
+    "What the site reveals before login: exposed admin paths, configuration endpoints, API surface, security headers and auth consistency. Findings are ordered by what an attacker would try first.",
   "modules.open": "Open module",
   "proof.eyebrow": "Why it is different",
   "proof.title": "A compatibility report you can reproduce",
@@ -235,9 +238,14 @@ export const en = {
     "Cancel anytime. Your data stays yours, and nothing is deleted when you downgrade.",
   "pricing.bestValue": "Best value",
   "pricing.plan.free.desc": "One project, the six modules at basic depth, standard reports.",
-  "pricing.plan.developer.desc": "Full module depth, cloud sync from the CLI, AI audits at depth.",
-  "pricing.plan.studio.desc": "Team collaboration, shared configurations, CI integrations.",
-  "pricing.plan.agency.desc": "Multiple client workspaces, client-facing reports, highest limits.",
+  "pricing.plan.starter.desc":
+    "The six modules on one project, with the CLI and a month of history.",
+  "pricing.plan.developer.desc":
+    "Full module depth, the API and CLI, GitHub sync and 90-day history.",
+  "pricing.plan.team.desc": "Shared workspaces, client-ready reports and ten seats.",
+  "pricing.plan.agency.desc": "Ten client workspaces, unlimited projects and fifty seats.",
+  "pricing.plan.enterprise.desc":
+    "Unlimited workspaces and seats, 25 000 runs and a named contact.",
   "mkt.pricing.pending": "coming",
   currency: "Currency",
   "pricing.cta": "Choose {plan}",
@@ -417,7 +425,7 @@ export const fr: Messages = {
   "home.start.lede":
     "Aucune ferme de navigateurs, aucun compte obligatoire : la CLI lit votre configuration, lance les contrôles dans un navigateur local et écrit le rapport sur le disque.",
   "home.ai.eyebrow":
-    "Branchez votre propre modèle : il lit les constats des cinq modules et propose un ordre de correction",
+    "Branchez votre propre modèle : il lit les constats des six modules et propose un ordre de correction",
   "home.ai.title": "Un rapport dit ce qui casse. L'audit dit ce que ça coûte.",
   "home.ai.lede":
     "Branchez votre propre modèle : n'importe quel point d'accès compatible OpenAI, y compris un modèle local. L'assistant lit les constats réels des six modules, les classe par conséquence et écrit les corrections dans l'ordre où les appliquer. La clé reste chiffrée côté serveur ; le modèle ne voit jamais de secret.",
@@ -450,7 +458,7 @@ export const fr: Messages = {
     "Sortie d'exemple, enregistrée depuis une exécution réelle. Pas un appel de modèle en direct.",
   "home.signal": "Trois systèmes. Une preuve.",
   "home.engine.eyebrow":
-    "Une exécution, un modèle de cas, un rapport : les cinq modules partagent l'ordonnanceur",
+    "Une exécution, un modèle de cas, un rapport : les six modules partagent l'ordonnanceur",
   "home.engine.title": "Trois dimensions de confiance, un seul modèle d'exécution",
   "home.engine.lede":
     "WORLD, FLOW et EXIT ne sont pas trois outils collés ensemble. Ils partagent un ordonnanceur, un modèle de cas et un rapport : un jeu de données localisé, un parcours de paiement et un aller-retour d'export produisent le même type de preuve.",
@@ -575,6 +583,10 @@ export const fr: Messages = {
   "modules.clean.tag": "Mesure de l'interface, notée sur 100",
   "modules.clean.body":
     "L'interface mesurée, pas devinée : viewport, langue, structure sémantique, hiérarchie des titres, alt des images, libellés de formulaires, poids. Chaque contrôle montre ce qui a été observé, puis une note honnête sur 100.",
+  "modules.offense.name": "OFFENSE",
+  "modules.offense.tag": "Surface d'attaque du déploiement public",
+  "modules.offense.body":
+    "Ce que le site révèle avant connexion : chemins d'administration exposés, endpoints de configuration, surface d'API, en-têtes de sécurité et cohérence de l'authentification. Les constats sont classés dans l'ordre où un attaquant les essaierait.",
   "modules.open": "Ouvrir le module",
   "proof.eyebrow": "Ce qui change",
   "proof.title": "Un rapport de compatibilité reproductible",
@@ -606,11 +618,14 @@ export const fr: Messages = {
     "Résiliable à tout moment. Vos données restent les vôtres, rien n'est supprimé en cas de rétrogradation.",
   "pricing.bestValue": "Meilleure valeur",
   "pricing.plan.free.desc": "Un projet, les six modules en profondeur de base, rapports standard.",
+  "pricing.plan.starter.desc":
+    "Les six modules sur un projet, avec le CLI et un mois d'historique.",
   "pricing.plan.developer.desc":
-    "Profondeur complète des modules, synchronisation cloud depuis le CLI, audits IA en profondeur.",
-  "pricing.plan.studio.desc": "Collaboration d'équipe, configurations partagées, intégrations CI.",
-  "pricing.plan.agency.desc":
-    "Plusieurs espaces clients, rapports orientés client, limites les plus hautes.",
+    "Toute la profondeur des modules, l'API et le CLI, la synchronisation GitHub et 90 jours d'historique.",
+  "pricing.plan.team.desc": "Espaces partagés, rapports prêts pour vos clients et dix sièges.",
+  "pricing.plan.agency.desc": "Dix espaces clients, projets illimités et cinquante sièges.",
+  "pricing.plan.enterprise.desc":
+    "Espaces et sièges illimités, 25 000 exécutions et un contact dédié.",
   "mkt.pricing.pending": "bientôt",
   currency: "Devise",
   "pricing.cta": "Choisir {plan}",

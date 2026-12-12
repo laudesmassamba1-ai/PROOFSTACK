@@ -93,6 +93,7 @@ interface PlanOption {
   description: string;
   prepaidOnly: boolean;
   trialDays?: number;
+  publiclyAvailable?: boolean;
   prices: {
     id: string;
     period: "monthly" | "yearly";
@@ -767,7 +768,7 @@ export function Billing() {
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {plans
-            .filter((plan) => plan.rank > 0)
+            .filter((plan) => plan.rank > 0 && (plan.publiclyAvailable || plan.key === sub.planKey))
             .map((plan) => {
               const monthly = monthlyPriceFor(plan, data.provider.currencies ?? []);
               const isCurrent = plan.key === sub.planKey;
@@ -795,11 +796,14 @@ export function Billing() {
                     {fr
                       ? ((
                           {
-                            developer: "Toute la profondeur des modules et des rapports étendus.",
-                            studio:
-                              "Collaboration d'équipe, configurations partagées et intégrations CI.",
-                            agency:
-                              "Plusieurs espaces clients, des rapports clients et les limites les plus hautes.",
+                            starter:
+                              "Les six modules sur un projet, le CLI et un mois d'historique.",
+                            developer:
+                              "Toute la profondeur des modules, l'API, GitHub et 90 jours d'historique.",
+                            team: "Espaces partagés, rapports clients et dix sièges.",
+                            agency: "Dix espaces clients, projets illimités et cinquante sièges.",
+                            enterprise:
+                              "Espaces et sièges illimités, 25 000 exécutions et un contact dédié.",
                           } as Record<string, string>
                         )[plan.key] ?? plan.description)
                       : plan.description}

@@ -1054,7 +1054,7 @@ export function AsciiHeroCopy({
   to?: string;
 }) {
   const { t } = useI18n();
-  const MODULES = ["world", "flow", "exit", "fail", "clean"] as const;
+  const MODULES = ["world", "flow", "exit", "fail", "clean", "offense"] as const;
   // Les lignes de mesure du spécimen sont un détail de presse : sur un
   // téléphone elles chevauchent les lettres, on les retire.
   const wide = typeof window !== "undefined" && window.innerWidth >= 768;
@@ -1104,7 +1104,7 @@ export function AsciiHeroCopy({
         </div>
 
         {/* L'index est l'ordre réel de traversée d'un projet, pas une
-            décoration : cinq noms, cinq rangs, rien d'inventé. */}
+            décoration : six noms, six rangs, rien d'inventé. */}
         <ul className="ascii-index" aria-label={eyebrow}>
           {MODULES.map((key, i) => (
             <li key={key}>

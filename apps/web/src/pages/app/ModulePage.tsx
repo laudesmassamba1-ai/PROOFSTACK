@@ -206,7 +206,7 @@ export function ModulePage() {
         </div>
         <div className="app-module-object-stage">
           <ModuleGlyph
-            kind={module as "world" | "flow" | "exit" | "fail" | "clean"}
+            kind={module as "world" | "flow" | "exit" | "fail" | "clean" | "offense"}
             tone={theme === "dark" ? "dark" : "ink"}
           />
         </div>

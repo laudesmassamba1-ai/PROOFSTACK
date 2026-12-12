@@ -110,7 +110,7 @@ describe("POST /billing/trial", () => {
     const after = await billingOf(auth);
     expect(after.subscription.entitled).toBe(true);
     expect(after.subscription.state).toBe("TRIALING");
-    expect(after.entitlements.project_limit).toBe(5);
+    expect(after.entitlements.project_limit).toBe(10);
     expect(after.subscription.accessEndsAt).not.toBeNull();
   });
 

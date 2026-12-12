@@ -13,7 +13,7 @@ import type { PaymentState } from "@proofcore/contracts";
  */
 
 /** Plan keys in commercial order. The *smallest* plan that fits wins. */
-export const PURCHASE_LADDER = ["developer", "studio", "agency"] as const;
+export const PURCHASE_LADDER = ["starter", "developer", "team", "agency"] as const;
 export type PurchasePlanKey = (typeof PURCHASE_LADDER)[number];
 
 /**
@@ -73,7 +73,7 @@ function needSet(profile: PurchaseProfile): Set<PurchaseNeed> {
  *
  * The ladder, and nothing between: a need only a higher plan satisfies moves the answer
  * up, it does not invent an intermediate tier. A bigger audience adds seats, which is the
- * entitlement (`team_members`) the plans actually differ on: Developer 1, Studio 10,
+ * entitlement (`team_members`) the plans actually differ on: Developer 1, Team 10,
  * Agency 50.
  */
 export function recommendPlan(profile: PurchaseProfile): PurchaseRecommendation {
@@ -89,14 +89,17 @@ export function recommendPlan(profile: PurchaseProfile): PurchaseRecommendation 
   const reasons: PurchaseNeed[] = [];
   for (const need of PURCHASE_NEEDS) if (needs.has(need)) reasons.push(need);
 
-  // Developer is the first paid tier, and it already carries the API, the CLI and the
-  // 90-day history. Only "more people" and "a report that leaves the workspace" move up.
+  // Starter is the first paid tier: one person, one project, the six modules. The API,
+  // GitHub and the longer history start at Developer; a team or a client report starts
+  // at Team; more than ten seats needs Agency.
   const planKey: PurchasePlanKey =
-    needs.has("clients") || seats > 10
-      ? "agency"
-      : seats > 1 && needs.has("team")
-        ? "studio"
-        : "developer";
+    needs.has("clients") || (needs.has("team") && seats > 1)
+      ? seats > 10
+        ? "agency"
+        : "team"
+      : needs.has("api") || needs.has("volume") || needs.has("history")
+        ? "developer"
+        : "starter";
 
   return { planKey, reasons, seats };
 }

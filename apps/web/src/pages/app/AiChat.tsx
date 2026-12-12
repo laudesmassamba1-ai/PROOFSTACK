@@ -1108,7 +1108,7 @@ function ChatToolsPanel({
 type PageContext =
   | { kind: "analysis"; analysisId: string }
   | { kind: "finding"; analysisId: string; findingKey: string }
-  | { kind: "module"; module: "world" | "flow" | "exit" | "fail" | "clean" }
+  | { kind: "module"; module: "world" | "flow" | "exit" | "fail" | "clean" | "offense" }
   | { kind: "project"; projectId: string };
 
 /**
@@ -1137,7 +1137,8 @@ function readPageContext(search: URLSearchParams): { context: PageContext; label
       module === "flow" ||
       module === "exit" ||
       module === "fail" ||
-      module === "clean")
+      module === "clean" ||
+      module === "offense")
   ) {
     return { context: { kind: "module", module }, label };
   }

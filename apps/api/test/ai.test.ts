@@ -342,7 +342,7 @@ describe("account relay for the local agent", () => {
     expect(body.error.details).toMatchObject({
       limit,
       used: limit,
-      requiredPlanKey: "developer",
+      requiredPlanKey: "starter",
     });
 
     // The gate sits BEFORE the proxy: an exhausted workspace must not spend a

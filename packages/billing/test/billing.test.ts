@@ -50,6 +50,9 @@ describe("entitlement engine", () => {
     expect(effective.entitled).toBe(false);
     expect(effective.reason).toBe("no_subscription");
     expect(effective.entitlements.project_limit).toBe(1);
+    // Regression: the free tier used to name three modules (world, flow, exit) because
+    // it looked up a "free" plan the catalogue did not contain. A free scan runs all six.
+    expect(effective.modules).toEqual(["world", "flow", "exit", "fail", "clean", "offense"]);
   });
 
   it("resolves the paid plan only from the subscription row", async () => {
@@ -76,7 +79,9 @@ describe("entitlement engine", () => {
     await store.saveSubscription(subscription);
 
     const effective = await resolveEntitlements(store, WORKSPACE, now);
-    expect(effective.planKey).toBe("studio");
+    // `studio` is the pre-repricing key of the Team plan; the row keeps its old key and
+    // the resolver still finds the plan instead of dropping the workspace to free.
+    expect(effective.planKey).toBe("team");
     expect(effective.entitled).toBe(true);
     expect(effective.entitlements.team_members).toBe(10);
   });
@@ -161,7 +166,7 @@ describe("entitlement engine", () => {
     );
     expect(decision.allowed).toBe(false);
     expect(decision.reason).toBe("quota_project_limit_exhausted");
-    expect(decision.requiredPlanKey).toBe("developer");
+    expect(decision.requiredPlanKey).toBe("starter");
   });
 
   it("treats -1 as unlimited and never exhausts it", () => {
@@ -232,7 +237,7 @@ describe("checkout: a redirect never grants a plan", () => {
     });
 
     expect(result.checkoutUrl).toBeDefined();
-    expect(result.amount.minor).toBe(1500n);
+    expect(result.amount.minor).toBe(900n);
     // The critical assertion: a checkout URL exists, and access does not.
     const effective = await resolveEntitlements(store, WORKSPACE, new Date(clock.now()));
     expect(effective.entitled).toBe(false);
@@ -317,7 +322,7 @@ describe("checkout: verified payment activates the plan", () => {
     const effective = await resolveEntitlements(store, WORKSPACE, new Date(clock.now()));
     expect(effective.entitled).toBe(true);
     expect(effective.planKey).toBe("developer");
-    expect(effective.entitlements.project_limit).toBe(5);
+    expect(effective.entitlements.project_limit).toBe(10);
   });
 
   it("is idempotent: finalizing twice credits once and issues one receipt", async () => {
@@ -568,7 +573,7 @@ describe("email identity", () => {
 
 describe("plan catalogue", () => {
   it("keeps every plan price in integer minor units with a real currency", () => {
-    for (const key of ["developer", "studio", "agency"]) {
+    for (const key of ["starter", "developer", "team", "agency", "enterprise"]) {
       const plan = findPlan(key);
       expect(plan).toBeDefined();
       for (const price of plan?.prices ?? []) {
@@ -581,7 +586,7 @@ describe("plan catalogue", () => {
   it("marks XOF prices as whole units, because XOF has no subunit", () => {
     const plan = findPlan("developer");
     const xof = plan?.prices.find((p) => p.amount.currency === "XOF" && p.period === "monthly");
-    expect(xof?.amount.minor).toBe("9000");
+    expect(xof?.amount.minor).toBe("5900");
   });
 });
 

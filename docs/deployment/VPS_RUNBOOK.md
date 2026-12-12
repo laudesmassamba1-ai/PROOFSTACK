@@ -6,29 +6,29 @@
 
 ## 1. Ce qui est DÉJÀ en place (ne pas refaire)
 
-| Élément        | État vérifié                                                                              |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| Système        | Ubuntu 26.04.1 LTS, noyau 7.0.0-44-generic                                                |
-| Docker         | 29.1.3, actif                                                                             |
-| Docker Compose | plugin v2.40.3 (`docker compose`)                                                         |
-| Nginx          | 1.28.3, config valide (`nginx -t` OK)                                                     |
-| Redis          | actif, `maxmemory 768mb`, `maxmemory-policy allkeys-lru`, AUTH requise                    |
-| UFW            | actif, 22/80/443 seulement (v4 + v6)                                                      |
-| Fail2ban       | 1.1.0, actif                                                                              |
-| Certbot        | installé, cert `proofcore.online` présent                                                 |
-| TLS            | TLS 1.2/1.3, HTTP/2 **et HTTP/3**, HSTS 6 mois, Cloudflare origin pull                    |
-| Brotli         | **actif et confirmé en production** (`content-encoding: br`)                              |
-| Gzip           | actif en repli, `gzip_static on`                                                          |
-| Rate limiting  | 4 zones : `api` 30 r/s, `auth` 3 r/s, `pages` 120 r/s, `global` 5000 r/s                  |
-| Micro-caching  | actif, 10 s sur 200/404, stale-while-revalidate, cache lock                               |
-| App            | `proofcore-app` healthy, `/health` → `{"status":"ok","database":"ok"}`                    |
-| n8n            | `proofcore-n8n` healthy, éditeur sur `127.0.0.1:5678` uniquement                          |
-| Site public    | `https://proofcore.online` → HTTP 200 en 161 ms                                           |
-| Version        | `7a9f330`, tirée de `origin/master` le 2026-12-12 (voir 3.9)                              |
-| Modules        | les 3 forfaits vendent les 6 modules exécutés (`world, flow, exit, fail, clean, offense`) |
-| Sauvegarde     | `/opt/proofcore/backup-db.sh`, cron 03:15 UTC, rétention 7 jours                          |
-| Promtail       | installé mais **arrêté** : `GRAFANA_LOKI_API_KEY` vaut `<LOKI_API_KEY>`                   |
-| Swap           | aucun, et **impossible** sur cet hôte (LXC) — voir 2.2                                    |
+| Élément        | État vérifié                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Système        | Ubuntu 26.04.1 LTS, noyau 7.0.0-44-generic                                                                                                                      |
+| Docker         | 29.1.3, actif                                                                                                                                                   |
+| Docker Compose | plugin v2.40.3 (`docker compose`)                                                                                                                               |
+| Nginx          | 1.28.3, config valide (`nginx -t` OK)                                                                                                                           |
+| Redis          | actif, `maxmemory 768mb`, `maxmemory-policy allkeys-lru`, AUTH requise                                                                                          |
+| UFW            | actif, 22/80/443 seulement (v4 + v6)                                                                                                                            |
+| Fail2ban       | 1.1.0, actif                                                                                                                                                    |
+| Certbot        | installé, cert `proofcore.online` présent                                                                                                                       |
+| TLS            | TLS 1.2/1.3, HTTP/2 **et HTTP/3**, HSTS 6 mois, Cloudflare origin pull                                                                                          |
+| Brotli         | **actif et confirmé en production** (`content-encoding: br`)                                                                                                    |
+| Gzip           | actif en repli, `gzip_static on`                                                                                                                                |
+| Rate limiting  | 4 zones : `api` 30 r/s, `auth` 3 r/s, `pages` 120 r/s, `global` 5000 r/s                                                                                        |
+| Micro-caching  | actif, 10 s sur 200/404, stale-while-revalidate, cache lock                                                                                                     |
+| App            | `proofcore-app` healthy, `/health` → `{"status":"ok","database":"ok"}`                                                                                          |
+| n8n            | `proofcore-n8n` healthy, éditeur sur `127.0.0.1:5678` uniquement                                                                                                |
+| Site public    | `https://proofcore.online` → HTTP 200 en 161 ms                                                                                                                 |
+| Version        | image `proofcore/app:latest` construite depuis `733c234` ; `master` à `56da539` (voir 3.9)                                                                      |
+| Modules        | les 4 forfaits publics (Starter, Developer, Team, Agency) vendent les 6 modules exécutés (`world, flow, exit, fail, clean, offense`) ; Enterprise est sur devis |
+| Sauvegarde     | `/opt/proofcore/backup-db.sh`, cron 03:15 UTC, rétention 7 jours                                                                                                |
+| Promtail       | installé mais **arrêté** : `GRAFANA_LOKI_API_KEY` vaut `<LOKI_API_KEY>`                                                                                         |
+| Swap           | aucun, et **impossible** sur cet hôte (LXC) — voir 2.2                                                                                                          |
 
 **Conclusion : la demande « installe Docker, Nginx, Redis, UFW, Fail2ban, configure le
 reverse proxy avec Gzip/Brotli, rate limiting et micro-caching » est déjà satisfaite.**

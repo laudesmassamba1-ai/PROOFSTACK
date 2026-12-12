@@ -77,6 +77,8 @@ interface PlanOption extends PlanShape {
   name: string;
   description: string;
   prepaidOnly: boolean;
+  /** False for Enterprise: quoted by the operator, not offered in the picker. */
+  publiclyAvailable?: boolean;
 }
 
 interface PlansPayload {
@@ -99,9 +101,11 @@ type View = AnswerStep | "diagnostic" | "plan";
 const VIEWS: readonly View[] = [...ANSWERS, "diagnostic", "plan"];
 
 const PLAN_COPY_FR: Record<string, string> = {
-  developer: "Toute la profondeur des modules et des rapports étendus.",
-  studio: "Collaboration d'équipe, configurations partagées et intégrations CI.",
-  agency: "Plusieurs espaces clients, des rapports clients et les limites les plus hautes.",
+  starter: "Les six modules sur un projet, le CLI et un mois d'historique.",
+  developer: "Toute la profondeur des modules, l'API, GitHub et 90 jours d'historique.",
+  team: "Espaces partagés, rapports clients et dix sièges.",
+  agency: "Dix espaces clients, projets illimités et cinquante sièges.",
+  enterprise: "Espaces et sièges illimités, 25 000 exécutions et un contact dédié.",
 };
 
 function sceneFor(view: View): "dossier" | "cible" | "balayage" | "preuve" {
@@ -921,7 +925,7 @@ export function OnboardingPage() {
                   <>
                     <div className="mt-4 grid gap-3 xl:grid-cols-3">
                       {plans.items
-                        .filter((plan) => plan.rank > 0)
+                        .filter((plan) => plan.rank > 0 && plan.publiclyAvailable !== false)
                         .map((plan) => {
                           const isRecommended = plan.key === recommendedKey;
                           const isCurrent =

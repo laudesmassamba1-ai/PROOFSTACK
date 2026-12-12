@@ -109,9 +109,26 @@ Vocabulaire de maturité :
 
 ---
 
+### OFFENSE — surface d'attaque exposée
+
+| Élément      | Contenu                                                                                                                                                                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Objectif     | Qu'est-ce que le déploiement public révèle avant même la connexion ?                                                                                                                                                                                                                                               |
+| Utilisateurs | Équipes qui exposent une application sur Internet                                                                                                                                                                                                                                                                  |
+| Entrées      | Une URL ; pour les sondes actives, la **preuve de propriété** de la cible                                                                                                                                                                                                                                          |
+| Contrôles    | 11 contrôles : `api_surface_read`, `privileged_routes`, `third_party_surface`, `build_fingerprint`, `build_env_in_html` (lecture seule des bundles et en-têtes) ; `auth_consistency`, `source_maps`, `debug_endpoints`, `config_exposure`, `error_consistency`, `active_probes_ownership` (GET bornés, 24 maximum) |
+| Sorties      | Le chemin ou l'en-tête examiné, son statut et le constat associé ; aucune conclusion d'exploitabilité                                                                                                                                                                                                              |
+| Dépendances  | Un `fetch` HTTP sortant vers la cible                                                                                                                                                                                                                                                                              |
+| Limites      | La lecture seule constate une **exposition**, pas une vulnérabilité. Les sondes actives sont refusées sans preuve de propriété : sonder le site d'autrui serait une intrusion. Aucune écriture, aucune charge injectée. Ne remplace pas un test d'intrusion                                                        |
+| Interface    | `/app/modules/offense`, `/offense`                                                                                                                                                                                                                                                                                 |
+| API          | `POST /audits` (module `offense`), `GET /audits/:id`                                                                                                                                                                                                                                                               |
+| CLI          | `proofcore module offense <url>`, `proofcore scan <url> --only offense`                                                                                                                                                                                                                                            |
+| Tests        | `packages/modules/offense/test/probes.test.ts`, `packages/core/test/page-scan.test.ts`                                                                                                                                                                                                                             |
+| Maturité     | **Disponible** — lecture passive toujours ; sondes actives uniquement sous preuve de propriété                                                                                                                                                                                                                     |
+
 ### Le moteur de site — session, crawl, note
 
-Les cinq modules ci-dessus répondent chacun à une famille de questions. Ce qui leur manquait
+Les six modules ci-dessus répondent chacun à une famille de questions. Ce qui leur manquait
 n'était pas une question de plus, mais une **portée** : ils ne voyaient qu'une page publique.
 Trois pièces du moteur corrigent cela, et elles sont les mêmes pour le CLI, l'API, l'interface
 et l'assistant.

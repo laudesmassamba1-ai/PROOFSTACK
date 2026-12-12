@@ -1,4 +1,10 @@
-import { type EntitlementKey, type Plan, type PlanSeed, planSchema } from "@proofcore/contracts";
+import {
+  type EntitlementKey,
+  type ModuleId,
+  type Plan,
+  type PlanSeed,
+  planSchema,
+} from "@proofcore/contracts";
 
 /**
  * Plan definitions.
@@ -48,39 +54,116 @@ export const FREE_ENTITLEMENTS: Record<EntitlementKey, number | boolean> = {
 export const UNLIMITED = -1;
 
 /**
+ * The six families the engine runs. The free scan, the paid plans and the
+ * entitlement resolver all read the same list: a module that exists in the engine
+ * but is missing here would be a module nobody can reach.
+ */
+export const FREE_MODULES: ModuleId[] = ["world", "flow", "exit", "fail", "clean", "offense"];
+
+/**
+ * The internal baseline, never sold. It exists as a Plan so the resolver can answer
+ * with a complete record (name, rank, modules) instead of a partial one.
+ */
+const FREE_PLAN: Plan = planSchema.parse({
+  id: "plan_free",
+  key: "free",
+  name: "Free",
+  rank: 0,
+  description: "The limited preview: one project, the six modules at basic depth.",
+  trialDays: 0,
+  graceDays: 0,
+  renewalReminderDays: 0,
+  publiclyAvailable: false,
+  prepaidOnly: true,
+  active: true,
+  prices: [],
+  entitlements: FREE_ENTITLEMENTS,
+  modules: FREE_MODULES,
+});
+
+/**
+ * Plans that were sold under another key keep working. `studio` became `team` when
+ * the catalogue was repriced on 2026-12-12; an existing subscription must not fall
+ * back to the free baseline because its key is no longer in the catalogue.
+ */
+const PLAN_ALIASES: Record<string, string> = { studio: "team" };
+
+export function canonicalPlanKey(key: string): string {
+  return PLAN_ALIASES[key] ?? key;
+}
+
+/**
  * There is no free plan to buy. A workspace without a paid subscription resolves to the
  * FREE_ENTITLEMENTS baseline above (internal state `free`, never sold or listed). The free
  * tier offered to visitors is a limited scan, not a plan.
  */
 const PLAN_SEEDS: PlanSeed[] = [
   {
-    id: "plan_developer",
-    key: "developer",
-    name: "Developer",
+    id: "plan_starter",
+    key: "starter",
+    name: "Starter",
     rank: 1,
-    description: "Full module depth, cloud sync from the CLI, AI audits at depth.",
+    description: "The six modules on one project, with the CLI and a month of history.",
     trialDays: 14,
     graceDays: 7,
     renewalReminderDays: 7,
     publiclyAvailable: true,
-    // Set by the deployment when no configured provider can auto-charge (SasPay cannot).
     prepaidOnly: true,
     active: true,
     prices: [
-      { id: "price_developer_monthly_usd", period: "monthly", amount: usd(1500), featured: true },
-      { id: "price_developer_yearly_usd", period: "yearly", amount: usd(15000) },
-      { id: "price_developer_monthly_eur", period: "monthly", amount: eur(1500) },
-      { id: "price_developer_yearly_eur", period: "yearly", amount: eur(15000) },
-      // XOF is quoted at the euro peg (655.957), not converted at a made-up rate: 15 USD
-      // is about 9 000 CFA, so the three currencies tell the same story.
-      { id: "price_developer_monthly_xof", period: "monthly", amount: xof(9000) },
-      { id: "price_developer_yearly_xof", period: "yearly", amount: xof(90000) },
+      { id: "price_starter_monthly_usd", period: "monthly", amount: usd(500), featured: true },
+      { id: "price_starter_yearly_usd", period: "yearly", amount: usd(5000) },
+      { id: "price_starter_monthly_eur", period: "monthly", amount: eur(500) },
+      { id: "price_starter_yearly_eur", period: "yearly", amount: eur(5000) },
+      { id: "price_starter_monthly_xof", period: "monthly", amount: xof(3300) },
+      { id: "price_starter_yearly_xof", period: "yearly", amount: xof(33000) },
     ],
     entitlements: {
       workspace_limit: 1,
-      project_limit: 5,
-      monthly_test_runs: 200,
-      monthly_ai_audits: 40,
+      project_limit: 3,
+      monthly_test_runs: 100,
+      monthly_ai_audits: 15,
+      world_profiles: 2,
+      flow_scenarios: 10,
+      exit_datasets: 3,
+      report_retention_days: 30,
+      team_members: 0,
+      api_access: false,
+      cli_access: true,
+      github_integration: false,
+      advanced_reports: false,
+      client_sharing: false,
+      priority_support: false,
+    },
+    modules: FREE_MODULES,
+  },
+  {
+    id: "plan_developer",
+    key: "developer",
+    name: "Developer",
+    rank: 2,
+    description: "Full module depth, the API and CLI, GitHub sync and 90-day history.",
+    trialDays: 14,
+    graceDays: 7,
+    renewalReminderDays: 7,
+    publiclyAvailable: true,
+    prepaidOnly: true,
+    active: true,
+    prices: [
+      { id: "price_developer_monthly_usd", period: "monthly", amount: usd(900), featured: true },
+      { id: "price_developer_yearly_usd", period: "yearly", amount: usd(9000) },
+      { id: "price_developer_monthly_eur", period: "monthly", amount: eur(900) },
+      { id: "price_developer_yearly_eur", period: "yearly", amount: eur(9000) },
+      // XOF is quoted at the euro peg (655.957), not converted at a made-up rate:
+      // 9 USD is about 5 900 CFA, so the three currencies tell the same story.
+      { id: "price_developer_monthly_xof", period: "monthly", amount: xof(5900) },
+      { id: "price_developer_yearly_xof", period: "yearly", amount: xof(59000) },
+    ],
+    entitlements: {
+      workspace_limit: 1,
+      project_limit: 10,
+      monthly_test_runs: 300,
+      monthly_ai_audits: 50,
       world_profiles: UNLIMITED,
       flow_scenarios: 25,
       exit_datasets: 6,
@@ -93,37 +176,34 @@ const PLAN_SEEDS: PlanSeed[] = [
       client_sharing: false,
       priority_support: false,
     },
-    // Every audit family is on every paid plan, OFFENSE included. OFFENSE's passive half
-    // already runs on a free scan (reading a public bundle and the response headers is
-    // exactly what the visitor's own browser does), so a plan that sold five families
-    // while the engine ran six would be advertising less than it delivers. What the paid
-    // plan actually buys here is the active half: the probes behind the ownership gate.
-    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
+    // Every audit family is on every paid plan, OFFENSE included. A plan that sold
+    // five families while the engine ran six would advertise less than it delivers.
+    modules: FREE_MODULES,
   },
   {
-    id: "plan_studio",
-    key: "studio",
-    name: "Studio",
-    rank: 2,
-    description: "Team collaboration, shared configurations, CI integrations.",
+    id: "plan_team",
+    key: "team",
+    name: "Team",
+    rank: 3,
+    description: "Shared workspaces, client-ready reports and ten seats.",
     trialDays: 14,
-    graceDays: 7,
-    renewalReminderDays: 7,
+    graceDays: 14,
+    renewalReminderDays: 14,
     publiclyAvailable: true,
     prepaidOnly: true,
     active: true,
     prices: [
-      { id: "price_studio_monthly_usd", period: "monthly", amount: usd(3900), featured: true },
-      { id: "price_studio_yearly_usd", period: "yearly", amount: usd(39000) },
-      { id: "price_studio_monthly_eur", period: "monthly", amount: eur(3900) },
-      { id: "price_studio_yearly_eur", period: "yearly", amount: eur(39000) },
-      { id: "price_studio_monthly_xof", period: "monthly", amount: xof(24000) },
-      { id: "price_studio_yearly_xof", period: "yearly", amount: xof(240000) },
+      { id: "price_team_monthly_usd", period: "monthly", amount: usd(2900), featured: true },
+      { id: "price_team_yearly_usd", period: "yearly", amount: usd(29000) },
+      { id: "price_team_monthly_eur", period: "monthly", amount: eur(2900) },
+      { id: "price_team_yearly_eur", period: "yearly", amount: eur(29000) },
+      { id: "price_team_monthly_xof", period: "monthly", amount: xof(19000) },
+      { id: "price_team_yearly_xof", period: "yearly", amount: xof(190000) },
     ],
     entitlements: {
-      workspace_limit: 2,
-      project_limit: 20,
-      monthly_test_runs: 1200,
+      workspace_limit: 3,
+      project_limit: 30,
+      monthly_test_runs: 2000,
       monthly_ai_audits: 200,
       world_profiles: UNLIMITED,
       flow_scenarios: 100,
@@ -137,19 +217,14 @@ const PLAN_SEEDS: PlanSeed[] = [
       client_sharing: true,
       priority_support: false,
     },
-    // Every audit family is on every paid plan, OFFENSE included. OFFENSE's passive half
-    // already runs on a free scan (reading a public bundle and the response headers is
-    // exactly what the visitor's own browser does), so a plan that sold five families
-    // while the engine ran six would be advertising less than it delivers. What the paid
-    // plan actually buys here is the active half: the probes behind the ownership gate.
-    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
+    modules: FREE_MODULES,
   },
   {
     id: "plan_agency",
     key: "agency",
     name: "Agency",
-    rank: 3,
-    description: "Multiple client workspaces, client-facing reports, highest limits.",
+    rank: 4,
+    description: "Ten client workspaces, unlimited projects and fifty seats.",
     trialDays: 14,
     graceDays: 14,
     renewalReminderDays: 14,
@@ -167,10 +242,10 @@ const PLAN_SEEDS: PlanSeed[] = [
     entitlements: {
       workspace_limit: 10,
       project_limit: UNLIMITED,
-      monthly_test_runs: 5000,
-      // Not unlimited: an audit is model calls, and an unmetered plan is one an operator
-      // cannot forecast. 600 a month is more than an agency doing daily audits needs.
-      monthly_ai_audits: 600,
+      monthly_test_runs: 8000,
+      // Not unlimited: an audit is model calls, and an unmetered plan is one an
+      // operator cannot forecast. 800 a month is more than daily audits need.
+      monthly_ai_audits: 800,
       world_profiles: UNLIMITED,
       flow_scenarios: UNLIMITED,
       exit_datasets: UNLIMITED,
@@ -183,12 +258,47 @@ const PLAN_SEEDS: PlanSeed[] = [
       client_sharing: true,
       priority_support: true,
     },
-    // Every audit family is on every paid plan, OFFENSE included. OFFENSE's passive half
-    // already runs on a free scan (reading a public bundle and the response headers is
-    // exactly what the visitor's own browser does), so a plan that sold five families
-    // while the engine ran six would be advertising less than it delivers. What the paid
-    // plan actually buys here is the active half: the probes behind the ownership gate.
-    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
+    modules: FREE_MODULES,
+  },
+  {
+    id: "plan_enterprise",
+    key: "enterprise",
+    name: "Enterprise",
+    rank: 5,
+    // Not listed on the marketing page or in the plan picker: quoted by the operator.
+    description: "Unlimited workspaces and seats, 25 000 runs and a named contact.",
+    trialDays: 14,
+    graceDays: 14,
+    renewalReminderDays: 30,
+    publiclyAvailable: false,
+    prepaidOnly: true,
+    active: true,
+    prices: [
+      { id: "price_enterprise_monthly_usd", period: "monthly", amount: usd(29900), featured: true },
+      { id: "price_enterprise_yearly_usd", period: "yearly", amount: usd(299000) },
+      { id: "price_enterprise_monthly_eur", period: "monthly", amount: eur(29900) },
+      { id: "price_enterprise_yearly_eur", period: "yearly", amount: eur(299000) },
+      { id: "price_enterprise_monthly_xof", period: "monthly", amount: xof(196000) },
+      { id: "price_enterprise_yearly_xof", period: "yearly", amount: xof(1960000) },
+    ],
+    entitlements: {
+      workspace_limit: UNLIMITED,
+      project_limit: UNLIMITED,
+      monthly_test_runs: 25000,
+      monthly_ai_audits: 2500,
+      world_profiles: UNLIMITED,
+      flow_scenarios: UNLIMITED,
+      exit_datasets: UNLIMITED,
+      report_retention_days: 1095,
+      team_members: UNLIMITED,
+      api_access: true,
+      cli_access: true,
+      github_integration: true,
+      advanced_reports: true,
+      client_sharing: true,
+      priority_support: true,
+    },
+    modules: FREE_MODULES,
   },
 ];
 
@@ -203,7 +313,9 @@ export function plansForDisplay(): Plan[] {
 }
 
 export function findPlan(key: string): Plan | undefined {
-  return PLANS.find((p) => p.key === key);
+  if (key === FREE_PLAN.key) return FREE_PLAN;
+  const canonical = canonicalPlanKey(key);
+  return PLANS.find((p) => p.key === canonical);
 }
 
 /** Currencies an operator can offer today, in display order. */

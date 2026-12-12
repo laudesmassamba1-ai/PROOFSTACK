@@ -20,7 +20,7 @@ const STEPS: { cmd: string; what: string; out: string }[] = [
   {
     cmd: "proofcore init",
     what: "Écrit proofcore.config.ts à côté de l'application : la cible, les modules, les jeux de données localisés.",
-    out: "config written · 5 modules",
+    out: "config written · 6 modules",
   },
   {
     cmd: "proofcore test --report html",

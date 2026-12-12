@@ -11,8 +11,8 @@ const plan = (key: string, rank: number, projectLimit: number) => ({
   key,
   rank,
   prices: [
-    { period: "monthly" as const, amount: { currency: "USD", minor: "1500" } },
-    { period: "monthly" as const, amount: { currency: "XOF", minor: "9000" } },
+    { period: "monthly" as const, amount: { currency: "USD", minor: "900" } },
+    { period: "monthly" as const, amount: { currency: "XOF", minor: "5900" } },
   ],
   entitlements: { project_limit: projectLimit },
 });
@@ -46,7 +46,7 @@ describe("priceFor", () => {
   it("never picks a currency the provider cannot charge", () => {
     const price = priceFor(plan("developer", 1, 5), "monthly", ["XOF"]);
     expect(price?.amount.currency).toBe("XOF");
-    expect(price?.amount.minor).toBe("9000");
+    expect(price?.amount.minor).toBe("5900");
   });
 
   it("returns nothing when no row matches the period", () => {
@@ -55,18 +55,25 @@ describe("priceFor", () => {
 });
 
 describe("recommendPlanKey", () => {
-  const plans = [plan("studio", 2, 20), plan("developer", 1, 5), plan("agency", 3, -1)];
+  const plans = [
+    plan("starter", 1, 3),
+    plan("developer", 2, 10),
+    plan("team", 3, 20),
+    plan("agency", 4, -1),
+  ];
 
   it("picks the smallest plan that covers the live project count", () => {
-    expect(recommendPlanKey(plans, 1)).toBe("developer");
+    expect(recommendPlanKey(plans, 1)).toBe("starter");
     expect(recommendPlanKey(plans, 5)).toBe("developer");
-    expect(recommendPlanKey(plans, 6)).toBe("studio");
+    expect(recommendPlanKey(plans, 6)).toBe("developer");
+    expect(recommendPlanKey(plans, 15)).toBe("team");
     expect(recommendPlanKey(plans, 999)).toBe("agency");
   });
 
   it("stays silent when the project count is unknown", () => {
-    // The caller shows the catalogue without a recommendation rather than guessing.
-    expect(recommendPlanKey(plans, null)).toBe("developer");
+    // The caller shows the catalogue without a recommendation rather than guessing:
+    // the first plan in the catalogue is the entry offer, not a statement about usage.
+    expect(recommendPlanKey(plans, null)).toBe("starter");
     expect(recommendPlanKey([], 3)).toBeNull();
   });
 });

@@ -716,8 +716,8 @@ describe("page audit quota (monthly_ai_audits)", () => {
     expect(body.error.details).toMatchObject({
       limit,
       used: limit,
-      // The workspace already has Developer; the next plan up is Studio.
-      requiredPlanKey: "studio",
+      // The workspace already has Developer; the next plan up is Team.
+      requiredPlanKey: "team",
     });
 
     // A denied scan never creates a report: nothing billed, nothing stored.

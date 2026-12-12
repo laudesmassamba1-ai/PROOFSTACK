@@ -114,13 +114,13 @@ describe("SasPay test checkout", () => {
       intent: { amount: { currency: string; minor: string } };
     };
     expect(body.redirectUrl).toBe("https://pay.saspay.me/checkout/cs_test_checkout");
-    expect(body.intent.amount).toEqual({ currency: "XOF", minor: "9000" });
+    expect(body.intent.amount).toEqual({ currency: "XOF", minor: "5900" });
 
     expect(harness.calls).toHaveLength(1);
     expect(harness.calls[0]?.path).toBe("/api/v1/checkout-sessions/");
     expect(harness.calls[0]?.authorization).toBe("Bearer sk_test_0123456789abcdef");
     expect(harness.calls[0]?.body).toMatchObject({
-      amount: "9000.00",
+      amount: "5900.00",
       currency: "XOF",
     });
   });

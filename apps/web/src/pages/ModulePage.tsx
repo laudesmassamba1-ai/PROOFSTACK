@@ -635,7 +635,7 @@ export function ModulePage({ name }: { name: ModuleName }) {
               ))}
             </ul>
             <div className="mt-7 flex flex-wrap gap-3">
-              {(["world", "flow", "exit", "fail", "clean"] as ModuleName[])
+              {(["world", "flow", "exit", "fail", "clean", "offense"] as ModuleName[])
                 .filter((other) => other !== name)
                 .map((other) => (
                   <Link key={other} to={`/${other}`} className="btn btn-ghost">

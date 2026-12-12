@@ -96,14 +96,14 @@ export function PricingTable({ currentPlanKey }: { currentPlanKey?: string }) {
             const saving = period === "yearly" ? yearlySavingPercent(plan, currency) : undefined;
             const isFree = plan.prices.length === 0;
             const isCurrent = plan.key === currentPlanKey;
-            const isFeatured = plan.key === "studio";
+            const isFeatured = plan.key === "team";
             return (
               <article
                 key={plan.id}
                 style={{ "--pk-delay": `${planIndex * 90}ms` } as React.CSSProperties}
                 className={`pk-sheet relative flex flex-col p-6 ${
                   isFeatured ? "pk-sheet-featured" : ""
-                } ${planIndex === 2 ? "pk-sheet-wide lg:col-span-2" : ""}`}
+                }`}
               >
                 <h3 className="text-[1.08rem] font-semibold">{plan.name}</h3>
                 {/* The server owns the catalogue, but its descriptions are English-only;

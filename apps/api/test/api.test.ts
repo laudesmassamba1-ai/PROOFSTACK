@@ -39,7 +39,13 @@ describe("health and public catalogue", () => {
       billingModelNote: string;
     }>(await h.request("/api/v1/plans"));
     // No free plan is sold: the catalogue lists only the paid plans.
-    expect(body.items.map((plan) => plan.key)).toEqual(["developer", "studio", "agency"]);
+    expect(body.items.map((plan) => plan.key)).toEqual([
+      "starter",
+      "developer",
+      "team",
+      "agency",
+      "enterprise",
+    ]);
     expect(body.recurringSupported).toBe(false);
     expect(body.billingModelNote).toContain("renewed manually");
   });
@@ -253,7 +259,7 @@ describe("tenancy and entitlements", () => {
     }>(second);
     expect(body.error.code).toBe("project_limit_reached");
     expect(body.error.details.limit).toBe(1);
-    expect(body.error.details.requiredPlanKey).toBe("developer");
+    expect(body.error.details.requiredPlanKey).toBe("starter");
   });
 
   it("refuses API keys on a plan without API access", async () => {

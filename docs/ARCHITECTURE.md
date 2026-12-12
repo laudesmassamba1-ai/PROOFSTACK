@@ -132,7 +132,7 @@ the notification the product advertised did not exist.
 - A partial unique index keeps one pending invitation per person per workspace while still
   allowing a later re-invitation after a decline.
 
-The CLI's `/modules` entry points at `/app/modules`: a page that lists the five modules with
+The CLI's `/modules` entry points at `/app/modules`: a page that lists the six modules with
 the exact command that runs them. Any link the CLI can open has to be a real route — that
 page did not exist and fell through to the 404.
 

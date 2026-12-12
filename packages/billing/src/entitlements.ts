@@ -6,7 +6,7 @@ import type {
   SubscriptionState,
 } from "@proofcore/contracts";
 import { grantsAccess } from "./machines.js";
-import { entitlementsFor, findPlan, PLANS, planRank } from "./plans.js";
+import { entitlementsFor, FREE_MODULES, findPlan, PLANS, planRank } from "./plans.js";
 import type { Subscription } from "./records.js";
 import type { BillingStore } from "./store.js";
 
@@ -107,7 +107,7 @@ export async function resolveEntitlements(
     periodStart: subscription.currentPeriodStart,
     periodEnd: subscription.currentPeriodEnd,
     entitlements: entitlementsFor(subscription.planKey),
-    modules: plan?.modules ?? ["world", "flow", "exit"],
+    modules: plan?.modules ?? FREE_MODULES,
     reason: null,
     subscriptionId: subscription.id,
     accessEndsAt,
@@ -131,7 +131,7 @@ function freeEntitlements(now: Date, reason: string): EffectiveEntitlements {
     periodStart: start,
     periodEnd: end,
     entitlements: entitlementsFor(FREE_PLAN_KEY),
-    modules: plan?.modules ?? ["world", "flow", "exit"],
+    modules: plan?.modules ?? FREE_MODULES,
     reason,
     subscriptionId: null,
     accessEndsAt: null,

@@ -7,7 +7,7 @@ import { marketingEn, marketingFr } from "./marketing.js";
  *
  * A landing page has one job in the first seconds: say what the product is, who it is for,
  * and what the person does next. The previous copy failed all three — it opened on an
- * internal taxonomy ("A CLI and reports for five modules: WORLD, FLOW, EXIT, FAIL, CLEAN")
+ * internal taxonomy ("A CLI and reports for six modules: WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE")
  * and a slogan ("Make your software work everywhere"), so a newcomer learned the module
  * names before learning the product. These assertions are the guard against that returning:
  * they are about the shape of the promise, not about taste.
