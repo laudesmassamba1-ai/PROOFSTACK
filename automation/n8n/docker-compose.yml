@@ -1,6 +1,7 @@
 services:
   n8n:
-    image: n8nio/n8n:latest
+    # Même version qu'en production : un écart de version change le format d'import.
+    image: n8nio/n8n:1.111.0
     container_name: proofcore-n8n
     restart: unless-stopped
     ports:

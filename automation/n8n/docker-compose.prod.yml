@@ -26,7 +26,10 @@ services:
   # trouve le mot de passe. Seuls les nœuds Webhook (sans étiquette d'appel)
   # sortent, via le tunnel Cloudflare.
   n8n:
-    image: n8nio/n8n:2.0.1
+    # 1.111.0, pas `latest` : la 2.0.1 refuse l'import d'un workflow
+    # (`SQLITE_CONSTRAINT … workflow_entity.versionId`) et n8n ne démarre alors
+    # qu'avec ses anciens workflows. Une version figée est le seul état reproductible.
+    image: n8nio/n8n:1.111.0
     container_name: proofcore-n8n
     restart: unless-stopped
     ports:
