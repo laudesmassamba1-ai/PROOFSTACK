@@ -422,6 +422,98 @@ const capabilities: Capability[] = [
     controls: ["broken_links"],
     version: CAPABILITY_VERSION,
   },
+  // ------------------------------------------------------------- OFFENSE
+  //
+  // OFFENSE is deliberately two capabilities, not one, because the split *is* the safety
+  // rule. The passive half reads what the visitor's own browser already reads — the public
+  // bundle and the response headers — and runs on any scan, no gate. The active half sends
+  // probes, and those only go to a target whose ownership the caller has proven. They are
+  // declared separately so `planAnalysis` can schedule the first and refuse the second with
+  // a reason instead of silently skipping it.
+  {
+    id: "page.offense",
+    module: "offense",
+    goal: "Establish what the deployed page exposes to anyone who reads it, without sending a single probe.",
+    fr: {
+      title: "Surface exposée, lecture seule",
+      description:
+        "Lit les bundles publics et les en-têtes de la réponse : chemins d'API, routes privilégiées, dépendances tierces, empreinte de build, secrets laissés dans le HTML, source maps annoncées. Aucune sonde n'est envoyée.",
+    },
+    en: {
+      title: "Exposed surface, read-only",
+      description:
+        "Reads the public bundles and the response headers: API paths, privileged routes, third-party dependencies, build fingerprint, secrets left in the HTML, advertised source maps. No probe is sent.",
+    },
+    inputs: [{ name: "url", type: "url", required: true, description: "The address to read." }],
+    prerequisites: ["The address answers over HTTP."],
+    permissions: ["read", "analysis"],
+    execution: { mode: "http", timeoutMs: 30_000 },
+    dependencies: [],
+    compatibility: { targetTypes: ["PAGE", "SITE"], surfaces: ALL_SURFACES },
+    expectedResult: "A verdict per surface control, with the paths each control found.",
+    proof: { format: "evidence", description: "The path or header each control read." },
+    limits: [
+      "Ne prouve pas qu'un chemin est exploituble : il prouve qu'il est exposé.",
+      "Un bundle qui ne se lit pas laisse la surface inconnue, pas saine.",
+      "Ne remplace pas un test d'intrusion.",
+    ],
+    controls: [
+      "api_surface_read",
+      "privileged_routes",
+      "third_party_surface",
+      "build_fingerprint",
+      "build_env_in_html",
+    ],
+    version: CAPABILITY_VERSION,
+  },
+  {
+    id: "site.offense",
+    module: "offense",
+    goal: "Send bounded GET probes at a target whose ownership is proven, and report what answers.",
+    fr: {
+      title: "Sondes actives, sous preuve de propriété",
+      description:
+        "Envoie des GET bornés sur des chemins connus (source maps, débogage, configuration) et compare les statuts. Refusé sans preuve de propriété : sonder le site d'autrui n'est pas un scan, c'est une intrusion.",
+    },
+    en: {
+      title: "Active probes, under proof of ownership",
+      description:
+        "Sends bounded GETs on known paths (source maps, debug, configuration) and compares the statuses. Refused without proof of ownership: probing someone else's site is not a scan, it is an intrusion.",
+    },
+    inputs: [
+      { name: "url", type: "url", required: true, description: "The address to probe." },
+      {
+        name: "ownership",
+        type: "string",
+        required: true,
+        description: "The proof that the caller controls this target.",
+      },
+    ],
+    prerequisites: [
+      "Ownership of the target is proven; unproven targets never receive a probe.",
+      "The passive surface read ran, so the probe list includes the routes the bundle named.",
+    ],
+    permissions: ["read", "analysis", "sensitive"],
+    execution: { mode: "http", timeoutMs: 60_000 },
+    dependencies: ["page.offense"],
+    compatibility: { targetTypes: ["PAGE", "SITE"], surfaces: ALL_SURFACES },
+    expectedResult: "The status each probed path answered, capped at 24 paths.",
+    proof: { format: "evidence", description: "The path, its status and its content type." },
+    limits: [
+      "Un chemin qui répond 200 n'est pas une vulnérabilité : c'est une surface ouverte.",
+      "Plafonné à 24 sondes : une page ne devient pas un balayage.",
+      "Ne sonde que des chemins en lecture ; aucune requête d'écriture, aucune charge injectée.",
+    ],
+    controls: [
+      "auth_consistency",
+      "source_maps",
+      "debug_endpoints",
+      "config_exposure",
+      "error_consistency",
+      "active_probes_ownership",
+    ],
+    version: CAPABILITY_VERSION,
+  },
   // -------------------------------------------------------------- WORKFLOW
   {
     id: "workflow.journey",
@@ -768,6 +860,20 @@ export const ANALYSIS_PROFILES: readonly AnalysisProfile[] = Object.freeze([
     capabilities: ["site.security"],
   },
   {
+    id: "exposure",
+    fr: {
+      name: "Surface exposée",
+      description: "Qu'est-ce que le site montre à qui le lit, sans rien sonder ?",
+    },
+    en: {
+      name: "Exposed surface",
+      description: "What does the site show to anyone who reads it, without probing?",
+    },
+    targetType: "SITE",
+    modules: ["offense"],
+    capabilities: ["page.offense"],
+  },
+  {
     id: "full",
     fr: {
       name: "Analyse complète",
@@ -775,13 +881,14 @@ export const ANALYSIS_PROFILES: readonly AnalysisProfile[] = Object.freeze([
     },
     en: { name: "Full analysis", description: "All six families, across the reachable site." },
     targetType: "SITE",
-    modules: ["world", "flow", "exit", "fail", "clean"],
+    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
     capabilities: [
       "page.world",
       "page.flow",
       "page.exit",
       "page.fail",
       "page.clean",
+      "page.offense",
       "site.crawl",
       "site.security",
       "site.indexing",

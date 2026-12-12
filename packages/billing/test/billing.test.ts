@@ -9,6 +9,7 @@ import {
   MemoryBillingStore,
   normalizeEmail,
   planChangeEffect,
+  plansForDisplay,
   ReconciliationService,
   resolveEntitlements,
   type Subscription,
@@ -581,5 +582,33 @@ describe("plan catalogue", () => {
     const plan = findPlan("developer");
     const xof = plan?.prices.find((p) => p.amount.currency === "XOF" && p.period === "monthly");
     expect(xof?.amount.minor).toBe("9000");
+  });
+});
+
+/**
+ * The product sells what the engine runs.
+ *
+ * OFFENSE was added to the engine and to the capability registry, but the catalogue kept
+ * advertising five modules: a person paid for a plan whose list did not include a module
+ * the scan actually executed. This test is the contract — every paid plan names all six,
+ * and the list is read from the same catalogue the API serves.
+ */
+describe("the catalogue sells every module the engine runs", () => {
+  const ENGINE_MODULES = ["world", "flow", "exit", "fail", "clean", "offense"] as const;
+
+  it("gives every paid plan all six modules", () => {
+    for (const plan of plansForDisplay()) {
+      for (const module of ENGINE_MODULES) {
+        expect(plan.modules, `${plan.key} is missing ${module}`).toContain(module);
+      }
+    }
+  });
+
+  it("never lists a module the engine does not run", () => {
+    for (const plan of plansForDisplay()) {
+      for (const module of plan.modules) {
+        expect(ENGINE_MODULES, `${plan.key} sells an unknown module: ${module}`).toContain(module);
+      }
+    }
   });
 });

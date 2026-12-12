@@ -25,7 +25,7 @@ export const aiContextSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("module"),
-      module: z.enum(["world", "flow", "exit", "fail", "clean"]),
+      module: z.enum(["world", "flow", "exit", "fail", "clean", "offense"]),
     })
     .strict(),
   z.object({ kind: z.literal("project"), projectId: z.string().min(1).max(80) }).strict(),

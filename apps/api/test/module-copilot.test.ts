@@ -271,12 +271,15 @@ describe("module copilot service", () => {
     const project = ((await created.json()) as { project: { id: string } }).project;
 
     const status = await moduleStatus(services, workspaceId, project.id);
+    // The test is named "the six modules": the list must name all six, OFFENSE included,
+    // or the copilot reports a module the engine runs as missing.
     expect(status.modules.map((module) => module.module)).toEqual([
       "world",
       "flow",
       "exit",
       "fail",
       "clean",
+      "offense",
     ]);
     const flow = status.modules.find((module) => module.module === "flow");
     expect(flow?.runnableHere).toBe(true);

@@ -87,3 +87,49 @@ describe("analysis planning", () => {
     expect(modulesForTargetType("LOCAL_ENVIRONMENT")).toEqual(["clean"]);
   });
 });
+
+/**
+ * Every module the engine runs must be plannable.
+ *
+ * A module that exists but has no capability cannot be scheduled by `planAnalysis`: it
+ * runs on a scan and never appears in a plan, so the product cannot promise it. OFFENSE
+ * is deliberately two capabilities — the passive read and the gated probes — and both
+ * must be present.
+ */
+describe("every engine module is plannable", () => {
+  const ENGINE_MODULES = ["world", "flow", "exit", "fail", "clean", "offense"] as const;
+
+  it("declares at least one capability per module", () => {
+    for (const module of ENGINE_MODULES) {
+      const found = CAPABILITIES.filter((capability) => capability.module === module);
+      expect(found.length, `no capability declares module ${module}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("splits OFFENSE into a passive read and a gated active half", () => {
+    const offense = CAPABILITIES.filter((capability) => capability.module === "offense");
+    expect(offense.length).toBeGreaterThanOrEqual(2);
+    // The passive half runs anywhere; the active half must declare the analysis
+    // permission, which is what the ownership gate keys off.
+    const permissions = offense.flatMap((capability) => capability.permissions);
+    expect(permissions).toContain("read");
+    expect(permissions).toContain("analysis");
+  });
+
+  it("names the controls OFFENSE actually produces", () => {
+    const controls = new Set(
+      CAPABILITIES.filter((capability) => capability.module === "offense").flatMap(
+        (capability) => capability.controls
+      )
+    );
+    for (const id of [
+      "api_surface_read",
+      "privileged_routes",
+      "third_party_surface",
+      "build_fingerprint",
+      "build_env_in_html",
+    ]) {
+      expect(controls, `OFFENSE does not declare the control ${id}`).toContain(id);
+    }
+  });
+});

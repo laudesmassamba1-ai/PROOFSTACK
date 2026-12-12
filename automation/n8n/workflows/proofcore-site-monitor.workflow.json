@@ -1,0 +1,59 @@
+{
+  "id": "proofcore-site-monitor",
+  "name": "PROOFCORE — site monitor",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "monitor-schedule",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "Désactivé par défaut : l'activer est un choix, pas un effet de bord de l'import."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Surveillance de la vitrine prouvée : ce que lit un robot, pas ce qu'on croit\n// publier. Un titre resté sur celui de la coquille, un canonical qui pointe\n// ailleurs, un JSON-LD qui ne se parse plus, un sitemap qui annonce des pages\n// mortes : chaque défaut est un chemin fermé pour un moteur de recherche.\nconst SHELL_TITLE = 'PROOFCORE — Make Software Work Everywhere';\nconst PAGES = ['/', '/product', '/pricing', '/world', '/flow', '/exit', '/fail', '/clean', '/offense', '/docs', '/download', '/changelog', '/security', '/support', '/legal/terms', '/legal/privacy', '/legal/cookies'];\nconst problems = [];\n\nconst get = async (url, accept) => {\n  const response = await fetch(url, {\n    headers: { 'user-agent': 'PROOFCORE-Monitor/1.0 (+https://proofcore.online)', accept },\n  });\n  return response;\n};\n\nconst sitemap = await get('https://proofcore.online/sitemap.xml', 'application/xml');\nconst sitemapBody = await sitemap.text();\nconst declared = [...sitemapBody.matchAll(/<loc>([^<]+)<\\/loc>/g)].map((m) => m[1]);\nif (sitemap.status !== 200) problems.push(`sitemap.xml → HTTP ${sitemap.status}`);\nif (declared.length === 0) problems.push('sitemap.xml ne déclare aucune page');\nif (declared.length !== PAGES.length) problems.push(`sitemap ${declared.length} pages, liste attendue ${PAGES.length}`);\n\nconst robots = await get('https://proofcore.online/robots.txt', 'text/plain');\nconst robotsBody = await robots.text();\nif (!/Sitemap:\\s*https:\\/\\/proofcore\\.online\\/sitemap\\.xml/.test(robotsBody)) problems.push('robots.txt ne cite pas le sitemap');\n\n// Aucun page ne doit rester sur le titre de la coquille : c'est le symptôme exact\n// d'une route dont les métadonnées ne s'appliquent pas.\nfor (const path of PAGES) {\n  const expected = `https://proofcore.online${path === '/' ? '/' : path}`;\n  const response = await get(`https://proofcore.online${path}`, 'text/html');\n  const html = await response.text();\n  const title = (html.match(/<title>([^<]*)<\\/title>/) ?? [])[1] ?? '';\n  const canonical = (html.match(/<link rel=\"canonical\" href=\"([^\"]+)\"/) ?? [])[1] ?? '';\n  const ld = html.match(/<script type=\"application\\/ld\\+json\" data-purpose=\"page\">([\\s\\S]*?)<\\/script>/);\n  if (response.status !== 200) problems.push(`${path} → HTTP ${response.status}`);\n  if (title === SHELL_TITLE) problems.push(`${path} titre resté sur celui de la coquille`);\n  if (canonical !== expected) problems.push(`${path} canonical ${canonical || 'absent'} (attendu ${expected})`);\n  if (ld) {\n    try {\n      const data = JSON.parse(ld[1].replace(/&quot;/g, '\"'));\n      if (!(data['@graph'] ?? []).some((node) => node['@type'] === 'WebPage' && node.url === expected)) {\n        problems.push(`${path} JSON-LD sans WebPage à l'URL canonique`);\n      }\n    } catch {\n      problems.push(`${path} JSON-LD illisible`);\n    }\n  }\n}\n\nreturn [{ json: { checkedAt: new Date().toISOString(), pages: PAGES.length, problems, ok: problems.length === 0 } }];"
+      },
+      "id": "monitor-probe",
+      "name": "Read the site",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Read the site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

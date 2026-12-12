@@ -1,41 +1,78 @@
+import { useId } from "react";
 import {
-  LOGO_LAYERS,
-  LOGO_LIGHT_LAYERS,
-  LOGO_MONO_LAYERS,
-  LOGO_PATH,
+  LOGO_ARM,
+  LOGO_CENTER,
+  LOGO_TURNS,
   LOGO_VIEWBOX,
+  type LogoVariant,
+  logoStroke,
+  logoStrokeWidth,
 } from "./logoGeometry.js";
 
 /**
- * PROOFCORE identity.
+ * PROOFCORE identity — the knot.
  *
- * One geometric P, three offset plates. The three layers are the three modules
- * converging into one proof: WORLD at the back, FLOW in the middle, EXIT in front.
- * The mark is deliberately a single object, not three icons side by side, so it
- * stays recognizable at favicon size.
+ * Four hairpin arms at exact quarter turns, drawn as strokes. See `logoGeometry.ts` for
+ * what the shape means, where it was traced from, and why the path data lives in one place.
+ *
+ * ## The animation
+ *
+ * The mark draws itself the way it is built: one arm at a time, clockwise, each trailing
+ * the last by 70 ms. That is not decoration — it is the only entrance that explains the
+ * object. A fade would show you a finished knot; the draw shows you that it is four passes
+ * anchored in one centre, which is the whole idea.
+ *
+ * Then the whole group turns 12° into place and settles, so the last thing the eye sees is
+ * the mark arriving at rest rather than a line finishing.
+ *
+ * Total: 900 ms, once, on mount. It never loops. A logo that keeps moving is a logo you
+ * stop seeing, and a mark that animates on every render is a performance bug wearing a
+ * costume.
+ *
+ * ## Why `stroke-dasharray` and not a clip
+ *
+ * The arms are strokes, not fills, so the honest reveal is the stroke drawing itself. Each
+ * path carries `pathLength="100"`, which normalises the dash to the path's own length: one
+ * keyframe works for all four arms whatever their real length, and no JavaScript measures
+ * anything. Everything animates on `stroke-dashoffset` and `transform` — no layout, no
+ * repaint of the page.
  */
 
-export type LogoVariant = "default" | "mono" | "onLight";
+export type { LogoVariant };
 
 interface MarkProps {
   size?: number;
   variant?: LogoVariant;
   className?: string;
   title?: string;
+  /** Play the entrance. Off for repeated marks in a list, where it would be noise. */
+  animate?: boolean;
+  /** The surface the mark sits on, so the stroke can pick the right tone. */
+  background?: string;
+  /** Override the optical weight, in view-box units. */
+  weight?: number;
 }
 
-function layersFor(variant: LogoVariant) {
-  if (variant === "mono") return LOGO_MONO_LAYERS;
-  if (variant === "onLight") return LOGO_LIGHT_LAYERS;
-  return LOGO_LAYERS;
-}
+export function Mark({
+  size = 34,
+  variant = "default",
+  className,
+  title,
+  animate = false,
+  background,
+  weight,
+}: MarkProps) {
+  const stroke = logoStroke(variant, background);
+  const strokeWidth = logoStrokeWidth(weight, size);
+  // `default` and `mono` follow the text colour of whatever they sit in. That is what lets
+  // the same mark be paper on the dark hero and ink on the paper nav without the component
+  // knowing which one it is in — the nav already flips `color` via `data-on-dark`, and a
+  // hard-coded hex here would ignore it and paint paper on paper.
+  const tone = variant === "onLight" ? stroke : "currentColor";
+  // Unique per instance: the animation is keyed by a class, but two marks on one page
+  // (header + footer) must be able to run their entrance independently.
+  const instance = useId().replace(/:/g, "");
 
-function gapFor(variant: LogoVariant): string {
-  return variant === "onLight" ? "#FFFFFF" : "#050708";
-}
-
-export function Mark({ size = 34, variant = "default", className, title }: MarkProps) {
-  const layers = layersFor(variant);
   return (
     <svg
       width={size}
@@ -44,22 +81,22 @@ export function Mark({ size = 34, variant = "default", className, title }: MarkP
       fill="none"
       role="img"
       aria-label={title ?? "PROOFCORE"}
-      className={className}
+      className={`pc-mark${animate ? " pc-mark--animate" : ""}${className ? ` ${className}` : ""}`}
+      data-mark={instance}
     >
       {title ? <title>{title}</title> : null}
-      {layers.map((layer) => (
-        <path
-          key={layer.offset}
-          d={LOGO_PATH}
-          fill={layer.color}
-          fillRule="evenodd"
-          opacity={layer.opacity}
-          stroke={gapFor(variant)}
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-          transform={`translate(${layer.offset} ${layer.offset})`}
-        />
-      ))}
+      <g className="pc-mark-body" stroke={tone} strokeWidth={strokeWidth} strokeLinecap="round">
+        {LOGO_TURNS.map((turn, index) => (
+          <path
+            key={turn}
+            className="pc-mark-arm"
+            d={LOGO_ARM}
+            pathLength={100}
+            transform={turn === 0 ? undefined : `rotate(${turn} ${LOGO_CENTER} ${LOGO_CENTER})`}
+            style={animate ? { animationDelay: `${index * 70}ms` } : undefined}
+          />
+        ))}
+      </g>
     </svg>
   );
 }
@@ -69,30 +106,43 @@ interface WordmarkProps {
   size?: number;
   showMark?: boolean;
   variant?: LogoVariant;
+  animate?: boolean;
+  background?: string;
 }
 
+/**
+ * The lockup: mark plus word.
+ *
+ * The word is set in the display face at the same optical weight as the strokes, with the
+ * tracking pulled in — a wordmark next to a drawn object has to look like it belongs to it,
+ * not like a caption underneath.
+ */
 export function Wordmark({
   className,
   size = 18,
   showMark = true,
   variant = "default",
+  animate = false,
+  background,
 }: WordmarkProps) {
   return (
-    <span className={`inline-flex items-center gap-3 ${className ?? ""}`}>
-      {showMark ? <Mark size={Math.round(size * 1.7)} variant={variant} /> : null}
+    <span className={`pc-lockup${className ? ` ${className}` : ""}`}>
+      {showMark ? (
+        <Mark
+          size={Math.round(size * 1.6)}
+          variant={variant}
+          animate={animate}
+          background={background}
+        />
+      ) : null}
       <span
-        className="wordmark select-none"
+        className="pc-wordmark"
         style={{
           fontSize: size,
-          lineHeight: 1,
-          // `currentColor` instead of a near-white constant: printed on paper the
-          // fixed #F2F6FA wordmark disappeared into the page, and an inline style
-          // also beat the nav's "over the dark hero" rule that sets it to paper.
-          color: variant === "onLight" ? "#142033" : "currentColor",
+          color: variant === "onLight" ? "#0b0b0b" : "currentColor",
         }}
       >
-        {/* The mark supplies the first P; printing it again reads “PPROOFCORE”. */}
-        {showMark ? "PROOFCORE" : "PROOFCORE"}
+        PROOFCORE
       </span>
     </span>
   );
@@ -101,7 +151,6 @@ export function Wordmark({
 /** Stable keys for repeated letters in the animated wordmark. */
 const WORDMARK_LETTERS = (() => {
   const seen = new Map<string, number>();
-  // The geometric P is rendered separately as the mark.
   return "PROOFCORE".split("").map((char) => {
     const occurrence = (seen.get(char) ?? 0) + 1;
     seen.set(char, occurrence);
@@ -109,22 +158,22 @@ const WORDMARK_LETTERS = (() => {
   });
 })();
 
-/** Hero lockup: the wordmark draws in, letter by letter, on load. */
-export function HeroLockup({ size = 64 }: { size?: number }) {
+/**
+ * Hero lockup: the knot draws itself, then the letters rise into place.
+ *
+ * The letters start 140 ms after the first arm, so the eye reads the object first and the
+ * name second — the order the brand is meant to be understood in.
+ */
+export function HeroLockup({ size = 64, background }: { size?: number; background?: string }) {
   return (
-    <span className="inline-flex max-w-full items-end gap-3 sm:gap-4">
-      <Mark size={Math.round(size * 0.92)} className="rise hero-mark" />
-      <span
-        aria-hidden="true"
-        style={{ "--hero-size": `${size}px` } as React.CSSProperties}
-        className="wordmark hero-wordmark inline-flex"
-      >
+    <span className="pc-hero-lockup">
+      <Mark size={Math.round(size * 0.95)} animate background={background} title="PROOFCORE" />
+      <span aria-hidden="true" className="pc-wordmark pc-hero-wordmark" style={{ fontSize: size }}>
         {WORDMARK_LETTERS.map((letter, index) => (
           <span
             key={letter.key}
-            className="rise inline-block"
-            style={{ animationDelay: `${120 + index * 55}ms` }}
-            aria-hidden="true"
+            className="pc-hero-letter"
+            style={{ animationDelay: `${140 + index * 48}ms` }}
           >
             {letter.char}
           </span>

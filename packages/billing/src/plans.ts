@@ -93,10 +93,12 @@ const PLAN_SEEDS: PlanSeed[] = [
       client_sharing: false,
       priority_support: false,
     },
-    // FAIL and CLEAN audits are included on every plan; the in-chat audit tools
-    // are free, while metered AI audits (page scans) count against
-    // monthly_ai_audits via the `ai_audit` usage kind.
-    modules: ["world", "flow", "exit", "fail", "clean"],
+    // Every audit family is on every paid plan, OFFENSE included. OFFENSE's passive half
+    // already runs on a free scan (reading a public bundle and the response headers is
+    // exactly what the visitor's own browser does), so a plan that sold five families
+    // while the engine ran six would be advertising less than it delivers. What the paid
+    // plan actually buys here is the active half: the probes behind the ownership gate.
+    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
   },
   {
     id: "plan_studio",
@@ -135,10 +137,12 @@ const PLAN_SEEDS: PlanSeed[] = [
       client_sharing: true,
       priority_support: false,
     },
-    // FAIL and CLEAN audits are included on every plan; the in-chat audit tools
-    // are free, while metered AI audits (page scans) count against
-    // monthly_ai_audits via the `ai_audit` usage kind.
-    modules: ["world", "flow", "exit", "fail", "clean"],
+    // Every audit family is on every paid plan, OFFENSE included. OFFENSE's passive half
+    // already runs on a free scan (reading a public bundle and the response headers is
+    // exactly what the visitor's own browser does), so a plan that sold five families
+    // while the engine ran six would be advertising less than it delivers. What the paid
+    // plan actually buys here is the active half: the probes behind the ownership gate.
+    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
   },
   {
     id: "plan_agency",
@@ -179,10 +183,12 @@ const PLAN_SEEDS: PlanSeed[] = [
       client_sharing: true,
       priority_support: true,
     },
-    // FAIL and CLEAN audits are included on every plan; the in-chat audit tools
-    // are free, while metered AI audits (page scans) count against
-    // monthly_ai_audits via the `ai_audit` usage kind.
-    modules: ["world", "flow", "exit", "fail", "clean"],
+    // Every audit family is on every paid plan, OFFENSE included. OFFENSE's passive half
+    // already runs on a free scan (reading a public bundle and the response headers is
+    // exactly what the visitor's own browser does), so a plan that sold five families
+    // while the engine ran six would be advertising less than it delivers. What the paid
+    // plan actually buys here is the active half: the probes behind the ownership gate.
+    modules: ["world", "flow", "exit", "fail", "clean", "offense"],
   },
 ];
 

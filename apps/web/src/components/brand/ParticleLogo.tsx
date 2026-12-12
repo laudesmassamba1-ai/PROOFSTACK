@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "../../lib/theme.js";
 import { Mark } from "./Logo.js";
-import { LOGO_LAYERS, LOGO_PATH, LOGO_VIEWBOX } from "./logoGeometry.js";
+import { LOGO_ARM, LOGO_CENTER, LOGO_TURNS, LOGO_VIEWBOX, LOGO_WEIGHTS } from "./logoGeometry.js";
 
 /**
  * PROOFCORE's signature motion: a field of particles drifts as a wave, converges
@@ -99,39 +99,53 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${to(pa, pb)}${to(ga, gb)}${to(ba, bb)}`;
 }
 
-/** Sample the filled P plates on a 96×96 offscreen canvas.
+/** Sample the four stroked arms on an offscreen canvas.
  *
  * Two quality decisions decoded from the reference:
  *  - pixels are *accepted probabilistically and jittered*, so the formed logo reads
  *    as an organic particle cloud instead of a rigid pixel lattice;
- *  - the sampler keeps the three-plate layering, which is what makes the mark read
- *    as one object with depth rather than a flat silhouette.
+ *  - the sampler strokes the same four arms the component draws, so the particle mark is
+ *    the actual brand geometry rather than an approximation of it. Filling a silhouette
+ *    would lose the gaps between arms, and those gaps are what make the knot read as four
+ *    passes instead of a disc.
  */
 function sampleLogo(): { x: number; y: number }[] {
+  // The view box is 100 units; sampling at 4× gives the cloud enough resolution to hold
+  // the hairpins' curvature without a visible lattice.
+  const scale = 4;
+  const side = LOGO_VIEWBOX * scale;
   const canvas = document.createElement("canvas");
-  canvas.width = LOGO_VIEWBOX;
-  canvas.height = LOGO_VIEWBOX;
+  canvas.width = side;
+  canvas.height = side;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return [];
-  const path = new Path2D(LOGO_PATH);
-  context.fillStyle = "#ffffff";
-  for (const layer of LOGO_LAYERS) {
+  const arm = new Path2D(LOGO_ARM);
+  context.strokeStyle = "#ffffff";
+  context.lineWidth = LOGO_WEIGHTS.regular * scale;
+  context.lineCap = "round";
+  context.scale(scale, scale);
+  for (const turn of LOGO_TURNS) {
     context.save();
-    context.translate(layer.offset, layer.offset);
-    context.fill(path, "evenodd");
+    if (turn !== 0) {
+      // The arms turn about the mark's centre, not about the canvas origin.
+      context.translate(LOGO_CENTER, LOGO_CENTER);
+      context.rotate((turn * Math.PI) / 180);
+      context.translate(-LOGO_CENTER, -LOGO_CENTER);
+    }
+    context.stroke(arm);
     context.restore();
   }
-  const pixels = context.getImageData(0, 0, LOGO_VIEWBOX, LOGO_VIEWBOX).data;
+  const pixels = context.getImageData(0, 0, side, side).data;
   const points: { x: number; y: number }[] = [];
-  for (let y = 0; y < LOGO_VIEWBOX; y += 1) {
-    for (let x = 0; x < LOGO_VIEWBOX; x += 1) {
-      const alpha = pixels[(y * LOGO_VIEWBOX + x) * 4 + 3] ?? 0;
+  for (let y = 0; y < side; y += 1) {
+    for (let x = 0; x < side; x += 1) {
+      const alpha = pixels[(y * side + x) * 4 + 3] ?? 0;
       if (alpha <= 128) continue;
-      const seed = y * LOGO_VIEWBOX + x;
+      const seed = y * side + x;
       if (hash(seed, 11) > 0.78) continue;
       points.push({
-        x: x + (hash(seed, 12) - 0.5) * 1.6,
-        y: y + (hash(seed, 13) - 0.5) * 1.6,
+        x: x / scale + (hash(seed, 12) - 0.5) * 0.4,
+        y: y / scale + (hash(seed, 13) - 0.5) * 0.4,
       });
     }
   }

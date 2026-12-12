@@ -82,7 +82,7 @@ export function BrandLayout() {
         <header className="desktop-auth-bar">
           <span className="desktop-auth-brand">
             <Mark size={26} />
-            <span className="wordmark desktop-auth-wordmark">PROOFCORE</span>
+            <span className="pc-wordmark desktop-auth-wordmark">PROOFCORE</span>
           </span>
           <span className="desktop-auth-context">COMPTE / MOTEUR LOCAL</span>
           <WindowControls />

@@ -459,6 +459,7 @@ export function Support() {
             value={lookup.reference}
             onChange={(event) => setLookup({ ...lookup, reference: event.target.value })}
             placeholder="sup_…"
+            aria-label="Référence du message"
             className="w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="off"
           />
@@ -468,6 +469,7 @@ export function Support() {
             value={lookup.email}
             onChange={(event) => setLookup({ ...lookup, email: event.target.value })}
             placeholder="toi@exemple.com"
+            aria-label="Adresse e-mail utilisée à l'envoi"
             className="w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
             autoComplete="email"
           />

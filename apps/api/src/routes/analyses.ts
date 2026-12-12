@@ -356,7 +356,7 @@ export function analysisRoutes(services: Services): Hono<AppEnv> {
     let verificationAnalysisId: string;
 
     if (analysis.targetType === "PAGE") {
-      if (!["fail", "clean", "flow", "world", "exit"].includes(finding.module)) {
+      if (!["fail", "clean", "flow", "world", "exit", "offense"].includes(finding.module)) {
         throw new HttpError(
           409,
           "verification_not_supported",

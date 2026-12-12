@@ -801,7 +801,7 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
       type: "object",
       properties: {
         projectId: { type: "string" },
-        module: { type: "string", enum: ["world", "flow", "exit", "fail", "clean"] },
+        module: { type: "string", enum: ["world", "flow", "exit", "fail", "clean", "offense"] },
       },
       required: ["projectId", "module"],
       additionalProperties: false,
@@ -836,7 +836,7 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
       type: "object",
       properties: {
         projectId: { type: "string" },
-        module: { type: "string", enum: ["world", "flow", "exit", "fail", "clean"] },
+        module: { type: "string", enum: ["world", "flow", "exit", "fail", "clean", "offense"] },
         settings: {
           type: "object",
           description:
@@ -856,7 +856,7 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
       type: "object",
       properties: {
         projectId: { type: "string" },
-        module: { type: "string", enum: ["world", "flow", "exit", "fail", "clean"] },
+        module: { type: "string", enum: ["world", "flow", "exit", "fail", "clean", "offense"] },
         url: {
           type: "string",
           description: "FAIL/CLEAN only; defaults to the project base URL, same host.",

@@ -1,0 +1,81 @@
+name: proofcore
+services:
+  app:
+    build: .
+    image: proofcore/app:latest
+    container_name: proofcore-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://proofcore.online}
+      API_ORIGIN: ${API_ORIGIN:-https://proofcore.online}
+      OWNERSHIP_SECRET: ${OWNERSHIP_SECRET:-}
+      AI_KEYS_SECRET: ${AI_KEYS_SECRET:-}
+      SASPAY_API_KEY: ${SASPAY_API_KEY:-}
+      SASPAY_WEBHOOK_SECRET: ${SASPAY_WEBHOOK_SECRET:-}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+    volumes:
+      - proofcore-data:/data
+
+  # n8n : l'éditeur reste sur la boucle locale, jamais exposé — rendre accessible
+  # l'éditeur depuis Internet, c'est céder l'automatisation des paiements à qui
+  # trouve le mot de passe. Seuls les nœuds Webhook (sans étiquette d'appel)
+  # sortent, via le tunnel Cloudflare.
+  n8n:
+    image: n8nio/n8n:2.0.1
+    container_name: proofcore-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      # L'IDENTIFIANT QUE VOIT L'ÉDITEUR. La clé de chiffrement doit correspondre à
+      # l'en-tête injecté ci-dessous, sinon n8n réinitialise ses identifiants à
+      # chaque démarrage et protège une base qui ne contient plus rien.
+      N8N_HOST: proofcore.online
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_PROXY_HOPS: "1"
+      # Le navigateur parle à n8n en HTTPS (Cloudflare) : les cookies de session
+      # doivent l'être aussi, sinon l'éditeur se déconnecte à chaque action.
+      N8N_SECURE_COOKIE: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      GENERIC_TIMEZONE: Africa/Porto-Novo
+      TZ: Africa/Porto-Novo
+      PROOFCORE_WEBHOOK_SECRET: ${PROOFCORE_WEBHOOK_SECRET:-}
+    # La clé de chiffrement ne traîne pas dans l'environnement du conteneur (un
+    # `docker inspect` la montrerait) : elle est écrite dans le fichier de
+    # configuration de n8n, lisible par son seul propriétaire.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if [ -f /docker-entrypoint.sh ]; then entry=/docker-entrypoint.sh; else entry=/usr/local/bin/docker-entrypoint.sh; fi
+        settings=/home/node/.n8n/config
+        if [ -n "$${N8N_ENCRYPTION_KEY:-}" ]; then
+          umask 077
+          printf '{\n  "encryptionKey": "%s"\n}\n' "$$N8N_ENCRYPTION_KEY" > "$$settings"
+          chmod 600 "$$settings"
+        fi
+        exec tini -- "$$entry"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - /opt/proofcore/n8n/workflows:/workflows:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5678/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  proofcore-data:
+    name: proofcore_proofcore-data
+  n8n-data:
+    name: proofcore_n8n-data

@@ -11,6 +11,7 @@ import {
   nextStepReason,
 } from "../../lib/journey.js";
 import { useSession } from "../../lib/session.js";
+import { Mark } from "../brand/Logo.js";
 
 /**
  * The guided rail — the service that walks a new account through the product.
@@ -165,21 +166,29 @@ export function JourneyRail(): React.ReactElement | null {
       </div>
 
       {/* L'accueil : une fois, pour la personne qui vient de créer son compte. Il
-          nomme la personne et le lieu, puis laisse la place au parcours. */}
+          nomme la personne et le lieu, puis laisse la place au parcours.
+          Le mark s'y dessine : c'est le seul endroit du produit où quelqu'un voit
+          l'identité pour la première fois, et où l'entrée explique l'objet — quatre
+          bras tracés un à un autour d'un même centre. Ailleurs, la marque est
+          immobile : une marque qui bouge en permanence est une marque qu'on cesse
+          de voir. */}
       {welcoming ? (
-        <p className="journey-welcome">
-          {fr ? (
-            <>
-              Bienvenue{session.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}. Votre
-              espace est prêt — voici les trois étapes qui vous donneront un premier résultat.
-            </>
-          ) : (
-            <>
-              Welcome{session.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}. Your
-              workspace is ready — here are the three steps that will give you a first result.
-            </>
-          )}
-        </p>
+        <div className="journey-welcome">
+          <Mark size={30} animate title="PROOFCORE" />
+          <p>
+            {fr ? (
+              <>
+                Bienvenue{session.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}. Votre
+                espace est prêt — voici les trois étapes qui vous donneront un premier résultat.
+              </>
+            ) : (
+              <>
+                Welcome{session.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}. Your
+                workspace is ready — here are the three steps that will give you a first result.
+              </>
+            )}
+          </p>
+        </div>
       ) : null}
 
       {/* The endowed bar: 25 % before anything is done, because the account is a step. */}

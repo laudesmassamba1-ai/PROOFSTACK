@@ -124,6 +124,19 @@ export function LocalAgentPage() {
 
   useEffect(() => {
     let alive = true;
+    // The local engine answers `/api/state` only inside the desktop shell. In a browser
+    // the call is a guaranteed 404 logged in the console for a screen that cannot work
+    // there; the page says so directly instead.
+    if (typeof window === "undefined" || !window.proofcoreDesktop) {
+      setStateError(
+        fr
+          ? "La console locale s'exécute sur votre machine : elle est disponible dans l'application desktop, pas dans le navigateur."
+          : "The local console runs on your machine: it is available in the desktop application, not in the browser."
+      );
+      return () => {
+        alive = false;
+      };
+    }
     fetch("/api/state", { credentials: "include" })
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -645,11 +658,7 @@ export function LocalAgentPage() {
             ) : (
               <p className="local-agent-card-copy">
                 {stateError
-                  ? fr
-                    ? fr
-                      ? "Le moteur local ne répond pas."
-                      : "The local engine is not responding."
-                    : `The local engine did not answer (${stateError}). Start the desktop app or \`proofcore serve\`.`
+                  ? stateError
                   : fr
                     ? "Lecture de l’état du moteur…"
                     : "Reading the engine state…"}

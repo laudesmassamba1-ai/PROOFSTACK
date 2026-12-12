@@ -433,12 +433,15 @@ describe("anthropic wire format", () => {
       "module",
       "projectId",
     ]);
+    // The tool's enum is the engine's module list: OFFENSE belongs in it, or the assistant
+    // cannot configure a module the product sells and runs.
     expect(moduleConfig?.input_schema?.properties?.module?.enum).toEqual([
       "world",
       "flow",
       "exit",
       "fail",
       "clean",
+      "offense",
     ]);
   });
 });

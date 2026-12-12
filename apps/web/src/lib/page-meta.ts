@@ -270,3 +270,32 @@ export function usePageMeta(meta: PageMeta, locale: UiLocale, nav: NavEntry[] = 
     applyMeta(meta, locale, nav);
   }, [meta, locale, nav]);
 }
+
+/**
+ * The document title inside the authenticated workspace.
+ *
+ * The marketing routes have carried a real title per page for a while (`usePageMeta`),
+ * but nothing under `/app` ever set one: every screen in the product announced itself as
+ * "PROOFCORE — Make Software Work Everywhere". With eight tabs open — the normal way
+ * someone works — the tab bar becomes eight identical labels, and a browser history
+ * entry says nothing about where it leads.
+ *
+ * This sets the title and the document language, and deliberately nothing else. The
+ * canonical link, the Open Graph tags and the JSON-LD block belong to pages meant to be
+ * indexed and shared; an authenticated screen has no business claiming a canonical URL,
+ * and marking it `noindex` is the honest thing to do.
+ *
+ * The title is `Screen · PROOFCORE`, screen first: a truncated tab keeps the part that
+ * distinguishes it, and the brand is the part you can afford to lose.
+ */
+export function useAppTitle(screen: string | null | undefined, locale: UiLocale): void {
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const name = screen?.trim();
+    document.title = name ? `${name} · ${BRAND}` : BRAND;
+    document.documentElement.lang = locale === "fr" ? "fr" : "en";
+    // A private screen must not be indexed, and the marketing route that set `index,
+    // follow` before this one must not leave that instruction behind.
+    metaTag("robots", "noindex, nofollow");
+  }, [screen, locale]);
+}

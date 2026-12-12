@@ -40,6 +40,7 @@ import { WindowControls } from "../components/app/WindowControls.js";
 import { Mark } from "../components/brand/Logo.js";
 import { useI18n } from "../i18n/index.js";
 import { API_BASE, apiFetch } from "../lib/api.js";
+import { useAppTitle } from "../lib/page-meta.js";
 import { initReveals, teardownReveals } from "../lib/reveal.js";
 import { useSession } from "../lib/session.js";
 import { useReconnectNotice } from "../lib/useReconnectNotice.js";
@@ -374,6 +375,50 @@ export function AppLayout() {
     return visible.map(([label, to, icon]) => ({ label, to, icon, group: "routes" as const }));
   }, [session.isAdmin, session.workspaceId, session.workspaces, t, uiMode, locale]);
 
+  /**
+   * The tab title, from the route.
+   *
+   * Every screen under /app used to inherit the marketing title, so eight open tabs read
+   * as eight copies of "Make Software Work Everywhere". The label is the same string the
+   * navigation already uses, so the tab and the menu cannot disagree, and a dynamic route
+   * (a project, a module) falls back to its section name rather than to nothing.
+   */
+  const screenTitle = useMemo(() => {
+    const path = location.pathname.replace(/\/$/, "") || "/app";
+    // The full list, not the filtered one: Billing and Settings are hidden in simple
+    // mode but they are still real screens with a real name, and a tab that says
+    // "Workspace" on the billing page is a tab you cannot find again.
+    const all = [
+      { to: "/app", label: locale === "fr" ? "Vue d'ensemble" : "Overview" },
+      { to: "/app/projects", label: t("ws.nav.projects") },
+      { to: "/app/start", label: locale === "fr" ? "Analyser" : "Scan" },
+      { to: "/app/analyses", label: "Analyses" },
+      { to: "/app/remediations", label: t("ws.nav.remediations") },
+      { to: "/app/onboarding", label: t("ws.nav.onboarding") },
+      { to: "/app/modules", label: "Modules" },
+      { to: "/app/guide", label: locale === "fr" ? "Guide" : "Guide" },
+      { to: "/app/workspace", label: t("ws.nav.workspace") },
+      { to: "/app/cli", label: t("ws.nav.cli") },
+      { to: "/app/ai", label: t("ws.nav.ai") },
+      { to: "/app/billing", label: t("ws.nav.billing") },
+      { to: "/app/settings", label: t("ws.nav.settings") },
+      { to: "/app/notifications", label: t("app.nav.notifications") },
+      { to: "/app/funnel", label: locale === "fr" ? "Tunnel" : "Funnel" },
+      { to: "/app/flow", label: "FLOW Studio" },
+      { to: "/app/terminal", label: "Terminal" },
+      { to: "/app/admin", label: t("ws.nav.operations") },
+    ];
+    const exact = all.find((entry) => entry.to === path);
+    if (exact) return exact.label;
+    // Longest prefix wins: /app/projects/prj_x is "Projects", not "Overview".
+    const byPrefix = all
+      .filter((entry) => entry.to !== "/app" && path.startsWith(entry.to))
+      .sort((a, b) => b.to.length - a.to.length)[0];
+    return byPrefix?.label ?? (locale === "fr" ? "Espace de travail" : "Workspace");
+  }, [location.pathname, t, locale]);
+
+  useAppTitle(screenTitle, locale);
+
   const commands = useMemo<CommandEntry[]>(
     () => [
       ...routes,
@@ -439,8 +484,8 @@ export function AppLayout() {
               className="app-brand-lockup"
               aria-label={`${locale === "fr" ? "PROOFCORE espace de travail" : "PROOFCORE workspace"} ${t("ws.shell.beta")}`}
             >
-              <Mark size={34} variant="onLight" />
-              <span className="wordmark app-brand-word">PROOFCORE</span>
+              <Mark size={34} variant="onLight" background="#ffffff" />
+              <span className="pc-wordmark app-brand-word">PROOFCORE</span>
               <span className="app-beta" aria-hidden="true">
                 {t("ws.shell.beta")}
               </span>
@@ -528,8 +573,8 @@ export function AppLayout() {
       <div className="app-frame">
         <header className="app-topbar">
           <NavLink to="/app" className="app-brand-lockup">
-            <Mark size={34} variant="onLight" />
-            <span className="wordmark app-brand-word">PROOFCORE</span>
+            <Mark size={34} variant="onLight" background="#ffffff" />
+            <span className="pc-wordmark app-brand-word">PROOFCORE</span>
             <span className="app-beta" aria-hidden="true">
               {t("ws.shell.beta")}
             </span>
@@ -788,8 +833,8 @@ export function AppLayout() {
         >
           <div className="app-mobile-head">
             <div className="app-brand-lockup">
-              <Mark size={38} variant="onLight" />
-              <span className="wordmark app-brand-word">PROOFCORE</span>
+              <Mark size={38} variant="onLight" background="#ffffff" />
+              <span className="pc-wordmark app-brand-word">PROOFCORE</span>
             </div>
             <button
               type="button"

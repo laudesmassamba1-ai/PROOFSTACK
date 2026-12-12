@@ -2359,8 +2359,11 @@ body {
 }
 
 .app-brand-word {
-  font-size: 0.68rem;
-  letter-spacing: 0.24em;
+  /* The lockup's own type scale, not the old wide-tracked 0.68rem: the mark is a drawn
+     object now, and a 10 px word with 0.24em tracking reads as a caption under it rather
+     than as part of it. */
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -4329,8 +4332,8 @@ body {
   }
 
   .app-brand-word {
-    font-size: 0.6rem;
-    letter-spacing: 0.18em;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
   }
 
   .app-brand-lockup > svg {
@@ -11777,8 +11780,8 @@ body:has(.app-main-chat) .app-footer {
   /* À 320px le nom tenait encore : on resserre la marque au lieu de la
      supprimer, sinon l'en-tête ne montre plus qu'un glyphe anonyme. */
   .app-brand-word {
-    font-size: 0.55rem;
-    letter-spacing: 0.12em;
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
   }
 
   .app-beta {
@@ -13335,8 +13338,8 @@ html::-webkit-scrollbar-thumb:hover {
 }
 
 .app-brand-word {
-  font-size: 0.64rem;
-  letter-spacing: 0.3em;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
 }
 
 .app-beta {
@@ -14038,8 +14041,8 @@ html::-webkit-scrollbar-thumb:hover {
   }
 
   .app-brand-word {
-    font-size: 0.6rem;
-    letter-spacing: 0.22em;
+    font-size: 0.74rem;
+    letter-spacing: 0.02em;
   }
 
   .notif-label,
@@ -15485,6 +15488,9 @@ html::-webkit-scrollbar-thumb:hover {
 /* L'accueil, une seule fois : deux lignes, pas un panneau. Il nomme la personne
    et le lieu, puis s'efface derrière le parcours. */
 .journey-welcome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 10px 0 0;
   padding: 10px 12px;
   border-left: 2px solid var(--vermillon);
@@ -15492,5 +15498,146 @@ html::-webkit-scrollbar-thumb:hover {
   font-size: 0.8rem;
   line-height: 1.55;
   color: var(--ink);
-  max-width: 52ch;
+  max-width: 56ch;
+}
+
+.journey-welcome p {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Le mark de l'accueil ne rétrécit pas quand le texte passe sur trois lignes. */
+.journey-welcome .pc-mark {
+  flex: none;
+}
+
+/* ── Identité : le nœud ─────────────────────────────────────────────────────
+   Quatre bras en épingle, à quatre quarts de tour exacts. Chaque bras part du
+   centre, s'éloigne en tournant, se replie au bord et revient plus court qu'il
+   n'est parti. Les quatre s'imbriquent sans jamais se toucher — quatre passes
+   tenues ensemble parce qu'elles s'ancrent au même centre.
+
+   L'animation dessine la marque comme elle est construite : un bras à la fois,
+   dans le sens horaire, chacun 70 ms après le précédent. Ce n'est pas de la
+   décoration — c'est la seule entrée qui explique l'objet. Un fondu montre un
+   nœud fini ; le tracé montre que ce sont quatre passes autour d'un centre.
+
+   Puis l'ensemble tourne de 12° et se pose, pour que la dernière chose vue
+   soit la marque qui arrive au repos, pas un trait qui se termine.
+
+   900 ms, une fois, au montage. Jamais en boucle : une marque qui bouge en
+   permanence est une marque qu'on cesse de voir.
+
+   Les bras sont des traits, pas des remplissages : la révélation honnête est
+   le trait qui se dessine. Chaque chemin porte `pathLength="100"`, ce qui
+   normalise le tiret sur la longueur du chemin — une seule image-clé suffit
+   pour les quatre bras, quelle que soit leur longueur réelle, et aucun
+   JavaScript ne mesure rien. Tout est en `stroke-dashoffset` et `transform` :
+   aucun layout, aucune peinture du reste de la page. */
+
+.pc-mark {
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.pc-mark-body {
+  transform-origin: 50px 50px;
+}
+
+/* Le tracé : le tiret part de la longueur du chemin (invisible) et revient à
+   zéro (le trait entier). `both` garde l'état final après l'animation. */
+.pc-mark--animate .pc-mark-arm {
+  stroke-dasharray: 100;
+  animation: pc-arm-draw 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* La pose : l'ensemble tourne de 12° et se stabilise. Commence en même temps
+   que le premier bras, donc la marque arrive pendant qu'elle se dessine. */
+.pc-mark--animate .pc-mark-body {
+  animation: pc-mark-settle 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pc-arm-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pc-mark-settle {
+  from {
+    transform: rotate(-12deg) scale(0.94);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-mark--animate .pc-mark-arm,
+  .pc-mark--animate .pc-mark-body {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+
+/* ── Lockup ──────────────────────────────────────────────────────────────── */
+
+.pc-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.62em;
+  min-width: 0;
+}
+
+/* Le mot est réglé pour appartenir au dessin : graisse optique proche, approche
+   resserrée. Un mot à côté d'un objet tracé doit avoir l'air d'en faire partie,
+   pas d'être une légende en dessous. */
+.pc-wordmark {
+  font-family: var(--font-display);
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  font-stretch: 92%;
+}
+
+.pc-hero-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.5rem, 1.6vw, 1rem);
+  max-width: 100%;
+}
+
+.pc-hero-wordmark {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  font-size: clamp(1.5rem, 6.4vw, 4.2rem);
+  letter-spacing: -0.02em;
+}
+
+.pc-hero-letter {
+  display: inline-block;
+  animation: pc-letter-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pc-letter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.28em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-hero-letter {
+    animation: none;
+  }
 }

@@ -95,6 +95,19 @@ describe("scanPage", () => {
       "world",
     ]);
 
+    // OFFENSE must carry a score and a verdict like every other module: a module that
+    // appears in the list but has no summary is a module the report cannot rank, and the
+    // interface would show it as unmeasured while the scan did measure it.
+    const offense = byModule.offense;
+    expect(offense).toBeDefined();
+    expect(typeof offense?.score).toBe("number");
+    expect(offense?.score).toBeGreaterThanOrEqual(0);
+    expect(offense?.score).toBeLessThanOrEqual(100);
+    expect(["pass", "warnings", "fail", "not_measured"]).toContain(offense?.verdict);
+    expect(
+      (offense?.passed ?? 0) + (offense?.warnings ?? 0) + (offense?.failed ?? 0)
+    ).toBeGreaterThan(0);
+
     // No HSTS on this response: a real failure, not a silent pass.
     const hsts = result.findings.find((item) => item.id === "hsts");
     expect(hsts?.status).toBe("FAIL");

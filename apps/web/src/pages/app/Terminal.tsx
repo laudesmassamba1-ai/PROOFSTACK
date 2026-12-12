@@ -54,6 +54,13 @@ async function post(path: string, body: Record<string, unknown>): Promise<Respon
 export function TerminalPage() {
   const { locale } = useI18n();
   const fr = locale === "fr";
+  /**
+   * The terminal is served by the local engine, which only exists inside the desktop
+   * application. In a browser the request would 404 on every load — a red line in the
+   * console and a failed request in the network tab for a screen that can never work
+   * there. The page says so immediately instead of asking a server that cannot answer.
+   */
+  const inDesktop = typeof window !== "undefined" && Boolean(window.proofcoreDesktop);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Xterm | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -136,6 +143,17 @@ export function TerminalPage() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    // Outside the desktop shell there is no engine to talk to: do not mount a terminal
+    // that would only ever show a connection error.
+    if (!inDesktop) {
+      setStatus("error");
+      setError(
+        fr
+          ? "Le terminal s'exécute sur votre machine : il est disponible dans l'application desktop, pas dans le navigateur."
+          : "The terminal runs on your machine: it is available in the desktop application, not in the browser."
+      );
+      return;
+    }
     const term = new Xterm({
       cursorBlink: true,
       cursorStyle: "bar",
@@ -215,7 +233,7 @@ export function TerminalPage() {
     // Created once; a new session is an explicit action (the Restart button), not a
     // re-render. `connect` reads the same refs this effect owns, so listing it would
     // recreate the terminal on a state change inside the effect.
-  }, [connect]);
+  }, [connect, inDesktop, fr]);
 
   const restart = () => {
     const term = termRef.current;

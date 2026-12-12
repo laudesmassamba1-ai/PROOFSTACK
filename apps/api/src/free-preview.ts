@@ -17,7 +17,7 @@ import type { ScanFinding, ScanModule, ScanResult } from "@proofcore/core";
 export const FREE_PREVIEW_LIMIT = 2;
 export const FREE_PREVIEW_SHARE_PERCENT = 60;
 
-const MODULE_ORDER: ScanModule[] = ["fail", "clean", "flow", "world", "exit"];
+const MODULE_ORDER: ScanModule[] = ["fail", "clean", "flow", "world", "exit", "offense"];
 const STATUS_ORDER: Record<ScanFinding["status"], number> = {
   FAIL: 0,
   WARN: 1,

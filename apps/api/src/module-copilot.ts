@@ -45,9 +45,16 @@ import type { ProjectRecord, RunTotals } from "./store/app-store.js";
  * assistant reads the uploaded run afterwards.
  */
 
-export type CopilotModule = "world" | "flow" | "exit" | "fail" | "clean";
+export type CopilotModule = "world" | "flow" | "exit" | "fail" | "clean" | "offense";
 
-export const COPILOT_MODULES: readonly CopilotModule[] = ["world", "flow", "exit", "fail", "clean"];
+export const COPILOT_MODULES: readonly CopilotModule[] = [
+  "world",
+  "flow",
+  "exit",
+  "fail",
+  "clean",
+  "offense",
+];
 
 const LABELS: Record<CopilotModule, string> = {
   world: "WORLD",
@@ -55,6 +62,7 @@ const LABELS: Record<CopilotModule, string> = {
   exit: "EXIT",
   fail: "FAIL",
   clean: "CLEAN",
+  offense: "OFFENSE",
 };
 
 const PURPOSE: Record<CopilotModule, string> = {
@@ -64,6 +72,8 @@ const PURPOSE: Record<CopilotModule, string> = {
   fail: "Security posture: headers, cookies, TLS, leaks and error-page disclosure over real HTTP.",
   clean:
     "Interface quality: metadata, structure, alt text, labels, weight and caching over real HTTP.",
+  offense:
+    "Exposed surface: API paths and privileged routes read from public bundles, third-party dependencies, build fingerprint, secrets in HTML, source maps and debug paths.",
 };
 
 export interface ModuleReadiness {
@@ -297,6 +307,13 @@ function runHint(
     return `Local only: proofcore test --module exit (the export source is ${
       config.modules.exit.exportSource?.kind ?? "unset"
     }, which the API cannot read).`;
+  }
+  // OFFENSE is never run from a module_run call: its active half sends probes, and those
+  // require proof of ownership the API has no way to establish for a project it merely
+  // stores. Pointing at the audit command is the honest answer — the passive half still
+  // runs there, and the active half asks for the proof.
+  if (module === "offense") {
+    return `proofcore audit --url ${project.baseUrl} (passive surface read; active probes require ownership proof)`;
   }
   return `proofcore test --module ${module}`;
 }

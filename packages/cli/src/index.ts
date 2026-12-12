@@ -1151,7 +1151,7 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
     out(flags, `${bold(flags, "PROOFCORE")} ${dim(flags, "explain")}`);
     out(flags, dim(flags, `${rows.length} contrôles, expliqués sans modèle ni compte.`));
     out(flags, "");
-    for (const module of ["fail", "clean", "flow", "world", "exit"] as const) {
+    for (const module of ["fail", "clean", "flow", "world", "exit", "offense"] as const) {
       const own = rows.filter((row) => row.module === module);
       out(flags, `  ${bold(flags, module.toUpperCase())} ${dim(flags, `(${own.length})`)}`);
       for (const row of own)

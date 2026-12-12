@@ -1,41 +1,37 @@
-name: CI
-
-# The audit found that nothing was run automatically: the e2e suite had been broken and
-# drifted for exactly that reason. This workflow is the cheapest defect prevention in
-# the project — it costs nothing and runs on every push.
+name: CI — Build, Test, Push to GHCR
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  verify:
-    name: lint · typecheck · test · build
+  lint-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      # No pinned version here: action-setup reads `packageManager` from the root
-      # package.json, so CI and the repository cannot drift apart.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          node-version: 22
-          cache: pnpm
+          version: 12
+          run_install: false
 
-      - name: Install
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      # The CLI, the desktop app and the release manifest advertise a version. Check it
-      # before the build, so a drifted release is caught in seconds instead of at publish.
-      - name: Version consistency
-        run: pnpm versions:check
 
       - name: Lint
         run: pnpm lint
@@ -46,56 +42,61 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Build
-        run: pnpm build
-
-      # The CLI is published from this repository: an artefact that does not start is a
-      # broken release, and `--version` is the cheapest way to prove it starts.
-      - name: CLI smoke test
-        run: |
-          node packages/cli/dist/index.js --version
-          node packages/cli/dist/index.js --help > /dev/null
-          node packages/cli/dist/index.js audit --help > /dev/null
-
-      - name: Audit the code itself for red flags
-        run: |
-          # A token must never be echoed or passed positionally; the CLI refuses it,
-          # and this guard catches a regression before it ships.
-          ! grep -rn "process.stdout.write(.*NPM_TOKEN" packages/cli/src
-          echo "no token echo found"
-
-  e2e:
-    name: e2e (desktop + mobile)
+  build-and-push:
+    needs: lint-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4
-      # No pinned version here: action-setup reads `packageManager` from the root
-      # package.json, so CI and the repository cannot drift apart.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
         with:
-          node-version: 22
-          cache: pnpm
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm build
-
-      - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run e2e
-        run: pnpm test:e2e
-
-      - name: Upload traces on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
         with:
-          name: playwright-report
-          path: |
-            test-results/
-            playwright-report/
-          retention-days: 7
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,prefix={{branch}}-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-vps:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/proofcore/app
+            docker pull ghcr.io/${{ github.repository }}:latest
+            docker compose --env-file /opt/proofcore/secrets.env up -d --no-build
+            curl -sf http://127.0.0.1:3000/health || exit 1

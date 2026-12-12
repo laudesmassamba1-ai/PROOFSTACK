@@ -19,7 +19,7 @@ export function controlRoutes(): Hono<AppEnv> {
   app.get("/controls", (c) => {
     const locale = c.req.query("locale") === "en" ? "en" : "fr";
     const requested = c.req.query("module");
-    const modules: ScanModule[] = ["fail", "clean", "flow", "world", "exit"];
+    const modules: ScanModule[] = ["fail", "clean", "flow", "world", "exit", "offense"];
     const module = modules.find((item) => item === requested);
 
     const items = allControls()
