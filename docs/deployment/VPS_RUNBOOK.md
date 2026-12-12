@@ -177,21 +177,39 @@ N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
 
 ### 3.9 Déployer une version
 
+Le chemin normal est GitHub Actions (`.github/workflows/ci.yml`) : lint, typecheck,
+tests, build de l'image, puis envoi par SSH. Le job `deploy-vps` ne s'exécute que si la
+variable de dépôt `DEPLOY_ENABLED` vaut `true` et que les secrets `VPS_HOST` et
+`VPS_SSH_KEY` existent. Tant que ce n'est pas le cas, le build GHCR tourne quand même
+et le déploiement est simplement sauté — la CI reste verte.
+
 ```bash
-cd /opt/proofcore/app
-OLD=$(git rev-parse --short HEAD)
-docker tag proofcore/app:latest "proofcore/app:pre-$OLD"   # point de retour arrière
-git pull --ff-only origin master
-docker compose --env-file /opt/proofcore/secrets.env build app
-docker compose --env-file /opt/proofcore/secrets.env up -d app
-curl -s http://127.0.0.1:3000/health                     # database: ok
-curl -s https://proofcore.online/api/v1/plans | head -c 200
+gh variable set DEPLOY_ENABLED --body true      # active le déploiement (une fois)
+gh run watch                                    # suit le lint, les tests et l'envoi
+```
+
+Le VPS n'a aucun identifiant de registre : le job streame l'image déjà construite,
+`docker save | gzip | ssh 'docker load'`, sans rebuild sur le serveur. Avant de charger,
+il tague l'image sortante `proofcore/app:pre-<sha>` pour le retour arrière.
+
+Déploiement manuel d'urgence (sans CI), depuis un poste qui a la clé :
+
+```bash
+docker build -t proofcore/app:latest .
+docker save proofcore/app:latest | gzip -1 | ssh -i ~/.ssh/proofcore_vps root@104.237.11.45 'docker load'
+ssh -i ~/.ssh/proofcore_vps root@104.237.11.45 '
+  cd /opt/proofcore/app
+  OLD=$(git rev-parse --short HEAD)
+  docker tag proofcore/app:latest "proofcore/app:pre-$OLD" || true
+  git pull --ff-only origin master
+  docker compose --env-file /opt/proofcore/secrets.env up -d --no-build
+  curl -s http://127.0.0.1:3000/health'
 ```
 
 Retour arrière : `docker tag proofcore/app:pre-<sha> proofcore/app:latest`, puis
-`docker compose --env-file /opt/proofcore/secrets.env up -d app`. Les migrations SQL se
-rejouent au démarrage ; sauvegarder la base avant tout déploiement qui en ajoute une
-(voir 3.10).
+`docker compose --env-file /opt/proofcore/secrets.env up -d --no-build`. Les migrations
+SQL se rejouent au démarrage ; sauvegarder la base avant tout déploiement qui en ajoute
+une (voir 3.10).
 
 ### 3.10 Sauvegarde quotidienne de la base
 
