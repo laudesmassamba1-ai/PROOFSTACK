@@ -244,7 +244,10 @@ export function RemediationsPage() {
                         data-complete={item.steps.length >= 10 ? "true" : "false"}
                       >
                         {Array.from({ length: 10 }, (_, index) => (
-                          <span key={index} data-on={index < item.steps.length ? "true" : "false"} />
+                          <span
+                            key={index}
+                            data-on={index < item.steps.length ? "true" : "false"}
+                          />
                         ))}
                       </span>
                       <span className="app-remediation-step-text">

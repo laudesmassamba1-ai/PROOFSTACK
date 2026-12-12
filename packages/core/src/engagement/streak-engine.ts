@@ -1,32 +1,31 @@
-
 // Streak Engine - Core logic for daily engagement
 export interface UserStreak {
-  streak: number;           // jours consécutifs
-  totalLessons: number;     // leçons terminées jamais
-  lessonsToday: number;     // leçons aujourd'hui
-  xp: number;               // points d'expérience
-  level: number;            // niveau de l'utilisateur
-  lastLessonAt: Date;       // dernière leçon
-  lastActivityAt: Date;     // dernière activité de quelque type que ce soit
+  streak: number; // jours consécutifs
+  totalLessons: number; // leçons terminées jamais
+  lessonsToday: number; // leçons aujourd'hui
+  xp: number; // points d'expérience
+  level: number; // niveau de l'utilisateur
+  lastLessonAt: Date; // dernière leçon
+  lastActivityAt: Date; // dernière activité de quelque type que ce soit
   lastFailureAt: Date | null; // dernière fois qu'une leçon a échoué
-  lastSuccessAt: Date;      // dernière leçon réussie
-  reviewQueue: string[];    // questions en révision (spaced repetition)
-  warnings: number;         // avertissements de streak en danger
-  alertsSent: number;       // nombre d'alertes de streak envoyées
+  lastSuccessAt: Date; // dernière leçon réussie
+  reviewQueue: string[]; // questions en révision (spaced repetition)
+  warnings: number; // avertissements de streak en danger
+  alertsSent: number; // nombre d'alertes de streak envoyées
 }
 
 export interface StreakState {
   currentStreak: number;
   maxStreak: number;
   isOnStreak: boolean;
-  streakFreeze: boolean;    // protect streak from one missed day
+  streakFreeze: boolean; // protect streak from one missed day
   streakEndsAt: Date | null;
 }
 
 /**
  * Démarre une nouvelle session d'apprentissage
  */
-export function startSession(userId: string): UserStreak {
+export function startSession(_userId: string): UserStreak {
   return {
     streak: 0,
     totalLessons: 0,
@@ -46,12 +45,12 @@ export function startSession(userId: string): UserStreak {
 /**
  * Enregistre une leçon terminée
  */
-export function completeLesson(userId: string, streakTracker: UserStreak): UserStreak {
+export function completeLesson(_userId: string, streakTracker: UserStreak): UserStreak {
   const now = new Date();
   const lastActivity = streakTracker.lastActivityAt;
-  
+
   // Mise à jour du streak
-  let newStreak;
+  let newStreak: number;
   if (lastActivity) {
     const diffHours = (now.getTime() - lastActivity.getTime()) / (1000 * 60 * 60);
     if (diffHours <= 24) {
@@ -64,7 +63,7 @@ export function completeLesson(userId: string, streakTracker: UserStreak): UserS
   } else {
     newStreak = 1; // Première leçon
   }
-  
+
   return {
     ...streakTracker,
     streak: newStreak,
@@ -85,10 +84,10 @@ export function completeLesson(userId: string, streakTracker: UserStreak): UserS
 /**
  * Enregistre un échec de leçon
  */
-export function failLesson(userId: string, streakTracker: UserStreak): UserStreak {
+export function failLesson(_userId: string, streakTracker: UserStreak): UserStreak {
   const now = new Date();
-  
-  let newStreak;
+
+  let newStreak: number;
   if (streakTracker.streak === 0) {
     newStreak = 0;
   } else if (streakTracker.streak >= 7) {
@@ -97,7 +96,7 @@ export function failLesson(userId: string, streakTracker: UserStreak): UserStrea
   } else {
     newStreak = 0; // Reset complet sous 7 jours
   }
-  
+
   return {
     ...streakTracker,
     streak: newStreak,
@@ -118,18 +117,24 @@ export function failLesson(userId: string, streakTracker: UserStreak): UserStrea
  */
 export function checkStreakAlerts(streakTracker: UserStreak): { alert: boolean; message: string } {
   const { streak, warnings, alertsSent } = streakTracker;
-  
+
   if (streak >= 7 && warnings >= 1 && alertsSent < 1) {
-    return { alert: true, message: `Ton streak de ${streak} jours est en danger ! Envoie une notification.` };
+    return {
+      alert: true,
+      message: `Ton streak de ${streak} jours est en danger ! Envoie une notification.`,
+    };
   }
   if (streak >= 30 && warnings >= 2 && alertsSent < 2) {
-    return { alert: true, message: `Félicitations ! Ton streak de ${streak} jours est incroyable !` };
+    return {
+      alert: true,
+      message: `Félicitations ! Ton streak de ${streak} jours est incroyable !`,
+    };
   }
   if (streak >= 100 && warnings >= 3 && alertsSent < 3) {
     return { alert: true, message: `Légende ! ${streak} jours de constance absolue !` };
   }
-  
-  return { alert: false, message: '' };
+
+  return { alert: false, message: "" };
 }
 
 /**
@@ -137,15 +142,11 @@ export function checkStreakAlerts(streakTracker: UserStreak): { alert: boolean; 
  */
 function updateReviewQueue(queue: string[], now: Date): string[] {
   // Simple implementation - remove expired items, add new lesson ID
-  const dayMs = 24 * 60 * 60 * 1000;
-  const weekMs = 7 * dayMs;
-  const monthMs = 30 * dayMs;
-  
-  const filtered = queue.filter(id => {
+  const filtered = queue.filter(() => {
     // Chaque ID a une date d'expiration associée stockée ailleurs
     return true; // Simplifié - en vrai, on vérifierait la date
   });
-  
+
   // Ajouter la leçon actuelle à la queue
   filtered.push(`lesson_${now.getTime()}`);
   return filtered.slice(0, 20); // Max 20 items en revue

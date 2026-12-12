@@ -52,10 +52,7 @@ describe("progress accounting", () => {
   });
 
   it("scores a day with a failing run as a day of work", () => {
-    const progress = computeProgress(
-      { ...emptyInput, days: [day(0, 1, 0, 4), day(1)] },
-      now
-    );
+    const progress = computeProgress({ ...emptyInput, days: [day(0, 1, 0, 4), day(1)] }, now);
     expect(progress.streak.current).toBe(2);
     expect(progress.totals.activeDays).toBe(2);
   });
@@ -122,10 +119,9 @@ describe("GET /api/v1/progress", () => {
   });
 
   it("is empty, not fake, for a workspace that never ran anything", async () => {
-    const response = await h.request(
-      `/api/v1/progress?workspaceId=${paid.workspaceId}`,
-      { cookie: paid.cookie }
-    );
+    const response = await h.request(`/api/v1/progress?workspaceId=${paid.workspaceId}`, {
+      cookie: paid.cookie,
+    });
     expect(response.status).toBe(200);
     const body = await json<{
       points: number;

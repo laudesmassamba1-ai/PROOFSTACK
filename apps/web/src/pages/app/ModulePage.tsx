@@ -250,11 +250,7 @@ export function ModulePage() {
                 ] as const
               ).map((seg) =>
                 seg.n > 0 ? (
-                  <span
-                    key={seg.tone}
-                    data-tone={seg.tone}
-                    style={{ flexGrow: seg.n }}
-                  />
+                  <span key={seg.tone} data-tone={seg.tone} style={{ flexGrow: seg.n }} />
                 ) : null
               )}
             </div>

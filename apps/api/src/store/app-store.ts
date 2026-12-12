@@ -3362,9 +3362,9 @@ export class AppStore {
    * never invents one. Bounded to 5000 runs — well past any plan's monthly
    * quota, and a cap keeps a very old workspace from loading forever.
    */
-  async workspaceProgress(workspaceId: string): Promise<
-    ProgressInput & { days: ProgressDay[]; firstDay: string | null }
-  > {
+  async workspaceProgress(
+    workspaceId: string
+  ): Promise<ProgressInput & { days: ProgressDay[]; firstDay: string | null }> {
     const rows = await this.db
       .prepare(
         `SELECT started_at, totals FROM test_runs

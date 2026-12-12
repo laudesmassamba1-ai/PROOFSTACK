@@ -1,15 +1,12 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { dirname, join, normalize, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Agent, setGlobalDispatcher } from "undici";
 import { createApp } from "./app.js";
 import { migrate } from "./db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "./db/node-sqlite.js";
-import { runLocalScenario } from "./local-browser.js";
-import { createLocalBrowserAgent } from "./local-browser-agent.js";
-import { localRenderer } from "./local-renderer.js";
 
 /**
  * Production server: one process, one port.
@@ -76,8 +73,8 @@ async function main(): Promise<void> {
   // Static SPA. `serveStatic` resolves `root` relative to the working
   // directory — the container runs from the repo root, so pass the same
   // relative path we resolved above.
-  const relativeRoot = STATIC_ROOT.startsWith(process.cwd() + "/")
-    ? "." + STATIC_ROOT.slice(process.cwd().length)
+  const relativeRoot = STATIC_ROOT.startsWith(`${process.cwd()}/`)
+    ? `.${STATIC_ROOT.slice(process.cwd().length)}`
     : (process.env.WEB_DIST ?? "apps/web/dist");
 
   // Hashed assets are immutable; the shell is revalidated so a new deploy

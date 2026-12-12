@@ -16192,12 +16192,18 @@ html::-webkit-scrollbar-thumb:hover {
   border-radius: 50%;
   border: 2px solid var(--ink);
   background:
-    radial-gradient(circle at 50% 50%, transparent 62%, color-mix(in srgb, var(--ink) 5%, transparent) 100%),
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 62%,
+      color-mix(in srgb, var(--ink) 5%, transparent) 100%
+    ),
     var(--surface);
   display: grid;
   place-items: center;
   transform: rotate(-2deg);
-  transition: transform var(--dur-settle) var(--ease-spring), border-color var(--dur-state) var(--ease-standard);
+  transition:
+    transform var(--dur-settle) var(--ease-spring),
+    border-color var(--dur-state) var(--ease-standard);
 }
 
 .proof-seal:not(.is-settled) .proof-seal-disc {
@@ -16344,7 +16350,11 @@ html::-webkit-scrollbar-thumb:hover {
 .app-roll-perf {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 26%, transparent) 1px, transparent 1.4px);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ink) 26%, transparent) 1px,
+    transparent 1.4px
+  );
   background-size: 9px 100%;
   background-position: 0 center;
   pointer-events: none;

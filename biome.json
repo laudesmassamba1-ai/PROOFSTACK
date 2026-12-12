@@ -18,7 +18,8 @@
       "!**/*.png",
       "!.agents/skills",
       "!**/.agents/skills",
-      "!.qa-*.mjs"
+      "!.qa-*.mjs",
+      "!**/Docs/design"
     ]
   },
   "formatter": {

@@ -728,7 +728,9 @@ export function Billing() {
                         <span className="app-usage-roll" aria-hidden>
                           <span
                             data-over={counter.used >= counter.limit ? "true" : "false"}
-                            style={{ width: `${Math.min(100, (counter.used / counter.limit) * 100)}%` }}
+                            style={{
+                              width: `${Math.min(100, (counter.used / counter.limit) * 100)}%`,
+                            }}
                           />
                         </span>
                       ) : null}

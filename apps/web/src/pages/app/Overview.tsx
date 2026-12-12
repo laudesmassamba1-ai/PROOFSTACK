@@ -873,31 +873,31 @@ export function Overview() {
               </div>
               <div className="app-table-wrap">
                 <table className="app-table app-runs-table">
-                <thead>
-                  <tr>
-                    <th>{t("ws.module.project")}</th>
-                    <th>{t("ws.module.status")}</th>
-                    <th>{t("ws.module.started")}</th>
-                    <th>{t("ws.module.duration")}</th>
-                    <th>Findings</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.recentRuns.map((run) => (
-                    <tr key={run.id}>
-                      <td>
-                        <Link to={`/app/projects/${run.projectId}`} className="app-row-link">
-                          {run.projectName}
-                        </Link>
-                      </td>
-                      <td>
-                        <StatusBadge status={run.status} />
-                      </td>
-                      <td className="text-muted">{formatDate(run.startedAt)}</td>
-                      <td className="text-muted">{duration(run.durationMs)}</td>
-                      <td className="tabular-nums">{run.findingCount}</td>
+                  <thead>
+                    <tr>
+                      <th>{t("ws.module.project")}</th>
+                      <th>{t("ws.module.status")}</th>
+                      <th>{t("ws.module.started")}</th>
+                      <th>{t("ws.module.duration")}</th>
+                      <th>Findings</th>
                     </tr>
-                  ))}
+                  </thead>
+                  <tbody>
+                    {data.recentRuns.map((run) => (
+                      <tr key={run.id}>
+                        <td>
+                          <Link to={`/app/projects/${run.projectId}`} className="app-row-link">
+                            {run.projectName}
+                          </Link>
+                        </td>
+                        <td>
+                          <StatusBadge status={run.status} />
+                        </td>
+                        <td className="text-muted">{formatDate(run.startedAt)}</td>
+                        <td className="text-muted">{duration(run.durationMs)}</td>
+                        <td className="tabular-nums">{run.findingCount}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

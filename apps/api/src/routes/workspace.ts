@@ -1,5 +1,4 @@
 import { checkEntitlement, resolveEntitlements } from "@proofcore/billing";
-
 import type { ModuleId } from "@proofcore/contracts";
 import { moduleIdSchema } from "@proofcore/contracts";
 import { Hono } from "hono";
@@ -26,7 +25,6 @@ import {
   projectConfigIssues,
   readStoredProjectConfig,
 } from "../project-config.js";
-import { findPlan } from "@proofcore/billing";
 
 const createWorkspaceSchema = z.object({ name: z.string().min(2).max(80) }).strict();
 
@@ -428,7 +426,9 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
 
     // Enforce module access: only modules included in the plan's entitlements can be enabled
     const allowedModules = effective.modules;
-    const requestedModules = body.enabledModules.filter((m: ModuleId) => allowedModules.includes(m));
+    const requestedModules = body.enabledModules.filter((m: ModuleId) =>
+      allowedModules.includes(m)
+    );
     if (requestedModules.length !== body.enabledModules.length) {
       const denied = body.enabledModules.filter((m: ModuleId) => !allowedModules.includes(m));
       throw new HttpError(
@@ -565,7 +565,9 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     if (body.enabledModules) {
       const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
       const allowedModules = effective.modules;
-      const requestedModules = body.enabledModules.filter((m: ModuleId) => allowedModules.includes(m));
+      const requestedModules = body.enabledModules.filter((m: ModuleId) =>
+        allowedModules.includes(m)
+      );
       if (requestedModules.length !== body.enabledModules.length) {
         const denied = body.enabledModules.filter((m: ModuleId) => !allowedModules.includes(m));
         throw new HttpError(

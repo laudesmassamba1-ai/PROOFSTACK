@@ -421,8 +421,7 @@ export const workspaceEn = {
   "ws.progress.todayPending": "Nothing measured today yet.",
   "ws.progress.best": "Best {n}",
   "ws.progress.activeDays": "{n} active days",
-  "ws.progress.stripLabel":
-    "Last fourteen days — a filled square means at least one run that day",
+  "ws.progress.stripLabel": "Last fourteen days — a filled square means at least one run that day",
   "ws.progress.runs": "Runs",
   "ws.progress.passed": "Passed cases",
   "ws.progress.fixes": "Fixes applied",

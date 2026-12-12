@@ -27,6 +27,9 @@ const check = (condition, message) => {
 };
 
 const db = new DatabaseSync(DB_PATH);
+// L'API de dev tient la base ouverte : sans cette attente, le nettoyage final
+// échoue sur `database is locked` alors que la preuve est déjà faite.
+db.exec("PRAGMA busy_timeout = 8000");
 const known = db
   .prepare(
     "SELECT u.email AS email FROM users u WHERE u.email LIKE 'qa-progress-%' ORDER BY u.created_at DESC LIMIT 1"
@@ -357,8 +360,15 @@ const brokenRoutes = [];
 for (const width of [1440, 390]) {
   await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
   for (const route of routes) {
-    await page.goto(`${BASE}${route}`, { waitUntil: "load" });
-    await page.waitForLoadState("networkidle");
+    await page.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
+    // Certaines pages gardent une connexion ouverte (assistant, terminal) :
+    // attendre le réseau immobile y tourne indéfiniment.
+    await page
+      .waitForFunction(
+        () => (document.querySelector("main")?.textContent?.trim().length ?? 0) > 40,
+        { timeout: 12_000 }
+      )
+      .catch(() => {});
     const state = await page.evaluate(() => ({
       text: document.querySelector("main")?.textContent?.trim().length ?? 0,
       delta: document.documentElement.scrollWidth - document.documentElement.clientWidth,

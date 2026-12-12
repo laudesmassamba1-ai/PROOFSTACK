@@ -45,7 +45,8 @@ export function ProofSeal({
   stateLabel: Record<SealState, string>;
   caption: string;
 }) {
-  const state: SealState = rate === null ? "dry" : failures > 0 || rate < 100 ? "cracked" : "intact";
+  const state: SealState =
+    rate === null ? "dry" : failures > 0 || rate < 100 ? "cracked" : "intact";
   const target = rate ?? 0;
   const [display, setDisplay] = useState(0);
   const [settled, setSettled] = useState(false);
@@ -83,7 +84,10 @@ export function ProofSeal({
   const cracks = state === "cracked" ? Math.min(5, Math.max(1, failures)) : 0;
 
   return (
-    <figure className={`proof-seal is-${state}${settled ? " is-settled" : ""}`} data-seal-state={state}>
+    <figure
+      className={`proof-seal is-${state}${settled ? " is-settled" : ""}`}
+      data-seal-state={state}
+    >
       <figcaption className="proof-seal-label">
         <span className="proof-seal-title">{label}</span>
         <span className="proof-seal-state">{stateLabel[state]}</span>
@@ -108,16 +112,7 @@ export function ProofSeal({
             const y1 = 110 + Math.sin(angle) * 95;
             const x2 = 110 + Math.cos(angle) * 101;
             const y2 = 110 + Math.sin(angle) * 101;
-            return (
-              <line
-                key={index}
-                className="seal-tick"
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-              />
-            );
+            return <line key={index} className="seal-tick" x1={x1} y1={y1} x2={x2} y2={y2} />;
           })}
         </svg>
 

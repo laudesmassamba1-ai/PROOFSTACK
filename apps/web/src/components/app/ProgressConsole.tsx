@@ -24,9 +24,21 @@ export type BadgeKey =
 interface Progress {
   points: number;
   level: { index: number; floor: number; nextAt: number | null; toNext: number };
-  streak: { current: number; best: number; todayActive: boolean; lastDay: string | null; days: string[] };
+  streak: {
+    current: number;
+    best: number;
+    todayActive: boolean;
+    lastDay: string | null;
+    days: string[];
+  };
   totals: { runs: number; passedCases: number; fixesApplied: number; activeDays: number };
-  badges: { key: BadgeKey; unlocked: boolean; at: string | null; progress: number; target: number }[];
+  badges: {
+    key: BadgeKey;
+    unlocked: boolean;
+    at: string | null;
+    progress: number;
+    target: number;
+  }[];
 }
 
 const BADGE_ICONS: Record<BadgeKey, typeof Flame> = {
@@ -219,9 +231,7 @@ export function ProgressConsole({
         </div>
       </dl>
 
-      {totals.runs === 0 ? (
-        <p className="proof-empty">{t("ws.progress.empty")}</p>
-      ) : null}
+      {totals.runs === 0 ? <p className="proof-empty">{t("ws.progress.empty")}</p> : null}
 
       <ul className="proof-badges">
         {badges.map((badge) => {
@@ -249,7 +259,9 @@ export function ProgressConsole({
               ) : (
                 <span className="proof-badge-state">
                   <span className="proof-badge-bar" aria-hidden>
-                    <span style={{ width: `${Math.min(100, (badge.progress / badge.target) * 100)}%` }} />
+                    <span
+                      style={{ width: `${Math.min(100, (badge.progress / badge.target) * 100)}%` }}
+                    />
                   </span>
                   {badge.progress} / {badge.target}
                 </span>
