@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",
-    "@neondatabase/serverless": "^1.2.1",
+    "@neondatabase/serverless": "^1.2.2",
     "@proofcore/adapter-browser": "workspace:*",
     "@proofcore/adapter-payments": "workspace:*",
     "@proofcore/adapter-reporting": "workspace:*",
@@ -27,7 +27,7 @@
     "@proofcore/module-flow": "workspace:*",
     "@proofcore/module-world": "workspace:*",
     "hono": "4.13.19",
-    "undici": "^8.13.1",
+    "undici": "^8.14.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

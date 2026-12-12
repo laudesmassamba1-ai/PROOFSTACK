@@ -23,10 +23,7 @@
       "name": "Every morning",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.1,
-      "position": [
-        0,
-        0
-      ],
+      "position": [0, 0],
       "notes": "Désactivé par défaut : l'activer est un choix, pas un effet de bord de l'import."
     },
     {
@@ -37,10 +34,7 @@
       "name": "Read the site",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        220,
-        0
-      ]
+      "position": [220, 0]
     }
   ],
   "connections": {

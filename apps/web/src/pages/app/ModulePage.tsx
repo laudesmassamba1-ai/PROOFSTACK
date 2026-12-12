@@ -210,27 +210,55 @@ export function ModulePage() {
             tone={theme === "dark" ? "dark" : "ink"}
           />
         </div>
-        <div className="app-module-figures">
-          <div>
-            <span className="app-module-figure">{latestTotals.passed}</span>
-            <span className="app-eyebrow">{t("ws.module.passed")}</span>
-          </div>
-          <div>
-            <span className={`app-module-figure ${latestTotals.failed > 0 ? "is-danger" : ""}`}>
-              {latestTotals.failed}
-            </span>
-            <span className="app-eyebrow">{t("ws.module.failed")}</span>
-          </div>
-          <div>
-            <span className="app-module-figure">{latestTotals.skipped}</span>
-            <span className="app-eyebrow">{t("ws.module.skipped")}</span>
-          </div>
-          <div>
-            <span className="app-module-figure app-module-figure-small">
-              {latestTotals.warnings}
-            </span>
-            <span className="app-eyebrow">{t("ws.module.warnings")}</span>
-          </div>
+        {/* La fiche de contrôle. Sans exécution, elle n'affiche pas 0 : un zéro
+            se lit comme une mesure (« tout est passé »), alors que rien n'a été
+            mesuré. Elle affiche un tiret et le dit. */}
+        <div className="app-module-figures" data-measured={hasRun ? "true" : "false"}>
+          <p className="app-module-figures-head app-eyebrow">
+            {hasRun ? t("ws.module.cases") : t("ws.module.latestNone")}
+          </p>
+          {(
+            [
+              { key: "passed", value: latestTotals.passed, tone: "pass" },
+              { key: "failed", value: latestTotals.failed, tone: "fail" },
+              { key: "skipped", value: latestTotals.skipped, tone: "skip" },
+              { key: "warnings", value: latestTotals.warnings, tone: "warn" },
+            ] as const
+          ).map((fact) => (
+            <div key={fact.key} className="app-fact" data-tone={fact.tone}>
+              <span className="app-fact-label app-eyebrow">{t(`ws.module.${fact.key}`)}</span>
+              <span className="app-fact-value">{hasRun ? fact.value : "—"}</span>
+            </div>
+          ))}
+          {hasRun && latestTotals.total > 0 ? (
+            <div
+              className="app-module-record"
+              aria-hidden
+              title={t("ws.module.latestSummary", {
+                passed: latestTotals.passed,
+                failed: latestTotals.failed,
+                skipped: latestTotals.skipped,
+                warnings: latestTotals.warnings,
+              })}
+            >
+              {(
+                [
+                  { tone: "pass", n: latestTotals.passed },
+                  { tone: "fail", n: latestTotals.failed },
+                  { tone: "skip", n: latestTotals.skipped },
+                  { tone: "warn", n: latestTotals.warnings },
+                ] as const
+              ).map((seg) =>
+                seg.n > 0 ? (
+                  <span
+                    key={seg.tone}
+                    data-tone={seg.tone}
+                    style={{ flexGrow: seg.n }}
+                  />
+                ) : null
+              )}
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -417,7 +445,7 @@ export function ModulePage() {
             </header>
             {findings.length === 0 ? (
               <Empty
-                title={t("ws.module.findings")}
+                title={t("ws.module.findings.none")}
                 body={t("ws.module.findings.empty")}
                 tester={false}
               />
@@ -444,6 +472,10 @@ export function ModulePage() {
                 ))}
               </ul>
             )}
+            {/* Le bloc « avant / après » a été retiré : un commentaire CSS
+                avait remplacé le commentaire JSX et s'affichait en clair, et
+                ses promesses (« jusqu'à 10x », « 100 % des modules ») ne sont
+                adossées à aucune mesure. */}
           </section>
         </aside>
       </div>

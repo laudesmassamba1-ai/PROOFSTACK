@@ -720,7 +720,18 @@ export function Billing() {
                   <tr key={counter.key}>
                     <td data-label={fr ? "Compteur" : "Counter"}>{text.label}</td>
                     <td data-label={fr ? "Utilisé" : "Used"} className="text-right tabular-nums">
-                      {counter.used}
+                      <span className="app-usage-number">{counter.used}</span>
+                      {/* La bobine : ce qui reste sur le forfait se lit d'un trait,
+                          sans soustraire deux nombres. Un forfait illimité n'a pas
+                          de bobine, pas une bobine pleine. */}
+                      {counter.limit > 0 ? (
+                        <span className="app-usage-roll" aria-hidden>
+                          <span
+                            data-over={counter.used >= counter.limit ? "true" : "false"}
+                            style={{ width: `${Math.min(100, (counter.used / counter.limit) * 100)}%` }}
+                          />
+                        </span>
+                      ) : null}
                     </td>
                     <td data-label={fr ? "Limite" : "Limit"} className="text-right tabular-nums">
                       {counter.limit === -1 ? (fr ? "illimité" : "unlimited") : counter.limit}
@@ -764,13 +775,15 @@ export function Billing() {
                 <div
                   key={plan.key}
                   ref={isWanted ? wantedRef : undefined}
-                  className={`rounded-[var(--radius)] border p-4 ${
-                    isWanted ? "border-ink" : "border-line"
-                  }`}
+                  className="app-plan-stamp"
+                  data-current={isCurrent ? "true" : "false"}
+                  data-wanted={isWanted ? "true" : "false"}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold">{plan.name}</p>
-                    {isWanted ? (
+                    {isCurrent ? (
+                      <span className="app-plan-seal">{fr ? "en cours" : "current"}</span>
+                    ) : isWanted ? (
                       <span className="border border-ink px-1.5 py-0.5 text-[0.6rem] uppercase tracking-wide">
                         {fr ? "lève votre limite" : "lifts your limit"}
                       </span>

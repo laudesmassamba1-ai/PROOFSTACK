@@ -205,7 +205,7 @@ export function Auth({ mode }: { mode: Mode }) {
 
         <button
           type="submit"
-          className="w-full  bg-[#ededed] py-2.5 text-[0.9rem] font-medium text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full bg-[var(--da-fond)] py-2.5 text-[0.9rem] font-semibold text-[var(--da-encre)] transition-colors hover:bg-[var(--da-surface-alt)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
           disabled={state === "sending"}
         >
           {state === "sending" ? (

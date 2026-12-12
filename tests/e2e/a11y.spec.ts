@@ -35,6 +35,10 @@ test.beforeEach(async ({ page }) => {
     if (!window.sessionStorage.getItem("e2e.localePinned")) {
       window.localStorage.setItem("proofcore.locale", "en");
       window.localStorage.setItem("proofcore.da", "dark");
+      // Pin the dashboard theme. Without this the audit measured whatever theme the
+      // runner happened to have, so a contrast failure appeared in CI and not locally.
+      // The product's default is light, and that is what a new customer sees.
+      window.localStorage.setItem("proofcore.theme", "light");
       window.sessionStorage.setItem("e2e.localePinned", "1");
     }
   });

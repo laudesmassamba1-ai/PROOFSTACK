@@ -194,7 +194,7 @@ export function RemediationsPage() {
             })}
           </div>
 
-          <div className="mt-4 app-card overflow-hidden">
+          <div className="mt-4 app-card app-remediation-sheet overflow-hidden">
             <ul className="divide-y divide-line">
               {visible.map((item) => {
                 const verified = item.verificationOutcome
@@ -234,13 +234,27 @@ export function RemediationsPage() {
                       {item.dueAt ? ` · ${fr ? "échéance" : "due"} ${formatDate(item.dueAt)}` : ""}
                     </p>
 
-                    <p className="mt-1 text-xs text-muted">
-                      {item.steps.length}/10 {fr ? "étapes" : "steps"}
-                      {item.nextStep
-                        ? ` · ${fr ? "prochaine" : "next"}: ${label(STEP_LABEL, item.nextStep, fr)}`
-                        : ""}
-                      {verified ? ` · ${verified}` : ""}
-                    </p>
+                    {/* Dix encoches par feuille : la correction est un parcours
+                        jalonné, pas un pourcentage. Toutes les dix = vérifiée,
+                        et la feuille le montre. */}
+                    <div className="app-remediation-steps">
+                      <span
+                        className="app-remediation-notches"
+                        aria-hidden
+                        data-complete={item.steps.length >= 10 ? "true" : "false"}
+                      >
+                        {Array.from({ length: 10 }, (_, index) => (
+                          <span key={index} data-on={index < item.steps.length ? "true" : "false"} />
+                        ))}
+                      </span>
+                      <span className="app-remediation-step-text">
+                        {item.steps.length}/10 {fr ? "étapes" : "steps"}
+                        {item.nextStep
+                          ? ` · ${fr ? "prochaine" : "next"}: ${label(STEP_LABEL, item.nextStep, fr)}`
+                          : ""}
+                        {verified ? ` · ${verified}` : ""}
+                      </span>
+                    </div>
 
                     {item.status === "verified" && item.verificationAnalysisId ? (
                       <Link

@@ -1,12 +1,13 @@
 import { ArrowLeft, ArrowRight, Compass, FolderPlus, Terminal } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { Stack, type StackControls } from "../../components/app/CardStack.js";
 import { LineChart, StackedBars } from "../../components/app/charts.js";
-import { FolderFloat } from "../../components/app/FolderFloat.js";
 import { ModulePassRates, SeverityBreakdown } from "../../components/app/Insights.js";
 import { KpiCard } from "../../components/app/KpiCards.js";
+import { ProgressConsole } from "../../components/app/ProgressConsole.js";
+import { ProofSeal } from "../../components/app/ProofSeal.js";
 import { Simulator } from "../../components/app/Simulator.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { ModuleGlyph } from "../../components/brand/GlyphArt.js";
@@ -123,7 +124,6 @@ export function Overview() {
   const fr = locale === "fr";
 
   const { theme } = useTheme();
-  const navigate = useNavigate();
   const [narrowDeck, setNarrowDeck] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
   );
@@ -219,6 +219,17 @@ export function Overview() {
           }
         : { label: t("ws.overview.next.run"), to: "/app/cli", primary: true };
 
+  /* Le sceau lit les quatorze derniers jours réels : le taux vient des cases
+     passées et échouées, jamais d'une estimation. Sans exécution, il reste sec. */
+  const fourteen = insights?.runsPerDay.reduce(
+    (sum, entry) => ({ passed: sum.passed + entry.passed, failed: sum.failed + entry.failed }),
+    { passed: 0, failed: 0 }
+  );
+  const sealRate =
+    fourteen && fourteen.passed + fourteen.failed > 0
+      ? Math.round((fourteen.passed / (fourteen.passed + fourteen.failed)) * 100)
+      : null;
+
   const runsCounter = data.usage.counters.find((counter) => counter.key === "monthly_test_runs");
   const quota = runsCounter?.limit ?? 0;
   const used = runsCounter?.used ?? 0;
@@ -278,6 +289,11 @@ export function Overview() {
 
   return (
     <div className="app-page app-overview">
+      {/* La trace d'abord : ce que cette personne a tenu depuis le premier
+          relevé. C'est la seule bande de la page qui parle de son travail
+          plutôt que de l'état du produit. */}
+      <ProgressConsole workspaceId={workspaceId} />
+
       {onboarded === false ? (
         <div className="mb-4 flex flex-wrap items-center gap-3  border border-line bg-canvas px-4 py-3">
           <Compass size={16} className="text-muted" aria-hidden />
@@ -315,6 +331,17 @@ export function Overview() {
             aria-label={fr ? "Faits réels du workspace" : "Real workspace facts"}
           >
             <p className="app-eyebrow">01 / {t("ws.overview.latest")}</p>
+            <ProofSeal
+              rate={sealRate}
+              failures={failures}
+              label={fr ? "Santé mesurée" : "Measured health"}
+              caption={fr ? "14 jours" : "14 days"}
+              stateLabel={
+                fr
+                  ? { intact: "Sceau intact", cracked: "Sceau fissuré", dry: "Aucune mesure" }
+                  : { intact: "Seal intact", cracked: "Seal cracked", dry: "Nothing measured" }
+              }
+            />
             <div className="app-stamp-facts">
               <div>
                 <span className="app-stamp-value">{data.projects.length}</span>
@@ -336,73 +363,16 @@ export function Overview() {
                 ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
                 : t("ws.overview.never")}
             </p>
-            {hasProjects ? (
-              /* Le dossier physique des projets : on l'ouvre, les fiches en
-                 sortent, on en choisit une. Clic, pas survol — la page se lit,
-                 la physique attend qu'on la demande. */
-              <div className="app-stamp-folder">
-                <FolderFloat
-                  items={data.projects.map((project) => ({
-                    label: project.name,
-                    value: project.id,
-                  }))}
-                  label={t("ws.overview.projects")}
-                  sublabel={
-                    data.projects.length === 1
-                      ? fr
-                        ? "1 projet"
-                        : "1 project"
-                      : fr
-                        ? `${data.projects.length} projets`
-                        : `${data.projects.length} projects`
-                  }
-                  trigger="click"
-                  closeOnSelect
-                  physics
-                  drift={0.4}
-                  onSelect={(projectId) => navigate(`/app/projects/${projectId}`)}
-                  folderColor="var(--ink)"
-                  frontColor="var(--ink)"
-                  paperColor="var(--paper)"
-                  itemColor="var(--surface)"
-                  itemTextColor="var(--ink)"
-                  labelColor="var(--paper)"
-                  width={typeof window !== "undefined" && window.innerWidth < 768 ? 150 : 200}
-                  height={typeof window !== "undefined" && window.innerWidth < 768 ? 98 : 132}
-                  spread={typeof window !== "undefined" && window.innerWidth < 700 ? 90 : 180}
-                  lift={18}
-                />
-              </div>
-            ) : null}
           </aside>
         </section>
       </EnhancedCard>
 
-      {/* Desktop keeps the four facts as one deck; a phone gets a plain 2×2
-          grid, because a stacked deck hides values and wastes vertical space
-          without adding any gesture a phone user needs. */}
-      {narrowDeck ? (
-        <div className="kpi-grid app-kpi-grid" data-reveal>
-          {kpiCards}
-        </div>
-      ) : (
-        <div className="app-kpi-stack" data-reveal>
-          <Stack
-            ariaLabel={
-              fr
-                ? "Faits du workspace — glissez ou cliquez pour faire défiler"
-                : "Workspace facts — drag or click to cycle"
-            }
-            layout="deck"
-            visible={4}
-            spread={0.35}
-            depth={0.55}
-            speed={1.1}
-            sendToBackOnClick
-            cards={kpiCards}
-          />
-        </div>
-      )}
+      {/* Quatre faits, quatre cartes posées à plat. Le jeu de cartes en
+          éventail cachait trois valeurs sur quatre et débordait de sa boîte :
+          une bande de faits se lit d'un coup, à toutes les largeurs. */}
+      <div className="kpi-grid app-kpi-grid" data-reveal>
+        {kpiCards}
+      </div>
 
       {/* The beginner's first screen: four real doors, not a wall of statistics. It only
           appears while the workspace has no project, so it never hides real work. */}
@@ -588,6 +558,7 @@ export function Overview() {
                 key={module}
                 to={`/app/modules/${module}`}
                 className={`app-object-card module-${module} app-object-card-${index + 1}`}
+                data-stamped={covered || moduleRecord?.lastRunAt ? "true" : "false"}
               >
                 <div className="app-object-card-head">
                   <span className="app-object-index">0{index + 1}</span>
@@ -892,8 +863,16 @@ export function Overview() {
               }
             />
           ) : (
-            <div className="app-table-wrap">
-              <table className="app-table app-runs-table">
+            <>
+              {/* La bande perforée : un trou par exécution, dans l'ordre où
+                  elles sont arrivées. On lit le rythme avant de lire les lignes. */}
+              <div className="app-tape" aria-hidden>
+                {data.recentRuns.map((run) => (
+                  <span key={run.id} className="app-tape-hole" data-status={run.status} />
+                ))}
+              </div>
+              <div className="app-table-wrap">
+                <table className="app-table app-runs-table">
                 <thead>
                   <tr>
                     <th>{t("ws.module.project")}</th>
@@ -919,9 +898,10 @@ export function Overview() {
                       <td className="tabular-nums">{run.findingCount}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
 
@@ -985,8 +965,15 @@ export function Overview() {
                 </span>
                 <strong>{quota === -1 ? `${used}` : `${used} / ${quota}`}</strong>
               </div>
-              <div className="app-meter" aria-hidden>
-                <span style={{ width: `${quota === -1 ? 8 : percent}%` }} />
+              {/* La bobine : la réserve du forfait se lit en longueur de papier,
+                  et le trait rouge marque le bord de coupe du plan. */}
+              <div className="app-roll" aria-hidden>
+                <span
+                  className="app-roll-fill"
+                  style={{ width: `${quota === -1 ? 8 : percent}%` }}
+                />
+                <span className="app-roll-perf" />
+                {quota !== -1 ? <span className="app-roll-cut" style={{ left: "100%" }} /> : null}
               </div>
               <p>
                 {quota === -1

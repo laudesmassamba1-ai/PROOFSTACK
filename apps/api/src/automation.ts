@@ -66,3 +66,54 @@ async function hmacHex(secret: string, payload: string): Promise<string> {
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+export interface EmailWebhookPayload {
+  email: string;
+  name: string;
+  workspaceName?: string;
+  resetLink?: string;
+  amount?: string;
+  currency?: string;
+  date?: string;
+  reference?: string;
+  status?: string;
+}
+
+export async function notifyEmailEvent(
+  config: AppConfig,
+  path: "welcome-email" | "password-reset" | "payment-receipt",
+  payload: EmailWebhookPayload
+): Promise<void> {
+  const baseUrl = config.n8nWebhookUrl?.replace(/\/[^/]+$/, "");
+  if (!baseUrl) return;
+
+  const url = `${baseUrl}/${path}`;
+  const body = JSON.stringify(payload);
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const secret = config.n8nWebhookSecret ?? "";
+  const signature = await hmacHex(secret, `${timestamp}.${body}`);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-proofcore-timestamp": timestamp,
+        "x-proofcore-signature": `sha256=${signature}`,
+      },
+      body,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.warn(`[n8n] ${path} notification rejected with HTTP ${response.status}`);
+    }
+  } catch (error) {
+    console.warn(
+      `[n8n] ${path} notification failed: ${error instanceof Error ? error.message : String(error)}`
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}

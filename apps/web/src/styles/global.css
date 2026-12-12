@@ -45,8 +45,8 @@
      ============================================================ */
   --da-fond: #eef0ec;
   --da-surface: #ffffff;
-  --da-encre: #0b0b0b;
   --da-accent: #b3120f;
+  --da-encre: #0b0b0b;
   /* Le signal accordé au texte : lisible sur l'encre (7,2:1) là où le rouge
      plein ne tient que 2,8:1. C'est une encre, jamais un remplissage. */
   --da-accent-text: #ff7059;
@@ -3223,7 +3223,9 @@ body {
    * line without splitting mid-word. */
   grid-template-columns: minmax(0, 1fr) clamp(230px, 24vw, 350px);
   gap: clamp(22px, 4vw, 48px);
-  align-items: end;
+  /* Le sceau a rendu la colonne de droite plus haute que le titre : `end`
+     laissait deux cents pixels de vide au-dessus du h1. On centre. */
+  align-items: center;
   padding: 8px 0 38px;
   border-bottom: 1px solid var(--rule);
 }
@@ -5244,9 +5246,11 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 28px 20px 8px;
   text-align: center;
 }
@@ -5277,6 +5281,72 @@ body {
   color: var(--ink-soft);
   animation: chat-rise var(--dur-3) var(--ease-emphasized) both;
   animation-delay: 70ms;
+}
+
+/* L'accès « connecter un modèle » à l'endroit où l'œil arrive déjà : le pied de
+   sidebar reste la porte permanente, ceci est la porte d'entrée d'un compte neuf. */
+.chat-connect-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 0;
+  padding: 8px 13px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition:
+    border-color var(--dur-1) var(--ease-standard),
+    background var(--dur-1) var(--ease-standard);
+  animation: chat-rise var(--dur-3) var(--ease-emphasized) both;
+  animation-delay: 110ms;
+}
+
+.chat-connect-cta:hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.chat-connect-cta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Les amorces remplissent le brouillon, elles n'envoient rien. */
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.chat-starter {
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: 0;
+  padding: 6px 11px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  text-align: left;
+  transition:
+    border-color var(--dur-1) var(--ease-standard),
+    color var(--dur-1) var(--ease-standard);
+}
+
+.chat-starter:hover {
+  border-color: color-mix(in srgb, var(--ink) 42%, transparent);
+  color: var(--ink);
+}
+
+.chat-starter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @keyframes chat-rise {
@@ -5800,8 +5870,9 @@ body {
   inset: 0;
   z-index: 80;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
+  overflow-y: auto;
   padding: 16px;
   background: color-mix(in srgb, var(--ink) 46%, transparent);
   animation: chat-fade var(--dur-2) var(--ease-standard) both;
@@ -5816,7 +5887,7 @@ body {
 .chat-dialog {
   width: 100%;
   max-width: 420px;
-  max-height: min(86vh, 720px);
+  max-height: min(86dvh, 720px);
   overflow-y: auto;
   border: 1px solid var(--rule);
   border-radius: 0;
@@ -11411,11 +11482,21 @@ body:has(.app-main-chat) .app-footer {
   display: none;
 }
 
-.app-main-chat {
+.app-main.app-main-chat {
   max-width: none;
   padding: 0;
   flex: 1;
   display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Sans ces deux dérogations, min-height:auto refuse de comprimer la colonne :
+   sur un écran court (téléphone en paysage), le shell dépassait le cadre et la
+   tabbar poussait le compositeur sous le viewport. Le scroll vit dans
+   .chat-greeting, pas dans la colonne. */
+body:has(.app-main-chat) .app-body,
+body:has(.app-main-chat) .app-column {
   min-height: 0;
 }
 
@@ -14892,7 +14973,18 @@ html::-webkit-scrollbar-thumb:hover {
 }
 
 .sim-module.is-off {
+  /* Fading the whole tile to 42% took its label to 1.87:1 on white (axe, WCAG 2.2 AA).
+     An inactive module is still text a person reads, so the tile keeps its text at
+     full contrast and only the bar and the frame recede. */
+  opacity: 1;
+}
+
+.sim-module.is-off .sim-module-bar {
   opacity: 0.42;
+}
+
+.sim-module.is-off .sim-module-name {
+  color: var(--ink-soft);
 }
 
 .sim-module-name {
@@ -15416,7 +15508,9 @@ html::-webkit-scrollbar-thumb:hover {
   margin: 3px 0 0;
   font-size: 0.72rem;
   line-height: 1.45;
-  color: color-mix(in srgb, var(--ink-soft) 78%, transparent);
+  /* Mixing the meta ink with transparency measured 3.69:1 on white (axe, WCAG 2.2 AA).
+     The proof line is small text, so it keeps the full meta ink. */
+  color: var(--ink-soft);
 }
 
 .journey-cta {
@@ -15639,5 +15733,1135 @@ html::-webkit-scrollbar-thumb:hover {
 @media (prefers-reduced-motion: reduce) {
   .pc-hero-letter {
     animation: none;
+  }
+}
+
+/* ============================================================
+   Proof console — la trace du travail
+   ------------------------------------------------------------
+   La page racontait l'état du produit ; elle ne disait rien de
+   celui qui le mesure. Cette bande le dit, et rien de ce qu'elle
+   affiche n'est inventé : série, points, niveau et badges sortent
+   du relevé serveur (`/api/v1/progress`), calculé sur les
+   exécutions et les correctifs réellement enregistrés.
+
+   Le langage visuel change ici, volontairement :
+   - une bande d'encre pleine largeur, bordée de 2 px, décollée du
+     papier par une ombre dure (pas de dégradé, pas de flou) ;
+   - des chiffres énormes en mono tabulaire, parce que ce sont des
+     données et qu'elles doivent se lire d'un coup d'œil ;
+   - un seul vert, `--verified`, pour « mesuré / obtenu ». Le rouge
+     reste le signal d'action et d'échec ; deux sens, deux teintes.
+   ============================================================ */
+
+:root,
+[data-theme="light"] {
+  /* Vert de preuve : lisible sur le papier (5,9:1 sur blanc). */
+  --verified: #0b6b4b;
+  /* Vert de preuve sur l'encre de la bande (8,4:1 sur #0b0b0b). */
+  --verified-bright: #4ade9e;
+  /* Le chiffre chaud de la bande. */
+  --proof-hot: #ff7059;
+  /* 62 % de papier sur l'encre : 6,4:1, le minimum pour un libellé lu. */
+  --proof-dim: color-mix(in srgb, var(--da-fond) 62%, transparent);
+  --proof-faint: color-mix(in srgb, var(--da-fond) 26%, transparent);
+}
+
+[data-theme="dark"] {
+  /* La bande s'inverse avec le thème : encre claire, texte sombre. */
+  --verified: #45cf9b;
+  --verified-bright: #0b6b4b;
+  --proof-hot: var(--da-accent);
+  --proof-dim: color-mix(in srgb, var(--da-encre) 62%, transparent);
+  --proof-faint: color-mix(in srgb, var(--da-encre) 26%, transparent);
+}
+
+.proof-console {
+  position: relative;
+  margin: 0 0 1.5rem;
+  padding: 1.25rem 1.35rem 1.1rem;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 7px 7px 0 0 var(--da-accent);
+}
+
+.proof-console-flat {
+  box-shadow: none;
+  padding: 1.1rem 1.25rem;
+}
+
+.proof-console-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--proof-faint);
+}
+
+.proof-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--proof-hot);
+}
+
+.proof-badge-count {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--proof-dim);
+}
+
+.proof-console-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1.5rem;
+  padding: 1.1rem 0 1.15rem;
+}
+
+.proof-console-grid > * + * {
+  border-left: 1px solid var(--proof-faint);
+  padding-left: 1.5rem;
+}
+
+.proof-level-kicker,
+.proof-streak-label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--proof-dim);
+}
+
+.proof-streak-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.proof-level-row,
+.proof-streak-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+.proof-level-number,
+.proof-streak-number {
+  font-size: clamp(2.6rem, 5.4vw, 3.6rem);
+  font-weight: 680;
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  /* Vert de preuve : le niveau et la série sont ce que la personne a bâti.
+     Le rouge de la bande ne sert plus qu'à ce qui reste à faire (le jour
+     d'aujourd'hui, l'appel à l'action). */
+  color: var(--verified-bright);
+}
+
+.proof-level-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.proof-level-points,
+.proof-streak-state,
+.proof-level-next,
+.proof-streak-best {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--proof-dim);
+}
+
+.proof-meter {
+  display: flex;
+  gap: 3px;
+  margin-top: 0.85rem;
+}
+
+.proof-meter > span {
+  flex: 1 1 0;
+  height: 9px;
+  border: 1px solid var(--proof-dim);
+}
+
+.proof-meter > span.is-on {
+  background: var(--verified-bright);
+  border-color: var(--verified-bright);
+}
+
+.proof-days {
+  display: flex;
+  gap: 4px;
+  margin-top: 0.8rem;
+}
+
+.proof-day {
+  flex: 1 1 0;
+  max-width: 22px;
+  aspect-ratio: 1;
+  border: 1px solid var(--proof-dim);
+}
+
+.proof-day.is-on {
+  background: var(--verified-bright);
+  border-color: var(--verified-bright);
+}
+
+.proof-day.is-today {
+  outline: 2px solid var(--proof-hot);
+  outline-offset: 2px;
+}
+
+.proof-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 2rem;
+  margin: 0;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--proof-faint);
+}
+
+.proof-stats > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.proof-stats dt {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--proof-dim);
+}
+
+.proof-stats dd {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.proof-empty {
+  margin: 0.85rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--proof-dim);
+}
+
+.proof-badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proof-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.6rem 0.65rem 0.55rem;
+  border: 2px dashed var(--proof-faint);
+  color: var(--proof-dim);
+  min-height: 6.4rem;
+}
+
+.proof-badge.is-earned {
+  border: 2px solid var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.proof-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border: 1px solid currentColor;
+}
+
+.proof-badge.is-earned .proof-badge-icon {
+  color: var(--verified);
+  border-color: var(--verified);
+}
+
+.proof-badge-name {
+  font-size: 0.78rem;
+  font-weight: 620;
+  line-height: 1.2;
+}
+
+.proof-badge-hint {
+  font-size: 0.68rem;
+  line-height: 1.35;
+  opacity: 0.78;
+}
+
+.proof-badge-state {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.proof-badge-state.is-earned {
+  color: var(--verified);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.proof-badge-bar {
+  flex: 1 1 auto;
+  height: 4px;
+  border: 1px solid currentColor;
+  display: block;
+}
+
+.proof-badge-bar > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.proof-rule {
+  margin: 0.9rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--proof-faint);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: var(--proof-dim);
+}
+
+.proof-error {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  color: var(--proof-dim);
+}
+
+@media (max-width: 1023px) {
+  .proof-badges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .proof-console {
+    padding: 1rem 0.9rem 0.9rem;
+    box-shadow: 4px 4px 0 0 var(--da-accent);
+  }
+
+  .proof-console-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+    padding: 0.9rem 0 1rem;
+  }
+
+  .proof-console-grid > * + * {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--proof-faint);
+    padding-top: 1rem;
+  }
+
+  .proof-level-number,
+  .proof-streak-number {
+    font-size: 2.6rem;
+  }
+
+  .proof-day {
+    max-width: none;
+  }
+
+  .proof-badge {
+    min-height: 0;
+  }
+}
+
+/* ============================================================
+   L'atelier de preuve — mouvement, sceau, bobine, bande perforée
+   ------------------------------------------------------------
+   Un seul système de mouvement, défini ici une fois :
+   - `--ease-spring` est le seul dépassement autorisé du fichier, et il ne
+     sert qu'à l'entrée d'un objet (sceau, badge obtenu). Ailleurs, les trois
+     courbes de la charte restent seules.
+   - les boutons s'enfoncent de 1 px au clic et l'ombre se referme : la
+     pression est un déplacement, pas un changement de couleur.
+   - tout ce qui bouge ici s'immobilise sous `prefers-reduced-motion`.
+   ============================================================ */
+
+:root,
+[data-theme="light"] {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-settle: 420ms;
+  --press: 1px;
+  --lift: 2px;
+  --stamp-shadow: 5px 5px 0 0 var(--ink);
+  --stamp-shadow-sm: 3px 3px 0 0 var(--ink);
+}
+
+[data-theme="dark"] {
+  --stamp-shadow: 5px 5px 0 0 var(--da-fond);
+  --stamp-shadow-sm: 3px 3px 0 0 var(--da-fond);
+}
+
+/* ---------- la pression ---------- */
+
+.app-btn,
+.app-door,
+.kpi-card,
+.proof-badge,
+.app-object-card,
+.app-workbench {
+  transition:
+    transform var(--dur-hover) var(--ease-standard),
+    box-shadow var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard);
+}
+
+.app-btn:active,
+.proof-badge.is-earned:active,
+.app-object-card:active {
+  transform: translateY(var(--press));
+  box-shadow: none;
+}
+
+.app-btn:focus-visible,
+.app-door:focus-visible,
+.app-object-card:focus-visible {
+  outline: 2px solid var(--da-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- le sceau ---------- */
+
+.proof-seal {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  margin: 0.7rem 0 0.4rem;
+}
+
+.proof-seal-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  text-align: center;
+}
+
+.proof-seal-title {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.proof-seal-state {
+  font-size: 0.92rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.proof-seal-disc {
+  position: relative;
+  width: clamp(158px, 17vw, 198px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 62%, color-mix(in srgb, var(--ink) 5%, transparent) 100%),
+    var(--surface);
+  display: grid;
+  place-items: center;
+  transform: rotate(-2deg);
+  transition: transform var(--dur-settle) var(--ease-spring), border-color var(--dur-state) var(--ease-standard);
+}
+
+.proof-seal:not(.is-settled) .proof-seal-disc {
+  transform: rotate(-2deg) scale(0.92);
+  opacity: 0.6;
+}
+
+.proof-seal-disc:focus-visible {
+  outline: 2px solid var(--da-accent);
+  outline-offset: 4px;
+}
+
+.proof-seal-svg {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  overflow: visible;
+}
+
+.seal-ring-outer {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.seal-ring-inner {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+  opacity: 0.55;
+}
+
+.seal-tick {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.seal-crack {
+  fill: none;
+  stroke: var(--da-accent);
+  stroke-width: 2.5;
+  stroke-linejoin: miter;
+  stroke-linecap: square;
+}
+
+.proof-seal.is-intact .proof-seal-disc {
+  border-color: var(--verified);
+  color: var(--verified);
+}
+
+.proof-seal.is-cracked .proof-seal-disc {
+  border-color: var(--da-accent);
+  color: var(--da-accent);
+}
+
+.proof-seal.is-dry .proof-seal-disc {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  color: var(--muted);
+}
+
+.proof-seal-core {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  text-align: center;
+  padding: 0 1.4rem;
+}
+
+.proof-seal-value {
+  font-family: var(--font-mono);
+  font-size: clamp(2.1rem, 4vw, 2.8rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.proof-seal.is-intact .proof-seal-value {
+  color: var(--verified);
+}
+
+.proof-seal.is-cracked .proof-seal-value {
+  color: var(--da-accent);
+}
+
+.proof-seal-unit {
+  font-size: 0.5em;
+  margin-left: 1px;
+}
+
+.proof-seal-caption {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  max-width: 12ch;
+  line-height: 1.3;
+}
+
+.proof-seal-note {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- la bobine (quota) ---------- */
+
+.app-roll {
+  position: relative;
+  height: 16px;
+  margin: 0.55rem 0 0.5rem;
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+}
+
+.app-roll-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ink);
+  transition: width var(--dur-settle) var(--ease-spring);
+}
+
+.app-roll-fill.is-over {
+  background: var(--da-accent);
+}
+
+/* Le bord de coupe : la limite du forfait, marquée sur le papier. */
+.app-roll-cut {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  background: var(--da-accent);
+}
+
+.app-roll-perf {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 26%, transparent) 1px, transparent 1.4px);
+  background-size: 9px 100%;
+  background-position: 0 center;
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* ---------- la bande perforée (exécutions) ---------- */
+
+.app-tape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 7px 8px;
+  border-block: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+  margin-bottom: 10px;
+}
+
+.app-tape-hole {
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.app-tape-hole[data-status="COMPLETED"] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.app-tape-hole[data-status="FAILED"],
+.app-tape-hole[data-status="ERROR"] {
+  background: var(--da-accent);
+  border-color: var(--da-accent);
+}
+
+.app-tape-hole[data-status="CANCELLED"] {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* ---------- les tampons (modules) ---------- */
+
+.app-object-stage {
+  position: relative;
+}
+
+.app-object-stage::after {
+  content: "";
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  width: 62%;
+  max-width: 230px;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border: 1px dashed color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.app-object-card[data-stamped="true"] .app-object-stage::after {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ink) 46%, transparent);
+}
+
+.app-object-card:hover .app-object-stage::after {
+  border-color: var(--da-accent);
+}
+
+.app-object-card:hover {
+  transform: translateY(calc(-1 * var(--lift)));
+  box-shadow: var(--stamp-shadow-sm);
+}
+
+/* ---------- les encoches (série) ---------- */
+
+.proof-day {
+  clip-path: polygon(0 0, 100% 0, 100% 74%, 50% 100%, 0 74%);
+  border-radius: 0;
+}
+
+.proof-day.is-on {
+  box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--verified-ink, #ffffff) 22%, transparent);
+}
+
+@media (max-width: 767px) {
+  .proof-seal-disc {
+    width: 154px;
+  }
+
+  .app-object-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proof-seal-disc,
+  .proof-seal:not(.is-settled) .proof-seal-disc {
+    transform: rotate(-2deg);
+    opacity: 1;
+    transition: none;
+  }
+
+  .app-btn,
+  .app-door,
+  .kpi-card,
+  .proof-badge,
+  .app-object-card,
+  .app-roll-fill {
+    transition: none;
+  }
+
+  .app-btn:active,
+  .proof-badge.is-earned:active,
+  .app-object-card:active,
+  .app-object-card:hover {
+    transform: none;
+  }
+}
+
+/* ---------- la pile (constats) ----------
+   Chaque constat est une feuille posée sur la précédente : les bords se
+   chevauchent de 2 px, chaque feuille est très légèrement de travers, et la
+   pile se redresse au survol de la feuille qu'on lit. Retirer un constat
+   retire une feuille : c'est la métaphore, pas un ornement. */
+
+.app-failures-panel .app-failure-list {
+  padding: 8px 10px 12px;
+}
+
+.app-failures-panel .app-failure-list > li + li {
+  border-top: 0;
+}
+
+.app-failures-panel .app-failure-list > li:nth-child(odd) {
+  --sheet-tilt: -0.35deg;
+}
+
+.app-failures-panel .app-failure-list > li:nth-child(even) {
+  --sheet-tilt: 0.3deg;
+}
+
+.app-failures-panel .app-failure-row {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--ink) 12%, transparent);
+  transform: rotate(var(--sheet-tilt, 0deg));
+  transition:
+    transform var(--dur-hover) var(--ease-standard),
+    box-shadow var(--dur-hover) var(--ease-standard);
+}
+
+.app-failures-panel .app-failure-list > li + li .app-failure-row {
+  margin-top: -2px;
+}
+
+.app-failures-panel .app-failure-row:hover,
+.app-failures-panel .app-failure-row:focus-visible {
+  transform: rotate(0deg) translateY(-1px);
+  box-shadow: 3px 3px 0 0 color-mix(in srgb, var(--ink) 16%, transparent);
+  z-index: 2;
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-failures-panel .app-failure-row,
+  .app-failures-panel .app-failure-row:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ============================================================
+   L'atelier, partout — la même main sur les autres écrans
+   ------------------------------------------------------------
+   L'écran principal a posé six objets ; les autres pages gardaient
+   des cartes grises et des compteurs nus. Ce bloc étend la même main
+   sans changer les données :
+
+   - une **fiche de contrôle** sur un module : quatre cases tamponnées
+     et une régle de proportions, lue sur les vrais totaux ;
+   - dix **encoches** par feuille de remédiation : un parcours jalonné,
+     pas un pourcentage inventé ;
+   - la **bobine** d'usage dans le tableau de facturation : le reste du
+     forfait se lit sans soustraire deux nombres ;
+   - les **offres** deviennent des tampons posés sur le papier, l'offre
+     en cours restant marquée au sceau ;
+   - tout ce qui n'a pas été mesuré s'écrit « — », jamais 0.
+   ============================================================ */
+
+/* ---------- la fiche de contrôle (page module) ---------- */
+
+.app-module-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 24px;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+
+.app-module-figures-head {
+  grid-column: 1 / -1;
+  padding: 7px 0 6px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+.app-module-figures[data-measured="false"] .app-module-figures-head {
+  color: var(--da-accent);
+}
+
+.app-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 0 13px;
+}
+
+.app-fact + .app-fact {
+  border-left: 1px solid var(--rule);
+  padding-left: 14px;
+}
+
+.app-fact-label {
+  order: 2;
+}
+
+.app-fact-value {
+  order: 1;
+  font-family: var(--font-mono);
+  font-size: clamp(1.7rem, 3.1vw, 2.5rem);
+  font-weight: 650;
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.app-module-figures[data-measured="false"] .app-fact-value {
+  color: var(--muted);
+}
+
+.app-fact[data-tone="fail"] .app-fact-value:not(:only-child) {
+  color: var(--ink);
+}
+
+.app-module-figures[data-measured="true"] .app-fact[data-tone="fail"] .app-fact-value {
+  color: var(--da-accent);
+}
+
+.app-module-figures[data-measured="true"] .app-fact[data-tone="pass"] .app-fact-value {
+  color: var(--verified);
+}
+
+/* La règle de proportions : quatre segments, à l'échelle du total mesuré. */
+.app-module-record {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 2px;
+  height: 5px;
+  margin: 2px 0 12px;
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+}
+
+.app-module-record > span {
+  flex: 0 1 0;
+  min-width: 2px;
+}
+
+.app-module-record > span[data-tone="pass"] {
+  background: var(--verified);
+}
+
+.app-module-record > span[data-tone="fail"] {
+  background: var(--da-accent);
+}
+
+.app-module-record > span[data-tone="skip"] {
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 40%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+.app-module-record > span[data-tone="warn"] {
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* ---------- les feuilles de remédiation ---------- */
+
+.app-remediation-sheet {
+  border: 1px solid var(--rule);
+  box-shadow: 3px 3px 0 0 color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.app-remediation-sheet > ul > li {
+  background: var(--surface);
+  transition: background var(--dur-hover) var(--ease-standard);
+}
+
+.app-remediation-sheet > ul > li:hover {
+  background: color-mix(in srgb, var(--ink) 3%, var(--surface));
+}
+
+.app-remediation-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app-remediation-notches {
+  display: inline-flex;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.app-remediation-notches > span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
+}
+
+.app-remediation-notches > span[data-on="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.app-remediation-notches[data-complete="true"] > span[data-on="true"] {
+  background: var(--verified);
+  border-color: var(--verified);
+}
+
+.app-remediation-step-text {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* ---------- la bobine d'usage (facturation) ---------- */
+
+.app-usage-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.app-usage-roll {
+  display: block;
+  width: 100%;
+  max-width: 84px;
+  height: 4px;
+  margin: 5px 0 0 auto;
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+}
+
+.app-usage-roll > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.app-usage-roll > span[data-over="true"] {
+  background: var(--da-accent);
+}
+
+/* ---------- les offres (tampons) ---------- */
+
+.app-plan-stamp {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--ink) 6%, transparent);
+  transition:
+    transform var(--dur-hover) var(--ease-standard),
+    box-shadow var(--dur-hover) var(--ease-standard),
+    border-color var(--dur-hover) var(--ease-standard);
+}
+
+.app-plan-stamp[data-wanted="true"] {
+  border: 2px solid var(--ink);
+  padding: 15px;
+  box-shadow: var(--stamp-shadow-sm);
+}
+
+.app-plan-stamp[data-current="true"] {
+  border: 2px solid var(--ink);
+  padding: 15px;
+}
+
+.app-plan-stamp:hover {
+  border-color: var(--ink);
+}
+
+.app-plan-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--verified);
+  color: var(--verified);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.app-plan-seal::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---------- le registre (tableaux) ---------- */
+
+.app-table thead th {
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.app-table tbody td {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.app-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+
+/* ---------- l'état vide ---------- */
+
+.app-empty {
+  position: relative;
+}
+
+.app-empty::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  width: 118px;
+  height: 118px;
+  transform: translateX(-50%) rotate(-6deg);
+  border: 1px dashed color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.app-empty .tester-scene,
+.app-empty-title,
+.app-empty-body,
+.app-empty-action {
+  position: relative;
+}
+
+/* ---------- les barres de l'évolution ---------- */
+
+.bars {
+  align-items: flex-end;
+  gap: 6px;
+  padding-bottom: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.bars-col {
+  max-width: 44px;
+}
+
+.bars-col:only-child {
+  max-width: 44px;
+}
+
+.bars-stack {
+  border-top: 0;
+}
+
+@media (max-width: 767px) {
+  .app-module-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-fact:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .app-fact:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+
+  .app-remediation-notches > span {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-remediation-sheet > ul > li,
+  .app-plan-stamp {
+    transition: none;
+  }
+
+  .app-plan-stamp:hover {
+    transform: none;
   }
 }

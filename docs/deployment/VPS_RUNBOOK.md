@@ -6,24 +6,29 @@
 
 ## 1. Ce qui est DÉJÀ en place (ne pas refaire)
 
-| Élément | État vérifié |
-| --- | --- |
-| Système | Ubuntu 26.04.1 LTS, noyau 7.0.0-44-generic |
-| Docker | 29.1.3, actif |
-| Docker Compose | plugin v2.40.3 (`docker compose`) |
-| Nginx | 1.28.3, config valide (`nginx -t` OK) |
-| Redis | actif, `maxmemory 768mb`, `maxmemory-policy allkeys-lru`, AUTH requise |
-| UFW | actif, 22/80/443 seulement (v4 + v6) |
-| Fail2ban | 1.1.0, actif |
-| Certbot | installé, cert `proofcore.online` présent |
-| TLS | TLS 1.2/1.3, HTTP/2 **et HTTP/3**, HSTS 6 mois, Cloudflare origin pull |
-| Brotli | **actif et confirmé en production** (`content-encoding: br`) |
-| Gzip | actif en repli, `gzip_static on` |
-| Rate limiting | 4 zones : `api` 30 r/s, `auth` 3 r/s, `pages` 120 r/s, `global` 5000 r/s |
-| Micro-caching | actif, 10 s sur 200/404, stale-while-revalidate, cache lock |
-| App | `proofcore-app` healthy, `/health` → `{"status":"ok","database":"ok"}` |
-| n8n | `proofcore-n8n` healthy, éditeur sur `127.0.0.1:5678` uniquement |
-| Site public | `https://proofcore.online` → HTTP 200 en 161 ms |
+| Élément        | État vérifié                                                             |
+| -------------- | ------------------------------------------------------------------------ |
+| Système        | Ubuntu 26.04.1 LTS, noyau 7.0.0-44-generic                               |
+| Docker         | 29.1.3, actif                                                            |
+| Docker Compose | plugin v2.40.3 (`docker compose`)                                        |
+| Nginx          | 1.28.3, config valide (`nginx -t` OK)                                    |
+| Redis          | actif, `maxmemory 768mb`, `maxmemory-policy allkeys-lru`, AUTH requise   |
+| UFW            | actif, 22/80/443 seulement (v4 + v6)                                     |
+| Fail2ban       | 1.1.0, actif                                                             |
+| Certbot        | installé, cert `proofcore.online` présent                                |
+| TLS            | TLS 1.2/1.3, HTTP/2 **et HTTP/3**, HSTS 6 mois, Cloudflare origin pull   |
+| Brotli         | **actif et confirmé en production** (`content-encoding: br`)             |
+| Gzip           | actif en repli, `gzip_static on`                                         |
+| Rate limiting  | 4 zones : `api` 30 r/s, `auth` 3 r/s, `pages` 120 r/s, `global` 5000 r/s |
+| Micro-caching  | actif, 10 s sur 200/404, stale-while-revalidate, cache lock              |
+| App            | `proofcore-app` healthy, `/health` → `{"status":"ok","database":"ok"}`   |
+| n8n            | `proofcore-n8n` healthy, éditeur sur `127.0.0.1:5678` uniquement         |
+| Site public    | `https://proofcore.online` → HTTP 200 en 161 ms                          |
+| Version        | `7a9f330`, tirée de `origin/master` le 2026-12-12 (voir 3.9)             |
+| Modules        | les 3 forfaits vendent les 6 modules exécutés (`world, flow, exit, fail, clean, offense`) |
+| Sauvegarde     | `/opt/proofcore/backup-db.sh`, cron 03:15 UTC, rétention 7 jours          |
+| Promtail       | installé mais **arrêté** : `GRAFANA_LOKI_API_KEY` vaut `<LOKI_API_KEY>`  |
+| Swap           | aucun, et **impossible** sur cet hôte (LXC) — voir 2.2                   |
 
 **Conclusion : la demande « installe Docker, Nginx, Redis, UFW, Fail2ban, configure le
 reverse proxy avec Gzip/Brotli, rate limiting et micro-caching » est déjà satisfaite.**
@@ -43,15 +48,22 @@ Le coupable est identifié : `/var/lib/docker` = 26 Go, dont **21 Go de cache de
 Sans ce nettoyage, le prochain déploiement échoue en `no space left on device`, et
 Postgres/SQLite peuvent corrompre en écriture partielle. **À faire avant tout le reste.**
 
-### 2.2 Aucun swap
+### 2.2 Aucun swap — et aucun swap possible
 
 ```
 Swap: 0 0 0
+fallocate -l 4G /swapfile && swapon /swapfile
+swapon: /swapfile: swapon failed: Operation not permitted
 ```
 
-Sur 6 Go de RAM avec n8n + app + Redis + Nginx + Docker, un pic de build OOM-tue le
-process le plus gourmand — en pratique l'app. Un swap de 4 Go avec `swappiness=10` est
-la bonne valeur : il ne sert qu'en secours, jamais en régime normal.
+Le VPS est un conteneur LXC : `swapon` y est refusé faute de `CAP_SYS_ADMIN`. Vérifié le
+2026-12-12 ; le fichier de 4 Go créé pour l'essai a été supprimé. **Il n'y a donc pas de
+swap à ajouter, et la recommandation précédente était fausse.**
+
+La mitigation réelle est déjà en place : `mem_limit: 2g` et `memswap_limit: 2g` sur le
+service `app`, `mem_limit: 128m` sur promtail. Le risque OOM reste sur les builds, qui
+tournent hors conteneur : construire quand l'app est calme, et jamais deux builds en
+parallèle.
 
 ### 2.3 SSH : mot de passe root accepté
 
@@ -63,13 +75,15 @@ PasswordAuthentication yes
 C'est la faille la plus exploitable du serveur. Fail2ban amortit, il ne corrige pas.
 La clé `proofcore_vps` est déjà installée et testée : le mot de passe peut être coupé.
 
-### 2.4 n8n : un seul workflow, et le câblage est incomplet
+### 2.4 n8n : workflows importés, mais trois doublons
 
-- Sur le serveur : `proofcore-payments` seulement. Le workflow `site-monitor` du dépôt
-  n'y est pas importé.
-- `N8N_WEBHOOK_URL` n'est pas défini dans `/opt/proofcore/app/docker-compose.yml`
-  (les deux variables sont vides par défaut) : **l'app n'appelle donc jamais n8n.**
-  Le workflow paiements est importé mais ne reçoit rien.
+- Vérifié le 2026-12-12 : `proofcore-payments` et `proofcore-site-monitor` sont tous deux
+  importés, et `N8N_WEBHOOK_URL` est défini côté app. Les conteneurs `proofcore-app` et
+  `proofcore-n8n` partagent le réseau `proofcore_default` : `proofcore-n8n` résout en
+  `172.20.0.2`. Le câblage app → n8n est donc fait.
+- Reste un **ménage** : trois workflows portent le nom « PROOFCORE — Welcome Email »
+  (`OojBersJRLqHj7lN`, `5yhej3alKvdCqh9U`, `DD7Ru2xsgWDMdY1B`). Il faut garder celui qui
+  est actif et supprimer les autres, sinon un même événement peut envoyer trois mails.
 - `N8N_RUNNERS_ENABLED` et `DB_SQLITE_POOL_SIZE` manquent (dépréciations signalées par
   n8n lui-même).
 
@@ -90,20 +104,11 @@ docker image prune -f
 df -h /
 ```
 
-### 3.2 Swap 4 Go
+### 3.2 Swap — impossible (voir 2.2)
 
-```bash
-if ! swapon --show | grep -q .; then
-  fallocate -l 4G /swapfile
-  chmod 600 /swapfile
-  mkswap /swapfile
-  swapon /swapfile
-  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
-fi
-sysctl -w vm.swappiness=10
-grep -q '^vm.swappiness' /etc/sysctl.conf || echo 'vm.swappiness=10' >> /etc/sysctl.conf
-free -m | grep -i swap
-```
+`swapon` renvoie `Operation not permitted` : l'hôte est un conteneur LXC. Il n'y a rien à
+faire ici, et relancer les anciennes commandes ne ferait que recréer un fichier de 4 Go
+inutilisable. Le `mem_limit` du compose est la seule protection mémoire disponible.
 
 ### 3.3 Durcir SSH (la clé est déjà en place et testée)
 
@@ -165,14 +170,38 @@ DB_SQLITE_POOL_SIZE: "2"
 N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
 ```
 
-### 3.8 Versionner le déploiement
+### 3.8 Versionner le déploiement — fait
+
+`/opt/proofcore/app` est un clone git de `laudesmassamba1-ai/PROOFSTACK` (branche
+`master`), sans fichier modifié. Aucun `git init` à refaire.
+
+### 3.9 Déployer une version
 
 ```bash
 cd /opt/proofcore/app
-git init
-git add -A
-git commit -m "chore: état déployé du $(date -I)"
-git remote add origin <dépôt GitHub>
+OLD=$(git rev-parse --short HEAD)
+docker tag proofcore/app:latest "proofcore/app:pre-$OLD"   # point de retour arrière
+git pull --ff-only origin master
+docker compose --env-file /opt/proofcore/secrets.env build app
+docker compose --env-file /opt/proofcore/secrets.env up -d app
+curl -s http://127.0.0.1:3000/health                     # database: ok
+curl -s https://proofcore.online/api/v1/plans | head -c 200
+```
+
+Retour arrière : `docker tag proofcore/app:pre-<sha> proofcore/app:latest`, puis
+`docker compose --env-file /opt/proofcore/secrets.env up -d app`. Les migrations SQL se
+rejouent au démarrage ; sauvegarder la base avant tout déploiement qui en ajoute une
+(voir 3.10).
+
+### 3.10 Sauvegarde quotidienne de la base
+
+`/opt/proofcore/backup-db.sh` prend un instantané cohérent avec `VACUUM INTO` (un `cp`
+d'une base ouverte peut capturer un fichier à moitié écrit), puis supprime les copies de
+plus de sept jours. Planifié par `/etc/cron.d/proofcore-backup` à 03:15 UTC :
+
+```bash
+ls -la /opt/proofcore/backups
+/opt/proofcore/backup-db.sh && echo ok      # exécution manuelle, testée le 2026-12-12
 ```
 
 ## 4. Sur la cible « 1 million d'utilisateurs actifs »

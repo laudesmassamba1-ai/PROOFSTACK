@@ -9,7 +9,7 @@ function Topics({ keywords }: { keywords: readonly string[] }) {
   return (
     <section aria-label={t("footer.topics")} className="mt-4 max-w-[46ch]">
       <h4 className="text-[0.86rem] font-medium text-white/90">{t("footer.topics")}</h4>
-      <p className="mt-2 text-[0.78rem] leading-relaxed text-white/40">{keywords.join(" · ")}</p>
+      <p className="mt-2 text-[0.78rem] leading-relaxed text-white/62">{keywords.join(" · ")}</p>
     </section>
   );
 }

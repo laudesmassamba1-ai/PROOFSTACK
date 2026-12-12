@@ -18,6 +18,7 @@ import { pageBody, readPage } from "../http/pagination.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { notifyAudit } from "../notifications.js";
 import { isValidWebhookUrl, WEBHOOK_EVENTS } from "../outbound.js";
+import { computeProgress } from "../progress.js";
 import {
   blockingIssues,
   buildProjectConfig,
@@ -25,6 +26,7 @@ import {
   projectConfigIssues,
   readStoredProjectConfig,
 } from "../project-config.js";
+import { findPlan } from "@proofcore/billing";
 
 const createWorkspaceSchema = z.object({ name: z.string().min(2).max(80) }).strict();
 
@@ -187,6 +189,7 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     ]);
     const body = await readBody(c, addMemberSchema);
     const inviter = c.get("user");
+
     const user = await services.store.findUserByNormalizedEmail(body.email.trim().toLowerCase());
     if (!user) {
       throw new HttpError(
@@ -200,6 +203,36 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
         409,
         "already_member",
         "This person is already a member of the workspace."
+      );
+    }
+
+    // Enforce team_members before creating an invitation. The limit counts *other*
+    // people than the owner (Developer and the free baseline allow one collaborator),
+    // so the owner is subtracted, and a pending invitation reserves its seat until it
+    // is answered: five unanswered invites must not promise five seats. A duplicate
+    // invite is answered as such before the quota, because it would not use a seat.
+    const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
+    const members = await services.store.listMembers(workspace.id);
+    const pending = await services.store.listWorkspaceInvitations(workspace.id);
+    if (pending.some((invitation) => invitation.invitedUserId === user.id)) {
+      throw new HttpError(
+        409,
+        "invitation_pending",
+        "This person already has a pending invitation to the workspace."
+      );
+    }
+    const usedSeats = Math.max(0, members.length - 1) + pending.length;
+    const decision = checkEntitlement(effective, { key: "team_members" }, usedSeats);
+    if (!decision.allowed) {
+      throw new HttpError(
+        403,
+        "team_members_limit_reached",
+        `The ${effective.planName} plan allows ${String(decision.limit)} team member(s).`,
+        {
+          limit: decision.limit,
+          used: usedSeats,
+          ...(decision.requiredPlanKey ? { requiredPlanKey: decision.requiredPlanKey } : {}),
+        }
       );
     }
     const invitation = await services.store.createInvitation({
@@ -393,13 +426,29 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
       );
     }
 
+    // Enforce module access: only modules included in the plan's entitlements can be enabled
+    const allowedModules = effective.modules;
+    const requestedModules = body.enabledModules.filter((m: ModuleId) => allowedModules.includes(m));
+    if (requestedModules.length !== body.enabledModules.length) {
+      const denied = body.enabledModules.filter((m: ModuleId) => !allowedModules.includes(m));
+      throw new HttpError(
+        403,
+        "module_not_in_plan",
+        `The ${effective.planName} plan does not include: ${denied.join(", ")}. Allowed modules: ${allowedModules.join(", ")}.`,
+        {
+          allowedModules,
+          deniedModules: denied,
+        }
+      );
+    }
+
     const project = await services.store.createProject({
       workspaceId: workspace.id,
       name: body.name,
       baseUrl: body.baseUrl,
       ...(body.stack ? { stack: body.stack } : {}),
       environment: body.environment,
-      enabledModules: body.enabledModules,
+      enabledModules: requestedModules,
     });
     await services.store.appendAudit({
       workspaceId: workspace.id,
@@ -511,6 +560,27 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
       "member",
     ]);
     const body = await readBody(c, patchProjectSchema);
+
+    // Enforce module access if enabledModules is being updated
+    if (body.enabledModules) {
+      const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
+      const allowedModules = effective.modules;
+      const requestedModules = body.enabledModules.filter((m: ModuleId) => allowedModules.includes(m));
+      if (requestedModules.length !== body.enabledModules.length) {
+        const denied = body.enabledModules.filter((m: ModuleId) => !allowedModules.includes(m));
+        throw new HttpError(
+          403,
+          "module_not_in_plan",
+          `The ${effective.planName} plan does not include: ${denied.join(", ")}. Allowed modules: ${allowedModules.join(", ")}.`,
+          {
+            allowedModules,
+            deniedModules: denied,
+          }
+        );
+      }
+      body.enabledModules = requestedModules;
+    }
+
     const updated = await services.store.updateProject(
       workspace.id,
       c.req.param("projectId"),
@@ -692,6 +762,22 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     const days = Math.min(90, Math.max(7, Number(c.req.query("days") ?? "30") || 30));
     const insights = await services.store.workspaceInsights(workspace.id, days);
     return c.json({ workspaceId: workspace.id, days, ...insights });
+  });
+
+  // -------------------------------------------------------------- progress
+
+  /**
+   * The workspace's own record of work: streak, points, level, badges.
+   *
+   * Every field is computed from rows this workspace produced (runs, passed
+   * cases, applied remediations). An empty workspace gets zeros and locked
+   * badges — never a demo streak.
+   */
+  app.get("/progress", async (c) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const ledger = await services.store.workspaceProgress(workspace.id);
+    const progress = computeProgress(ledger, services.clock());
+    return c.json({ workspaceId: workspace.id, ...progress });
   });
 
   // -------------------------------------------------------------- overview

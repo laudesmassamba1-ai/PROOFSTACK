@@ -2385,6 +2385,20 @@ export function AiChatPage(): React.ReactElement {
                     ? "WORLD · FLOW · EXIT — vos données, vos audits, aucune invention."
                     : "WORLD · FLOW · EXIT — your data, your audits, no invention."}
                 </p>
+                {/* The only other door to connecting a model is the sidebar footer.
+                    On a fresh account that door sits below the fold on short windows,
+                    so the greeting carries the same action where the eye already is. */}
+                {!profile?.configured ? (
+                  <button
+                    type="button"
+                    className="chat-connect-cta"
+                    onClick={() => setSettingsOpen(true)}
+                  >
+                    <Plug size={14} aria-hidden />
+                    {fr ? "Connecter un modèle pour commencer" : "Connect a model to start"}
+                    <ArrowUpRight size={13} aria-hidden />
+                  </button>
+                ) : null}
                 <div className="chat-composer-zone is-center w-full">
                   <Composer
                     draft={draft}
@@ -2411,6 +2425,31 @@ export function AiChatPage(): React.ReactElement {
                       ? "L'assistant lit vos vraies données d'espace de travail. Vérifiez les informations importantes."
                       : "The assistant reads your real workspace data. Verify important information."}
                   </p>
+                  {/* Honest starters: each is a real question the assistant can answer
+                      from workspace data — they only fill the composer, never send. */}
+                  <div className="chat-starters">
+                    {(fr
+                      ? [
+                          "Où en est mon espace ?",
+                          "Quels tests échouent ?",
+                          "Que corriger en premier ?",
+                        ]
+                      : [
+                          "Where does my workspace stand?",
+                          "Which tests fail?",
+                          "What should I fix first?",
+                        ]
+                    ).map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        className="chat-starter"
+                        onClick={() => setDraft(prompt)}
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

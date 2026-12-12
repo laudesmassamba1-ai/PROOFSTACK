@@ -1,5 +1,4 @@
-import { mkdirSync } from "node:fs";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { serve } from "@hono/node-server";
@@ -79,7 +78,7 @@ async function main(): Promise<void> {
   // relative path we resolved above.
   const relativeRoot = STATIC_ROOT.startsWith(process.cwd() + "/")
     ? "." + STATIC_ROOT.slice(process.cwd().length)
-    : process.env.WEB_DIST ?? "apps/web/dist";
+    : (process.env.WEB_DIST ?? "apps/web/dist");
 
   // Hashed assets are immutable; the shell is revalidated so a new deploy
   // is picked up on the next visit.

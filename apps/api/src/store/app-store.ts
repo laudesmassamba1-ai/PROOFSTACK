@@ -30,6 +30,7 @@ import {
   str,
 } from "../db/types.js";
 import type { OnboardingEventRecord } from "../onboarding-funnel.js";
+import type { ProgressDay, ProgressInput } from "../progress.js";
 
 /**
  * Tenant data.
@@ -3350,6 +3351,92 @@ export class AppStore {
       severityCounts,
       moduleTotals: [...moduleMap.entries()].map(([module, entry]) => ({ module, ...entry })),
       since,
+    };
+  }
+
+  /**
+   * The progression ledger: every run the workspace ever recorded, folded into
+   * days, plus the modules covered and the fixes that were actually applied.
+   *
+   * It reads the same `test_runs` rows the overview reads; it counts them, it
+   * never invents one. Bounded to 5000 runs — well past any plan's monthly
+   * quota, and a cap keeps a very old workspace from loading forever.
+   */
+  async workspaceProgress(workspaceId: string): Promise<
+    ProgressInput & { days: ProgressDay[]; firstDay: string | null }
+  > {
+    const rows = await this.db
+      .prepare(
+        `SELECT started_at, totals FROM test_runs
+         WHERE workspace_id = ? ORDER BY started_at ASC LIMIT 5000`
+      )
+      .bind(workspaceId)
+      .all<Row>();
+
+    const byDay = new Map<string, ProgressDay>();
+    const modulesSeen = new Set<string>();
+    let passedCases = 0;
+    let firstDay: string | null = null;
+    let sixthModuleDay: string | null = null;
+    let cleanSweepDay: string | null = null;
+
+    for (const row of rows) {
+      const day = str(row, "started_at").slice(0, 10);
+      if (firstDay === null) firstDay = day;
+      const parsed = parseJson<
+        Record<
+          string,
+          { passed?: number; failed?: number; warnings?: number; errors?: number; total?: number }
+        >
+      >(str(row, "totals"), {});
+
+      const entry = byDay.get(day) ?? { day, runs: 0, passed: 0, failed: 0 };
+      entry.runs += 1;
+
+      let runPassed = 0;
+      let runFailed = 0;
+      let runErrors = 0;
+      let covered = 0;
+      for (const [moduleName, totals] of Object.entries(parsed)) {
+        const total = totals.total ?? 0;
+        if (total <= 0) continue;
+        covered += 1;
+        modulesSeen.add(moduleName);
+        runPassed += totals.passed ?? 0;
+        runFailed += totals.failed ?? 0;
+        runErrors += totals.errors ?? 0;
+      }
+      entry.passed += runPassed;
+      entry.failed += runFailed;
+      byDay.set(day, entry);
+      passedCases += runPassed;
+
+      if (sixthModuleDay === null && modulesSeen.size >= 6) sixthModuleDay = day;
+      // A clean sweep is a run that measured something and found nothing wrong:
+      // at least one case ran, none failed, none errored, none warned.
+      if (cleanSweepDay === null && covered > 0 && runFailed === 0 && runErrors === 0) {
+        const warned = Object.values(parsed).some((totals) => (totals.warnings ?? 0) > 0);
+        if (!warned) cleanSweepDay = day;
+      }
+    }
+
+    const fixRow = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM remediations
+         WHERE workspace_id = ? AND status = 'applied'`
+      )
+      .bind(workspaceId)
+      .first<Row>();
+
+    return {
+      days: [...byDay.values()],
+      modulesSeen: [...modulesSeen],
+      runs: rows.length,
+      passedCases,
+      fixesApplied: fixRow ? num(fixRow, "count") : 0,
+      cleanSweepDay,
+      firstDay,
+      sixthModuleDay,
     };
   }
 

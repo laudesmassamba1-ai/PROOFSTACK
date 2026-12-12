@@ -15,7 +15,10 @@
       "!**/test-results",
       "!**/playwright-report",
       "!**/Docs/research",
-      "!**/*.png"
+      "!**/*.png",
+      "!.agents/skills",
+      "!**/.agents/skills",
+      "!.qa-*.mjs"
     ]
   },
   "formatter": {

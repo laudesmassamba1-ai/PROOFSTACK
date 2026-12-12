@@ -17,6 +17,7 @@ import {
   sessionExpiry,
   verifyPassword,
 } from "../auth.js";
+import { notifyEmailEvent } from "../automation.js";
 import { isAdminEmail } from "../env.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { readBody } from "../http/guards.js";
@@ -124,6 +125,12 @@ export function authRoutes(services: Services): Hono<AppEnv> {
       action: "workspace.created",
       detail: { name: workspace.name, via: "sign-up" },
     });
+
+    notifyEmailEvent(services.config, "welcome-email", {
+      email: user.email,
+      name: user.name,
+      workspaceName: workspace.name,
+    }).catch(() => undefined);
 
     c.header(
       "Set-Cookie",
