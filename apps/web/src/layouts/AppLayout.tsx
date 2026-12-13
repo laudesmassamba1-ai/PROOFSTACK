@@ -10,6 +10,7 @@ import {
   Compass,
   CreditCard,
   Crosshair,
+  FileCode2,
   FolderKanban,
   Globe2,
   LayoutDashboard,
@@ -320,6 +321,11 @@ export function AppLayout() {
       [locale === "fr" ? "Analyser" : "Scan", "/app/start", <Search key="start" size={15} />],
       ["Analyses", "/app/analyses", <Activity key="analyses" size={15} />],
       [
+        locale === "fr" ? "Fichiers" : "Files",
+        "/app/files",
+        <FileCode2 key="files" size={15} />,
+      ],
+      [
         t("ws.nav.remediations"),
         "/app/remediations",
         <ClipboardCheck key="remediations" size={15} />,
@@ -365,6 +371,7 @@ export function AppLayout() {
               to === "/app/projects" ||
               to === "/app/start" ||
               to === "/app/analyses" ||
+              to === "/app/files" ||
               to === "/app/remediations" ||
               to === "/app/onboarding" ||
               to === "/app/funnel" ||
@@ -393,6 +400,7 @@ export function AppLayout() {
       { to: "/app/projects", label: t("ws.nav.projects") },
       { to: "/app/start", label: locale === "fr" ? "Analyser" : "Scan" },
       { to: "/app/analyses", label: "Analyses" },
+      { to: "/app/files", label: locale === "fr" ? "Fichiers" : "Files" },
       { to: "/app/remediations", label: t("ws.nav.remediations") },
       { to: "/app/onboarding", label: t("ws.nav.onboarding") },
       { to: "/app/modules", label: "Modules" },

@@ -98,6 +98,9 @@ const AiChat = lazy(() => import("./pages/app/AiChat.js").then((m) => ({ default
 const RemediationsPage = lazy(() =>
   import("./pages/app/Remediations.js").then((m) => ({ default: m.RemediationsPage }))
 );
+const FilesPage = lazy(() =>
+  import("./pages/app/FilesPage.js").then((m) => ({ default: m.FilesPage }))
+);
 const OnboardingPage = lazy(() =>
   import("./pages/app/Onboarding.js").then((m) => ({ default: m.OnboardingPage }))
 );
@@ -226,6 +229,7 @@ export function App() {
           <Route path="scan" element={<ScanPage />} />
           <Route path="analyses" element={<AnalysesPage />} />
           <Route path="remediations" element={<RemediationsPage />} />
+          <Route path="files" element={<FilesPage />} />
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route path="funnel" element={<FunnelPage />} />
           <Route path="interact" element={<InteractPage />} />

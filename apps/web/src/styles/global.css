@@ -16891,3 +16891,290 @@ html::-webkit-scrollbar-thumb:hover {
     transform: none;
   }
 }
+
+/* ============================================================
+   L'audit de fichiers — un dossier, sans serveur
+   ------------------------------------------------------------
+   Cette page n'a pas de réseau : elle lit ce que le navigateur
+   lui donne. Le dessin doit donc dire deux choses à la fois :
+   - la zone de dépôt est une **planche** où l'on pose un dossier,
+     pas un bouton déguisé ;
+   - un constat est une **ligne de constat**, avec sa règle, son
+     fichier, sa ligne et sa raison. Pas de score, pas de note.
+   ============================================================ */
+
+.files-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 40px 24px 30px;
+  border: 2px dashed color-mix(in srgb, var(--ink) 28%, transparent);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 10px,
+      color-mix(in srgb, var(--ink) 3%, transparent) 10px 11px
+    ),
+    var(--surface);
+  text-align: center;
+  transition: border-color var(--dur-hover) var(--ease-standard), background var(--dur-hover) var(--ease-standard);
+}
+
+.files-drop.is-over {
+  border-color: var(--da-accent);
+  border-style: solid;
+  background: color-mix(in srgb, var(--da-accent) 5%, var(--surface));
+}
+
+.files-drop-icon {
+  color: var(--ink);
+  opacity: 0.7;
+}
+
+.files-drop-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.files-drop-note {
+  max-width: 54ch;
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.files-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.files-pick {
+  position: relative;
+  cursor: pointer;
+}
+
+.files-pick input,
+#files-folder {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.files-pick:focus-within {
+  outline: 2px solid var(--da-accent);
+  outline-offset: 2px;
+}
+
+.files-promise {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.02em;
+  color: var(--verified);
+}
+
+.files-error {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  color: var(--da-accent);
+}
+
+/* ---------- la synthèse ---------- */
+
+.files-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 18px;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+
+.files-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 0 12px;
+}
+
+.files-summary > div + div {
+  border-left: 1px solid var(--rule);
+  padding-left: 14px;
+}
+
+.files-summary-value {
+  font-family: var(--font-mono);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 650;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.files-verdict {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 9px 0 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.78rem;
+}
+
+.files-verdict[data-blocked="true"] {
+  color: var(--da-accent);
+  font-weight: 600;
+}
+
+/* ---------- les constats ---------- */
+
+.files-groups {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.files-group {
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.files-group-path {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface-alt);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.files-group > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files-finding {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-left: 3px solid transparent;
+}
+
+.files-finding + .files-finding {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.files-finding[data-status="FAIL"] {
+  border-left-color: var(--da-accent);
+}
+
+.files-finding[data-status="WARN"] {
+  border-left-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.files-finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.files-status {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+}
+
+.files-finding[data-status="FAIL"] .files-status {
+  color: var(--da-accent);
+}
+
+.files-finding[data-status="WARN"] .files-status {
+  color: var(--muted);
+}
+
+.files-rule {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.files-observed {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.files-why {
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.files-clean,
+.files-count {
+  margin: 16px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.files-clean {
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+@media (max-width: 767px) {
+  .files-drop {
+    padding: 28px 16px 22px;
+  }
+
+  .files-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .files-summary > div:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .files-summary > div:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .files-drop {
+    transition: none;
+  }
+}
