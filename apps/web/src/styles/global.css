@@ -17178,3 +17178,403 @@ html::-webkit-scrollbar-thumb:hover {
     transition: none;
   }
 }
+
+/* ============================================================
+   LA FENÊTRE D'ANALYSE
+   ------------------------------------------------------------
+   Elle s'ouvre au départ d'un scan et se ferme quand on veut.
+   À gauche le site, à droite ce qui est mesuré, avec l'heure
+   réelle de chaque étape. Aucune barre ne progresse au hasard.
+   ============================================================ */
+
+.analysis-overlay {
+  position: fixed;
+  inset: auto 18px 18px auto;
+  z-index: 60;
+  width: min(1040px, calc(100vw - 36px));
+  max-height: calc(100vh - 36px);
+  display: flex;
+  pointer-events: none;
+}
+
+.analysis-window {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100vh - 36px);
+  background: var(--da-surface);
+  border: 1px solid var(--da-filet-fort);
+  box-shadow: 0 24px 60px -30px rgba(11, 11, 11, 0.5);
+  animation: analysis-in 180ms ease-out;
+}
+
+@keyframes analysis-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-window {
+    animation: none;
+  }
+}
+
+.analysis-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--da-filet);
+  background: var(--da-surface-alt);
+}
+
+.analysis-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--da-encre);
+}
+
+.analysis-target {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.74rem;
+  color: var(--da-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis-clock {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.74rem;
+  color: var(--da-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-window[data-state="running"] .analysis-clock {
+  color: var(--da-accent);
+}
+
+.analysis-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--da-filet);
+  background: var(--da-surface);
+  color: var(--da-encre);
+  cursor: pointer;
+}
+
+.analysis-close:hover {
+  border-color: var(--da-filet-fort);
+}
+
+.analysis-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.analysis-preview {
+  position: relative;
+  border-right: 1px solid var(--da-filet);
+  background: var(--da-papier-attenue);
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+
+.analysis-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 320px;
+  border: 0;
+  background: #fff;
+}
+
+.analysis-frame-note {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 7px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--da-filet);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--da-meta);
+}
+
+.analysis-blocked {
+  padding: 22px 20px;
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  height: 100%;
+}
+
+.analysis-blocked p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--da-encre);
+  max-width: 42ch;
+}
+
+.analysis-blocked a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--da-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  width: fit-content;
+}
+
+.analysis-steps {
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.analysis-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.analysis-step {
+  display: grid;
+  gap: 2px;
+  padding-left: 18px;
+  position: relative;
+}
+
+.analysis-step::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--da-filet-fort);
+  background: var(--da-surface);
+}
+
+.analysis-step[data-done="true"]::before {
+  background: var(--da-encre);
+  border-color: var(--da-encre);
+}
+
+.analysis-step[data-done="running"]::before {
+  background: var(--da-accent);
+  border-color: var(--da-accent);
+  animation: analysis-pulse 1s steps(2, end) infinite;
+}
+
+@keyframes analysis-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-step[data-done="running"]::before {
+    animation: none;
+  }
+}
+
+.analysis-step-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--da-encre);
+}
+
+.analysis-step-detail {
+  font-size: 0.74rem;
+  color: var(--da-meta);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  overflow-wrap: anywhere;
+}
+
+.analysis-facts {
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--da-filet);
+  padding-top: 12px;
+}
+
+.analysis-facts-title {
+  margin: 0 0 6px;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: var(--da-meta);
+}
+
+.analysis-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.analysis-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid var(--da-filet);
+  background: var(--da-surface-alt);
+}
+
+.analysis-count[data-zero="true"] {
+  border-style: dashed;
+  color: var(--da-meta);
+}
+
+.analysis-count-value {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-count-label {
+  font-size: 0.68rem;
+  color: var(--da-meta);
+}
+
+.analysis-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.analysis-checks li {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  padding-left: 16px;
+  position: relative;
+  color: var(--da-encre);
+  overflow-wrap: anywhere;
+}
+
+.analysis-checks li::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+}
+
+.analysis-checks li[data-ok="true"]::before {
+  content: "✓";
+  color: var(--da-encre);
+}
+
+.analysis-checks li[data-ok="false"]::before {
+  content: "✕";
+  color: var(--da-accent);
+}
+
+.analysis-note,
+.analysis-end,
+.analysis-error {
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--da-meta);
+}
+
+.analysis-error {
+  color: var(--da-accent);
+}
+
+@media (max-width: 900px) {
+  .analysis-overlay {
+    inset: auto 8px 8px 8px;
+    width: auto;
+  }
+
+  /* En colonne, l'aperçu garde une hauteur fixe : sans cela il poussait les étapes
+     hors de l'écran, et la fenêtre ne montrait plus que le site. */
+  .analysis-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .analysis-preview {
+    flex: 0 0 168px;
+    min-height: 168px;
+    max-height: 168px;
+    border-right: 0;
+    border-bottom: 1px solid var(--da-filet);
+  }
+
+  .analysis-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .analysis-steps {
+    flex: 1 1 auto;
+  }
+
+  /* Le titre, l'adresse et le chronomètre tiennent sur une ligne : entassés, ils
+     prenaient trois lignes et repoussaient le contenu utile. */
+  .analysis-head {
+    gap: 8px;
+    padding: 8px 10px;
+    flex-wrap: nowrap;
+  }
+
+  .analysis-title {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    font-size: 0.64rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .analysis-target {
+    display: none;
+  }
+
+  .analysis-clock {
+    flex: 0 0 auto;
+    margin-left: 0;
+    font-size: 0.68rem;
+    white-space: nowrap;
+  }
+
+  .analysis-close {
+    flex: 0 0 auto;
+  }
+}

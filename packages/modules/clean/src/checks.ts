@@ -388,3 +388,93 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
 
   return findings;
 }
+
+/* ============================================================
+   La structure de la page, telle qu'elle est reçue
+   ------------------------------------------------------------
+   L'écran d'analyse montre ce qui est mesuré, pendant qu'il est
+   mesuré. Ce bloc donne les comptes bruts : sections, titres,
+   images, formulaires, liens, et les trois déclarations qui
+   décident de la mise à l'échelle sur un téléphone.
+
+   Ce sont des comptes de balises, pas un rendu : une page dessinée
+   en JavaScript répondra zéro section. C'est vrai et l'écran le dit,
+   au lieu de dessiner un plan que personne n'a vu.
+   ============================================================ */
+
+export interface PageStructure {
+  doctype: boolean;
+  lang: string | null;
+  viewport: {
+    declared: boolean;
+    content: string;
+    deviceWidth: boolean;
+    zoomAllowed: boolean;
+  };
+  landmarks: {
+    main: number;
+    nav: number;
+    header: number;
+    footer: number;
+    aside: number;
+    article: number;
+    section: number;
+  };
+  headings: { h1: number; h2: number; h3: number; h4: number; h5: number; h6: number };
+  images: { total: number; withAlt: number };
+  forms: number;
+  inputs: number;
+  buttons: number;
+  links: number;
+  textLength: number;
+}
+
+const count = (html: string, tag: string): number => attrTags(html, tag).length;
+
+export function pageStructure(html: string, text: string): PageStructure {
+  const viewportTag = attrTags(html, "meta").find(
+    (tag) => (attr(tag, "name") ?? "").toLowerCase() === "viewport"
+  );
+  const viewportContent = viewportTag ? (attr(viewportTag, "content") ?? "") : "";
+  const images = attrTags(html, "img");
+  const htmlTag = attrTags(html, "html")[0];
+  return {
+    doctype: /^\s*<!doctype\s+html\b/i.test(html),
+    lang: htmlTag ? attr(htmlTag, "lang") : null,
+    viewport: {
+      declared: viewportContent.length > 0,
+      content: viewportContent,
+      deviceWidth: /width\s*=\s*device-width/i.test(viewportContent),
+      // Blocker le zoom est le défaut classique : une personne qui voit mal ne peut
+      // plus agrandir, et le contrôle est dans une seule balise.
+      zoomAllowed: !/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?\b/i.test(viewportContent),
+    },
+    landmarks: {
+      main: count(html, "main"),
+      nav: count(html, "nav"),
+      header: count(html, "header"),
+      footer: count(html, "footer"),
+      aside: count(html, "aside"),
+      article: count(html, "article"),
+      section: count(html, "section"),
+    },
+    headings: {
+      h1: count(html, "h1"),
+      h2: count(html, "h2"),
+      h3: count(html, "h3"),
+      h4: count(html, "h4"),
+      h5: count(html, "h5"),
+      h6: count(html, "h6"),
+    },
+    images: {
+      total: images.length,
+      // Une image `aria-hidden` n'est pas annoncée : l'alt n'y est pas requis.
+      withAlt: images.filter((tag) => !isHidden(tag) && attr(tag, "alt") !== null).length,
+    },
+    forms: count(html, "form"),
+    inputs: attrTags(html, "input").length,
+    buttons: count(html, "button"),
+    links: count(html, "a"),
+    textLength: text.trim().length,
+  };
+}

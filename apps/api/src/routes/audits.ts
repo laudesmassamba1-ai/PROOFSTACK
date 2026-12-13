@@ -912,7 +912,9 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         const fullResult = run.result;
         const report = isFree ? buildPreview(fullResult) : fullResult;
         const preview = isFree ? (report as ReturnType<typeof buildPreview>).preview : null;
-        const result = report;
+        // Le rapport enregistré est le rapport complet : la part masquée à l'affichage ne
+        // doit pas devenir une part absente de l'historique et des compteurs.
+        const result = fullResult;
         await step(
           "fetch",
           fetchLabel,
@@ -982,6 +984,39 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           freePreview: isFree,
         });
 
+        // Le flux est le même scan, donc il doit laisser les mêmes traces que la requête
+        // unique : une exécution, un run facturé, une analyse. Sans ce bloc, un scan lancé
+        // depuis l'écran qui parle en étapes n'apparaissait ni dans l'historique ni dans le
+        // compteur de runs, et les tableaux de bord disaient « rien n'a tourné ».
+        const execution = await recordScanExecution(services, {
+          auditId: id,
+          workspaceId: workspace.id,
+          projectId: body.projectId ?? null,
+          url: result.url,
+          startedAt: scanStartedAt,
+          endedAt: services.clock().toISOString(),
+          result,
+          freePreview: isFree,
+        });
+        const runMeter = await services.meter.meter({
+          workspaceId: workspace.id,
+          kind: "test_run",
+          subjectId: execution.runId,
+          quantity: 1,
+          at: services.clock(),
+        });
+        if (runMeter.reason === "quota_exhausted") {
+          // Le run existe et l'historique le montre ; le quota ne peut pas l'annuler.
+          await services.meter.meter({
+            workspaceId: workspace.id,
+            kind: "test_run",
+            subjectId: execution.runId,
+            quantity: 1,
+            countable: false,
+            at: services.clock(),
+          });
+        }
+
         await recordScanAnalysis(services, {
           auditId: id,
           workspaceId: workspace.id,
@@ -991,6 +1026,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           source: "WEB",
           startedAt: scanStartedAt,
           endedAt: services.clock().toISOString(),
+          runId: execution.runId,
           modules: result.findings.map((item) => String(item.module)),
           ...(run.site === null
             ? {}

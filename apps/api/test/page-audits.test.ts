@@ -848,6 +848,62 @@ describe("page audit quota (monthly_ai_audits)", () => {
     });
   });
 
+  it("a streamed scan leaves the same traces as a one-request scan", async () => {
+    // L'écran d'analyse lit les étapes du flux, pas la réponse unique. Si le flux ne
+    // facturait pas le run, un scan lancé là n'apparaîtrait ni dans l'historique ni dans
+    // les compteurs, et les tableaux de bord diraient « rien n'a tourné » alors que la
+    // page a bien été mesurée. C'est exactement le défaut que ce test garde fermé.
+    const { cookie, workspaceId } = await signUp("stream-count@example.com");
+    vi.stubGlobal(
+      "fetch",
+      (async () =>
+        new Response(
+          '<!doctype html><html lang="fr"><head><title>Une page de test assez longue</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Page de test."></head><body><main><h1>Un titre</h1><p>Des phrases réelles, pour que la page ne soit pas une coquille vide.</p><a href="/contact">Contact</a></main></body></html>',
+          { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }
+        )) as unknown as typeof fetch
+    );
+    try {
+      const response = await harness.request("/api/v1/audits/stream", {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({ workspaceId, url: "https://example.com/" }),
+      });
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      const events = text
+        .split("\n\n")
+        .map((chunk) => chunk.split("\n").find((line) => line.startsWith("data:")))
+        .filter((line): line is string => Boolean(line))
+        .map((line) => JSON.parse(line.slice(5).trim()) as { type?: string });
+      expect(events.some((event) => event.type === "result")).toBe(true);
+
+      const billing = (await (
+        await harness.request(`/api/v1/billing?workspaceId=${workspaceId}`, {
+          headers: { cookie },
+        })
+      ).json()) as { usage?: { key: string; used: number }[]; billing?: { usage?: unknown } };
+      const usage = billing.usage ?? [];
+      const runs = usage.find((counter) => counter.key === "monthly_test_runs");
+      expect(runs?.used ?? 0).toBeGreaterThanOrEqual(1);
+
+      const analyses = (await (
+        await harness.request(`/api/v1/analyses?workspaceId=${workspaceId}`, {
+          headers: { cookie },
+        })
+      ).json()) as { items: unknown[] };
+      expect(analyses.items).toHaveLength(1);
+
+      const audits = (await (
+        await harness.request(`/api/v1/audits?workspaceId=${workspaceId}`, {
+          headers: { cookie },
+        })
+      ).json()) as { total: number };
+      expect(audits.total).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe("login wall check", () => {
     it("reports the real form and creates no audit", async () => {
       const { cookie, workspaceId } = await signUp("login-check@example.com");

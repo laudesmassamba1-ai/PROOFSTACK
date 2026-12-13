@@ -2,6 +2,11 @@ import { ArrowRight, Info, Loader2, ScanLine } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import {
+  type AnalysisFacts,
+  type AnalysisStructure,
+  AnalysisWindow,
+} from "../../components/app/AnalysisWindow.js";
 import { ScanMarkdown } from "../../components/app/ChatMarkdown.js";
 import { JourneyRail } from "../../components/app/JourneyRail.js";
 import { Paywall } from "../../components/app/Paywall.js";
@@ -13,6 +18,7 @@ import { type ApiError, apiFetch } from "../../lib/api.js";
 import { paywallOffer } from "../../lib/paywall.js";
 import { announceDataChanged } from "../../lib/refresh.js";
 import { scanQuestion } from "../../lib/scanQuestion.js";
+import { type ScanStep, streamScan } from "../../lib/scanStream.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -105,6 +111,9 @@ interface GuidedScan {
   modules?: GuidedModule[];
   clientRendered: boolean;
   renderedInBrowser?: boolean;
+  title?: string | null;
+  /** Compté sur le document mesuré : sections, titres, images, dimensions. */
+  structure?: AnalysisStructure | null;
   site?: ScanSite;
 }
 
@@ -240,6 +249,16 @@ export function StartPage(): React.ReactElement {
   const [explainError, setExplainError] = useState<string | null>(null);
   /** Registry copy by `module:id`, in the current language. */
   const [controls, setControls] = useState<Record<string, ControlCopy>>({});
+  /**
+   * La fenêtre d'analyse : ouverte au départ de la requête, fermée quand la personne le
+   * décide. `respondedAt` est l'heure réelle de la réponse, pas une estimation.
+   */
+  const [steps, setSteps] = useState<ScanStep[]>([]);
+  const [live, setLive] = useState<{
+    target: string;
+    startedAt: number;
+    respondedAt: number | null;
+  } | null>(null);
 
   // The catalogue is fetched once per language, and a failure is silent on purpose: the
   // findings keep the engine's own sentence rather than losing their reason.
@@ -327,25 +346,37 @@ export function StartPage(): React.ReactElement {
     setAuditId(null);
     setExplanation(null);
     setExplainError(null);
+    setLive({ target, startedAt: Date.now(), respondedAt: null });
+    setSteps([]);
+    const respond = () =>
+      setLive((current) =>
+        // Une réponse déjà datée n'est pas redatée : c'est l'instant où elle est arrivée.
+        current && current.respondedAt === null ? { ...current, respondedAt: Date.now() } : current
+      );
     try {
-      const body = await apiFetch<{
-        audit: GuidedScan & { id: string };
-        preview?: ScanPreview;
-      }>("/api/v1/audits", {
-        method: "POST",
-        body:
-          choice === "site"
-            ? { workspaceId: session.workspaceId, url: target, crawl: { maxPages } }
-            : { workspaceId: session.workspaceId, url: target },
-      });
+      // Le flux, pas la réponse unique : chaque étape affichée dans la fenêtre est un
+      // événement que le serveur a écrit après l'avoir atteinte.
+      const body = await streamScan<GuidedScan & { id: string }, null, ScanPreview>(
+        choice === "site"
+          ? { workspaceId: session.workspaceId, url: target, crawl: { maxPages } }
+          : { workspaceId: session.workspaceId, url: target },
+        (step) =>
+          setSteps((current) => {
+            const index = current.findIndex((entry) => entry.id === step.id);
+            if (index === -1) return [...current, step];
+            return current.map((entry, position) => (position === index ? step : entry));
+          })
+      );
       setScan(body.audit);
       setPreview(body.preview ?? null);
       setAuditId(body.audit.id);
+      respond();
       // The scan is now a run: every counter, module card and history on the other
       // screens reads it. Saying so here is what keeps them from showing yesterday.
       announceDataChanged({ reason: "scan.completed", auditId: body.audit.id });
       void interpret(body.audit);
     } catch (caught) {
+      respond();
       setError(caught as ApiError);
     } finally {
       setBusy(false);
@@ -768,6 +799,36 @@ export function StartPage(): React.ReactElement {
           </div>
         </div>
       ) : null}
+
+      <AnalysisWindow
+        open={live !== null}
+        target={live?.target ?? ""}
+        startedAt={live?.startedAt ?? null}
+        respondedAt={live?.respondedAt ?? null}
+        steps={steps}
+        facts={
+          scan
+            ? ({
+                status: scan.status,
+                bytes: scan.bytes,
+                durationMs: scan.durationMs,
+                title: scan.title ?? null,
+                clientRendered: scan.clientRendered,
+                renderedInBrowser: scan.renderedInBrowser,
+                structure: scan.structure ?? null,
+              } satisfies AnalysisFacts)
+            : null
+        }
+        error={
+          error
+            ? fr
+              ? "La requête a échoué. Le détail est dans la page."
+              : "The request failed. The detail is in the page."
+            : null
+        }
+        fr={fr}
+        onClose={() => setLive(null)}
+      />
     </div>
   );
 }

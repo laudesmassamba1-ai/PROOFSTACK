@@ -24,7 +24,12 @@
  *     response, so a scan costs one request plus whatever it deliberately probes.
  */
 
-import { cleanFindings, imageFindings } from "@proofcore/module-clean";
+import {
+  cleanFindings,
+  imageFindings,
+  type PageStructure,
+  pageStructure,
+} from "@proofcore/module-clean";
 import { failFindings } from "@proofcore/module-fail";
 import {
   authorizationFindings,
@@ -159,6 +164,12 @@ export interface ScanResult {
    */
   loginWall?: LoginWall | null;
   verification: { tokenProvided: boolean; found: boolean; where: "meta" | "well-known" | null };
+  /**
+   * Ce que la page contient, compté sur le document mesuré : sections, titres, images,
+   * formulaires, liens et déclarations de mise à l'échelle. `null` quand la réponse
+   * n'est pas du HTML.
+   */
+  structure?: PageStructure | null;
 }
 
 /**
@@ -694,7 +705,7 @@ function analyse(body: {
   probes: { url: string; status: number | null }[];
   /** True when a browser rendered `html`: the interface checks read the real page. */
   rendered?: boolean;
-}): { findings: ScanFinding[]; checkoutUrl: URL | null } {
+}): { findings: ScanFinding[]; checkoutUrl: URL | null; structure: PageStructure | null } {
   const { html, headers, url } = body;
   const findings: ScanFinding[] = [];
   const text = visibleText(html);
@@ -996,7 +1007,9 @@ function analyse(body: {
     )
   );
 
-  return { findings, checkoutUrl };
+  // Ce que l'écran d'analyse montre pendant qu'il tourne : sections, titres, images,
+  // formulaires et déclarations de mise à l'échelle, comptés sur le document mesuré.
+  return { findings, checkoutUrl, structure: pageStructure(html, text) };
 }
 
 /** Weighted score: a skipped check is neutral, a failure costs more than a warning. */
@@ -1290,6 +1303,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
           ),
         ],
         checkoutUrl: null as URL | null,
+        structure: null as PageStructure | null,
       };
   const findings = analysis.findings;
 
@@ -1551,6 +1565,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         /shell/i.test(item.observed)
     ),
     renderedInBrowser: rendered,
+    structure: analysis.structure,
     ownership,
     redacted: ownership === "unverified",
     login: loginAttempt?.result ?? null,

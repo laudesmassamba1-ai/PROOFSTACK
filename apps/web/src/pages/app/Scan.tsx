@@ -21,11 +21,11 @@ import { SiteTree } from "../../components/app/SiteTree.js";
 import { Card, ErrorState } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
-import { API_BASE, ApiError, apiFetch } from "../../lib/api.js";
+import { type ApiError, apiFetch } from "../../lib/api.js";
 import { groupCorrections } from "../../lib/correctionGroups.js";
 import { paywallOffer } from "../../lib/paywall.js";
-import { announceDataChanged } from "../../lib/refresh.js";
 import { scanQuestion } from "../../lib/scanQuestion.js";
+import { type ScanStep, streamScan } from "../../lib/scanStream.js";
 import { useSession } from "../../lib/session.js";
 
 /**
@@ -252,121 +252,12 @@ function moduleSummaries(scan: ScanResult): ScanModuleSummary[] {
     .filter((m): m is ScanModuleSummary => m !== null);
 }
 
-interface ScanStep {
-  id: string;
-  label: string;
-  status: "pending" | "running" | "done" | "failed";
-  detail?: string;
-}
-
 /** What the server withheld from a free analysis. Results are never sent to the browser. */
 interface ScanPreview {
   sharePercent: number;
   shownCount: number;
   totalCount: number;
   locked: { module: string; id: string }[];
-}
-
-type StreamMessage = {
-  type?: string;
-  id?: string;
-  label?: string;
-  status?: ScanStep["status"] | number;
-  detail?: string;
-  message?: string;
-  code?: string;
-  audit?: ScanResult & { id: string; projectId?: string | null };
-  comparison?: ScanComparison | null;
-  preview?: ScanPreview;
-};
-
-/**
- * The scan's real phases arrive as server-sent events.
- *
- * Each event is written by the server after the phase it names has started or finished,
- * so the list cannot advance on its own while the server is idle. A refused scan still
- * throws an ApiError with the server's exact code and message.
- */
-async function streamScan(
-  payload: unknown,
-  onStep: (step: ScanStep) => void
-): Promise<{
-  audit: ScanResult & { id: string; projectId?: string | null };
-  comparison: ScanComparison | null;
-  preview: ScanPreview | null;
-}> {
-  // A site audit can measure up to 2000 pages. A fixed 60 s timer aborted a scan that was
-  // still sending real progress, so the app reported a failure for work the server
-  // completed. The server owns the scan budget; the browser only lets the user stop.
-  const controller = new AbortController();
-  const response = await fetch(`${API_BASE}/api/v1/audits/stream`, {
-    method: "POST",
-    headers: { accept: "text/event-stream", "content-type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify(payload),
-    signal: controller.signal,
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    let parsed: { error?: { message?: string; code?: string } } | null = null;
-    try {
-      parsed = JSON.parse(text) as { error?: { message?: string; code?: string } };
-    } catch {
-      // A non-JSON refusal is still a refusal; the status is the reliable part.
-    }
-    throw new ApiError(
-      parsed?.error?.message ?? `HTTP ${response.status}`,
-      response.status,
-      parsed?.error?.code ?? `http_${response.status}`
-    );
-  }
-  if (!response.body) throw new ApiError("The scan stream is unavailable.", 502, "no_stream");
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let final: StreamMessage | null = null;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const chunks = buffer.split("\n\n");
-    buffer = chunks.pop() ?? "";
-    for (const chunk of chunks) {
-      const line = chunk.split("\n").find((entry) => entry.startsWith("data:"));
-      if (!line) continue;
-      let message: StreamMessage;
-      try {
-        message = JSON.parse(line.slice(5).trim()) as StreamMessage;
-      } catch {
-        continue;
-      }
-      if (message.type === "step" && message.id && message.label) {
-        onStep({
-          id: message.id,
-          label: message.label,
-          status: typeof message.status === "string" ? message.status : "running",
-          ...(message.detail ? { detail: message.detail } : {}),
-        });
-      } else if (message.type === "error") {
-        throw new ApiError(
-          message.message ?? "The scan could not run.",
-          typeof message.status === "number" ? message.status : 502,
-          message.code ?? "scan_failed"
-        );
-      } else if (message.type === "result" && message.audit) {
-        final = message;
-      }
-    }
-  }
-  if (!final?.audit) {
-    throw new ApiError("The scan stream ended without a result.", 502, "stream_incomplete");
-  }
-  return {
-    audit: final.audit,
-    comparison: final.comparison ?? null,
-    preview: final.preview ?? null,
-  };
 }
 
 interface AuditSummary {
@@ -755,7 +646,11 @@ export function ScanPage(): React.ReactElement {
       },
     ]);
     try {
-      const body = await streamScan(
+      const body = await streamScan<
+        ScanResult & { id: string; projectId?: string | null },
+        ScanComparison,
+        ScanPreview
+      >(
         {
           workspaceId: session.workspaceId,
           url: target,
