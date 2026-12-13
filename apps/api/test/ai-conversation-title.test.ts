@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { titleFromFirstMessage } from "../src/routes/ai.js";
+import { repairableTitle, titleFromFirstMessage } from "../src/routes/ai.js";
 
 /**
  * The assistant's history is a list of conversations, and a list is only usable if each
@@ -44,5 +44,23 @@ describe("conversation titles", () => {
   it("bounds the title, and never leaves it empty", () => {
     expect(titleFromFirstMessage("a".repeat(200))).toHaveLength(60);
     expect(titleFromFirstMessage("")).toBe("New conversation");
+  });
+
+  it("repairs a stored title that a pasted report polluted", () => {
+    // The row as the old flow wrote it: sixty characters of the pasted report.
+    const stored = "Voici le résultat brut d'un scan PROOFCORE. Explique-le : h";
+    const messages = [
+      {
+        role: "user",
+        content: `Voici le résultat brut d'un scan PROOFCORE. Explique-le :\n${REPORT}`,
+      },
+      { role: "assistant", content: "## Ce que le scan montre" },
+    ];
+    expect(repairableTitle(stored, messages)).toBe("proofcore.online");
+  });
+
+  it("leaves a title that is already right", () => {
+    const messages = [{ role: "user", content: "Pourquoi mon panier est vide ?" }];
+    expect(repairableTitle("Pourquoi mon panier est vide ?", messages)).toBeNull();
   });
 });

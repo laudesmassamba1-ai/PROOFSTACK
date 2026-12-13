@@ -1298,6 +1298,18 @@ export class AppStore {
     return row ? mapAiConversation(row) : null;
   }
 
+  /**
+   * Rename one conversation. Used to repair titles written before the scan stopped
+   * pasting its report as the first message: the list shows the corrected title on the
+   * next read instead of keeping forty rows called "here is the raw result…".
+   */
+  async renameAiConversation(userId: string, id: string, title: string): Promise<void> {
+    await this.db
+      .prepare("UPDATE ai_conversations SET title = ? WHERE user_id = ? AND id = ?")
+      .bind(title, userId, id)
+      .run();
+  }
+
   async deleteAiConversation(userId: string, id: string): Promise<boolean> {
     const result = await this.db
       .prepare("DELETE FROM ai_conversations WHERE user_id = ? AND id = ?")

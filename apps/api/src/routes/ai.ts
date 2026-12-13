@@ -1896,7 +1896,22 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
       services.store.listAiConversations(user.id, workspaceId, page.limit, page.offset),
       services.store.countAiConversations(user.id, workspaceId),
     ]);
-    return c.json(pageBody(conversations, total, page));
+    // A title written by the old scan flow is repaired on read, once: the row keeps the
+    // question the person actually asked, and the correction is stored so the next read
+    // costs nothing. Renaming forty rows at boot would have made every start slower for
+    // a history nobody might open.
+    const repaired = await Promise.all(
+      conversations.map(async (row) => {
+        if (!RAW_REPORT.test(row.title)) return row;
+        const full = await services.store.getAiConversation(user.id, row.id);
+        if (!full) return row;
+        const title = repairableTitle(row.title, full.messages);
+        if (!title || title === row.title) return row;
+        await services.store.renameAiConversation(user.id, row.id, title);
+        return { ...row, title };
+      })
+    );
+    return c.json(pageBody(repaired, total, page));
   });
 
   app.get("/conversations/:id", async (c) => {
@@ -2845,6 +2860,31 @@ function safeHost(value: string): string {
   } catch {
     return value;
   }
+}
+
+/**
+ * The title a pasted-report conversation should have had.
+ *
+ * The stored title is already truncated to 60 characters, so the report cannot be re-read
+ * from it. The messages still carry it: the repair mirrors `titleFromFirstMessage`, and
+ * ignores a stored title that the rule would keep anyway.
+ */
+export function repairableTitle(stored: string, messages: unknown[]): string | null {
+  // Stored messages are JSON: a row written by an older shape must not crash the list.
+  const first =
+    messages
+      .map((message) =>
+        message && typeof message === "object"
+          ? (message as { role?: unknown; content?: unknown })
+          : null
+      )
+      .find((message) => message?.role === "user" && typeof message.content === "string")
+      ?.content ?? "";
+  if (typeof first !== "string") return null;
+  if (!first) return null;
+  const title = titleFromFirstMessage(first);
+  if (title === "New conversation" || title === stored) return null;
+  return title;
 }
 
 function bodyTitleOf(history: { role: string; content: string }[]): string {
