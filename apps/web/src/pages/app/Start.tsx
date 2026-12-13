@@ -729,6 +729,7 @@ export function StartPage(): React.ReactElement {
           </Card>
 
           <Card
+            className="scan-ai"
             title={fr ? "Ce que ça veut dire" : "What this means"}
             description={
               fr

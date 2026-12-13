@@ -2968,8 +2968,8 @@ export function AiChatPage(): React.ReactElement {
                 <div className="mt-3">
                   <p className="text-[0.75rem] leading-relaxed text-muted">
                     {fr
-                      ? "Donne les outils PROOFCORE (WORLD, FLOW, EXIT, FAIL, CLEAN) à ton agent de code préféré : il lance les audits directement dans ton terminal, sur ton app locale."
-                      : "Give PROOFCORE's tools (WORLD, FLOW, EXIT, FAIL, CLEAN) to your favorite coding agent: it runs the audits in your terminal, on your local app."}
+                      ? "Donne les outils PROOFCORE (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE) à ton agent de code préféré : il lance les audits directement dans ton terminal, sur ton app locale."
+                      : "Give PROOFCORE's tools (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE) to your favorite coding agent: it runs the audits in your terminal, on your local app."}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {MCP_RECIPES.map((recipe) => (

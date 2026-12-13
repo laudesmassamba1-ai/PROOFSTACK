@@ -40,6 +40,9 @@ test("mobile menu opens the guide in French and exposes expert mode", async ({
   test.skip(!isMobile, "phone navigation only");
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page);
+  // A new account lands on the scan page, which is the product's first step. The
+  // dashboard is a click away, and this test is about the dashboard's phone layout.
+  await page.goto("/app");
   // The shell is mounted only after the post-signup session refresh. Clicking during
   // that transition opens the sheet and the pathname effect immediately closes it.
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

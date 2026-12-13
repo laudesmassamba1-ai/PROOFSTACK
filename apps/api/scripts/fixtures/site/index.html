@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <title>PROOFCORE test fixture — an imperfect page</title>
+    <meta name="description" content="A deliberately imperfect page, served by the end-to-end suite." />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <h2>A page that skips its main heading</h2>
+      <p>
+        Real sentences, so the scanner does not mistake this page for a JavaScript shell.
+        A page whose only text lives in a template tag is measured as an empty document,
+        which is a different finding than the ones this fixture is here to produce.
+      </p>
+      <p>
+        Three defects are planted on purpose, and the scan must report exactly those:
+        no language declaration on the document, no viewport for small screens, and no
+        first-level heading to open the outline.
+      </p>
+      <nav>
+        <a href="/patate">Cliquez ici</a>
+        <a href="/style.css">Feuille de style</a>
+        <img src="/logo.png" alt="Logo of the fixture" width="32" height="32" />
+      </nav>
+      <form action="/submit" method="post">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" name="email" />
+        <button type="submit">Envoyer</button>
+      </form>
+    </main>
+  </body>
+</html>

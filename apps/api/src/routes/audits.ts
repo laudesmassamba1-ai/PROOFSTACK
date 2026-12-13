@@ -82,6 +82,11 @@ async function freeAnalysisGate(
  *
  * FLOW is deliberately absent: it needs the product's own checkout endpoint, and a page
  * scan cannot stand in for it without lying about what was verified.
+ *
+ * `allowPrivateScans` is the one exemption, and it exists for the end-to-end suite: it
+ * points the scanner at a fixture it serves on localhost, so a scan test never depends on
+ * the internet. Outside `NODE_ENV=test` the exemption is ignored, so a deployment cannot
+ * be talked into scanning its own network.
  */
 
 /**
@@ -187,7 +192,7 @@ async function runScan(
   if (body.crawl === undefined && body.login === undefined) {
     const result = await scanPage(target.toString(), {
       headers: body.headers,
-      allowPrivate: false,
+      allowPrivate: ALLOW_PRIVATE_SCANS,
       maxBytes: 1_500_000,
       timeoutMs: 15_000,
       ...(renderer === undefined ? {} : { renderer }),
@@ -200,7 +205,7 @@ async function runScan(
   }
   const site = await auditSite({
     url: target.toString(),
-    allowPrivate: false,
+    allowPrivate: ALLOW_PRIVATE_SCANS,
     timeoutMs: 15_000,
     ...(renderer === undefined ? {} : { renderer }),
     // A pasted session cookie must follow the crawl too, not just the first page.
@@ -459,6 +464,19 @@ async function verificationToken(secret: string, workspaceId: string): Promise<s
   return `pcv_${digest.slice(0, 48)}`;
 }
 
+/**
+ * The public-address rule, with the test-only exemption.
+ *
+ * An end-to-end scan must reach a page, and reaching the internet would make the suite
+ * fail for reasons this repository does not control. The exemption is read once, and only
+ * when the process is a test process, so a deployment cannot be talked into scanning its
+ * own network.
+ */
+const ALLOW_PRIVATE_SCANS =
+  process.env.NODE_ENV === "test" && process.env.ALLOW_PRIVATE_SCANS === "true";
+
+const scannable = (raw: string) => assertScannableUrl(raw, { allowPrivate: ALLOW_PRIVATE_SCANS });
+
 export function auditRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const limiter = new RateLimiter(MAX_SCANS_PER_HOUR, 60 * 60_000);
@@ -485,7 +503,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     await requireWorkspace(c, services, body.workspaceId);
     let target: URL;
     try {
-      target = assertScannableUrl(body.url.trim());
+      target = scannable(body.url.trim());
     } catch (error) {
       throw new HttpError(
         400,
@@ -568,7 +586,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     // failure here is someone pasting their dev server.
     let target: URL;
     try {
-      target = assertScannableUrl(body.url.trim());
+      target = scannable(body.url.trim());
     } catch (error) {
       throw new HttpError(
         400,
@@ -678,6 +696,29 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       result,
       freePreview: isFree,
     });
+
+    // A scan is a run, so it consumes one. Without this the history listed executions
+    // that the billing meter called zero: "45 conversations, 0 test runs" on the same
+    // workspace. Metered on the run id, so a retried request still counts once.
+    const runMeter = await services.meter.meter({
+      workspaceId: workspace.id,
+      kind: "test_run",
+      subjectId: execution.runId,
+      quantity: 1,
+      at: services.clock(),
+    });
+    if (runMeter.reason === "quota_exhausted") {
+      // The run exists and the history shows it; the quota cannot un-run it. Record it
+      // as not counted so the ledger says so instead of hiding the event.
+      await services.meter.meter({
+        workspaceId: workspace.id,
+        kind: "test_run",
+        subjectId: execution.runId,
+        quantity: 1,
+        countable: false,
+        at: services.clock(),
+      });
+    }
 
     // The scan is now in the canonical history too. Recorded after the payload exists so
     // the analysis always points at evidence that can be read back.
@@ -829,7 +870,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
 
     let target: URL;
     try {
-      target = assertScannableUrl(body.url.trim());
+      target = scannable(body.url.trim());
     } catch (error) {
       throw new HttpError(
         400,
@@ -1281,7 +1322,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     let failure: string | null = null;
     try {
       const fresh = await services.scan(target.toString(), {
-        allowPrivate: false,
+        allowPrivate: ALLOW_PRIVATE_SCANS,
         maxBytes: 1_500_000,
         timeoutMs: 15_000,
         ownershipHint: "remote",
