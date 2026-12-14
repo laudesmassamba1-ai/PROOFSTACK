@@ -8,30 +8,30 @@ La production (`proofcore.online`) sert la même interface.
 Le socle est sain. Le lancement est bloqué par le parcours, les pages légales et un redesign
 non commité qui casse l'application.
 
-| Sujet | Mesure | Preuve |
-| --- | --- | --- |
-| Typecheck, clone neuf | réussi | `pnpm typecheck`, sortie 0 |
-| Tests | 1387 réussis, 1 ignoré, 140 fichiers | `pnpm test`, 202 s |
-| Lint | 29 erreurs, 27 avertissements | `pnpm lint`, sortie 1 |
-| CI | rouge sur toutes les exécutions récentes, arrêtée à l'étape lint | `gh run view 49076445759` |
-| Sauvegarde D1 | en échec ; le dépôt n'a aucun secret GitHub configuré | `gh run view 49135516223`, `gh secret list` |
-| Débordement horizontal | aucun à 320, 390, 768 et 1440 px, 54 routes | `preuves/crawl.mjs` |
-| Erreurs console | `/download` (attributs SVG) et `/app/admin` (503) | idem |
-| axe, graves ou critiques | contraste (84 cas sur 108 visites), zones défilantes sans focus (9), champ sans étiquette `/app/files` (2), cible trop petite (1) | idem |
-| Lighthouse mobile, Home en production | performance 70 à 73, accessibilité 98, LCP 1,1 s, TBT 1,1 à 1,5 s, CLS 0 | 3 passages, Lighthouse 13.8.0 |
-| Dépendances | 125 avis : 4 critiques, 54 élevés | `pnpm audit` |
-| Secrets dans l'historique | 35 alertes gitleaks : 34 dans des tests, 1 dans `.qa-progress.mjs`, à relire une par une | gitleaks 8.30.1 |
+| Sujet                                 | Mesure                                                                                                                            | Preuve                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Typecheck, clone neuf                 | réussi                                                                                                                            | `pnpm typecheck`, sortie 0                  |
+| Tests                                 | 1387 réussis, 1 ignoré, 140 fichiers                                                                                              | `pnpm test`, 202 s                          |
+| Lint                                  | 29 erreurs, 27 avertissements                                                                                                     | `pnpm lint`, sortie 1                       |
+| CI                                    | rouge sur toutes les exécutions récentes, arrêtée à l'étape lint                                                                  | `gh run view 49076445759`                   |
+| Sauvegarde D1                         | en échec ; le dépôt n'a aucun secret GitHub configuré                                                                             | `gh run view 49135516223`, `gh secret list` |
+| Débordement horizontal                | aucun à 320, 390, 768 et 1440 px, 54 routes                                                                                       | `preuves/crawl.mjs`                         |
+| Erreurs console                       | `/download` (attributs SVG) et `/app/admin` (503)                                                                                 | idem                                        |
+| axe, graves ou critiques              | contraste (84 cas sur 108 visites), zones défilantes sans focus (9), champ sans étiquette `/app/files` (2), cible trop petite (1) | idem                                        |
+| Lighthouse mobile, Home en production | performance 70 à 73, accessibilité 98, LCP 1,1 s, TBT 1,1 à 1,5 s, CLS 0                                                          | 3 passages, Lighthouse 13.8.0               |
+| Dépendances                           | 125 avis : 4 critiques, 54 élevés                                                                                                 | `pnpm audit`                                |
+| Secrets dans l'historique             | 35 alertes gitleaks : 34 dans des tests, 1 dans `.qa-progress.mjs`, à relire une par une                                          | gitleaks 8.30.1                             |
 
 ## Parcours du jury, mesuré sur mobile (390 px)
 
-| Critère | Résultat |
-| --- | --- |
-| Comprendre en 5 s | PARTIEL : le titre est clair, « pour qui » n'est pas dit |
-| Scan sans compte en 60 s | **ABSENT** : le bouton de la Home mène à `/signup` |
-| Compte en moins d'une minute | VÉRIFIÉ en local : 5 s, arrivée sur `/app/start` |
-| Verdict lisible | PARTIEL : environ 10 s, mais identifiants bruts (`csp`, `hsts`, `offense`) |
-| Plusieurs essais | **BLOQUÉ** au 3ᵉ scan par l'offre payante |
-| Mot de passe oublié | NON VÉRIFIÉ : aucun envoi d'e-mail réel n'a pu être testé |
+| Critère                      | Résultat                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| Comprendre en 5 s            | PARTIEL : le titre est clair, « pour qui » n'est pas dit                   |
+| Scan sans compte en 60 s     | **ABSENT** : le bouton de la Home mène à `/signup`                         |
+| Compte en moins d'une minute | VÉRIFIÉ en local : 5 s, arrivée sur `/app/start`                           |
+| Verdict lisible              | PARTIEL : environ 10 s, mais identifiants bruts (`csp`, `hsts`, `offense`) |
+| Plusieurs essais             | **BLOQUÉ** au 3ᵉ scan par l'offre payante                                  |
+| Mot de passe oublié          | NON VÉRIFIÉ : aucun envoi d'e-mail réel n'a pu être testé                  |
 
 ## Travail non commité trouvé dans le dépôt (44 fichiers)
 
@@ -48,18 +48,18 @@ Rien n'a été modifié ni supprimé dans cet arbre : la refonte vit dans un wor
 
 ## Constats externes de novembre, revérifiés
 
-| N° | État au 14 décembre |
-| --- | --- |
-| 1. Typecheck sur clone neuf | Corrigé. La CI est rouge pour une autre raison : le lint |
-| 2. Paquet npm | Partiel : npm est en 0.6.0, le dépôt en 0.6.3. Le compte mainteneur diffère toujours |
-| 3. Téléchargement et CSP | Corrigé : plus d'appel à api.github.com |
-| 4. Contradictions | Persistent : nombre de tests, `proofcore.dev` par défaut, anciens hôtes encore en ligne, `ARCHITECTURE.md` nie la vérification d'e-mail |
-| 5. Premier lancement du CLI | Persiste : 517 lignes, 234 SKIP, code 2. `--login-password` est désormais refusé |
-| 6. Configuration des modules | À réévaluer : un éditeur existe sur `/app/projects/:id/config`, non testé ici |
-| 7. Clé d'IA personnelle | Partiel : un fournisseur géré par le serveur existe ; non vérifié en production |
-| 8. Hygiène | Partiel : e-mail et index retirés. Restent 11 scripts `.qa-*.mjs`, `logo.zip`, `visual-audit.tmp.mjs` |
-| 9. Pages légales | Persiste : encadré « À compléter avant publication commerciale » visible en production |
-| 10. OFFENSE | Les sondes actives exigent une preuve de propriété dans le code. La Home annonce encore 5 modules |
+| N°                           | État au 14 décembre                                                                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Typecheck sur clone neuf  | Corrigé. La CI est rouge pour une autre raison : le lint                                                                                |
+| 2. Paquet npm                | Partiel : npm est en 0.6.0, le dépôt en 0.6.3. Le compte mainteneur diffère toujours                                                    |
+| 3. Téléchargement et CSP     | Corrigé : plus d'appel à api.github.com                                                                                                 |
+| 4. Contradictions            | Persistent : nombre de tests, `proofcore.dev` par défaut, anciens hôtes encore en ligne, `ARCHITECTURE.md` nie la vérification d'e-mail |
+| 5. Premier lancement du CLI  | Persiste : 517 lignes, 234 SKIP, code 2. `--login-password` est désormais refusé                                                        |
+| 6. Configuration des modules | À réévaluer : un éditeur existe sur `/app/projects/:id/config`, non testé ici                                                           |
+| 7. Clé d'IA personnelle      | Partiel : un fournisseur géré par le serveur existe ; non vérifié en production                                                         |
+| 8. Hygiène                   | Partiel : e-mail et index retirés. Restent 11 scripts `.qa-*.mjs`, `logo.zip`, `visual-audit.tmp.mjs`                                   |
+| 9. Pages légales             | Persiste : encadré « À compléter avant publication commerciale » visible en production                                                  |
+| 10. OFFENSE                  | Les sondes actives exigent une preuve de propriété dans le code. La Home annonce encore 5 modules                                       |
 
 ## Design et textes
 
