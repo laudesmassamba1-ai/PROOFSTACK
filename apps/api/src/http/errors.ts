@@ -114,13 +114,36 @@ function statusCategory(status: number): string {
   return "VALIDATION";
 }
 
-/** Best-effort client address. Cloudflare sets the first header; proxies the second. */
-export function clientAddress(headers: { get(name: string): string | undefined }): string {
-  return (
-    headers.get("cf-connecting-ip") ??
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "local"
+/** Addresses of our own reverse proxies, from `TRUSTED_PROXY_IPS` (comma-separated). */
+function trustedProxies(): Set<string> {
+  const raw = typeof process === "undefined" ? "" : (process.env.TRUSTED_PROXY_IPS ?? "");
+  return new Set(
+    raw
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
   );
+}
+
+/**
+ * The visitor's address, used as the key of every per-address limit.
+ *
+ * Cloudflare reports the peer that connected to it. In production that peer is our own
+ * nginx, so without the list of trusted proxies every visitor shares one address and a
+ * per-address limit becomes a limit on the whole site. When the peer is one of ours, the
+ * forwarded chain is read from the right and the first address we do not own is the
+ * visitor: anything further left was written by the visitor and proves nothing.
+ */
+export function clientAddress(headers: { get(name: string): string | undefined }): string {
+  const peer = headers.get("cf-connecting-ip")?.trim();
+  const chain = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (!peer) return chain[0] ?? "local";
+  const trusted = trustedProxies();
+  if (!trusted.has(peer)) return peer;
+  return chain.reverse().find((entry) => !trusted.has(entry)) ?? peer;
 }
 
 /**

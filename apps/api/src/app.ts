@@ -25,6 +25,7 @@ import { machineRoutes } from "./routes/machine.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { onboardingRoutes } from "./routes/onboarding.js";
 import { projectIntelligenceRoutes } from "./routes/project-intelligence.js";
+import { publicScanRoutes } from "./routes/public-scan.js";
 import { releaseRoutes } from "./routes/releases.js";
 import { remediationRoutes } from "./routes/remediations.js";
 import { webhookRoutes } from "./routes/webhooks.js";
@@ -243,6 +244,7 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   app.route("/api/account", accountRoutes(services));
   app.route("/api/auth/device", deviceRoutes(services));
   app.route("/api/v1", planRoutes(services));
+  app.route("/api/public", publicScanRoutes(services));
   // Registered before the workspace router: that router mounts a session guard on
   // `/api/v1/*`, so anything mounted after it would answer 401 to an anonymous visitor.
   // The download page is public by design and must describe releases before sign-in.

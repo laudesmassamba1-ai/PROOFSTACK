@@ -36,6 +36,10 @@ crons = ["17 3 * * *"]
 
 [vars]
 NODE_ENV = "production"
+# Our own nginx in front of proofcore.online. Without it every visitor of that host shares
+# one address, so every per-address limit becomes a limit on the whole site. Set to the
+# public address of the reverse proxy, then redeploy.
+TRUSTED_PROXY_IPS = "104.237.11.45"
 # Every web origin allowed to make credentialed calls, comma separated. The first entry
 # is the canonical one used when a link (password reset, email) needs an absolute URL.
 #
