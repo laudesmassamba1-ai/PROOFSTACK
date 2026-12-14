@@ -25,20 +25,6 @@ async function signUp(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-test("the desktop module deck controls keep their layout", async ({ page, isMobile }) => {
-  test.skip(isMobile, "desktop deck only");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await signUp(page);
-  await page.waitForLoadState("networkidle");
-
-  const bar = page.locator(".app-module-deck-bar");
-  await expect(bar).toBeVisible();
-  await expect(bar).toHaveScreenshot("module-deck-bar.png", {
-    animations: "disabled",
-    maxDiffPixelRatio: 0.01,
-  });
-});
-
 test("the 320px remaining-tokens popover opens above the composer", async ({ page, isMobile }) => {
   test.skip(!isMobile, "phone layout only");
   await page.setViewportSize({ width: 320, height: 700 });

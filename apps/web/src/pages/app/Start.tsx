@@ -1,7 +1,7 @@
 import { ArrowRight, Info, Loader2, ScanLine } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   type AnalysisFacts,
   type AnalysisStructure,
@@ -12,6 +12,7 @@ import { JourneyRail } from "../../components/app/JourneyRail.js";
 import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
 import { Card, ErrorState } from "../../components/app/ui.js";
+import { normalizeTarget } from "../../components/v2/ScanField.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
@@ -235,6 +236,8 @@ export function StartPage(): React.ReactElement {
   // The onboarding hands its answer over in the URL: the address someone typed once is
   // not typed again on the scan screen.
   const [search] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [url, setUrl] = useState(() => search.get("target") ?? "");
   const [choice, setChoice] = useState<TargetChoice>("page");
   /** A crawl asks the target for several pages: the budget is chosen, not guessed. */
@@ -328,13 +331,13 @@ export function StartPage(): React.ReactElement {
     // quietly post a page scan after the person selected "a journey".
     if (choice !== "page" && choice !== "site") return;
     if (!session.workspaceId || busy) return;
-    const target = url.trim();
-    if (!/^https?:\/\/\S+/i.test(target)) {
+    const target = normalizeTarget(url);
+    if (!target) {
       setError(
         new Error(
           fr
-            ? "Une adresse http(s) complète est nécessaire, par exemple https://votre-site.com."
-            : "A full http(s) address is needed, for example https://your-site.com."
+            ? "Écrivez une adresse complète, par exemple votresite.com."
+            : "Enter a full address, for example yoursite.com."
         )
       );
       return;
@@ -383,6 +386,18 @@ export function StartPage(): React.ReactElement {
     }
   };
 
+  // "Run the scan" pressed on another screen of the app. It travels in the navigation
+  // state, never in the address: a link someone sends must not spend a scan by itself.
+  const handedOver = useRef(false);
+  const asked = (location.state as { run?: boolean } | null)?.run === true;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one request, one scan
+  useEffect(() => {
+    if (!asked || handedOver.current || !session.workspaceId) return;
+    handedOver.current = true;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    void run();
+  }, [asked, session.workspaceId]);
+
   const failing = (scan?.findings ?? []).filter((item) => item.status === "FAIL");
   const warning = (scan?.findings ?? []).filter((item) => item.status === "WARN");
 
@@ -390,7 +405,7 @@ export function StartPage(): React.ReactElement {
     <div className="app-page">
       <PageHeader
         eyebrow={fr ? "DÉMARRER / UNE ADRESSE" : "START / ONE ADDRESS"}
-        title={fr ? "UNE ADRESSE. UN RÉSULTAT LISIBLE." : "ONE ADDRESS. A RESULT YOU CAN READ."}
+        title={fr ? "Une adresse, un résultat lisible." : "One address, a result you can read."}
         description={
           choice === "site"
             ? fr
@@ -398,7 +413,7 @@ export function StartPage(): React.ReactElement {
               : "The site is crawled within a bounded scope, page by page. What was not read is listed, never counted as healthy."
             : choice === "page"
               ? fr
-                ? "Colle l'adresse de ton site. Aucun projet à créer, aucune commande à taper, rien à installer : le résultat arrive avec sa lecture."
+                ? "Collez l'adresse de votre site. Rien à créer, rien à installer : le résultat arrive avec sa lecture."
                 : "Paste your site's address. No project to create, no command to type, nothing to install: the result arrives with its reading."
               : fr
                 ? "Cinq cibles, cinq périmètres. Ce que cette page ne peut pas exécuter est ouvert là où cela tourne réellement."

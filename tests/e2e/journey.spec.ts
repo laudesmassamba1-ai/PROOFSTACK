@@ -72,9 +72,7 @@ test.describe("marketing site", () => {
     // The headline is the brand promise; if it is missing the page is broken. It is read
     // from the dictionary (hero.title.*), not restated here: a copy change is a product
     // decision, and this test only guards that a headline exists and names the product.
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /what breaks|ce qui casse/i
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/it works|il marche/i);
 
     // On a phone the module links live behind the menu, which is correct behaviour and
     // not a missing feature: assert on the page body, which lists the modules in the
@@ -246,52 +244,37 @@ test.describe("dashboard", () => {
     ).toBeVisible();
   });
 
-  test("the top module card opens its page in one click", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "the module deck is desktop-only");
-    await signUp(page, uniqueEmail("module-click"));
-    // A new account lands on the first address screen (the hero's promise); the deck
-    // lives in the workspace overview, one navigation away.
+  test("the five modules are all on screen, with a word for their state", async ({ page }) => {
+    await signUp(page, uniqueEmail("module-cards"));
     await page.goto("/app");
 
-    const stack = page.locator(".app-module-stack");
-    await expect(stack).toBeVisible();
-    const top = stack.locator(".card-stack-card[data-top]");
-    const href = await top.locator("a").getAttribute("href");
-    expect(href).toMatch(/^\/app\/modules\/[a-z]+$/);
-
-    // Clicking the face must follow the link, not unfold a pile: the link is the
-    // whole point of the card, and the expansion used to swallow this gesture.
-    await top.click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    const cards = page.locator(".module-card");
+    await expect(cards).toHaveCount(5);
+    for (const module of ["WORLD", "FLOW", "EXIT", "FAIL", "CLEAN"]) {
+      const card = cards.filter({ hasText: module });
+      await expect(card).toBeVisible();
+      // Nothing ran: the state is written, not only drawn.
+      await expect(card).toContainText(/non testé|not tested/i);
+      await expect(card).toHaveAttribute("href", `/app/modules/${module.toLowerCase()}`);
+    }
+    await cards.first().click();
+    await expect(page).toHaveURL(/\/app\/modules\/world$/);
   });
 
-  test("the module deck steps both ways and names its position", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "the module deck is desktop-only");
-    await signUp(page, uniqueEmail("module-deck-controls"));
+  test("an address typed on the overview runs exactly one scan", async ({ page }) => {
+    await signUp(page, uniqueEmail("overview-scan"));
     await page.goto("/app");
-
-    const position = page.getByTestId("module-position");
-    const next = page.getByTestId("module-next");
-    const previous = page.getByTestId("module-previous");
-    await expect(position).toContainText("01 / 06 · WORLD");
-    await expect(previous).toBeVisible();
-    await expect(next).toBeVisible();
-
-    const top = page.locator(".app-module-stack .card-stack-card[data-top]");
-    await next.click();
-    await expect(position).toContainText("02 / 06 · FLOW");
-    await expect(top.locator("a")).toHaveAttribute("href", "/app/modules/flow");
-    // The flight to the back owns the deck until it lands; the buttons say so.
-    await expect(next).toBeEnabled();
-
-    await previous.click();
-    await expect(position).toContainText("01 / 06 · WORLD");
-    await expect(top.locator("a")).toHaveAttribute("href", "/app/modules/world");
-
-    // Previous from the first card wraps to the last, so both ends are reachable.
-    await previous.click();
-    await expect(position).toContainText("06 / 06 · OFFENSE");
-    await expect(top.locator("a")).toHaveAttribute("href", "/app/modules/offense");
+    let scans = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/v1/audits/stream")) scans += 1;
+    });
+    await page.getByLabel(/scanner une adresse|scan an address/i).fill("http://localhost:9/");
+    await page.getByRole("button", { name: /lancer le scan|run the scan/i }).click();
+    await expect(page).toHaveURL(/\/app\/start\?target=/);
+    await expect.poll(() => scans).toBe(1);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(scans, "a reload must not spend another scan").toBe(1);
   });
 
   test("billing shows the provider cannot auto-charge", async ({ page }) => {

@@ -16919,7 +16919,9 @@ html::-webkit-scrollbar-thumb:hover {
     ),
     var(--surface);
   text-align: center;
-  transition: border-color var(--dur-hover) var(--ease-standard), background var(--dur-hover) var(--ease-standard);
+  transition:
+    border-color var(--dur-hover) var(--ease-standard),
+    background var(--dur-hover) var(--ease-standard);
 }
 
 .files-drop.is-over {

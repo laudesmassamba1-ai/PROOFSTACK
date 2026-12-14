@@ -5,10 +5,8 @@ import { WindowControls } from "../components/app/WindowControls.js";
 import { Mark } from "../components/brand/Logo.js";
 import { Footer } from "../components/marketing/Footer.js";
 import { Nav } from "../components/marketing/Nav.js";
-import { useI18n } from "../i18n/index.js";
 import { type DAMode, inIframe, resolveDAMode } from "../lib/da.js";
 import { teardownMotion } from "../lib/motion.js";
-import { INDEXABLE } from "../lib/pages.js";
 import { teardownReveals } from "../lib/reveal.js";
 
 /** Routes that exist to open a session, not to sell the product. */
@@ -23,9 +21,6 @@ const DESKTOP_AUTH_ROUTES = new Set([
 
 export function BrandLayout() {
   const { pathname } = useLocation();
-  const { locale } = useI18n();
-  const current = INDEXABLE.find((page) => page.path === pathname);
-  const keywords = current ? (current[locale] ?? current.en).keywords : [];
 
   // Reset scroll on navigation. pathname is the trigger by design.
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname IS the dependency
@@ -99,13 +94,12 @@ export function BrandLayout() {
   }
 
   return (
-    <div className={`brand-shell min-h-screen`} data-da={da}>
-      {/* the universe's atmosphere, fixed behind the pages */}
+    <div className="brand-shell min-h-screen" data-da={da} data-theme="dark">
       <Nav />
       <main id="main" className="pt-24">
         <Outlet />
       </main>
-      <Footer keywords={keywords} />
+      <Footer />
     </div>
   );
 }

@@ -45,21 +45,6 @@ export function Nav() {
   const modulesRef = useRef<HTMLLIElement | null>(null);
   const location = useLocation();
 
-  /* Le héros de l'accueil est un écran noir (grille ASCII) : la barre y reste
-     transparente, puis prend son fond plein au scroll. */
-  const [heroDark, setHeroDark] = useState(false);
-  useEffect(() => {
-    const update = (): void => {
-      const top = window.scrollY < window.innerHeight * 0.9;
-      const home = location.pathname === "/";
-
-      setHeroDark(home && top);
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, [location.pathname]);
-
   useEffect(() => {
     const onScroll = (): void => setScrolled(window.scrollY > 12);
     onScroll();
@@ -93,10 +78,8 @@ export function Nav() {
 
   return (
     <header
-      data-on-dark={heroDark ? "true" : undefined}
-      className={`nav-site fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
-        scrolled && !heroDark ? "border-b border-line bg-background" : "border-b border-transparent"
-      }`}
+      data-scrolled={scrolled || open || undefined}
+      className="nav-site fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300"
     >
       <nav className="mx-auto flex max-w-[1240px] items-center gap-3 px-5 py-3.5 lg:px-8">
         <Link to="/" aria-label={t("mkt.homeLabel")} className="shrink-0">
@@ -259,6 +242,3 @@ function linkClass({ isActive }: { isActive: boolean }): string {
     isActive ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
   }`;
 }
-
-/* Sur le poster clair, tous les liens passent à l'encre (une règle non
-   en couches l'emporte sur les utilitaires Tailwind). */

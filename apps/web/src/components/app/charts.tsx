@@ -364,10 +364,11 @@ export function StackedBars({
 
   return (
     <div className="chart">
+      {/* biome-ignore lint/a11y/useSemanticElements: a chart is not a form, so no fieldset */}
       <div
         className="bars"
         style={{ height }}
-        role="img"
+        role="group"
         aria-label={label}
         onPointerLeave={() => setHover(null)}
       >

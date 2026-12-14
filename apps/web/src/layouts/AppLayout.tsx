@@ -32,11 +32,10 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { AppSidebar } from "../components/app/AppSidebar.js";
 import { CookieConsent } from "../components/app/CookieConsent.js";
 import { DesktopTools } from "../components/app/DesktopTools.js";
 import { InvitationBanner } from "../components/app/InvitationBanner.js";
-import { JourneyRail } from "../components/app/JourneyRail.js";
-import { QuickDock } from "../components/app/QuickDock.js";
 import { WindowControls } from "../components/app/WindowControls.js";
 import { Mark } from "../components/brand/Logo.js";
 import { useI18n } from "../i18n/index.js";
@@ -488,7 +487,7 @@ export function AppLayout() {
               className="app-brand-lockup"
               aria-label={`${locale === "fr" ? "PROOFCORE espace de travail" : "PROOFCORE workspace"} ${t("ws.shell.beta")}`}
             >
-              <Mark size={34} variant="onLight" background="#ffffff" />
+              <Mark size={30} />
               <span className="pc-wordmark app-brand-word">PROOFCORE</span>
               <span className="app-beta" aria-hidden="true">
                 {t("ws.shell.beta")}
@@ -573,11 +572,10 @@ export function AppLayout() {
 
   return (
     <div className={`app-shell${chatImmersive ? " app-chat-immersive" : ""}`}>
-      <QuickDock />
       <div className="app-frame">
         <header className="app-topbar">
           <NavLink to="/app" className="app-brand-lockup">
-            <Mark size={34} variant="onLight" background="#ffffff" />
+            <Mark size={30} />
             <span className="pc-wordmark app-brand-word">PROOFCORE</span>
             <span className="app-beta" aria-hidden="true">
               {t("ws.shell.beta")}
@@ -736,6 +734,7 @@ export function AppLayout() {
         </header>
 
         <div className="app-body">
+          <AppSidebar expert={uiMode === "studio"} />
           <div className="app-column">
             {session.offline ? (
               <div className="app-offline-banner" role="status" aria-live="polite">
@@ -759,13 +758,6 @@ export function AppLayout() {
             ) : null}
 
             <InvitationBanner />
-
-            {/* Le parcours guidé : il précède l'espace de travail et se retire de
-                lui-même une fois les quatre étapes faites. Il ne vit que sur la vue
-                d'ensemble — pas sur l'écran d'analyse, où la personne est déjà en
-                train de faire la chose : un guide qui parle par-dessus le résultat
-                qu'on vient d'obtenir est un bruit, pas une aide. */}
-            {location.pathname === "/app" ? <JourneyRail /> : null}
 
             <main
               id="main"
@@ -837,7 +829,7 @@ export function AppLayout() {
         >
           <div className="app-mobile-head">
             <div className="app-brand-lockup">
-              <Mark size={38} variant="onLight" background="#ffffff" />
+              <Mark size={34} />
               <span className="pc-wordmark app-brand-word">PROOFCORE</span>
             </div>
             <button

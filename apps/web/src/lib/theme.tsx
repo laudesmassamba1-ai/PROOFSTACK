@@ -25,9 +25,9 @@ function initial(): Theme {
   } catch {
     /* ignore */
   }
-  // The product shell is light by default, matching the reference composition.
-  // A dark theme remains available and persisted; the marketing site stays dark.
-  return "light";
+  // The workspace opens on the same ink as the public site: signing up must not feel like
+  // landing in another product. The paper theme stays one click away and is remembered.
+  return "dark";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

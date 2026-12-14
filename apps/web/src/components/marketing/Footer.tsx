@@ -2,19 +2,7 @@ import { Link } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { Wordmark } from "../brand/Logo.js";
 
-/** A page's terms, as one readable line rather than a hidden tag drop. */
-function Topics({ keywords }: { keywords: readonly string[] }) {
-  const { t } = useI18n();
-  if (keywords.length === 0) return null;
-  return (
-    <section aria-label={t("footer.topics")} className="mt-4 max-w-[46ch]">
-      <h4 className="text-[0.86rem] font-medium text-white/90">{t("footer.topics")}</h4>
-      <p className="mt-2 text-[0.78rem] leading-relaxed text-white/62">{keywords.join(" · ")}</p>
-    </section>
-  );
-}
-
-export function Footer({ keywords = [] }: { keywords?: readonly string[] }) {
+export function Footer() {
   const { t } = useI18n();
   const year = new Date().getFullYear();
   return (
@@ -22,10 +10,9 @@ export function Footer({ keywords = [] }: { keywords?: readonly string[] }) {
       <div className="mx-auto grid max-w-[1240px] gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-8">
         <div>
           <Wordmark size={14} />
-          <p className="mt-4 max-w-[34ch] text-[0.86rem] leading-relaxed text-white/55">
+          <p className="mt-4 max-w-[34ch] text-[0.86rem] leading-relaxed text-white/75">
             {t("footer.tagline")}
           </p>
-          <Topics keywords={keywords} />
         </div>
         <FooterColumn
           title={t("footer.product")}
@@ -59,7 +46,7 @@ export function Footer({ keywords = [] }: { keywords?: readonly string[] }) {
           ]}
         />
       </div>
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-2 border-t border-white/12 px-5 py-6 text-[0.76rem] text-white/50 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-2 border-t border-white/12 px-5 py-6 text-[0.76rem] text-white/70 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <p>{t("footer.rights").replace("{year}", String(year))}</p>
         <p>{t("footer.notAffiliated")}</p>
       </div>
@@ -79,7 +66,7 @@ function FooterColumn({ title, items }: { title: string; items: { to: string; la
           <li key={`${item.to}-${item.label}`}>
             <Link
               to={item.to}
-              className="inline-flex min-h-6 items-center py-0.5 text-[0.88rem] text-white/55 transition-colors hover:text-white"
+              className="inline-flex min-h-6 items-center py-0.5 text-[0.88rem] text-white/75 transition-colors hover:text-white"
             >
               {item.label}
             </Link>
