@@ -632,7 +632,13 @@ export function Settings() {
           {!members ? (
             <Loading label={fr ? "Chargement des membres…" : "Loading members…"} />
           ) : (
-            <div className="overflow-x-auto app-table-stack-wrap">
+            <section
+              className="overflow-x-auto app-table-stack-wrap"
+              aria-label={fr ? "Membres" : "Members"}
+              // Scrollable on narrow cards: the keyboard must be able to scroll it too.
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region
+              tabIndex={0}
+            >
               <table className="app-table app-table-stack">
                 <thead>
                   <tr>
@@ -658,7 +664,7 @@ export function Settings() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </section>
           )}
           <Cannot
             reason={
@@ -1005,7 +1011,13 @@ export function Settings() {
             }
           />
         ) : (
-          <div className="overflow-x-auto app-table-stack-wrap">
+          <section
+            className="overflow-x-auto app-table-stack-wrap"
+            aria-label={fr ? "Clés d'accès" : "Access keys"}
+            // Scrollable on narrow cards: the keyboard must be able to scroll it too.
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region
+            tabIndex={0}
+          >
             <table className="app-table app-table-stack">
               <thead>
                 <tr>
@@ -1049,7 +1061,7 @@ export function Settings() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
         )}
       </Card>
 
@@ -1150,7 +1162,12 @@ export function Settings() {
                     }
                   />
                 ) : webhooks.length > 0 ? (
-                  <div className="overflow-x-auto app-table-stack-wrap">
+                  <section
+                    className="overflow-x-auto app-table-stack-wrap"
+                    aria-label="Webhooks"
+                    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region
+                    tabIndex={0}
+                  >
                     <table className="app-table app-table-stack">
                       <thead>
                         <tr>
@@ -1191,7 +1208,7 @@ export function Settings() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </section>
                 ) : null}
 
                 {!showWhForm && webhooks.length > 0 ? (

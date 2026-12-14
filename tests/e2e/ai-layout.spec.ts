@@ -147,6 +147,18 @@ test("a landscape phone can reach the composer and the connect action", async ({
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 740, height: 360 });
   await signUp(page, `ai-landscape.${Date.now()}@example.test`);
+  // The suite runs with an included model, where nobody needs this action. A deployment
+  // without one is where the greeting must offer it.
+  await page.route(/\/api\/v1\/ai\/usage\?/, (route) =>
+    route.fulfill({
+      json: {
+        period: { from: "2026-11-01T00:00:00.000Z", to: "2026-11-29T09:00:00.000Z" },
+        managed: { calls: 0, input: 0, output: 0, turns: 0, callsPerMonth: null },
+        personal: { calls: 0, input: 0, output: 0, turns: 0 },
+        pricing: "non tarifé",
+      },
+    })
+  );
   await page.goto("/app/ai");
 
   // The greeting may be taller than a 360px landscape viewport; it must scroll

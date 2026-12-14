@@ -3163,3 +3163,13 @@
 .app-shell .analysis-step::before {
   top: 0.8rem;
 }
+
+@media (max-width: 760px) {
+  .app-shell .analysis-title {
+    overflow: visible;
+    white-space: normal;
+  }
+  .app-shell .analysis-target {
+    display: none;
+  }
+}

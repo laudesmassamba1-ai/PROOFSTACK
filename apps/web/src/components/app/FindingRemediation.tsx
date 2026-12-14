@@ -304,6 +304,10 @@ export function FindingRemediation({
             {errorText(error, fr)}
           </p>
         ) : null}
+        <p className="mt-2 text-[0.8125rem] text-muted">
+          {fr ? "Référence : " : "Reference: "}
+          <span>{existing.id}</span>
+        </p>
       </div>
       <FindingPatch
         workspaceId={workspaceId}

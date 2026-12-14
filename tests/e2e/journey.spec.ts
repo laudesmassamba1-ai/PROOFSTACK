@@ -225,6 +225,8 @@ test.describe("authentication", () => {
 test.describe("dashboard", () => {
   test("overview states the plan honestly and shows the three modules", async ({ page }) => {
     await signUp(page, uniqueEmail("overview"));
+    // A new account starts on the welcome; the overview is one step further.
+    await page.goto("/app");
 
     // A fresh workspace is on Free: the page must say so rather than implying a plan.
     await expect(page.getByText(/free/i).first()).toBeVisible();
@@ -240,7 +242,9 @@ test.describe("dashboard", () => {
     // This is the distinction the whole product rests on: nothing ran, so nothing
     // passed. A green zero here would be a lie.
     await expect(
-      page.getByText(/not verified|non vérifié|has not run|pas encore/i).first()
+      page
+        .getByText(/not tested|non testé|not verified|non vérifié|has not run|pas encore/i)
+        .first()
     ).toBeVisible();
   });
 

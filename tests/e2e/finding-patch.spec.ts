@@ -167,7 +167,9 @@ test("the finding panel prepares a patch and copies the diff", async ({ page, co
   });
 
   await page.goto(`/app/analyses?analysis=${ANALYSIS.id}`);
-  await expect(page.getByText(FINDING.title)).toBeVisible();
+  // Each point is one row; its detail, and the patch, open with it. The report names the
+  // control, not the engine's title.
+  await page.locator(".ws-findings summary", { hasText: "HSTS" }).click();
 
   await page.getByRole("button", { name: "Prepare a patch" }).click();
 

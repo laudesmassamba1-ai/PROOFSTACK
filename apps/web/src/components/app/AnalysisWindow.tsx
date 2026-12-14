@@ -159,14 +159,15 @@ export function AnalysisWindow({
     return () => window.clearInterval(id);
   }, [startedAt, respondedAt]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: un nouveau scan repart du direct
+  const started = views.length > 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new scan, then its first picture
   useEffect(() => {
-    setChosen(null);
-    if (!startedAt) return;
+    if (!started) setChosen(null);
+    if (!startedAt || respondedAt) return;
     // The visit starts below the form: bring it into view, or it plays where nobody looks.
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     frame.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-  }, [startedAt]);
+  }, [startedAt, started]);
 
   if (!open) return null;
 
