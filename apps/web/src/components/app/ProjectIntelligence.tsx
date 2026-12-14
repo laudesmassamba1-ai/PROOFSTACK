@@ -267,7 +267,7 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
       });
       setSourceId(body.source.id);
       setNotice(
-        `${body.source.fileCount} fichier(s) importé(s). Tu peux maintenant lancer un audit IA.`
+        `${body.source.fileCount} fichier(s) importé(s). Vous pouvez maintenant lancer un audit IA.`
       );
       await load();
     } catch (caught) {
@@ -518,10 +518,10 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
           <div className="px-5 py-5">
             <div className="rounded-[var(--radius)] border border-dashed border-black/15 px-5 py-8 text-center">
               <FolderUp size={28} className="mx-auto text-muted" strokeWidth={1.4} />
-              <p className="mt-3 text-sm font-medium">Importe le dossier du projet</p>
+              <p className="mt-3 text-sm font-medium">Importez le dossier du projet</p>
               <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
-                Le navigateur lit les fichiers texte et les envoie à ton espace PROOFCORE. Tu
-                pourras auditer un fichier, un sous-dossier ou tout le projet. Aucun binaire n'est
+                Le navigateur lit les fichiers texte et les envoie à votre espace PROOFCORE. Vous
+                pourrez auditer un fichier, un sous-dossier ou tout le projet. Aucun binaire n'est
                 envoyé.
               </p>
               <button
@@ -583,7 +583,7 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
         ) : (
           <Empty
             title="Aucun audit IA"
-            body="Importe un dossier puis lance « Auditer tout le projet ». Le résultat citera les fichiers, les lignes et une correction concrète."
+            body="Importez un dossier puis lancez « Auditer tout le projet ». Le résultat citera les fichiers, les lignes et une correction concrète."
             tester={false}
           />
         )}
@@ -784,7 +784,7 @@ export function ProjectMetricsPanel({ projectId }: { projectId: string }) {
         <div className="px-5 py-4">
           {metrics.scoreTrend.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted">
-              Lance un premier audit pour mesurer le point de départ. Aucune courbe n'est inventée.
+              Lancez un premier audit pour mesurer le point de départ. Aucune courbe n'est inventée.
             </p>
           ) : (
             <>

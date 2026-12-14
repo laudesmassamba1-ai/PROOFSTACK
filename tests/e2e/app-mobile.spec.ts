@@ -56,7 +56,7 @@ test("mobile menu opens the guide in French and exposes expert mode", async ({
   await expect(page.locator(".app-module-list")).toBeVisible();
 
   // Two controls legitimately say "Menu" on a phone: the topbar trigger and the
-  // tabbar entry (announced "05Menu"). The journey starts at the topbar.
+  // tabbar entry (announced "Menu"). The journey starts at the topbar.
   const menu = page.getByRole("banner").getByRole("button", { name: "Menu" });
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
@@ -64,13 +64,13 @@ test("mobile menu opens the guide in French and exposes expert mode", async ({
   await expect(sheet).toBeVisible();
 
   // French labels, not the English route names.
-  for (const label of ["Vue d'ensemble", "Projets", "Analyser", "Guide"]) {
+  for (const label of ["Accueil", "Mes sites", "Nouveau scan", "Aide"]) {
     await expect(sheet.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await expect(sheet.getByRole("link", { name: "Scan", exact: true })).toHaveCount(0);
   await expect(sheet.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
 
-  await sheet.getByRole("link", { name: "Guide", exact: true }).click();
+  await sheet.getByRole("link", { name: "Aide", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/guide$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("GUIDE PROOFCORE.");
 
@@ -81,10 +81,10 @@ test("mobile menu opens the guide in French and exposes expert mode", async ({
 
   await menu.click();
   const reopened = page.getByRole("dialog", { name: "Menu" });
-  const expert = reopened.getByRole("button", { name: "Afficher le mode expert" });
+  const expert = reopened.getByRole("button", { name: "Afficher les outils avancés" });
   await expect(expert).toBeVisible();
   await expert.click();
-  await expect(reopened.getByRole("button", { name: "Revenir au mode simple" })).toBeVisible();
+  await expect(reopened.getByRole("button", { name: "Masquer les outils avancés" })).toBeVisible();
 });
 
 test("the assistant fits a 320px phone and shows the real catalogue", async ({
@@ -166,7 +166,7 @@ test("a non-technical phone user follows the guide and analyses a site in French
   await menu.click();
   await page
     .getByRole("dialog", { name: "Menu" })
-    .getByRole("link", { name: "Guide", exact: true })
+    .getByRole("link", { name: "Aide", exact: true })
     .click();
   await expect(page).toHaveURL(/\/app\/guide$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("GUIDE PROOFCORE.");
@@ -175,7 +175,7 @@ test("a non-technical phone user follows the guide and analyses a site in French
   // or CLI command is needed.
   await page.getByRole("link", { name: "Analyser une adresse", exact: true }).first().click();
   await expect(page).toHaveURL(/\/app\/start$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("UNE ADRESSE");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Nouveau scan");
   // The page title used to climb to ~50px at this width and push the URL field
   // off the first screen. It must stay a heading, not a poster.
   const titleSize = await page
@@ -184,15 +184,15 @@ test("a non-technical phone user follows the guide and analyses a site in French
   expect(titleSize, `page title is ${titleSize}px`).toBeLessThanOrEqual(36);
 
   await page.locator("#start-url").fill("https://example.com");
-  await page.getByRole("button", { name: "Voir le résultat" }).click();
+  await page.getByRole("button", { name: "Lancer le scan" }).click();
 
   // A real server-side scan of a public site, not a mocked response. The result must
   // arrive in French and offer the full report; AI interpretation is optional and may
   // legitimately say that no provider is configured.
   await expect(page.getByText(/HTTP \d{3}/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("link", { name: "Voir le rapport complet" })).toBeVisible();
-  await expect(page.getByText("See the result", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Scanning…", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Run the scan", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Scanning", { exact: true })).toHaveCount(0);
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth

@@ -3,16 +3,10 @@ import { Link } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 
 /**
- * Consentement cookies — une bande de pied de page, pas une carte flottante.
+ * Consentement cookies : une petite carte dans le coin, les deux choix à égalité.
  *
- * Elle apparaît au premier lancement de l'espace de travail (donc tout de
- * suite après la création d'un compte) et reste jusqu'à ce que la personne
- * fasse un choix, mémorisé localement. Les deux boutons ferment la bande : un
- * consentement qu'on ne peut pas refuser n'est pas un consentement.
- *
- * La carte flottante de 300 px recouvrait le formulaire qu'elle chevauchait et
- * laissait une illustration décorative au milieu du travail ; la bande tient
- * sur la largeur, sous le contenu, et ne cache plus rien de ce qu'on lit.
+ * Elle reste jusqu'à ce que la personne choisisse, et le choix est mémorisé localement.
+ * Un consentement qu'on ne peut pas refuser n'est pas un consentement.
  */
 
 const STORAGE_KEY = "proofcore.cookies";
@@ -51,9 +45,6 @@ export function CookieConsent() {
       aria-live="polite"
       aria-label={t("cookie.title")}
     >
-      <p className="cookie-band-index" aria-hidden="true">
-        COOKIES
-      </p>
       <div className="cookie-band-body">
         <p className="cookie-heading">{t("cookie.title")}</p>
         <p className="cookie-description">
@@ -61,10 +52,10 @@ export function CookieConsent() {
         </p>
       </div>
       <div className="cookie-actions">
-        <button type="button" className="cookie-accept" onClick={() => close("accepted")}>
+        <button type="button" className="app-btn app-btn-sm" onClick={() => close("accepted")}>
           {t("cookie.allow")}
         </button>
-        <button type="button" className="cookie-decline" onClick={() => close("declined")}>
+        <button type="button" className="app-btn app-btn-sm" onClick={() => close("declined")}>
           {t("cookie.decline")}
         </button>
       </div>

@@ -617,7 +617,7 @@ export function GuidePage() {
             <p className="text-sm font-semibold">{fr ? "Mode expert" : "Expert mode"}</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               {fr
-                ? "Ajoute l'espace de travail, les modules, la CLI, l'IA, la facturation et les paramètres. Le bouton « Mode expert » dans l'en-tête bascule entre les deux ; aucune donnée ne bouge."
+                ? "Ajoute l'espace de travail, les modules, la CLI, l'IA, la facturation et les paramètres. L'option « Afficher les outils avancés » du menu de votre compte bascule entre les deux ; aucune donnée ne bouge."
                 : "Adds the workspace, modules, CLI, AI, billing and settings. The “Expert mode” button in the header switches between them; no data moves."}
             </p>
           </div>

@@ -121,9 +121,11 @@ export function Metric({ label, value, hint }: { label: string; value: ReactNode
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="app-loading-inline">
-      <TesterScene variant="working" />
-      <span className="text-sm text-muted">{label}</span>
+    <div className="ws-loading" role="status">
+      <span className="ws-loading-bar" aria-hidden="true" />
+      <span className="ws-loading-bar" aria-hidden="true" />
+      <span className="ws-loading-bar" aria-hidden="true" />
+      <span>{label}</span>
     </div>
   );
 }

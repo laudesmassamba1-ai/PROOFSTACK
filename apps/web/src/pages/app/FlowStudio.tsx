@@ -115,7 +115,7 @@ function emptyDraft(): Draft {
  * here rather than in the shared module keeps the codes usable by the API and the CLI.
  */
 const ISSUE_TEXT: Record<string, { fr: string; en: string }> = {
-  invalid_name: { fr: "Donne un nom au scénario.", en: "Give the scenario a name." },
+  invalid_name: { fr: "Donnez un nom au scénario.", en: "Give the scenario a name." },
   invalid_target: {
     fr: "L'adresse de départ doit être une adresse http(s) complète.",
     en: "The starting address must be a full http(s) address.",
@@ -126,10 +126,10 @@ const ISSUE_TEXT: Record<string, { fr: string; en: string }> = {
   },
   too_many_steps: { fr: "20 étapes au maximum.", en: "20 steps at most." },
   unknown_kind: { fr: "Type d'étape inconnu.", en: "Unknown step kind." },
-  missing_label: { fr: "Donne un libellé à l'étape.", en: "Give the step a label." },
+  missing_label: { fr: "Donnez un libellé à l'étape.", en: "Give the step a label." },
   duplicate_id: { fr: "Deux étapes partagent le même identifiant.", en: "Two steps share an id." },
   missing_target: {
-    fr: "Indique le texte visible du contrôle à cliquer.",
+    fr: "Indiquez le texte visible du contrôle à cliquer.",
     en: "Name the visible text of the control to click.",
   },
   missing_value: {

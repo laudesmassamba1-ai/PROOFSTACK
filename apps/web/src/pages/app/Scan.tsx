@@ -590,7 +590,7 @@ export function ScanPage(): React.ReactElement {
         setError(
           new Error(
             fr
-              ? "Donne l'adresse complète de la page de connexion du site."
+              ? "Donnez l'adresse complète de la page de connexion du site."
               : "Give the full URL of the site's login page."
           )
         );
@@ -613,7 +613,7 @@ export function ScanPage(): React.ReactElement {
         setReadSite(true);
         setLoginNotice(
           fr
-            ? "Ce site protège une partie de son contenu derrière une connexion. Saisis l'identifiant (ou l'email) et le mot de passe de ton compte sur ce site : l'analyse se connectera, puis parcourra l'application derrière le formulaire."
+            ? "Ce site protège une partie de son contenu derrière une connexion. Saisissez l'identifiant (ou l'email) et le mot de passe de votre compte sur ce site : l'analyse se connectera, puis parcourra l'application derrière le formulaire."
             : "This site puts part of its content behind a login. Enter the username (or email) and password of your account on this site: the scan will sign in, then walk the application behind the form."
         );
         setShowAuth(true);
@@ -696,7 +696,7 @@ export function ScanPage(): React.ReactElement {
         setReadSite(true);
         setLoginNotice(
           fr
-            ? "Cette page contient un formulaire de connexion. L'analyse n'a lu que la partie publique : saisis tes identifiants pour parcourir l'application derrière le formulaire."
+            ? "Cette page contient un formulaire de connexion. L'analyse n'a lu que la partie publique : saisissez vos identifiants pour parcourir l'application derrière le formulaire."
             : "This page contains a login form. The scan read the public part only: enter your credentials to walk the application behind the form."
         );
         setShowAuth(true);
@@ -707,7 +707,7 @@ export function ScanPage(): React.ReactElement {
         // presenting an incomplete report as the whole site.
         setLoginNotice(
           fr
-            ? `La connexion a échoué : le site n'a montré que ses pages publiques.${login.reason ? ` Motif : ${login.reason}` : ""} Vérifie l'adresse de la page de connexion et les identifiants, puis réessaie.`
+            ? `La connexion a échoué : le site n'a montré que ses pages publiques.${login.reason ? ` Motif : ${login.reason}` : ""} Vérifiez l'adresse de la page de connexion et les identifiants, puis réessayez.`
             : `Sign-in failed: the site only showed its public pages.${login.reason ? ` Reason: ${login.reason}` : ""} Check the login page URL and the credentials, then try again.`
         );
         setShowAuth(true);
@@ -800,7 +800,7 @@ export function ScanPage(): React.ReactElement {
       setExplainError(
         apiError.code === "ai_not_configured"
           ? fr
-            ? "Aucun fournisseur d'IA n'est connecté. Ajoute une clé dans la page IA, puis reviens ici."
+            ? "Aucun fournisseur d'IA n'est connecté. Ajoutez une clé dans la page IA, puis revenez ici."
             : "No AI provider is connected. Add a key on the AI page, then come back."
           : apiError.message || (fr ? "L'IA n'a pas répondu." : "The AI did not answer.")
       );
@@ -897,7 +897,7 @@ export function ScanPage(): React.ReactElement {
           onKeyDown={(event) => {
             if (event.key === "Enter") void run();
           }}
-          placeholder="https://ton-site.com"
+          placeholder="https://votre-site.com"
           className="app-input scan-input"
           spellCheck={false}
           autoComplete="off"
@@ -1040,7 +1040,7 @@ export function ScanPage(): React.ReactElement {
                           type="url"
                           value={loginUrl}
                           onChange={(event) => setLoginUrl(event.target.value)}
-                          placeholder="https://ton-site.com/login"
+                          placeholder="https://votre-site.com/login"
                           className="app-input"
                           spellCheck={false}
                           autoComplete="off"
@@ -1056,7 +1056,7 @@ export function ScanPage(): React.ReactElement {
                           onChange={(event) => setEmail(event.target.value)}
                           placeholder={
                             fr
-                              ? "audit@ton-site.com ou mon-identifiant"
+                              ? "audit@votre-site.com ou mon-identifiant"
                               : "audit@site.com or my-username"
                           }
                           className="app-input"
@@ -1083,7 +1083,7 @@ export function ScanPage(): React.ReactElement {
                         </summary>
                         <p className="scan-auth-hint">
                           {fr
-                            ? "Le scan lit la page, trouve le formulaire, son action et son jeton anti-CSRF, puis vérifie la session sur une page qui l'exige. Renseigne ces deux champs seulement si l'une de ces étapes échoue : la raison exacte est alors affichée."
+                            ? "Le scan lit la page, trouve le formulaire, son action et son jeton anti-CSRF, puis vérifie la session sur une page qui l'exige. Renseignez ces deux champs seulement si l'une de ces étapes échoue : la raison exacte est alors affichée."
                             : "The scan reads the page, finds the form, its action and its anti-CSRF token, then proves the session on a page that requires it. Fill these two fields only if one of those steps fails: the exact reason is then shown."}
                         </p>
                         <label className="scan-field">
@@ -1096,7 +1096,7 @@ export function ScanPage(): React.ReactElement {
                             type="url"
                             value={loginEndpoint}
                             onChange={(event) => setLoginEndpoint(event.target.value)}
-                            placeholder="https://ton-site.com/api/auth/sign-in"
+                            placeholder="https://votre-site.com/api/auth/sign-in"
                             className="app-input"
                             spellCheck={false}
                             autoComplete="off"
@@ -1112,7 +1112,7 @@ export function ScanPage(): React.ReactElement {
                             type="url"
                             value={loginVerify}
                             onChange={(event) => setLoginVerify(event.target.value)}
-                            placeholder="https://ton-site.com/dashboard"
+                            placeholder="https://votre-site.com/dashboard"
                             className="app-input"
                             spellCheck={false}
                             autoComplete="off"
@@ -1152,7 +1152,7 @@ export function ScanPage(): React.ReactElement {
                     <div className="scan-auth-grid">
                       <p className="scan-auth-hint">
                         {fr
-                          ? "Colle l'en-tête Cookie de ton navigateur. Il sert à la requête, n'est pas stocké et n'apparaît pas dans l'historique."
+                          ? "Collez l'en-tête Cookie de votre navigateur. Il sert à la requête, n'est pas stocké et n'apparaît pas dans l'historique."
                           : "Paste your browser's Cookie header. It is used for the request, not stored, and not shown in history."}
                       </p>
                       <label className="scan-field">
@@ -1425,7 +1425,7 @@ export function ScanPage(): React.ReactElement {
                     </div>
                     <p className="scan-auth-hint">
                       {fr
-                        ? "Publie l'un des deux, puis relance le scan : les emplacements exacts apparaîtront."
+                        ? "Publiez l'un des deux, puis relancez le scan : les emplacements exacts apparaîtront."
                         : "Publish either one, then re-run the scan: the exact locations will appear."}
                     </p>
                   </div>

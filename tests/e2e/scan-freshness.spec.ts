@@ -79,9 +79,9 @@ async function scanFromStart(page: Page): Promise<void> {
   await page.goto("/app/start");
   await page.locator("#start-url").fill(FIXTURE);
   // The form's submit, not a key press: the result is what the button promises.
-  await page.getByRole("button", { name: /see the result|voir le résultat/i }).click();
+  await page.getByRole("button", { name: /^(run the scan|lancer le scan)$/i }).click();
   // The result card appears with the verdict line; the AI reading follows.
-  await expect(page.getByText(/bloquant|blocking issue/i).first()).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator(".ws-report-head h2")).toBeVisible({ timeout: 40_000 });
 }
 
 test.describe("a scan, from the field to the dashboards", () => {
@@ -126,11 +126,11 @@ test.describe("a scan, from the field to the dashboards", () => {
     // And the screen a person actually reads says it, without a reload.
     await page.goto("/app");
     await expect(page.locator(".app-situation-headline")).not.toContainText(
-      /aucune exécution|no run yet/i
+      /rien n'a encore|aucun scan|nothing|no scan yet/i
     );
     await expect(page.getByText(SCANNED, { exact: false }).first()).toBeVisible();
     await expect(
-      page.locator(".kpi-grid").getByText(/constats ouverts|open findings/i)
+      page.locator(".kpi-grid").getByText(/points à corriger|points to fix/i)
     ).toBeVisible();
   });
 

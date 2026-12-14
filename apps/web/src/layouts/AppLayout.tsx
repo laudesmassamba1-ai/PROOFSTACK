@@ -1,30 +1,20 @@
 import {
-  Activity,
-  BadgeCheck,
-  BookOpen,
+  Bell,
   Boxes,
   ChevronDown,
-  ClipboardCheck,
   CloudOff,
   Command,
   Compass,
   CreditCard,
-  Crosshair,
-  FileCode2,
   FolderKanban,
-  Globe2,
-  LayoutDashboard,
-  LayoutGrid,
   LogOut,
   Menu,
-  MessagesSquare,
-  PackageOpen,
+  MessageSquareText,
   RotateCw,
-  Route as RouteIcon,
   Search,
   Settings as SettingsIcon,
-  ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Terminal,
   TrendingUp,
   Wifi,
@@ -32,14 +22,24 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { AppSidebar } from "../components/app/AppSidebar.js";
+import {
+  AppSidebar,
+  NAV_ACCOUNT,
+  NAV_TOOLS,
+  NAV_WORK,
+  type NavEntry,
+} from "../components/app/AppSidebar.js";
+import { AssistantPanel } from "../components/app/AssistantPanel.js";
 import { CookieConsent } from "../components/app/CookieConsent.js";
 import { DesktopTools } from "../components/app/DesktopTools.js";
 import { InvitationBanner } from "../components/app/InvitationBanner.js";
 import { WindowControls } from "../components/app/WindowControls.js";
 import { Mark } from "../components/brand/Logo.js";
+import { ModuleShape } from "../components/brand/ModuleShape.js";
 import { useI18n } from "../i18n/index.js";
 import { API_BASE, apiFetch } from "../lib/api.js";
+import { onAssistantRequest, openAssistant } from "../lib/assistant.js";
+import { ALL_MODULES, MODULE_COPY } from "../lib/modules.js";
 import { useAppTitle } from "../lib/page-meta.js";
 import { initReveals, teardownReveals } from "../lib/reveal.js";
 import { useSession } from "../lib/session.js";
@@ -79,6 +79,9 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [chatImmersive, setChatImmersive] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+  useEffect(() => onAssistantRequest(() => setAssistantOpen(true)), []);
   const paletteRef = useRef<HTMLDialogElement>(null);
   const paletteInputRef = useRef<HTMLInputElement>(null);
   const mobileRef = useRef<HTMLDivElement>(null);
@@ -173,6 +176,10 @@ export function AppLayout() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen((value) => !value);
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        setAssistantOpen((value) => !value);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -313,39 +320,44 @@ export function AppLayout() {
   }, []);
 
   const routes = useMemo<CommandEntry[]>(() => {
+    const entry = (item: NavEntry): [string, string, ReactNode] => [
+      item[locale],
+      item.to,
+      <item.icon key={item.to} size={17} strokeWidth={1.75} />,
+    ];
+    const expert = uiMode === "studio";
     const list: Array<[string, string, ReactNode]> = [
-      [t("ws.nav.overview"), "/app", <LayoutDashboard key="overview" size={15} />],
-      [t("ws.nav.projects"), "/app/projects", <FolderKanban key="projects" size={15} />],
-      [t("ws.nav.onboarding"), "/app/onboarding", <Compass key="onboarding" size={15} />],
-      [locale === "fr" ? "Analyser" : "Scan", "/app/start", <Search key="start" size={15} />],
-      ["Analyses", "/app/analyses", <Activity key="analyses" size={15} />],
-      [locale === "fr" ? "Fichiers" : "Files", "/app/files", <FileCode2 key="files" size={15} />],
+      ...NAV_WORK.map(entry),
+      ...ALL_MODULES.filter((module) => expert || module !== "offense").map(
+        (module): [string, string, ReactNode] => [
+          `${MODULE_COPY[module].name[locale]} (${module.toUpperCase()})`,
+          `/app/modules/${module}`,
+          <ModuleShape key={module} module={module} size={16} />,
+        ]
+      ),
+      ...NAV_TOOLS.filter((item) => expert || !item.expert).map(entry),
+      ...NAV_ACCOUNT.map(entry),
       [
-        t("ws.nav.remediations"),
-        "/app/remediations",
-        <ClipboardCheck key="remediations" size={15} />,
+        locale === "fr" ? "Refaire la présentation" : "Replay the introduction",
+        "/app/onboarding",
+        <Compass key="onboarding" size={17} strokeWidth={1.75} />,
       ],
-      [locale === "fr" ? "Guide" : "Guide", "/app/guide", <BookOpen key="guide" size={15} />],
-      ["MODULES", "/app/modules", <LayoutGrid key="modules" size={15} />],
-      [t("ws.nav.workspace"), "/app/workspace", <Boxes key="workspace" size={15} />],
-      ["WORLD", "/app/modules/world", <Globe2 key="world" size={15} />],
-      ["FLOW", "/app/modules/flow", <RouteIcon key="flow" size={15} />],
-      ["FLOW STUDIO", "/app/flow", <RouteIcon key="flow-studio" size={15} />],
-      ["EXIT", "/app/modules/exit", <PackageOpen key="exit" size={15} />],
-      ["FAIL", "/app/modules/fail", <ShieldAlert key="fail" size={15} />],
-      ["CLEAN", "/app/modules/clean", <BadgeCheck key="clean" size={15} />],
-      ["OFFENSE", "/app/modules/offense", <Crosshair key="offense" size={15} />],
-      [t("ws.nav.cli"), "/app/cli", <Terminal key="cli" size={15} />],
-      [t("ws.nav.ai"), "/app/ai", <MessagesSquare key="ai" size={15} />],
-      [t("ws.nav.billing"), "/app/billing", <CreditCard key="billing" size={15} />],
-      [t("ws.nav.settings"), "/app/settings", <SettingsIcon key="settings" size={15} />],
+      ...(expert
+        ? [
+            [
+              t("ws.nav.workspace"),
+              "/app/workspace",
+              <Boxes key="workspace" size={17} strokeWidth={1.75} />,
+            ] as [string, string, ReactNode],
+          ]
+        : []),
     ];
     // The funnel is owner/admin-only on the server, so the link follows the same rule:
     // a nav entry that answers 403 teaches people the product is broken.
     const canReadFunnel =
       session.workspaces.find((item) => item.id === session.workspaceId)?.role === "owner" ||
       session.workspaces.find((item) => item.id === session.workspaceId)?.role === "admin";
-    if (canReadFunnel) {
+    if (canReadFunnel && expert) {
       list.push([
         locale === "fr" ? "Tunnel" : "Funnel",
         "/app/funnel",
@@ -353,28 +365,12 @@ export function AppLayout() {
       ]);
     }
     if (window.proofcoreDesktop) {
-      list.splice(9, 0, ["Terminal", "/app/terminal", <Terminal key="terminal" size={15} />]);
+      list.push(["Terminal", "/app/terminal", <Terminal key="terminal" size={15} />]);
     }
     if (session.isAdmin) {
       list.push([t("ws.nav.operations"), "/app/admin", <ShieldCheck key="admin" size={15} />]);
     }
-    const visible =
-      uiMode === "simple"
-        ? list.filter(
-            ([, to]) =>
-              to === "/app" ||
-              to === "/app/projects" ||
-              to === "/app/start" ||
-              to === "/app/analyses" ||
-              to === "/app/files" ||
-              to === "/app/remediations" ||
-              to === "/app/onboarding" ||
-              to === "/app/funnel" ||
-              to === "/app/modules" ||
-              to === "/app/guide"
-          )
-        : list;
-    return visible.map(([label, to, icon]) => ({ label, to, icon, group: "routes" as const }));
+    return list.map(([label, to, icon]) => ({ label, to, icon, group: "routes" as const }));
   }, [session.isAdmin, session.workspaceId, session.workspaces, t, uiMode, locale]);
 
   /**
@@ -391,23 +387,15 @@ export function AppLayout() {
     // mode but they are still real screens with a real name, and a tab that says
     // "Workspace" on the billing page is a tab you cannot find again.
     const all = [
-      { to: "/app", label: locale === "fr" ? "Vue d'ensemble" : "Overview" },
-      { to: "/app/projects", label: t("ws.nav.projects") },
-      { to: "/app/start", label: locale === "fr" ? "Analyser" : "Scan" },
-      { to: "/app/analyses", label: "Analyses" },
-      { to: "/app/files", label: locale === "fr" ? "Fichiers" : "Files" },
-      { to: "/app/remediations", label: t("ws.nav.remediations") },
-      { to: "/app/onboarding", label: t("ws.nav.onboarding") },
-      { to: "/app/modules", label: "Modules" },
-      { to: "/app/guide", label: locale === "fr" ? "Guide" : "Guide" },
+      ...[...NAV_WORK, ...NAV_TOOLS, ...NAV_ACCOUNT].map((item) => ({
+        to: item.to,
+        label: item[locale],
+      })),
+      { to: "/app/onboarding", label: locale === "fr" ? "Bienvenue" : "Welcome" },
+      { to: "/app/modules", label: locale === "fr" ? "Contrôles" : "Checks" },
       { to: "/app/workspace", label: t("ws.nav.workspace") },
-      { to: "/app/cli", label: t("ws.nav.cli") },
-      { to: "/app/ai", label: t("ws.nav.ai") },
-      { to: "/app/billing", label: t("ws.nav.billing") },
-      { to: "/app/settings", label: t("ws.nav.settings") },
       { to: "/app/notifications", label: t("app.nav.notifications") },
       { to: "/app/funnel", label: locale === "fr" ? "Tunnel" : "Funnel" },
-      { to: "/app/flow", label: "FLOW Studio" },
       { to: "/app/terminal", label: "Terminal" },
       { to: "/app/admin", label: t("ws.nav.operations") },
     ];
@@ -609,18 +597,12 @@ export function AppLayout() {
               aria-label={t("app.nav.notifications")}
               data-haptic="light"
             >
-              <svg className="notif-bell" viewBox="0 0 448 512" aria-hidden="true">
-                <path d="M224 0c-17.7 0-32 14.3-32 32V49.9C119.5 61.4 64 124.2 64 200v33.4c0 45.4-15.5 89.5-43.8 124.9L5.3 377c-5.8 7.2-6.9 17.1-2.9 25.4S14.8 416 24 416H424c9.2 0 17.6-5.3 21.6-13.6s2.9-18.2-2.9-25.4l-14.9-18.6C399.5 322.9 384 278.8 384 233.4V200c0-75.8-55.5-138.6-128-150.1V32c0-17.7-14.3-32-32-32zm0 96h8c57.4 0 104 46.6 104 104v33.4c0 47.9 13.9 94.6 39.7 134.6H72.3C98.1 328 112 281.3 112 233.4V200c0-57.4 46.6-104 104-104h8zm64 352H224 160c0 17 6.7 33.3 18.7 45.3s28.3 18.7 45.3 18.7s33.3-6.7 45.3-18.7s18.7-28.3 18.7-45.3z" />
-              </svg>
-              <span className="notif-label">{t("app.nav.notifications")}</span>
+              <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
               {unreadCount > 0 ? (
                 <span className="notif-badge" aria-hidden="true">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               ) : null}
-              <span className="notif-arrow" aria-hidden="true">
-                ›
-              </span>
             </NavLink>
 
             <button
@@ -636,30 +618,18 @@ export function AppLayout() {
               <kbd>⌘K</kbd>
             </button>
 
-            <button
-              type="button"
-              className="app-shell-pill app-mode-toggle"
-              data-haptic="light"
-              onClick={toggleMode}
-              aria-pressed={uiMode === "studio"}
-              title={
-                uiMode === "simple"
-                  ? locale === "fr"
-                    ? "Afficher les outils avancés (modules, CLI, IA)"
-                    : "Show advanced tools (modules, CLI, AI)"
-                  : locale === "fr"
-                    ? "Revenir à l'interface simple"
-                    : "Return to the simple interface"
-              }
-            >
-              {uiMode === "simple"
-                ? locale === "fr"
-                  ? "Mode expert"
-                  : "Expert mode"
-                : locale === "fr"
-                  ? "Mode simple"
-                  : "Simple mode"}
-            </button>
+            {location.pathname.startsWith("/app/ai") ? null : (
+              <button
+                type="button"
+                className="app-btn ws-ask"
+                onClick={() => openAssistant()}
+                aria-expanded={assistantOpen}
+                aria-keyshortcuts="Meta+J Control+J"
+              >
+                <MessageSquareText size={17} strokeWidth={1.75} aria-hidden="true" />
+                <span>{locale === "fr" ? "Demander" : "Ask"}</span>
+              </button>
+            )}
 
             <DesktopTools />
 
@@ -707,6 +677,21 @@ export function AppLayout() {
                   <NavLink to="/app/billing" className="app-account-link" data-haptic="light">
                     <CreditCard size={14} /> {t("ws.nav.billing")}
                   </NavLink>
+                  <button
+                    type="button"
+                    className="app-account-link"
+                    aria-pressed={uiMode === "studio"}
+                    onClick={toggleMode}
+                  >
+                    <SlidersHorizontal size={14} />
+                    {uiMode === "simple"
+                      ? locale === "fr"
+                        ? "Afficher les outils avancés"
+                        : "Show advanced tools"
+                      : locale === "fr"
+                        ? "Masquer les outils avancés"
+                        : "Hide advanced tools"}
+                  </button>
                   <button
                     type="button"
                     className="app-account-link app-account-signout"
@@ -766,44 +751,34 @@ export function AppLayout() {
             >
               <Outlet />
             </main>
-
-            <footer className="app-footer">
-              <span>
-                PROOFCORE / {workspace?.name ?? (locale === "fr" ? "espace" : "workspace")}
-              </span>
-              <span>WORLD · FLOW · EXIT · FAIL · CLEAN · OFFENSE</span>
-            </footer>
           </div>
         </div>
 
+        <AssistantPanel open={assistantOpen} onClose={closeAssistant} />
         <CookieConsent />
 
         <nav className="app-tabbar" aria-label={t("ws.nav.menu")}>
-          {[
-            /* Cinq onglets, cinq mots courts : « Vue d'ensemble » se replie sur
-               deux lignes dans une colonne de 74 px et pousse la barre. */
-            { to: "/app", label: locale === "fr" ? "Vue" : "Home", end: true },
-            { to: "/app/projects", label: t("ws.nav.projects"), end: false },
-            {
-              to: "/app/start",
-              label: locale === "fr" ? "Analyser" : "Scan",
-              end: false,
-            },
-            { to: "/app/analyses", label: "Analyses", end: false },
-          ].map((entry, index) => (
-            <NavLink
-              key={entry.to}
-              to={entry.to}
-              end={entry.end}
-              className="app-tabbar-link"
-              data-haptic="medium"
-            >
-              <span className="app-tabbar-index" aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span>{entry.label}</span>
-            </NavLink>
-          ))}
+          {[NAV_WORK[0], NAV_WORK[2], NAV_WORK[1], NAV_WORK[5]].map((entry) =>
+            entry ? (
+              <NavLink
+                key={entry.to}
+                to={entry.to}
+                end={entry.to === "/app"}
+                className="app-tabbar-link"
+                data-primary={entry.to === "/app/start" || undefined}
+                data-haptic="medium"
+              >
+                <entry.icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {entry.to === "/app/start"
+                    ? locale === "fr"
+                      ? "Scanner"
+                      : "Scan"
+                    : entry[locale]}
+                </span>
+              </NavLink>
+            ) : null
+          )}
           <button
             type="button"
             className="app-tabbar-link"
@@ -811,9 +786,7 @@ export function AppLayout() {
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
           >
-            <span className="app-tabbar-index" aria-hidden="true">
-              05
-            </span>
+            <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
             <span>{t("ws.nav.menu")}</span>
           </button>
         </nav>
@@ -843,7 +816,7 @@ export function AppLayout() {
             </button>
           </div>
           <nav className="app-mobile-nav" aria-label={t("ws.nav.menu")}>
-            {routes.map((entry, index) => (
+            {routes.map((entry) => (
               <NavLink
                 key={entry.to}
                 to={entry.to}
@@ -851,9 +824,7 @@ export function AppLayout() {
                 className="app-mobile-link"
                 data-haptic="medium"
               >
-                <span className="app-mobile-index" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
+                <span className="ws-mobile-icon">{entry.icon}</span>
                 {entry.label}
               </NavLink>
             ))}
@@ -867,11 +838,11 @@ export function AppLayout() {
             >
               {uiMode === "simple"
                 ? locale === "fr"
-                  ? "Afficher le mode expert"
-                  : "Show expert mode"
+                  ? "Afficher les outils avancés"
+                  : "Show advanced tools"
                 : locale === "fr"
-                  ? "Revenir au mode simple"
-                  : "Return to simple mode"}
+                  ? "Masquer les outils avancés"
+                  : "Hide advanced tools"}
             </button>
             <div className="app-mobile-select-wrap">
               <label className="app-eyebrow" htmlFor="mobile-workspace">
@@ -964,7 +935,6 @@ export function AppLayout() {
                         >
                           <span className="app-command-icon">{entry.icon}</span>
                           <span>{entry.label}</span>
-                          <span className="app-command-path">{entry.to}</span>
                         </button>
                       );
                     })}
@@ -984,19 +954,15 @@ export function PageHeader({
   title,
   description,
   actions,
-  eyebrow,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Kept for callers; a path above the title repeated what the navigation shows. */
   eyebrow?: string;
 }) {
-  const { locale } = useI18n();
-  const sectionLabel =
-    eyebrow ?? (locale === "fr" ? "PROOFCORE / espace de travail" : "PROOFCORE / workspace");
   return (
     <header className="app-page-head">
-      <p className="app-eyebrow">{sectionLabel}</p>
       <div className="app-page-head-row">
         <h1 className="app-page-title">{title}</h1>
         {actions ? <div className="app-page-actions">{actions}</div> : null}

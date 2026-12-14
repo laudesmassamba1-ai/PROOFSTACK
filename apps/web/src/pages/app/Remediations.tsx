@@ -1,11 +1,15 @@
-import { ArrowUpRight, ClipboardList, RefreshCw } from "lucide-react";
+import { ArrowUpRight, MessageSquareText, RefreshCw, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { InlineCode } from "../../components/app/InlineCode.js";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
+import { StatusIcon, StatusMark } from "../../components/v2/StatusMark.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
+import { openAssistant } from "../../lib/assistant.js";
 import { formatDate, relativeTime } from "../../lib/format.js";
+import { isModule, MODULE_COPY, scanPath } from "../../lib/modules.js";
 import { useAutoRefresh } from "../../lib/refresh.js";
 import {
   REMEDIATION_OUTCOME_LABEL,
@@ -13,6 +17,7 @@ import {
   REMEDIATION_STATUS_ORDER,
 } from "../../lib/remediationText.js";
 import { useSession } from "../../lib/session.js";
+import { controlName, useControls } from "../../lib/useControls.js";
 
 /**
  * The remediation queue.
@@ -53,6 +58,17 @@ interface Remediation {
   verifiedAt: string | null;
 }
 
+/** A control whose latest measurement is not good, whatever scan found it. */
+interface OpenPoint {
+  id: string;
+  projectId: string;
+  module: string;
+  title: string;
+  status: string;
+  fingerprint: string | null;
+  detectedAt: string;
+}
+
 interface PageBody<T> {
   items: T[];
   total: number;
@@ -89,6 +105,9 @@ export function RemediationsPage() {
   const session = useSession();
   const { locale } = useI18n();
   const fr = locale === "fr";
+  const controls = useControls(locale);
+  const [points, setPoints] = useState<PageBody<OpenPoint>>({ items: [], total: 0 });
+  const [sites, setSites] = useState<Record<string, { name: string; baseUrl: string }>>({});
   const [items, setItems] = useState<Remediation[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
@@ -98,9 +117,18 @@ export function RemediationsPage() {
     if (!session.workspaceId) return;
     setError(null);
     try {
-      const body = await apiFetch<{ remediations: PageBody<Remediation> }>(
-        `/api/v1/remediations?workspaceId=${encodeURIComponent(session.workspaceId)}&limit=100`
-      );
+      const workspace = encodeURIComponent(session.workspaceId);
+      const [body, open, projects] = await Promise.all([
+        apiFetch<{ remediations: PageBody<Remediation> }>(
+          `/api/v1/remediations?workspaceId=${workspace}&limit=100`
+        ),
+        apiFetch<PageBody<OpenPoint>>(`/api/v1/findings?workspaceId=${workspace}&open=1&limit=100`),
+        apiFetch<{ items: { id: string; name: string; baseUrl: string }[] }>(
+          `/api/v1/projects?workspaceId=${workspace}`
+        ),
+      ]);
+      setPoints(open);
+      setSites(Object.fromEntries(projects.items.map((item) => [item.id, item])));
       setItems(body.remediations.items);
       setTotal(body.remediations.total);
     } catch (caught) {
@@ -131,7 +159,7 @@ export function RemediationsPage() {
         title={fr ? "Aucun espace de travail sélectionné" : "No workspace selected"}
         body={
           fr
-            ? "Choisis un espace de travail dans l'en-tête pour voir ses corrections."
+            ? "Choisissez un espace de travail dans l'en-tête pour voir ses corrections."
             : "Pick a workspace in the header to see its remediations."
         }
       />
@@ -141,11 +169,11 @@ export function RemediationsPage() {
   return (
     <>
       <PageHeader
-        title={fr ? "Remédiations" : "Remediations"}
+        title={fr ? "À corriger" : "To fix"}
         description={
           fr
-            ? "Ce qui reste à corriger, qui s'en occupe, et la dernière mesure qui l'a confirmé — ou pas."
-            : "What is left to fix, who owns it, and the last measurement that confirmed it — or did not."
+            ? "Ce que le dernier scan de chaque site a trouvé. Corrigez chez vous, puis vérifiez d'un clic : un point disparaît quand un scan le confirme."
+            : "What the latest scan of each site found. Fix it on your side, then check in one click: a point leaves once a scan confirms it."
         }
         actions={
           <button type="button" className="app-btn" onClick={() => void load()}>
@@ -159,122 +187,222 @@ export function RemediationsPage() {
         <ErrorState error={error} onRetry={() => void load()} />
       ) : !items ? (
         <Loading label={fr ? "Chargement des corrections…" : "Loading remediations…"} />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && points.total === 0 ? (
         <Empty
-          title={fr ? "Aucune remédiation ouverte" : "No remediation open"}
+          title={fr ? "Aucun point ouvert" : "No open point"}
           body={
             fr
-              ? "Ouvre une remédiation depuis un constat : le correctif et la méthode de vérification viennent du contrôle lui-même."
-              : "Open a remediation from a finding: the fix and the verification method come from the control itself."
+              ? "Après un scan, les échecs et les alertes arrivent ici avec la marche à suivre."
+              : "After a scan, failures and warnings arrive here with the steps to follow."
           }
-          action={<ClipboardList size={22} className="text-muted" />}
+          action={
+            <Link to="/app/start" className="app-btn app-btn-primary">
+              {fr ? "Lancer un scan" : "Run a scan"}
+            </Link>
+          }
         />
       ) : (
         <>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className={`app-btn app-btn-sm ${filter === "all" ? "app-btn-primary" : ""}`}
-              onClick={() => setFilter("all")}
-              aria-pressed={filter === "all"}
-            >
-              {fr ? "Toutes" : "All"} · {total}
-            </button>
-            {REMEDIATION_STATUS_ORDER.map((status) => {
-              const count = counts[status] ?? 0;
-              if (count === 0) return null;
-              return (
+          {points.total > 0 ? (
+            <section className="ws-panel" aria-label={fr ? "Points ouverts" : "Open points"}>
+              <ul className="ws-findings">
+                {points.items.map((point) => {
+                  const copy = point.fingerprint ? controls[point.fingerprint] : undefined;
+                  const site = sites[point.projectId];
+                  const verdict = point.status === "FAILED" ? "fail" : "warn";
+                  const name = controlName(controls, point);
+                  return (
+                    <li key={point.id}>
+                      <details>
+                        <summary>
+                          <StatusIcon verdict={verdict} size={18} />
+                          <span className="ws-finding-name">
+                            {name}
+                            <small>
+                              {site?.name ?? ""}
+                              {site ? ", " : ""}
+                              {relativeTime(point.detectedAt)}
+                            </small>
+                          </span>
+                          <span className="ws-finding-module">
+                            {isModule(point.module) ? MODULE_COPY[point.module].name[locale] : null}
+                          </span>
+                          <StatusMark verdict={verdict} locale={locale} />
+                        </summary>
+                        <div className="ws-finding-detail">
+                          {copy ? (
+                            <dl>
+                              <div>
+                                <dt>{fr ? "Pourquoi c'est important" : "Why it matters"}</dt>
+                                <dd>
+                                  <InlineCode text={copy.consequence} />
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>{fr ? "Ce qu'il faut faire" : "What to do"}</dt>
+                                <dd>
+                                  <InlineCode text={copy.fix} />
+                                </dd>
+                              </div>
+                            </dl>
+                          ) : null}
+                          <div className="ws-report-actions">
+                            {site && isModule(point.module) ? (
+                              <Link
+                                to={scanPath(site.baseUrl, [point.module])}
+                                state={{ run: true }}
+                                className="app-btn app-btn-sm"
+                              >
+                                <RotateCw size={15} aria-hidden="true" />
+                                {fr ? "J'ai corrigé, vérifier" : "I fixed it, check"}
+                              </Link>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="app-btn app-btn-sm"
+                              onClick={() =>
+                                openAssistant({
+                                  message: fr
+                                    ? `Comment corriger « ${name} »${site ? ` sur ${site.name}` : ""} ?`
+                                    : `How do I fix “${name}”${site ? ` on ${site.name}` : ""}?`,
+                                  label: name,
+                                })
+                              }
+                            >
+                              <MessageSquareText size={15} aria-hidden="true" />
+                              {fr ? "Demander comment corriger" : "Ask how to fix it"}
+                            </button>
+                          </div>
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+              {points.total > points.items.length ? (
+                <p className="ws-muted">
+                  {fr
+                    ? `${points.items.length} affichés sur ${points.total}.`
+                    : `Showing ${points.items.length} of ${points.total}.`}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {items.length > 0 ? (
+            <section className="app-section">
+              <h2 className="v2-heading">{fr ? "Corrections suivies" : "Tracked fixes"}</h2>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
-                  key={status}
                   type="button"
-                  className={`app-btn app-btn-sm ${filter === status ? "app-btn-primary" : ""}`}
-                  onClick={() => setFilter(status)}
-                  aria-pressed={filter === status}
+                  className={`app-btn app-btn-sm ${filter === "all" ? "app-btn-on" : ""}`}
+                  onClick={() => setFilter("all")}
+                  aria-pressed={filter === "all"}
                 >
-                  {label(REMEDIATION_STATUS_LABEL, status, fr)} · {count}
+                  {fr ? "Toutes" : "All"} · {total}
                 </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 app-card app-remediation-sheet overflow-hidden">
-            <ul className="divide-y divide-line">
-              {visible.map((item) => {
-                const verified = item.verificationOutcome
-                  ? label(REMEDIATION_OUTCOME_LABEL, item.verificationOutcome, fr)
-                  : null;
-                return (
-                  <li key={item.id} className="px-5 py-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="flex flex-wrap items-baseline gap-2">
-                        <span
-                          className={`text-[0.75rem] font-medium uppercase tracking-wide ${
-                            TONE[item.status] ?? "text-muted"
-                          }`}
-                        >
-                          {label(REMEDIATION_STATUS_LABEL, item.status, fr) ?? item.status}
-                        </span>
-                        <span className="text-[0.75rem] uppercase tracking-wide text-muted">
-                          {item.severity} · {item.priority} · {item.module}
-                        </span>
-                      </div>
-                      <span className="text-[0.75rem] text-muted">
-                        {fr ? "mise à jour" : "updated"} {relativeTime(item.updatedAt)}
-                      </span>
-                    </div>
-
-                    <Link
-                      to={`/app/analyses?analysis=${encodeURIComponent(item.analysisId)}`}
-                      className="mt-1 inline-flex items-center gap-1 text-sm font-medium hover:underline"
+                {REMEDIATION_STATUS_ORDER.map((status) => {
+                  const count = counts[status] ?? 0;
+                  if (count === 0) return null;
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      className={`app-btn app-btn-sm ${filter === status ? "app-btn-on" : ""}`}
+                      onClick={() => setFilter(status)}
+                      aria-pressed={filter === status}
                     >
-                      {item.title}
-                      <ArrowUpRight size={13} className="text-muted" />
-                    </Link>
+                      {label(REMEDIATION_STATUS_LABEL, status, fr)} · {count}
+                    </button>
+                  );
+                })}
+              </div>
 
-                    <p className="mt-1 text-xs text-muted">
-                      {item.controlId}
-                      {item.owner ? ` · ${fr ? "responsable" : "owner"} ${item.owner}` : ""}
-                      {item.dueAt ? ` · ${fr ? "échéance" : "due"} ${formatDate(item.dueAt)}` : ""}
-                    </p>
+              <div className="mt-4 app-card app-remediation-sheet overflow-hidden">
+                <ul className="divide-y divide-line">
+                  {visible.map((item) => {
+                    const verified = item.verificationOutcome
+                      ? label(REMEDIATION_OUTCOME_LABEL, item.verificationOutcome, fr)
+                      : null;
+                    return (
+                      <li key={item.id} className="px-5 py-4">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span
+                              className={`text-[0.75rem] font-medium uppercase tracking-wide ${
+                                TONE[item.status] ?? "text-muted"
+                              }`}
+                            >
+                              {label(REMEDIATION_STATUS_LABEL, item.status, fr) ?? item.status}
+                            </span>
+                            <span className="text-[0.75rem] uppercase tracking-wide text-muted">
+                              {isModule(item.module)
+                                ? MODULE_COPY[item.module].name[locale]
+                                : item.module}
+                            </span>
+                          </div>
+                          <span className="text-[0.75rem] text-muted">
+                            {fr ? "mise à jour" : "updated"} {relativeTime(item.updatedAt)}
+                          </span>
+                        </div>
 
-                    {/* Dix encoches par feuille : la correction est un parcours
+                        <Link
+                          to={`/app/analyses?analysis=${encodeURIComponent(item.analysisId)}`}
+                          className="mt-1 inline-flex items-center gap-1 text-sm font-medium hover:underline"
+                        >
+                          {item.title}
+                          <ArrowUpRight size={13} className="text-muted" />
+                        </Link>
+
+                        <p className="mt-1 text-xs text-muted">
+                          {item.owner ? `${fr ? "responsable" : "owner"} ${item.owner}` : ""}
+                          {item.dueAt
+                            ? ` · ${fr ? "échéance" : "due"} ${formatDate(item.dueAt)}`
+                            : ""}
+                        </p>
+
+                        {/* Dix encoches par feuille : la correction est un parcours
                         jalonné, pas un pourcentage. Toutes les dix = vérifiée,
                         et la feuille le montre. */}
-                    <div className="app-remediation-steps">
-                      <span
-                        className="app-remediation-notches"
-                        aria-hidden
-                        data-complete={item.steps.length >= 10 ? "true" : "false"}
-                      >
-                        {Array.from({ length: 10 }, (_, index) => (
+                        <div className="app-remediation-steps">
                           <span
-                            key={index}
-                            data-on={index < item.steps.length ? "true" : "false"}
-                          />
-                        ))}
-                      </span>
-                      <span className="app-remediation-step-text">
-                        {item.steps.length}/10 {fr ? "étapes" : "steps"}
-                        {item.nextStep
-                          ? ` · ${fr ? "prochaine" : "next"}: ${label(STEP_LABEL, item.nextStep, fr)}`
-                          : ""}
-                        {verified ? ` · ${verified}` : ""}
-                      </span>
-                    </div>
+                            className="app-remediation-notches"
+                            aria-hidden
+                            data-complete={item.steps.length >= 10 ? "true" : "false"}
+                          >
+                            {Array.from({ length: 10 }, (_, index) => (
+                              <span
+                                key={index}
+                                data-on={index < item.steps.length ? "true" : "false"}
+                              />
+                            ))}
+                          </span>
+                          <span className="app-remediation-step-text">
+                            {item.steps.length}/10 {fr ? "étapes" : "steps"}
+                            {item.nextStep
+                              ? ` · ${fr ? "prochaine" : "next"}: ${label(STEP_LABEL, item.nextStep, fr)}`
+                              : ""}
+                            {verified ? ` · ${verified}` : ""}
+                          </span>
+                        </div>
 
-                    {item.status === "verified" && item.verificationAnalysisId ? (
-                      <Link
-                        to={`/app/analyses?analysis=${encodeURIComponent(item.verificationAnalysisId)}`}
-                        className="mt-1 inline-block text-[0.75rem] text-success hover:underline"
-                      >
-                        {fr ? "voir l'analyse qui a vérifié" : "see the analysis that verified it"}
-                      </Link>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                        {item.status === "verified" && item.verificationAnalysisId ? (
+                          <Link
+                            to={`/app/analyses?analysis=${encodeURIComponent(item.verificationAnalysisId)}`}
+                            className="mt-1 inline-block text-[0.75rem] text-success hover:underline"
+                          >
+                            {fr
+                              ? "voir l'analyse qui a vérifié"
+                              : "see the analysis that verified it"}
+                          </Link>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
+          ) : null}
         </>
       )}
     </>

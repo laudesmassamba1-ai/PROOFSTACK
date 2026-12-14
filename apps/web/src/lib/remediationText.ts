@@ -11,16 +11,16 @@ export interface BilingualLabel {
 }
 
 export const REMEDIATION_STATUS_LABEL: Record<string, BilingualLabel> = {
-  proposed: { fr: "proposée", en: "proposed" },
-  approved: { fr: "approuvée", en: "approved" },
-  applied: { fr: "appliquée, à vérifier", en: "applied, to verify" },
-  verified: { fr: "vérifiée par une analyse", en: "verified by an analysis" },
-  failed: { fr: "échec de vérification", en: "verification failed" },
-  dismissed: { fr: "écartée", en: "dismissed" },
+  proposed: { fr: "À faire", en: "To do" },
+  approved: { fr: "Prévue", en: "Planned" },
+  applied: { fr: "Faite, à vérifier", en: "Done, to verify" },
+  verified: { fr: "Confirmée par un scan", en: "Confirmed by a scan" },
+  failed: { fr: "Toujours en échec", en: "Still failing" },
+  dismissed: { fr: "Écartée", en: "Dismissed" },
 };
 
 export const REMEDIATION_OUTCOME_LABEL: Record<string, BilingualLabel> = {
-  verified: { fr: "vérifiée par mesure", en: "verified by measurement" },
+  verified: { fr: "Confirmée", en: "Confirmed" },
   still_failing: { fr: "toujours en échec", en: "still failing" },
   inconclusive: { fr: "non concluant", en: "inconclusive" },
 };

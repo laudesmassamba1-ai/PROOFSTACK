@@ -15,6 +15,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  MessageSquareText,
   MessagesSquare,
   Minimize2,
   Monitor,
@@ -28,7 +29,6 @@ import {
   Search,
   Send,
   ShieldAlert,
-  Terminal,
   Trash2,
   Users,
   Wrench,
@@ -358,7 +358,7 @@ function describeFailure(
     (/model/i.test(message ?? "") && /not.*(exist|access|offer)/i.test(message ?? ""))
   ) {
     return fr
-      ? `${message ?? "Ce modèle n'existe pas sur cette clé."} Ouvre les réglages du modèle et choisis-en un dans la liste.`
+      ? `${message ?? "Ce modèle n'existe pas sur cette clé."} Ouvrez les réglages du modèle et choisissez-en un dans la liste.`
       : `${message ?? "This model does not exist on this key."} Open the model settings and pick one from the list.`;
   }
   if (code === "ai_invalid_key") {
@@ -369,11 +369,11 @@ function describeFailure(
   if (code === "ai_not_configured") {
     if (data.error?.details?.managed === false) {
       return fr
-        ? "L'assistant IA n'est pas activé sur ce déploiement. Les contrôles et les rapports fonctionnent sans IA ; tu peux connecter ta propre clé dans les réglages."
+        ? "L'assistant IA n'est pas activé sur ce déploiement. Les contrôles et les rapports fonctionnent sans IA ; vous pouvez connecter votre propre clé dans les réglages."
         : "The AI assistant is not enabled on this deployment. Controls and reports work without AI; you can connect your own key in the settings.";
     }
     return fr
-      ? "Aucun modèle connecté. Ouvre les réglages."
+      ? "Aucun modèle connecté. Ouvrez les réglages."
       : "No model connected. Open the settings.";
   }
   if (code === "managed_ai_quota") {
@@ -383,23 +383,23 @@ function describeFailure(
         : null;
     const horizon = minutes
       ? fr
-        ? `Réessaie dans ${minutes} min`
+        ? `Réessayez dans ${minutes} min`
         : `Retry in ${minutes} min`
       : fr
-        ? "Réessaie plus tard"
+        ? "Réessayez plus tard"
         : "Retry later";
     return fr
-      ? `Quota mensuel de l'assistant géré atteint. ${horizon}, ou connecte ta propre clé.`
+      ? `Quota mensuel de l'assistant géré atteint. ${horizon}, ou connectez votre propre clé.`
       : `The managed assistant's monthly quota is reached. ${horizon}, or connect your own key.`;
   }
   if (code === "ai_rate_limited") {
     return fr
-      ? "Trop de demandes cette heure-ci. Réessaie plus tard."
+      ? "Trop de demandes cette heure-ci. Réessayez plus tard."
       : "Too many requests this hour. Try again later.";
   }
   if (code === "ai_turn_budget") {
     return fr
-      ? "La question demandait trop d'étapes. Précise-la, ou baisse le niveau d'effort."
+      ? "La question demandait trop d'étapes. Précisez-la, ou baissez le niveau d'effort."
       : "The question needed too many steps. Narrow it, or lower the effort level.";
   }
   if (code === "payload_too_large" || status === 413) {
@@ -409,7 +409,7 @@ function describeFailure(
   }
   if (status === 502 || status === 504) {
     return fr
-      ? "La passerelle a coupé la requête avant la réponse (délai dépassé). Réessaie ; si ça se répète, baisse le niveau d'effort, Ultra enchaîne beaucoup d'appels d'outils."
+      ? "La passerelle a coupé la requête avant la réponse (délai dépassé). Réessayez ; si ça se répète, baissez le niveau d'effort, Ultra enchaîne beaucoup d'appels d'outils."
       : "The gateway cut the request before the answer (timeout). Retry; if it repeats, lower the effort level, Ultra chains many tool calls.";
   }
   if (message) return message;
@@ -898,7 +898,7 @@ const CHAT_TOOLS: ChatTool[] = [
     fr: "Les constats FAILED récents, avec les détails exacts.",
     en: "Recent FAILED findings with exact details.",
     starter: {
-      fr: "Quels sont les constats ouverts les plus récents ? Donne les détails exacts.",
+      fr: "Quels sont les constats ouverts les plus récents ? Donnez les détails exacts.",
       en: "Which findings are open most recently? Give exact details.",
     },
   },
@@ -938,7 +938,7 @@ const CHAT_TOOLS: ChatTool[] = [
     fr: "Scan FAIL d'une page ou d'un endpoint (sécurité, en-têtes).",
     en: "FAIL scan of a page or endpoint (security, headers).",
     starter: {
-      fr: "Lance un scan FAIL sur cette page : https://",
+      fr: "Lancez un scan FAIL sur cette page : https://",
       en: "Run a FAIL scan on this page: https://",
     },
   },
@@ -948,7 +948,7 @@ const CHAT_TOOLS: ChatTool[] = [
     fr: "Audit CLEAN d'une page : qualité d'interface, score /100.",
     en: "CLEAN audit of a page: UI quality, score /100.",
     starter: {
-      fr: "Lance un audit CLEAN sur cette page : https://",
+      fr: "Lancez un audit CLEAN sur cette page : https://",
       en: "Run a CLEAN audit on this page: https://",
     },
   },
@@ -958,7 +958,7 @@ const CHAT_TOOLS: ChatTool[] = [
     fr: "Crawl complet FAIL + CLEAN multi-pages, session incluse.",
     en: "Full FAIL + CLEAN multi-page crawl, session included.",
     starter: {
-      fr: "Lance un audit de site complet sur cette adresse : https://",
+      fr: "Lancez un audit de site complet sur cette adresse : https://",
       en: "Run a full site audit on this address: https://",
     },
   },
@@ -978,7 +978,7 @@ const CHAT_TOOLS: ChatTool[] = [
     fr: "Voir la page dans le navigateur intégré (rendu réel).",
     en: "See the page in the embedded browser (real render).",
     starter: {
-      fr: "Ouvre cette page dans le navigateur intégré : https://",
+      fr: "Ouvrez cette page dans le navigateur intégré : https://",
       en: "Open this page in the embedded browser: https://",
     },
   },
@@ -998,7 +998,7 @@ const CHAT_TOOLS: ChatTool[] = [
     fr: "Ouvrir une page réelle et garder la session pour agir dedans.",
     en: "Open a real page and keep the session to act in it.",
     starter: {
-      fr: "Ouvre cette page et dis-moi ce qu'il y a à faire : https://",
+      fr: "Ouvrez cette page et dites-moi ce qu'il y a à faire : https://",
       en: "Open this page and tell me what can be done there: https://",
     },
   },
@@ -1263,7 +1263,7 @@ export function AiChatPage(): React.ReactElement {
     };
   }, [immersive]);
   const [profile, setProfile] = useState<ProfileState | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(() => search.get("connect") === "1");
   const [baseUrlDraft, setBaseUrlDraft] = useState("https://api.openai.com/v1");
   // The guide puts the three free providers first and says so. Preselecting a paid
   // one made the first screen contradict its own promise, and sent the "open the key
@@ -2191,15 +2191,12 @@ export function AiChatPage(): React.ReactElement {
           {usageInfo ? (
             <p className="chat-usage">
               <span>
-                {fr ? "IA gérée : " : "Managed AI: "}
+                {fr ? "IA incluse : " : "Included AI: "}
                 {usageLine(usageInfo.managed.calls, usageInfo.managed.callsPerMonth, fr)}
               </span>
               <span>
                 {fr ? "Clé personnelle : " : "Personal key: "}
-                {usageInfo.personal.calls} {fr ? "appel(s)" : "call(s)"}
-              </span>
-              <span className="chat-usage-pricing">
-                {fr ? "Coût : non tarifé" : "Cost: not priced"}
+                {usageInfo.personal.calls} {fr ? "questions ce mois-ci" : "questions this month"}
               </span>
             </p>
           ) : null}
@@ -2402,17 +2399,22 @@ export function AiChatPage(): React.ReactElement {
             {/* empty state: centered greeting + composer, like the reference */}
             {!hasMessages && (
               <div className="chat-greeting">
-                <Terminal size={44} className="chat-greeting-mark" aria-hidden />
+                <MessageSquareText
+                  size={40}
+                  strokeWidth={1.5}
+                  className="chat-greeting-mark"
+                  aria-hidden
+                />
                 <h1 className="chat-greeting-title">{greeting}</h1>
                 <p className="chat-greeting-support">
                   {fr
-                    ? "WORLD · FLOW · EXIT — vos données, vos audits, aucune invention."
-                    : "WORLD · FLOW · EXIT — your data, your audits, no invention."}
+                    ? "Posez une question sur vos rapports. Les réponses partent de ce que les scans ont mesuré."
+                    : "Ask about your reports. Answers start from what the scans measured."}
                 </p>
                 {/* The only other door to connecting a model is the sidebar footer.
                     On a fresh account that door sits below the fold on short windows,
                     so the greeting carries the same action where the eye already is. */}
-                {!profile?.configured ? (
+                {!profile?.configured && !usageInfo?.managed.callsPerMonth ? (
                   <button
                     type="button"
                     className="chat-connect-cta"
@@ -2733,7 +2735,7 @@ export function AiChatPage(): React.ReactElement {
                           ? "Nouvelle clé (vide = garder l'actuelle)"
                           : "New key (empty = keep the current one)"
                         : fr
-                          ? "Colle ta clé API"
+                          ? "Collez votre clé API"
                           : "Paste your API key"}
                     </p>
                     <input
@@ -2845,10 +2847,10 @@ export function AiChatPage(): React.ReactElement {
                       <p className="chat-model-note">
                         {modelsLoading
                           ? fr
-                            ? "Lecture des modèles disponibles sur ta clé…"
+                            ? "Lecture des modèles disponibles sur votre clé…"
                             : "Reading the models available on your key…"
                           : fr
-                            ? `${profileModels.length} modèle(s) lus depuis ta clé. Un modèle absent de cette liste ne fonctionnera pas.`
+                            ? `${profileModels.length} modèle(s) lus depuis votre clé. Un modèle absent de cette liste ne fonctionnera pas.`
                             : `${profileModels.length} model(s) read from your key. A model absent from this list will not work.`}
                       </p>
                     </div>
@@ -2968,7 +2970,7 @@ export function AiChatPage(): React.ReactElement {
                 <div className="mt-3">
                   <p className="text-[0.75rem] leading-relaxed text-muted">
                     {fr
-                      ? "Donne les outils PROOFCORE (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE) à ton agent de code préféré : il lance les audits directement dans ton terminal, sur ton app locale."
+                      ? "Donnez les outils PROOFCORE (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE) à votre agent de code préféré : il lance les audits directement dans votre terminal, sur votre app locale."
                       : "Give PROOFCORE's tools (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE) to your favorite coding agent: it runs the audits in your terminal, on your local app."}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">

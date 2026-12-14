@@ -55,7 +55,7 @@ test.describe("la fenêtre d'analyse", () => {
       { timeout: 20_000 }
     );
 
-    await page.getByRole("button", { name: /see the result|voir le résultat/i }).click();
+    await page.getByRole("button", { name: /^(run the scan|lancer le scan)$/i }).click();
 
     const request = await streamRequest;
     expect(request.postDataJSON().url).toBe(FIXTURE);
@@ -76,7 +76,7 @@ test.describe("la fenêtre d'analyse", () => {
     ).toBeVisible({ timeout: 60_000 });
 
     // Les comptes viennent de la fixture : 0 `h1`, 1 `h2`, 1 image avec son `alt`.
-    await expect(window.getByText(/SECTIONS/i).first()).toBeVisible();
+    await expect(window.getByText(/structure/i).first()).toBeVisible();
     expect(await countOf(page, "h1")).toBe("0");
     expect(await countOf(page, "h2")).toBe("1");
     expect(await countOf(page, "images")).toBe("1");
@@ -85,10 +85,10 @@ test.describe("la fenêtre d'analyse", () => {
     // Pas de viewport dans la fixture : la fenêtre le dit, sans le maquiller.
     await expect(window.locator(".analysis-checks li[data-ok='false']").first()).toBeVisible();
 
-    // La fermeture ne touche pas au rapport : il est déjà là, derrière.
+    // La fermeture ne touche pas au rapport : il est déjà là, au-dessus.
     await window.locator(".analysis-close").click();
     await expect(page.locator(".analysis-window")).toHaveCount(0);
-    await expect(page.getByText(/bloquant|blocking issue/i).first()).toBeVisible();
+    await expect(page.locator(".ws-report-head h2")).toContainText(/à corriger|to fix/i);
   });
 
   test("un refus du serveur s'affiche dans la fenêtre, pas seulement dans la page", async ({
@@ -99,7 +99,7 @@ test.describe("la fenêtre d'analyse", () => {
     await page.goto("/app/start");
     // `file://` n'est pas une adresse scannable : le serveur refuse avant tout accès.
     await page.locator("#start-url").fill("http://localhost:1/nowhere");
-    await page.getByRole("button", { name: /see the result|voir le résultat/i }).click();
+    await page.getByRole("button", { name: /^(run the scan|lancer le scan)$/i }).click();
 
     const window = page.locator(".analysis-window");
     await expect(window).toBeVisible({ timeout: 10_000 });

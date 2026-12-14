@@ -61,7 +61,7 @@ export function InvitationBanner(): React.ReactElement | null {
       setNotice(
         accept
           ? fr
-            ? `Tu as rejoint « ${invitation.workspaceName} ». Il apparaît dans le sélecteur d'espace.`
+            ? `Vous avez rejoint « ${invitation.workspaceName} ». Il apparaît dans le sélecteur d'espace.`
             : `You joined “${invitation.workspaceName}”. It is now in the workspace switcher.`
           : fr
             ? `Invitation de « ${invitation.workspaceName} » refusée.`
@@ -103,7 +103,7 @@ export function InvitationBanner(): React.ReactElement | null {
                 <li key={invitation.id}>
                   <span>
                     <strong>{invitation.invitedByName || (fr ? "Un membre" : "A member")}</strong>{" "}
-                    {fr ? "t'invite à rejoindre" : "invites you to join"}{" "}
+                    {fr ? "vous invite à rejoindre" : "invites you to join"}{" "}
                     <strong>{invitation.workspaceName}</strong>{" "}
                     <span className="app-invite-role">({invitation.role})</span>
                   </span>

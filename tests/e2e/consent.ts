@@ -18,6 +18,6 @@ export async function dismissConsent(page: Page): Promise<void> {
     .then(() => true)
     .catch(() => false);
   if (!opened) return;
-  await consent.getByRole("button", { name: /autoriser|allow/i }).click();
+  await consent.getByRole("button", { name: /accepter|accept|autoriser|allow/i }).click();
   await consent.waitFor({ state: "detached" });
 }

@@ -613,8 +613,8 @@ export function Settings() {
           <Cannot
             reason={
               fr
-                ? "La modification du profil n'est pas exposée : l'API n'a aucun endpoint qui l'enregistrerait honnêtement. Le formulaire n'a pas été ajouté plutôt que d'être affiché désactivé."
-                : "Profile edits are not exposed yet: the API has no endpoint that would store them honestly. The form was not added instead of being shown disabled."
+                ? "Le nom et l'adresse e-mail ne se modifient pas encore ici."
+                : "Name and email cannot be changed here yet."
             }
           />
         </Card>

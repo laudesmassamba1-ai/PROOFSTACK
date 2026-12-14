@@ -1,15 +1,19 @@
-import { Activity, Download, GitCompare, MessageSquare, RefreshCw } from "lucide-react";
+import { Download, GitCompare, MessageSquareText, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { FindingRemediation, type Remediation } from "../../components/app/FindingRemediation.js";
+import { ScanReport } from "../../components/app/ScanReport.js";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { errorText } from "../../lib/errorText.js";
 import { formatDate, relativeTime } from "../../lib/format.js";
+import { isModule, MODULE_COPY } from "../../lib/modules.js";
+import type { PublicFinding } from "../../lib/publicScan.js";
 import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
+import { useControls } from "../../lib/useControls.js";
 
 /**
  * The Analysis Center.
@@ -95,17 +99,6 @@ const STATUS_TONE: Record<string, string> = {
   cancelled: "text-muted",
 };
 
-const FINDING_TONE: Record<string, string> = {
-  PASSED: "text-success",
-  FAILED: "text-danger",
-  WARNING: "text-warning",
-  SKIPPED: "text-muted",
-  BLOCKED: "text-warning",
-  ERROR: "text-danger",
-  NOT_APPLICABLE: "text-muted",
-  NOT_CONFIGURED: "text-muted",
-};
-
 interface Comparison {
   comparable: boolean;
   reasons: string[];
@@ -119,26 +112,61 @@ interface Comparison {
   measured: { before: string[]; after: string[] };
 }
 
+const COMPARE_WORD = {
+  appeared: { fr: "Nouveaux :", en: "New:" },
+  resolved: { fr: "Corrigés :", en: "Fixed:" },
+  persisting: { fr: "Toujours là :", en: "Still there:" },
+  unmeasured: { fr: "Non relus :", en: "Not read again:" },
+} as const;
+
+/** The stored record in the shape every report on screen uses. */
+function toReport(finding: Finding): PublicFinding {
+  return {
+    module: finding.module,
+    id: finding.controlId,
+    status:
+      finding.status === "PASSED"
+        ? "PASS"
+        : finding.status === "FAILED" || finding.status === "ERROR"
+          ? "FAIL"
+          : finding.status === "WARNING"
+            ? "WARN"
+            : "SKIPPED",
+    observed: finding.evidence.observed || finding.explanation.fact,
+  };
+}
+
+const STATUS_WORD: Record<string, { fr: string; en: string }> = {
+  queued: { fr: "En attente", en: "Queued" },
+  running: { fr: "En cours", en: "Running" },
+  completed: { fr: "Terminé", en: "Done" },
+  partial: { fr: "Incomplet", en: "Incomplete" },
+  failed: { fr: "Interrompu", en: "Interrupted" },
+  cancelled: { fr: "Annulé", en: "Cancelled" },
+};
+
 function StatusPill({ status }: { status: string }) {
+  const { locale } = useI18n();
   return (
-    <span
-      className={`text-[0.75rem] uppercase tracking-wide ${STATUS_TONE[status] ?? "text-muted"}`}
-    >
-      {status}
+    <span className={`text-[0.8125rem] font-medium ${STATUS_TONE[status] ?? "text-muted"}`}>
+      {STATUS_WORD[status]?.[locale] ?? status}
     </span>
   );
 }
 
+/** What was actually covered: modules, and pages when the scan followed links. */
 function CoverageLine({ coverage, fr }: { coverage: Coverage; fr: boolean }) {
   const pages = coverage.pages;
+  const modules = coverage.measuredModules.length;
   return (
-    <p className="mt-1 text-[0.75rem] text-muted">
-      {fr ? "couverture" : "coverage"} {Math.round(coverage.ratio * 100)}% ·{" "}
-      {coverage.measuredModules.length}/{coverage.applicableModules.length}{" "}
-      {fr ? "modules mesurés" : "modules measured"}
-      {pages ? ` · ${pages.scanned}/${pages.discovered} ${fr ? "pages relues" : "pages read"}` : ""}
-      {coverage.skipped.length > 0
-        ? ` · ${coverage.skipped.length} ${fr ? "ignoré(s)" : "skipped"}`
+    <p className="mt-1 text-[0.8125rem] text-muted">
+      {fr
+        ? `${modules} contrôle${modules > 1 ? "s" : ""}`
+        : `${modules} check${modules === 1 ? "" : "s"}`}
+      {pages
+        ? fr
+          ? `, ${pages.scanned} page${pages.scanned > 1 ? "s" : ""} sur ${pages.discovered}`
+          : `, ${pages.scanned} of ${pages.discovered} pages`
         : ""}
     </p>
   );
@@ -150,6 +178,7 @@ export function AnalysesPage() {
   const requested = search.get("analysis");
   const { locale } = useI18n();
   const fr = locale === "fr";
+  const controls = useControls(locale);
   const [list, setList] = useState<Analysis[] | null>(null);
   const [listError, setListError] = useState<ApiError | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -308,11 +337,11 @@ export function AnalysesPage() {
   return (
     <>
       <PageHeader
-        title={fr ? "Centre d'analyse" : "Analysis Center"}
+        title={fr ? "Rapports" : "Reports"}
         description={
           fr
-            ? "Toutes les analyses de cet espace, quelle que soit leur origine : Web, CLI, assistant, Desktop ou API."
-            : "Every analysis in this workspace, whatever started it: Web, CLI, assistant, Desktop or API."
+            ? "Tous les scans de cet espace, du plus récent au plus ancien."
+            : "Every scan in this workspace, newest first."
         }
         actions={
           <button type="button" className="app-btn" onClick={() => void loadList()}>
@@ -325,21 +354,28 @@ export function AnalysesPage() {
       {listError ? (
         <ErrorState error={listError} onRetry={() => void loadList()} />
       ) : !list ? (
-        <Loading label={fr ? "Chargement des analyses…" : "Loading analyses…"} />
+        <Loading label={fr ? "Lecture des rapports" : "Reading the reports"} />
       ) : list.length === 0 ? (
         <Empty
-          title={fr ? "Aucune analyse" : "No analysis"}
+          title={fr ? "Aucun rapport pour l'instant" : "No report yet"}
           body={
             fr
-              ? "Lancez un scan depuis Analyser, ou exécutez proofcore analyse. Les résultats apparaîtront ici."
-              : "Start a scan from Scan, or run proofcore analyse. Results will appear here."
+              ? "Chaque scan laisse ici un rapport que vous pouvez relire, comparer et télécharger."
+              : "Each scan leaves a report here that you can read again, compare and download."
           }
-          action={<Activity size={22} className="text-muted" />}
+          action={
+            <Link to="/app/start" className="app-btn app-btn-primary">
+              {fr ? "Lancer un scan" : "Run a scan"}
+            </Link>
+          }
         />
       ) : (
-        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <section aria-label={fr ? "Analyses" : "Analyses"} className="app-card overflow-hidden">
-            <ul className="divide-y divide-line">
+        <div className="ws-reports">
+          <section
+            aria-label={fr ? "Liste des rapports" : "Report list"}
+            className="ws-report-index"
+          >
+            <ul>
               {list.map((item) => (
                 <li key={item.id}>
                   <button
@@ -350,9 +386,6 @@ export function AnalysesPage() {
                       setAgainst("");
                     }}
                     aria-current={item.id === selected}
-                    className={`w-full px-4 py-3 text-left transition-colors hover:bg-surface-alt ${
-                      item.id === selected ? "bg-surface-alt" : ""
-                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <StatusPill status={item.status} />
@@ -361,10 +394,7 @@ export function AnalysesPage() {
                       </span>
                     </div>
                     <p className="mt-1 truncate text-sm font-medium" title={item.target}>
-                      {item.target}
-                    </p>
-                    <p className="text-[0.75rem] text-muted">
-                      {item.source} · {item.targetType} · {item.scope}
+                      {item.target.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                     </p>
                     <CoverageLine coverage={item.coverage} fr={fr} />
                   </button>
@@ -378,295 +408,230 @@ export function AnalysesPage() {
               <Loading label={fr ? "Chargement…" : "Loading…"} />
             ) : (
               <>
-                <div className="app-card p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="eyebrow">{fr ? "analyse" : "analysis"}</p>
-                      <h2 className="mt-1 break-all text-lg font-medium">{current.target}</h2>
-                      <p className="mt-1 text-xs text-muted">
-                        {current.engine} {current.engineVersion} · {current.environment} ·{" "}
+                {findingsError ? (
+                  <ErrorState error={findingsError} />
+                ) : !findings ? (
+                  <Loading label={fr ? "Lecture du rapport" : "Reading the report"} />
+                ) : findings.items.length === 0 ? (
+                  <Empty
+                    title={fr ? "Ce rapport est vide" : "This report is empty"}
+                    body={
+                      fr
+                        ? "Le scan s'est arrêté avant de mesurer quoi que ce soit. Cela ne dit rien de bon ni de mauvais sur le site."
+                        : "The scan stopped before measuring anything. That says nothing good or bad about the site."
+                    }
+                  />
+                ) : (
+                  <ScanReport
+                    key={current.id}
+                    scan={{ finalUrl: current.target, findings: findings.items.map(toReport) }}
+                    controls={controls}
+                    meta={
+                      <>
                         {formatDate(current.startedAt)}
-                        {current.durationMs !== null
-                          ? ` · ${Math.round(current.durationMs / 1000)} s`
-                          : ""}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <StatusPill status={current.status} />
-                      <Link
-                        className="app-btn"
-                        to={`/app/ai?context=analysis&analysis=${encodeURIComponent(current.id)}&label=${encodeURIComponent(current.target)}`}
-                      >
-                        <MessageSquare size={14} />
-                        {fr ? "Demander à l’assistant" : "Ask the assistant"}
-                      </Link>
-                      <button
-                        type="button"
-                        className="app-btn"
-                        onClick={() => void downloadReport("html")}
-                        disabled={busy}
-                        aria-label={
-                          fr
-                            ? "Télécharger le rapport HTML imprimable"
-                            : "Download the printable HTML report"
-                        }
-                      >
-                        <Download size={14} /> {fr ? "Rapport HTML" : "HTML report"}
-                      </button>
-                      <button
-                        type="button"
-                        className="app-btn"
-                        onClick={() => void downloadReport("json")}
-                        disabled={busy}
-                      >
-                        JSON
-                      </button>
-                      <button
-                        type="button"
-                        className="app-btn"
-                        onClick={() => void downloadReport("md")}
-                        disabled={busy}
-                        aria-label={
-                          fr
-                            ? "Télécharger le rapport Markdown complet"
-                            : "Download the full Markdown report"
-                        }
-                      >
-                        Markdown
-                      </button>
-                      <p className="w-full text-right text-[0.75rem] text-muted">{current.id}</p>
-                    </div>
-                  </div>
-                  <CoverageLine coverage={current.coverage} fr={fr} />
-                  {current.coverage.skipped.length > 0 ? (
-                    <ul className="mt-3 space-y-1 text-xs text-muted">
-                      {current.coverage.skipped.map((skip) => (
-                        <li key={skip.module}>
-                          <span className="font-medium">{skip.module}</span>: {skip.reason}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-
-                <div className="app-card mt-4 p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-medium">
-                      {fr ? "Comparer à une autre analyse" : "Compare with another analysis"}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="sr-only" htmlFor="compare-against">
-                        {fr ? "Analyse à comparer" : "Analysis to compare against"}
-                      </label>
-                      <select
-                        id="compare-against"
-                        className="app-shell-pill app-shell-select"
-                        value={against}
-                        onChange={(event) => setAgainst(event.target.value)}
-                      >
-                        <option value="">{fr ? "Choisir…" : "Choose…"}</option>
-                        {others.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.target} · {item.source} · {formatDate(item.createdAt)}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="app-btn app-btn-primary"
-                        disabled={busy || !against}
-                        onClick={() => void compare()}
-                      >
-                        <GitCompare size={14} />
-                        {fr ? "Comparer" : "Compare"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {compareError ? (
-                    <p className="mt-3 text-xs text-danger" role="alert">
-                      {errorText(compareError, fr)}
-                    </p>
-                  ) : comparison ? (
-                    <div className="mt-3">
-                      {!comparison.comparable ? (
-                        <p className="text-xs text-warning" role="status">
-                          {fr ? "Non comparable" : "Not comparable"}
-                          {comparison.reasons.length > 0
-                            ? ` : ${comparison.reasons.join(" ")}`
-                            : ""}
-                        </p>
-                      ) : (
-                        <>
-                          <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                        {current.status === "completed" ? null : (
+                          <>
+                            {", "}
+                            <StatusPill status={current.status} />
+                          </>
+                        )}
+                        {"."}
+                      </>
+                    }
+                    actions={
+                      <>
+                        <Link
+                          className="app-btn"
+                          to={`/app/ai?context=analysis&analysis=${encodeURIComponent(current.id)}&label=${encodeURIComponent(current.target)}`}
+                        >
+                          <MessageSquareText size={16} aria-hidden="true" />
+                          {fr ? "Demander à l’assistant" : "Ask the assistant"}
+                        </Link>
+                        <details className="ws-menu">
+                          <summary className="app-btn">
+                            <Download size={16} aria-hidden="true" />
+                            {fr ? "Télécharger" : "Download"}
+                          </summary>
+                          <div>
                             {(
                               [
-                                ["appeared", fr ? "nouveaux" : "new", "text-danger"],
-                                ["resolved", fr ? "corrigés" : "resolved", "text-success"],
-                                ["persisting", fr ? "toujours là" : "still there", "text-warning"],
-                                ["worsened", fr ? "aggravés" : "worse", "text-danger"],
-                                ["improved", fr ? "atténués" : "improved", "text-success"],
-                                ["unmeasured", fr ? "non relus" : "not re-read", "text-muted"],
+                                ["html", fr ? "Rapport HTML à imprimer" : "Printable HTML report"],
+                                ["md", "Markdown"],
+                                ["json", "JSON"],
                               ] as const
-                            ).map(([key, label, tone]) => (
-                              <div
-                                key={key}
-                                className="rounded-[var(--radius)] bg-surface-alt px-3 py-2"
+                            ).map(([format, name]) => (
+                              <button
+                                key={format}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void downloadReport(format)}
                               >
-                                <dt className="text-[0.75rem] uppercase tracking-wide text-muted">
-                                  {label}
-                                </dt>
-                                <dd className={`text-base font-medium ${tone}`}>
-                                  {comparison.counts[key] ?? 0}
-                                </dd>
-                              </div>
+                                {name}
+                              </button>
                             ))}
-                          </dl>
-                          {comparison.reasons.length > 0 ? (
-                            <p className="mt-2 text-xs text-muted">
-                              {comparison.reasons.join(" ")}
-                            </p>
-                          ) : null}
-                          {(
-                            [
-                              { key: "appeared", items: comparison.appeared },
-                              { key: "resolved", items: comparison.resolved },
-                              { key: "persisting", items: comparison.persisting },
-                              { key: "unmeasured", items: comparison.unmeasured },
-                            ] as const
-                          ).map(({ key, items }) =>
-                            items.length === 0 ? null : (
-                              <p key={key} className="mt-2 text-xs text-muted">
-                                <span className="font-medium">{key}:</span>{" "}
-                                {items.map((item) => item.controlId).join(" · ")}
-                              </p>
-                            )
-                          )}
-                        </>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="app-card mt-4 overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                    <h3 className="text-sm font-medium">{fr ? "Constats" : "Findings"}</h3>
-                    {findings ? (
-                      <span className="text-xs text-muted">
-                        {findings.total} {fr ? "au total" : "total"}
-                      </span>
-                    ) : null}
-                  </div>
-                  {findingsError ? (
-                    <div className="p-5">
-                      <ErrorState error={findingsError} />
-                    </div>
-                  ) : !findings ? (
-                    <Loading label={fr ? "Chargement des constats…" : "Loading findings…"} />
-                  ) : findings.items.length === 0 ? (
-                    <div className="p-5">
-                      <Empty
-                        title={fr ? "Aucun constat" : "No findings"}
-                        body={
-                          fr
-                            ? "Cette analyse n'a pas encore de constat exploitable. Un résultat partiel ne vaut pas un feu vert."
-                            : "This analysis has no usable finding yet. A partial result is not a green light."
-                        }
-                      />
-                    </div>
-                  ) : (
-                    <ul className="divide-y divide-line">
-                      {findings.items.map((finding) => (
-                        <li key={finding.key} className="px-5 py-4">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span
-                              className={`text-[0.75rem] font-medium uppercase tracking-wide ${
-                                FINDING_TONE[finding.status] ?? "text-muted"
-                              }`}
-                            >
-                              {finding.status}
-                            </span>
-                            <span className="text-[0.75rem] uppercase tracking-wide text-muted">
-                              {finding.severity} · {finding.priority} · {finding.module}
-                            </span>
                           </div>
-                          <p className="mt-1 text-sm font-medium">{finding.title}</p>
-                          <p className="mt-1 text-xs leading-relaxed text-muted">
-                            {finding.explanation.fact}
-                          </p>
-                          <details className="mt-2 text-xs">
-                            <summary className="cursor-pointer text-muted">
-                              {fr ? "Comprendre et corriger" : "Understand and fix"}
-                            </summary>
-                            <dl className="mt-2 space-y-1.5 text-muted">
-                              <div>
-                                <dt className="inline font-medium text-ink">
-                                  {fr ? "Ce que ça veut dire : " : "What it means: "}
-                                </dt>
-                                <dd className="inline">{finding.explanation.meaning}</dd>
-                              </div>
-                              <div>
-                                <dt className="inline font-medium text-ink">
-                                  {fr ? "Conséquence : " : "Impact: "}
-                                </dt>
-                                <dd className="inline">{finding.explanation.impact}</dd>
-                              </div>
-                              <div>
-                                <dt className="inline font-medium text-ink">
-                                  {fr ? "Preuve : " : "Evidence: "}
-                                </dt>
-                                <dd className="inline">
-                                  {finding.evidence.method} — {finding.evidence.observed}
-                                  {finding.evidence.expected
-                                    ? ` (${fr ? "attendu" : "expected"}: ${finding.evidence.expected})`
-                                    : ""}
-                                </dd>
-                              </div>
-                              <div>
-                                <dt className="inline font-medium text-ink">
-                                  {fr ? "Correction : " : "Fix: "}
-                                </dt>
-                                <dd className="inline">{finding.explanation.fix}</dd>
-                              </div>
-                              <div>
-                                <dt className="inline font-medium text-ink">
-                                  {fr ? "Vérification : " : "Verification: "}
-                                </dt>
-                                <dd className="inline">{finding.explanation.verification}</dd>
-                              </div>
-                            </dl>
-                          </details>
-                          <Link
-                            className="app-btn mt-2"
-                            to={`/app/ai?context=finding&analysis=${encodeURIComponent(finding.analysisId)}&finding=${encodeURIComponent(finding.key)}&label=${encodeURIComponent(finding.title)}`}
-                          >
-                            <MessageSquare size={13} />
-                            {fr ? "Expliquer avec l’assistant" : "Explain with the assistant"}
-                          </Link>
-                          <FindingRemediation
-                            workspaceId={workspaceId}
-                            analysisId={finding.analysisId}
-                            findingKey={finding.key}
-                            existing={remediations[`${finding.analysisId}:${finding.key}`] ?? null}
-                            candidates={others.map((item) => ({
-                              id: item.id,
-                              label: `${item.target} · ${item.source} · ${formatDate(item.createdAt)}`,
-                            }))}
-                            onChange={(next) => {
-                              const key = `${finding.analysisId}:${finding.key}`;
-                              setRemediations((current) => {
-                                const copy = { ...current };
-                                if (next) copy[key] = next;
-                                else delete copy[key];
-                                return copy;
-                              });
-                            }}
-                          />
+                        </details>
+                      </>
+                    }
+                    detail={(point) => {
+                      const finding = findings.items.find(
+                        (item) => item.module === point.module && item.controlId === point.id
+                      );
+                      if (!finding) return null;
+                      return (
+                        <FindingRemediation
+                          workspaceId={workspaceId}
+                          analysisId={finding.analysisId}
+                          findingKey={finding.key}
+                          existing={remediations[`${finding.analysisId}:${finding.key}`] ?? null}
+                          candidates={others.map((item) => ({
+                            id: item.id,
+                            label: `${item.target}, ${formatDate(item.createdAt)}`,
+                          }))}
+                          onChange={(next) => {
+                            const key = `${finding.analysisId}:${finding.key}`;
+                            setRemediations((current) => {
+                              const copy = { ...current };
+                              if (next) copy[key] = next;
+                              else delete copy[key];
+                              return copy;
+                            });
+                          }}
+                        />
+                      );
+                    }}
+                  />
+                )}
+                {current.coverage.skipped.length > 0 ? (
+                  <details className="ws-panel ws-skipped">
+                    <summary>
+                      {fr
+                        ? `Contrôles non lancés : ${current.coverage.skipped.length}`
+                        : `Checks that did not run: ${current.coverage.skipped.length}`}
+                    </summary>
+                    <ul>
+                      {current.coverage.skipped.map((skip) => (
+                        <li key={skip.module}>
+                          <strong>
+                            {isModule(skip.module)
+                              ? MODULE_COPY[skip.module].name[locale]
+                              : skip.module}
+                          </strong>{" "}
+                          {skip.reason}
                         </li>
                       ))}
                     </ul>
-                  )}
-                </div>
+                  </details>
+                ) : null}
+
+                {others.length > 0 ? (
+                  <div className="ws-panel ws-compare">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3>{fr ? "Comparer à un autre scan" : "Compare with another scan"}</h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="sr-only" htmlFor="compare-against">
+                          {fr ? "Scan à comparer" : "Scan to compare against"}
+                        </label>
+                        <select
+                          id="compare-against"
+                          className="app-shell-pill app-shell-select"
+                          value={against}
+                          onChange={(event) => setAgainst(event.target.value)}
+                        >
+                          <option value="">{fr ? "Choisir…" : "Choose…"}</option>
+                          {others.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.target}, {formatDate(item.createdAt)}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="app-btn"
+                          disabled={busy || !against}
+                          onClick={() => void compare()}
+                        >
+                          <GitCompare size={14} />
+                          {fr ? "Comparer" : "Compare"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {compareError ? (
+                      <p className="mt-3 text-xs text-danger" role="alert">
+                        {errorText(compareError, fr)}
+                      </p>
+                    ) : comparison ? (
+                      <div className="mt-3">
+                        {!comparison.comparable ? (
+                          <p className="text-xs text-warning" role="status">
+                            {fr ? "Non comparable" : "Not comparable"}
+                            {comparison.reasons.length > 0
+                              ? ` : ${comparison.reasons.join(" ")}`
+                              : ""}
+                          </p>
+                        ) : (
+                          <>
+                            <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                              {(
+                                [
+                                  ["appeared", fr ? "nouveaux" : "new", "text-danger"],
+                                  ["resolved", fr ? "corrigés" : "resolved", "text-success"],
+                                  [
+                                    "persisting",
+                                    fr ? "toujours là" : "still there",
+                                    "text-warning",
+                                  ],
+                                  ["worsened", fr ? "aggravés" : "worse", "text-danger"],
+                                  ["improved", fr ? "atténués" : "improved", "text-success"],
+                                  ["unmeasured", fr ? "non relus" : "not re-read", "text-muted"],
+                                ] as const
+                              ).map(([key, label, tone]) => (
+                                <div
+                                  key={key}
+                                  className="rounded-[var(--radius)] bg-surface-alt px-3 py-2"
+                                >
+                                  <dt className="text-[0.75rem] uppercase tracking-wide text-muted">
+                                    {label}
+                                  </dt>
+                                  <dd className={`text-base font-medium ${tone}`}>
+                                    {comparison.counts[key] ?? 0}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                            {comparison.reasons.length > 0 ? (
+                              <p className="mt-2 text-xs text-muted">
+                                {comparison.reasons.join(" ")}
+                              </p>
+                            ) : null}
+                            {(
+                              [
+                                { key: "appeared", items: comparison.appeared },
+                                { key: "resolved", items: comparison.resolved },
+                                { key: "persisting", items: comparison.persisting },
+                                { key: "unmeasured", items: comparison.unmeasured },
+                              ] as const
+                            ).map(({ key, items }) =>
+                              items.length === 0 ? null : (
+                                <p key={key} className="mt-2 text-xs text-muted">
+                                  <span className="font-medium">{COMPARE_WORD[key][locale]}</span>{" "}
+                                  {items
+                                    .map(
+                                      (item) =>
+                                        controls[`${item.module}:${item.controlId}`]?.title ??
+                                        item.title
+                                    )
+                                    .join(", ")}
+                                </p>
+                              )
+                            )}
+                          </>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </>
             )}
           </section>

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Empty, ErrorState, Field, Loading, StatusBadge } from "../../components/app/ui.js";
@@ -7,6 +7,7 @@ import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { environmentLabel } from "../../lib/appLabels.js";
 import { relativeTime } from "../../lib/format.js";
+import { MODULE_COPY, scanPath } from "../../lib/modules.js";
 import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
 
@@ -32,9 +33,9 @@ export function Projects() {
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({
     name: "",
-    baseUrl: "http://localhost:3000",
+    baseUrl: "",
     stack: "",
-    environment: "local",
+    environment: "production",
   });
   const [modules, setModules] = useState<string[]>([...MODULES]);
   const [formError, setFormError] = useState<ApiError | Error | null>(null);
@@ -77,7 +78,7 @@ export function Projects() {
         },
       });
       setCreating(false);
-      setForm({ name: "", baseUrl: "http://localhost:3000", stack: "", environment: "local" });
+      setForm({ name: "", baseUrl: "", stack: "", environment: "production" });
       setModules([...MODULES]);
       await load();
     } catch (caught) {
@@ -95,7 +96,6 @@ export function Projects() {
   return (
     <>
       <PageHeader
-        eyebrow={`${t("ws.overview.projects").toUpperCase()} / ${t("ws.overview.eyebrow")}`}
         title={t("ws.projects.title")}
         description={t("ws.projects.description")}
         actions={
@@ -113,7 +113,6 @@ export function Projects() {
         <section className="app-sheet mb-5">
           <header className="app-workbench-head">
             <div>
-              <p className="app-eyebrow">00 / {t("ws.projects.new")}</p>
               <h2 className="app-workbench-title">{t("ws.projects.new")}</h2>
             </div>
           </header>
@@ -137,6 +136,7 @@ export function Projects() {
                 id="project-base-url"
                 className="app-input"
                 type="url"
+                placeholder="https://"
                 required
                 value={form.baseUrl}
                 onChange={(event) => setForm({ ...form, baseUrl: event.target.value })}
@@ -182,7 +182,7 @@ export function Projects() {
                         )
                       }
                     />
-                    {module.toUpperCase()}
+                    {MODULE_COPY[module].name[locale]}
                   </label>
                 ))}
               </div>
@@ -248,44 +248,37 @@ export function Projects() {
           />
         </section>
       ) : (
-        <>
-          <p className="app-eyebrow mb-3">{t("ws.projects.count", { count: projects.length })}</p>
-          <div className="app-project-list">
-            {projects.map((project, index) => (
+        <ul className="ws-sites">
+          {projects.map((project) => (
+            <li key={project.id} className="ws-panel">
+              <div>
+                <h2>
+                  <Link
+                    to={`/app/projects/${project.id}`}
+                    aria-label={`${t("ws.projects.open")}: ${project.name}`}
+                  >
+                    {project.name}
+                  </Link>
+                </h2>
+                <p className="ws-muted">{project.baseUrl.replace(/^https?:\/\//, "")}</p>
+              </div>
+              <p className="ws-muted">
+                {project.lastRunAt
+                  ? t("ws.projects.last", { time: relativeTime(project.lastRunAt) })
+                  : t("ws.projects.never")}
+              </p>
+              {project.lastRunStatus ? <StatusBadge status={project.lastRunStatus} /> : null}
               <Link
-                key={project.id}
-                to={`/app/projects/${project.id}`}
-                className="app-project-row"
-                aria-label={`${t("ws.projects.open")}: ${project.name}`}
+                to={scanPath(project.baseUrl, [])}
+                state={{ run: true }}
+                className="app-btn app-btn-sm"
+                aria-label={fr ? `Scanner ${project.name}` : `Scan ${project.name}`}
               >
-                <span className="app-project-index">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0">
-                  <h2 className="app-project-name truncate">{project.name}</h2>
-                  <p className="app-project-target">{project.baseUrl}</p>
-                </div>
-                <div className="app-project-meta">
-                  <span>{environmentLabel(project.environment, fr)}</span>
-                  {project.enabledModules.map((module) => (
-                    <span key={module}>{module.toUpperCase()}</span>
-                  ))}
-                  <span>
-                    {project.lastRunAt
-                      ? t("ws.projects.last", { time: relativeTime(project.lastRunAt) })
-                      : t("ws.projects.never")}
-                  </span>
-                </div>
-                <div className="app-project-side">
-                  {project.lastRunStatus ? (
-                    <StatusBadge status={project.lastRunStatus} />
-                  ) : (
-                    <span className="app-badge">{t("ws.projects.noRuns")}</span>
-                  )}
-                  <ArrowUpRight size={16} aria-hidden />
-                </div>
+                {fr ? "Scanner" : "Scan"}
               </Link>
-            ))}
-          </div>
-        </>
+            </li>
+          ))}
+        </ul>
       )}
     </>
   );

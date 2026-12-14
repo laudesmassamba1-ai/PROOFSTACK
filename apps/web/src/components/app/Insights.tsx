@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import { severityLabel } from "../../lib/appLabels.js";
+import { isModule, MODULE_COPY } from "../../lib/modules.js";
+import { ModuleShape } from "../brand/ModuleShape.js";
 
 /**
  * Small dependency-free SVG charts for the workspace insights.
@@ -173,33 +175,28 @@ export function SeverityBreakdown({
 
 export function ModulePassRates({
   modules = [],
+  locale,
 }: {
   modules?: { module: string; passed: number; failed: number; total: number }[];
+  locale: "fr" | "en";
 }): React.ReactElement {
   return (
-    <div className="space-y-3">
+    <ul className="ws-rates">
       {modules.map((entry) => {
         const rate = entry.total > 0 ? Math.round((entry.passed / entry.total) * 100) : null;
         return (
-          <div key={entry.module} className="flex items-center gap-3">
-            <span className="w-14 text-[11px] font-bold tracking-wide text-foreground/80">
-              {entry.module.toUpperCase()}
+          <li key={entry.module} data-low={entry.failed > 0 || undefined}>
+            {isModule(entry.module) ? <ModuleShape module={entry.module} size={16} /> : null}
+            <span>
+              {isModule(entry.module) ? MODULE_COPY[entry.module].name[locale] : entry.module}
             </span>
-            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-              {rate !== null && (
-                <div
-                  className={`h-full rounded-full ${rate >= 90 ? "bg-success" : rate >= 60 ? "bg-warning" : "bg-danger"}`}
-                  style={{ width: `${rate}%` }}
-                />
-              )}
+            <strong>{rate === null ? "–" : `${rate} %`}</strong>
+            <div className="ws-meter" aria-hidden="true">
+              <span style={{ transform: `scaleX(${(rate ?? 0) / 100})` }} />
             </div>
-            <span className="w-12 text-right text-xs font-semibold tabular-nums">
-              {rate === null ? "—" : `${rate}%`}
-            </span>
-          </div>
+          </li>
         );
       })}
-      {modules.length === 0 && <p className="text-xs text-muted-foreground">—</p>}
-    </div>
+    </ul>
   );
 }

@@ -383,7 +383,7 @@ export function StackedBars({
               onPointerEnter={() => setHover(index)}
               onFocus={() => setHover(index)}
               onBlur={() => setHover(null)}
-              aria-label={`${point.label}: ${point.primary} ${fr ? "mesurés" : "measured"}, ${point.secondary} ${fr ? "en échec" : "failed"}`}
+              aria-label={`${point.label}: ${point.primary} ${fr ? "réussis" : "passed"}, ${point.secondary} ${fr ? "en échec" : "failed"}`}
             >
               <span
                 className="bars-stack"
@@ -416,13 +416,13 @@ export function StackedBars({
           <>
             <span className="chart-readout-label">{active.label}</span>
             <span className="chart-readout-value">
-              {active.primary} {fr ? "mesurés" : "measured"} · {active.secondary}{" "}
+              {active.primary} {fr ? "réussis" : "passed"}, {active.secondary}{" "}
               {fr ? "en échec" : "failed"}
             </span>
           </>
         ) : (
           <span className="chart-readout-hint">
-            {fr ? "Survolez une colonne." : "Hover a column."}
+            {points[0]?.label} – {points.at(-1)?.label}
           </span>
         )}
       </p>

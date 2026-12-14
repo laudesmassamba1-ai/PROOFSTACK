@@ -1,6 +1,5 @@
 import { ArrowUpRight, Globe, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { ScanStep } from "../../lib/scanStream.js";
 
 /**
@@ -135,20 +134,24 @@ export function AnalysisWindow({
   const seconds = (elapsed / 1000).toFixed(1);
   const done = respondedAt !== null;
 
-  // Portail sur `body` : un ancêtre animé (transform) casserait `position: fixed`, et la
-  // fenêtre sortirait de l'écran au lieu de se poser en bas à droite.
-  return createPortal(
-    <div
-      className="analysis-overlay"
-      role="dialog"
-      aria-modal="false"
-      aria-label={fr ? "Analyse en direct" : "Live analysis"}
-    >
-      <section className="analysis-window" data-state={done ? "done" : "running"}>
+  // Dans la page, pas par-dessus : le rapport ne doit jamais se lire derrière une fenêtre.
+  return (
+    <div className="analysis-overlay">
+      <section
+        className="analysis-window"
+        data-state={done ? "done" : "running"}
+        aria-label={fr ? "Déroulé du scan" : "Scan progress"}
+      >
         <header className="analysis-head">
           <p className="analysis-title">
             <Globe size={15} aria-hidden />
-            {fr ? "Analyse en direct" : "Live analysis"}
+            {done
+              ? fr
+                ? "Ce que le scan a lu"
+                : "What the scan read"
+              : fr
+                ? "Scan en cours"
+                : "Scan running"}
             <span className="analysis-target">{target}</span>
           </p>
           <span className="analysis-clock" aria-live="off">
@@ -236,7 +239,7 @@ export function AnalysisWindow({
             {structure ? (
               <div className="analysis-facts">
                 <div className="analysis-facts-block">
-                  <p className="analysis-facts-title">{fr ? "SECTIONS" : "SECTIONS"}</p>
+                  <p className="analysis-facts-title">{fr ? "Structure" : "Structure"}</p>
                   <div className="analysis-counts">
                     <Count
                       label={fr ? "sections" : "sections"}
@@ -250,7 +253,7 @@ export function AnalysisWindow({
                   </div>
                 </div>
                 <div className="analysis-facts-block">
-                  <p className="analysis-facts-title">{fr ? "TITRES" : "HEADINGS"}</p>
+                  <p className="analysis-facts-title">{fr ? "Contenu" : "Content"}</p>
                   <div className="analysis-counts">
                     <Count label="h1" value={structure.headings.h1} />
                     <Count label="h2" value={structure.headings.h2} />
@@ -267,14 +270,14 @@ export function AnalysisWindow({
                 </div>
                 <div className="analysis-facts-block">
                   <p className="analysis-facts-title">
-                    {fr ? "DIMENSIONS SUR UN TÉLÉPHONE" : "DIMENSIONS ON A PHONE"}
+                    {fr ? "Affichage sur téléphone" : "Display on a phone"}
                   </p>
                   <ul className="analysis-checks">
                     <li data-ok={structure.viewport.declared ? "true" : "false"}>
                       {structure.viewport.declared
                         ? fr
-                          ? `viewport déclaré · ${structure.viewport.content.slice(0, 48)}`
-                          : `viewport declared · ${structure.viewport.content.slice(0, 48)}`
+                          ? `viewport déclaré : ${structure.viewport.content.slice(0, 48)}`
+                          : `viewport declared: ${structure.viewport.content.slice(0, 48)}`
                         : fr
                           ? "aucun viewport : la page ne s'adapte pas à un téléphone"
                           : "no viewport: the page does not adapt to a phone"}
@@ -306,17 +309,9 @@ export function AnalysisWindow({
             ) : null}
 
             {error ? <p className="analysis-error">{error}</p> : null}
-            {done && !error ? (
-              <p className="analysis-end">
-                {fr
-                  ? "Analyse terminée. Le rapport lisible est derrière cette fenêtre."
-                  : "Analysis complete. The readable report is behind this window."}
-              </p>
-            ) : null}
           </div>
         </div>
       </section>
-    </div>,
-    document.body
+    </div>
   );
 }

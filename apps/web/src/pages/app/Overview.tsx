@@ -1,22 +1,22 @@
 import { ArrowRight, FolderPlus, ScanLine, Terminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { LineChart, StackedBars } from "../../components/app/charts.js";
-import { ModulePassRates, SeverityBreakdown } from "../../components/app/Insights.js";
+import { StackedBars } from "../../components/app/charts.js";
+import { ModulePassRates } from "../../components/app/Insights.js";
 import { KpiCard } from "../../components/app/KpiCards.js";
-import { ProgressConsole } from "../../components/app/ProgressConsole.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { ModuleShape } from "../../components/brand/ModuleShape.js";
 import { ScanField } from "../../components/v2/ScanField.js";
 import { ScoreDisc } from "../../components/v2/ScoreDisc.js";
-import { StatusMark, type Verdict } from "../../components/v2/StatusMark.js";
+import { StatusIcon, StatusMark, type Verdict } from "../../components/v2/StatusMark.js";
 import { useI18n } from "../../i18n/index.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
-import { planLabel, severityLabel, usageLabel } from "../../lib/appLabels.js";
+import { planLabel, usageLabel } from "../../lib/appLabels.js";
 import { duration, formatDate, relativeTime } from "../../lib/format.js";
-import { LEAD_MODULES, MODULE_COPY } from "../../lib/modules.js";
+import { isModule, LEAD_MODULES, MODULE_COPY, scanPath } from "../../lib/modules.js";
 import { useAutoRefresh } from "../../lib/refresh.js";
 import { useSession } from "../../lib/session.js";
+import { controlName, useControls } from "../../lib/useControls.js";
 
 interface Insights {
   runsPerDay: { day: string; total: number; passed: number; failed: number }[];
@@ -62,10 +62,13 @@ interface Overview {
     errors: number;
     lastRunAt?: string;
   }[];
+  /** Every control whose latest measurement failed; the list below is only its start. */
+  openFailures?: number;
   recentFailures: {
     id: string;
     title: string;
     module: string;
+    fingerprint?: string | null;
     severity: string;
     detectedAt: string;
     projectId: string;
@@ -85,6 +88,22 @@ interface Overview {
   };
 }
 
+/** The chart says fourteen days, so it shows fourteen: a day without a scan is an empty slot. */
+function fourteenDays(recorded: Insights["runsPerDay"]): Insights["runsPerDay"] {
+  const today = Date.now();
+  return Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(today - (13 - index) * 86_400_000).toISOString().slice(0, 10);
+    return recorded.find((entry) => entry.day === day) ?? { day, total: 0, passed: 0, failed: 0 };
+  });
+}
+
+function dayLabel(day: string, locale: "fr" | "en"): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "short",
+  });
+}
+
 /** The word a card carries, from what the last run recorded and nothing else. */
 function moduleVerdict(record: Overview["modules"][number] | undefined): Verdict {
   if (!record?.lastRunAt) return "untested";
@@ -96,6 +115,7 @@ export function Overview() {
   const { workspaceId } = useSession();
   const { locale, t } = useI18n();
   const fr = locale === "fr";
+  const controls = useControls(locale);
 
   const navigate = useNavigate();
   const [data, setData] = useState<Overview | null>(null);
@@ -145,7 +165,7 @@ export function Overview() {
     return <Loading label={fr ? "Chargement de la situation…" : "Loading the situation…"} />;
 
   const latest = data.recentRuns[0];
-  const failures = data.recentFailures.length;
+  const failures = data.openFailures ?? data.recentFailures.length;
   const hasProjects = data.projects.length > 0;
   const hasRuns = data.recentRuns.length > 0;
 
@@ -187,54 +207,65 @@ export function Overview() {
   const used = runsCounter?.used ?? 0;
   const percent = quota > 0 ? Math.min(100, Math.round((used / quota) * 100)) : 0;
 
+  const scans = insights?.runsPerDay.reduce((total, day) => total + day.total, 0) ?? 0;
   const kpiCards = [
     <KpiCard
-      key="projects"
-      label={fr ? "Projets" : "Projects"}
-      value={data.projects.length}
-      tone="neutral"
-      note={
-        latest
-          ? `${latest.projectName} · ${relativeTime(latest.startedAt)}`
-          : fr
-            ? "Aucun projet suivi"
-            : "No tracked project"
-      }
-    />,
-    <KpiCard
-      key="checks"
-      label={fr ? "Vérifications · 14 j" : "Checks · 14d"}
-      value={insights ? insights.runsPerDay.reduce((total, day) => total + day.total, 0) : 0}
-      tone="success"
-      spark={insights?.runsPerDay.map((day) => day.total)}
-      note={fr ? "Sur les quatorze derniers jours" : "Over the last fourteen days"}
-    />,
-    <KpiCard
       key="failures"
-      label={fr ? "Constats ouverts" : "Open findings"}
+      label={fr ? "Points à corriger" : "Points to fix"}
       value={failures}
       tone={failures > 0 ? "danger" : "neutral"}
       note={
         firstFailure
-          ? `${firstFailure.module.toUpperCase()} · ${relativeTime(firstFailure.detectedAt)}`
+          ? fr
+            ? `Le dernier vu ${relativeTime(firstFailure.detectedAt)}`
+            : `Last seen ${relativeTime(firstFailure.detectedAt)}`
           : fr
-            ? "Aucun défaut ouvert"
-            : "No open defect"
+            ? "Rien d'ouvert"
+            : "Nothing open"
       }
     />,
     <KpiCard
+      key="checks"
+      label={fr ? "Scans sur 14 jours" : "Scans over 14 days"}
+      value={scans}
+      tone="neutral"
+      spark={
+        scans > 1
+          ? insights
+            ? fourteenDays(insights.runsPerDay).map((day) => day.total)
+            : undefined
+          : undefined
+      }
+      note={
+        latest
+          ? fr
+            ? `Le dernier ${relativeTime(latest.startedAt)}`
+            : `Last one ${relativeTime(latest.startedAt)}`
+          : fr
+            ? "Aucun scan"
+            : "No scan yet"
+      }
+    />,
+    <KpiCard
+      key="projects"
+      label={fr ? "Sites suivis" : "Sites tracked"}
+      value={data.projects.length}
+      tone="neutral"
+      note={latest?.projectName ?? (fr ? "Aucun site" : "No site yet")}
+    />,
+    <KpiCard
       key="quota"
-      label={fr ? "Quota du plan" : "Plan quota"}
-      value={percent}
-      suffix="%"
-      tone="cyan"
-      meter={percent}
+      label={fr ? "Scans ce mois-ci" : "Scans this month"}
+      value={used}
+      suffix={quota === -1 ? undefined : ` / ${quota}`}
+      tone="neutral"
+      meter={quota === -1 ? undefined : percent}
       note={
         quota === -1
           ? fr
-            ? "Illimité ce mois-ci"
-            : "Unlimited this month"
-          : `${used} / ${quota} · ${data.subscription.planName}`
+            ? "Sans limite"
+            : "No limit"
+          : planLabel(data.subscription.planKey, data.subscription.planName, fr)
       }
     />,
   ];
@@ -243,7 +274,7 @@ export function Overview() {
     {
       to: "/app/start",
       icon: ScanLine,
-      title: fr ? "Scanner une page" : "Scan a page",
+      title: fr ? "Lancer un premier scan" : "Run a first scan",
       body: fr ? "Un premier rapport, sans rien installer." : "A first report, nothing to install.",
     },
     {
@@ -277,9 +308,7 @@ export function Overview() {
                 ? "Une page publique suffit. Le rapport reste dans cet espace."
                 : "One public page is enough. The report stays in this workspace."
             }
-            onScan={(url) =>
-              navigate(`/app/start?target=${encodeURIComponent(url)}`, { state: { run: true } })
-            }
+            onScan={(url) => navigate(scanPath(url), { state: { run: true } })}
           />
         </div>
         <ScoreDisc
@@ -311,10 +340,8 @@ export function Overview() {
             ))}
           </ol>
           {onboarded === false ? (
-            <Link to="/app/onboarding" className="v2-link">
-              {fr
-                ? "Régler les contrôles en quatre questions"
-                : "Tune the checks with four questions"}
+            <Link to="/app/onboarding" className="ws-link">
+              {fr ? "Découvrir PROOFCORE en une minute" : "Discover PROOFCORE in one minute"}
             </Link>
           ) : null}
         </section>
@@ -323,7 +350,7 @@ export function Overview() {
       <section className="app-section" aria-labelledby="module-objects-title">
         <div className="section-line">
           <h2 id="module-objects-title" className="v2-heading">
-            {fr ? "Les cinq questions" : "The five questions"}
+            {fr ? "Vos contrôles" : "Your checks"}
           </h2>
           <ul className="status-legend" aria-label={fr ? "Légende des statuts" : "Status legend"}>
             {(["pass", "warn", "fail", "untested"] as Verdict[]).map((verdict) => (
@@ -344,8 +371,11 @@ export function Overview() {
                 className="app-object-card module-card"
                 data-verdict={verdict}
               >
-                <ModuleShape module={module} size={88} outline={verdict === "untested"} />
-                <h3>{module.toUpperCase()}</h3>
+                <ModuleShape module={module} size={48} outline={verdict === "untested"} />
+                <h3>
+                  {MODULE_COPY[module].name[locale]}
+                  <span className="sr-only"> {module.toUpperCase()}</span>
+                </h3>
                 <p>{MODULE_COPY[module].question[locale]}</p>
                 <StatusMark verdict={verdict} locale={locale} />
                 <p className="module-counts">
@@ -361,128 +391,42 @@ export function Overview() {
             );
           })}
         </div>
-        <p className="module-aside">
-          {fr
-            ? "OFFENSE, le sixième module, sonde activement un site. Il reste fermé tant que vous n'avez pas prouvé que le site est à vous."
-            : "OFFENSE, the sixth module, probes a site actively. It stays closed until you prove the site is yours."}{" "}
-          <Link to="/app/modules/offense" className="v2-link">
-            {fr ? "Voir les conditions" : "See the conditions"}
-          </Link>
-        </p>
       </section>
 
-      {/* The trend panels are the page's most expensive real estate. Before the first
-          run they would render three near-empty boxes of "…", half a viewport of paper
-          that answers nothing — so the whole section waits for the data that gives it a
-          reason to exist. */}
-      {!hasRuns ? null : (
-        <section className="app-section" data-reveal aria-labelledby="insights-title">
-          <div className="app-section-head">
-            <h2 id="insights-title" className="app-section-title">
-              {fr ? "14 derniers jours" : "Last 14 days"}
-            </h2>
+      {hasRuns && insights ? (
+        <section className="ws-trends" aria-label={fr ? "Les 14 derniers jours" : "Last 14 days"}>
+          <div className="ws-panel">
+            <header className="ws-panel-head">
+              <h2>{fr ? "Résultats par jour" : "Results per day"}</h2>
+              <p className="ws-legend">
+                <span data-tone="pass">{fr ? "Réussis" : "Passed"}</span>
+                <span data-tone="fail">{fr ? "Échecs" : "Failed"}</span>
+              </p>
+            </header>
+            <StackedBars
+              points={fourteenDays(insights.runsPerDay).map((entry) => ({
+                label: dayLabel(entry.day, locale),
+                primary: entry.passed,
+                secondary: entry.failed,
+              }))}
+              fr={fr}
+              height={190}
+              label={fr ? "Résultats par jour" : "Results per day"}
+            />
           </div>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="app-workbench lg:col-span-2">
-              <header className="app-workbench-head">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {fr ? "Vérifications par jour" : "Checks per day"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 text-[0.75rem] text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <span className="h-2 w-2  bg-success/70" />
-                    {fr ? "réussis" : "passed"}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="h-2 w-2  bg-danger/80" />
-                    {fr ? "échoués" : "failed"}
-                  </span>
-                </div>
-              </header>
-              {insights ? (
-                <div className="p-4">
-                  <StackedBars
-                    points={insights.runsPerDay.map((entry) => ({
-                      label: entry.day.slice(5),
-                      primary: entry.passed,
-                      secondary: entry.failed,
-                    }))}
-                    fr={fr}
-                    label={fr ? "Vérifications par jour" : "Checks per day"}
-                  />
-                </div>
-              ) : (
-                <p className="p-4 text-xs text-muted-foreground">…</p>
+          <div className="ws-panel">
+            <header className="ws-panel-head">
+              <h2>{fr ? "Réussite par contrôle" : "Pass rate per check"}</h2>
+            </header>
+            <ModulePassRates
+              modules={LEAD_MODULES.flatMap(
+                (module) => insights.moduleTotals.find((item) => item.module === module) ?? []
               )}
-            </div>
-            <div className="app-workbench">
-              <header className="app-workbench-head">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {fr ? "Taux de réussite" : "Pass rate"}
-                  </p>
-                </div>
-              </header>
-              <div className="p-4">
-                {insights ? (
-                  <LineChart
-                    points={insights.runsPerDay.map((entry) => ({
-                      label: entry.day.slice(5),
-                      // A day with no run has no rate: null breaks the line rather than
-                      // drawing a zero, which would read as "everything failed".
-                      value:
-                        entry.passed + entry.failed === 0
-                          ? null
-                          : Math.round((entry.passed / (entry.passed + entry.failed)) * 100),
-                    }))}
-                    fr={fr}
-                    height={150}
-                    label={fr ? "Taux de réussite par jour" : "Pass rate per day"}
-                    formatValue={(value) => `${value}%`}
-                    tone="ink"
-                  />
-                ) : (
-                  <p className="text-xs text-muted-foreground">…</p>
-                )}
-              </div>
-            </div>
-            <div className="app-workbench">
-              <header className="app-workbench-head">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {fr ? "Gravité des échecs" : "Failure severity"}
-                  </p>
-                </div>
-              </header>
-              <div className="p-4">
-                {insights ? (
-                  <SeverityBreakdown counts={insights.severityCounts} locale={locale} />
-                ) : (
-                  <p className="text-xs text-muted-foreground">…</p>
-                )}
-              </div>
-            </div>
-            <div className="app-workbench lg:col-span-2">
-              <header className="app-workbench-head">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {fr ? "Taux de réussite par module" : "Pass rate per module"}
-                  </p>
-                </div>
-              </header>
-              <div className="p-4">
-                {insights ? (
-                  <ModulePassRates modules={insights.moduleTotals} />
-                ) : (
-                  <p className="text-xs text-muted-foreground">…</p>
-                )}
-              </div>
-            </div>
+              locale={locale}
+            />
           </div>
         </section>
-      )}
+      ) : null}
 
       <div className="app-overview-body">
         <section className="app-workbench" aria-labelledby="recent-runs-title">
@@ -509,45 +453,36 @@ export function Overview() {
               }
             />
           ) : (
-            <>
-              {/* La bande perforée : un trou par exécution, dans l'ordre où
-                  elles sont arrivées. On lit le rythme avant de lire les lignes. */}
-              <div className="app-tape" aria-hidden>
-                {data.recentRuns.map((run) => (
-                  <span key={run.id} className="app-tape-hole" data-status={run.status} />
-                ))}
-              </div>
-              <div className="app-table-wrap">
-                <table className="app-table app-runs-table">
-                  <thead>
-                    <tr>
-                      <th>{t("ws.module.project")}</th>
-                      <th>{t("ws.module.status")}</th>
-                      <th>{t("ws.module.started")}</th>
-                      <th>{t("ws.module.duration")}</th>
-                      <th>{fr ? "Constats" : "Findings"}</th>
+            <div className="app-table-wrap">
+              <table className="app-table app-runs-table">
+                <thead>
+                  <tr>
+                    <th>{t("ws.module.project")}</th>
+                    <th>{t("ws.module.status")}</th>
+                    <th>{t("ws.module.started")}</th>
+                    <th>{t("ws.module.duration")}</th>
+                    <th>{fr ? "Constats" : "Findings"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.recentRuns.map((run) => (
+                    <tr key={run.id}>
+                      <td>
+                        <Link to={`/app/projects/${run.projectId}`} className="app-row-link">
+                          {run.projectName}
+                        </Link>
+                      </td>
+                      <td>
+                        <StatusBadge status={run.status} />
+                      </td>
+                      <td className="text-muted">{formatDate(run.startedAt)}</td>
+                      <td className="text-muted">{duration(run.durationMs)}</td>
+                      <td className="tabular-nums">{run.findingCount}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentRuns.map((run) => (
-                      <tr key={run.id}>
-                        <td>
-                          <Link to={`/app/projects/${run.projectId}`} className="app-row-link">
-                            {run.projectName}
-                          </Link>
-                        </td>
-                        <td>
-                          <StatusBadge status={run.status} />
-                        </td>
-                        <td className="text-muted">{formatDate(run.startedAt)}</td>
-                        <td className="text-muted">{duration(run.durationMs)}</td>
-                        <td className="tabular-nums">{run.findingCount}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
@@ -559,7 +494,7 @@ export function Overview() {
                   {t("ws.overview.failures.title")}
                 </h2>
               </div>
-              <span className="app-count-mark">{failures}</span>
+              <span className="ws-count">{failures}</span>
             </header>
             {failures === 0 ? (
               /* The panel already carries its title; repeating it inside the empty state
@@ -569,18 +504,17 @@ export function Overview() {
               <ul className="app-failure-list">
                 {data.recentFailures.slice(0, 5).map((finding, findingIndex) => (
                   <li key={finding.id} style={{ "--i": findingIndex } as React.CSSProperties}>
-                    <Link to={`/app/modules/${finding.module}`} className="app-failure-row">
-                      <span className="app-failure-glyph" aria-hidden>
-                        ×
-                      </span>
+                    <Link to="/app/remediations" className="app-failure-row">
+                      <StatusIcon verdict="fail" size={18} />
                       <span className="min-w-0">
-                        <span className="app-failure-title">{finding.title}</span>
+                        <span className="app-failure-title">{controlName(controls, finding)}</span>
                         <span className="app-failure-meta">
-                          {finding.module.toUpperCase()} · {relativeTime(finding.detectedAt)}
+                          {isModule(finding.module)
+                            ? MODULE_COPY[finding.module].name[locale]
+                            : finding.module}
+                          {", "}
+                          {relativeTime(finding.detectedAt)}
                         </span>
-                      </span>
-                      <span className="app-badge app-badge-danger">
-                        {severityLabel(finding.severity, fr)}
                       </span>
                     </Link>
                   </li>
@@ -609,15 +543,8 @@ export function Overview() {
                 </span>
                 <strong>{quota === -1 ? `${used}` : `${used} / ${quota}`}</strong>
               </div>
-              {/* La bobine : la réserve du forfait se lit en longueur de papier,
-                  et le trait rouge marque le bord de coupe du plan. */}
-              <div className="app-roll" aria-hidden>
-                <span
-                  className="app-roll-fill"
-                  style={{ width: `${quota === -1 ? 8 : percent}%` }}
-                />
-                <span className="app-roll-perf" />
-                {quota !== -1 ? <span className="app-roll-cut" style={{ left: "100%" }} /> : null}
+              <div className="ws-meter" aria-hidden="true">
+                <span style={{ transform: `scaleX(${quota === -1 ? 0 : percent / 100})` }} />
               </div>
               <p>
                 {quota === -1
@@ -645,7 +572,6 @@ export function Overview() {
           </section>
         </aside>
       </div>
-      <ProgressConsole workspaceId={workspaceId} />
     </div>
   );
 }

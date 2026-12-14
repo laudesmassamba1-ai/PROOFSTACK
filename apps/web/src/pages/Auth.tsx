@@ -97,12 +97,14 @@ export function Auth({ mode }: { mode: Mode }) {
       // of the session. Copy the freshly issued cookie there before the window reloads.
       await window.proofcoreDesktop?.sessionUpdated().catch(() => undefined);
       const next = params.get("next");
-      // A brand-new account lands where the promise was made: the hero says "analyse my
-      // site", so the first screen asks for the address and returns a result. The six-screen
-      // dossier is still one link away, for the person who wants to configure the target
-      // properly; it is no longer the price of admission. An explicit `next` still wins,
-      // and a sign-in (mode "in") always goes straight to the workspace.
-      const destination = next?.startsWith("/app") ? next : mode === "up" ? "/app/start" : "/app";
+      // A brand-new account is shown what the product does, then scans: four screens, each
+      // one skippable. An explicit `next` (a visitor who already scanned a site on the home
+      // page) goes straight to that scan, and a sign-in goes straight to the workspace.
+      const destination = next?.startsWith("/app")
+        ? next
+        : mode === "up"
+          ? "/app/onboarding"
+          : "/app";
       navigate(destination, { replace: true });
     } catch (error) {
       setState("failed");

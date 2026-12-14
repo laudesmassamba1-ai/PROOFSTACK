@@ -328,7 +328,7 @@ export function ProjectDetail() {
                 title={fr ? "Aucun run" : "No run"}
                 body={
                   fr
-                    ? "Lance un scan depuis cette page. L'IA ne remplace pas ce résultat : elle lit ensuite le code pour expliquer comment corriger."
+                    ? "Lancez un scan depuis cette page. L'IA ne remplace pas ce résultat : elle lit ensuite le code pour expliquer comment corriger."
                     : "Run a scan from this page. AI does not replace this result: it reads the code to explain how to fix it."
                 }
                 tester={false}

@@ -37,10 +37,8 @@ async function signUp(page: Page, email: string): Promise<void> {
 async function scan(page: Page): Promise<void> {
   await page.goto("/app/start");
   await page.locator("#start-url").fill(FIXTURE);
-  await page.getByRole("button", { name: /see the result|voir le résultat/i }).click();
-  await expect(page.getByText(/bloquant|blocking issue/i).first()).toBeVisible({
-    timeout: 40_000,
-  });
+  await page.getByRole("button", { name: /^(run the scan|lancer le scan)$/i }).click();
+  await expect(page.locator(".ws-report-head h2")).toBeVisible({ timeout: 40_000 });
 }
 
 test.describe("a scan is counted where the customer looks", () => {
@@ -73,11 +71,11 @@ test.describe("a scan is counted where the customer looks", () => {
     // The module index: the object the scan measured stops saying "not tested"
     // and carries the status of that run.
     await page.goto("/app/modules");
-    const cards = page.locator(".app-object-card");
+    const cards = page.locator(".ws-module-item");
     await expect(cards.first()).toBeVisible();
     const world = cards.filter({ hasText: "WORLD" }).first();
     await expect(world).not.toContainText(/non testé|not tested/i);
-    await expect(world).toContainText(/failed|partial|passed|réussi|partiel/i);
+    await expect(world).toContainText(/failed|warning|passed|réussi|alerte|échec/i);
 
     // The analyses screen: the scan is one row, and it names the address.
     await page.goto("/app/analyses");

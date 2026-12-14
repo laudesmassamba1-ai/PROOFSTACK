@@ -142,7 +142,7 @@ export function FindingRemediation({
             ) : (
               <Plus size={13} />
             )}
-            {fr ? "Ouvrir une remédiation" : "Open a remediation"}
+            {fr ? "Suivre cette correction" : "Track this fix"}
           </button>
           {error ? (
             <span role="alert" className="text-xs text-danger">
@@ -245,7 +245,7 @@ export function FindingRemediation({
         {existing.status === "applied" || existing.status === "failed" ? (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor={`verify-${existing.id}`}>
-              {fr ? "Analyse de vérification" : "Verification analysis"}
+              {fr ? "Scan de vérification" : "Verification scan"}
             </label>
             <select
               id={`verify-${existing.id}`}
@@ -254,7 +254,7 @@ export function FindingRemediation({
               onChange={(event) => setVerifyWith(event.target.value)}
             >
               <option value="">
-                {fr ? "Analyse qui a re-mesuré…" : "Analysis that re-measured…"}
+                {fr ? "Choisir le scan de contrôle" : "Choose the checking scan"}
               </option>
               {candidates.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
@@ -284,27 +284,26 @@ export function FindingRemediation({
               ) : (
                 <CheckCircle2 size={13} />
               )}
-              {fr ? "Vérifier par mesure" : "Verify by measurement"}
+              {fr ? "Vérifier avec ce scan" : "Verify with this scan"}
             </button>
           </div>
         ) : null}
 
-        <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
+        <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted">
           {fr ? "Vérification : " : "Verification: "}
           {existing.verification}
         </p>
         {inconclusive ? (
-          <p role="status" className="mt-1 text-[0.68rem] text-warning">
+          <p role="status" className="mt-1 text-[0.8125rem] text-warning">
             {fr ? "Non concluant : " : "Inconclusive: "}
             {inconclusive}
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="mt-1 text-[0.68rem] text-danger">
+          <p role="alert" className="mt-1 text-[0.8125rem] text-danger">
             {errorText(error, fr)}
           </p>
         ) : null}
-        <p className="mt-1 text-[0.6rem] text-muted">{existing.id}</p>
       </div>
       <FindingPatch
         workspaceId={workspaceId}
