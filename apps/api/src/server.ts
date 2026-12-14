@@ -7,6 +7,8 @@ import { Agent, setGlobalDispatcher } from "undici";
 import { createApp } from "./app.js";
 import { migrate } from "./db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "./db/node-sqlite.js";
+import { localRenderer } from "./local-renderer.js";
+import { startScanWorker } from "./scan-worker.js";
 
 /**
  * Production server: one process, one port.
@@ -68,7 +70,15 @@ async function main(): Promise<void> {
   const applied = await migrate(db, migrationFiles());
   if (applied.length > 0) console.log(`[server] applied migrations: ${applied.join(", ")}`);
 
-  const { app, services } = createApp({ db });
+  // This process owns the SQLite file and the worker loop, so the queue is real here.
+  // The Worker entry leaves it off: it has nowhere to drain a job.
+  const { app, services } = createApp({
+    db,
+    env: { ...process.env, SCAN_QUEUE_ENABLED: "true" },
+  });
+  // The queue scans on this machine, so it uses the same Chromium the interactive
+  // browser does. Without it a JavaScript shell would be measured as an empty page.
+  services.renderer = localRenderer;
 
   // Static SPA. `serveStatic` resolves `root` relative to the working
   // directory — the container runs from the repo root, so pass the same
@@ -119,12 +129,38 @@ async function main(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "0.0.0.0";
 
-  serve({ fetch: app.fetch, port, hostname: host }, (info) => {
+  // The queue only runs where the database lives. A separate process would need its own
+  // SQLite handle and a second writer; one process keeps claim, scan and report atomic.
+  const worker =
+    process.env.SCAN_WORKER_DISABLED === "true"
+      ? null
+      : startScanWorker(services, {
+          concurrency: Number(process.env.SCAN_WORKER_CONCURRENCY ?? 32),
+          hostConcurrency: Number(process.env.SCAN_WORKER_HOST_CONCURRENCY ?? 4),
+          onError: (error, job) => {
+            console.error(
+              `[server] scan job ${job?.id ?? "-"} failed:`,
+              error instanceof Error ? (error.stack ?? error.message) : error
+            );
+          },
+        });
+
+  const server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
     console.log(`[server] listening on ${host}:${info.port}`);
     console.log(`[server] static: ${STATIC_ROOT}`);
     console.log(`[server] database: ${dataPath}`);
     console.log(`[server] allowed web origin: ${services.config.webOrigin}`);
+    console.log(`[server] scan worker: ${worker ? "on" : "off"}`);
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`[server] ${signal} received, draining the scan worker`);
+    void (worker ? worker.stop() : Promise.resolve()).finally(() => {
+      server.close(() => process.exit(0));
+    });
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
 }
 
 main().catch((error: unknown) => {

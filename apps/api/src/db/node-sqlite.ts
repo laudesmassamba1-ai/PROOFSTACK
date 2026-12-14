@@ -17,6 +17,10 @@ export class NodeSqliteDatabase implements Database {
   static open(path = ":memory:"): NodeSqliteDatabase {
     const db = new NodeSqliteDatabase(new DatabaseSync(path));
     db.db.exec("PRAGMA foreign_keys = ON");
+    // The queue commits once per claimed job. WAL plus NORMAL is the durable-enough,
+    // fast-enough pairing for a single-writer process; FULL made 500k inserts crawl.
+    db.db.exec("PRAGMA journal_mode = WAL");
+    db.db.exec("PRAGMA synchronous = NORMAL");
     return db;
   }
 
@@ -93,6 +97,7 @@ export function migrationFiles(): { id: string; sql: string }[] {
     "0029_onboarding_events.sql",
     "0030_onboarding_event_surface.sql",
     "0031_onboarding_protocol.sql",
+    "0032_scan_jobs.sql",
   ];
   return names.map((name) => ({ id: name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 }

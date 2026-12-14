@@ -17,9 +17,10 @@ const ENV = {
   NODE_ENV: "test",
   WEB_ORIGIN: "http://localhost:5173,https://proofcore-01z.pages.dev",
   API_ORIGIN: "http://localhost:8787",
+  SCAN_QUEUE_ENABLED: "true",
 };
 
-interface Harness {
+export interface Harness {
   services: Services;
   request: (path: string, init?: RequestInit & { cookie?: string }) => Promise<Response>;
   signUp: (

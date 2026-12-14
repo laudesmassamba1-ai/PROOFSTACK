@@ -77,10 +77,7 @@ function stateOf(record: OnboardingRecord | null): OnboardingState {
   };
 }
 
-function payload(
-  state: OnboardingState,
-  freeAnalyses: { used: number; limit: number }
-) {
+function payload(state: OnboardingState, freeAnalyses: { used: number; limit: number }) {
   const progress = onboardingProgress(state);
   const recommendation =
     state.projectType && state.goal

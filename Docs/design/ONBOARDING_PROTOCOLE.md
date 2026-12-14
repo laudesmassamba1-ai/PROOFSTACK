@@ -60,9 +60,9 @@ Sources consultées (décembre 2026) :
 - https://www.userflow.com/blog/onboarding-best-practices
 - https://www.racetoscale.com/teardowns/user-onboarding-teardowns
 
-## 3. Ce qui est vrai, ce qui est simulé
+## 3. Ce qui est vrai dans la maquette, ce qui est simulé (historique)
 
-- Les deux analyses sont **des données de démonstration**, écrites pour l'URL saisie. Chaque rapport porte la mention « analyse de démonstration ». Aucun scan n'est exécuté depuis une page publique — et il ne doit jamais l'être : les requêtes partent du backend.
+- Dans la maquette HTML, les deux analyses sont **des données de démonstration**, écrites pour l'URL saisie. Chaque rapport porte la mention « analyse de démonstration ». Aucun scan n'est exécuté depuis une page publique — et il ne doit jamais l'être : les requêtes partent du backend. L'application réelle exécute désormais un vrai scan borné (voir §9).
 - Les prix (19 / 49 / 129 $) et les contenus de forfaits sont **des placeholders de maquette**. En production, l'écran doit lire `GET /api/billing/plans` et n'afficher que les forfaits renvoyés par le serveur.
 - La recommandation est une **règle de démonstration** (échelle de l'équipe, rôle, risque), pas un modèle.
 - Le calcul d'exposition est **une multiplication assumée** entre deux valeurs choisies par l'utilisateur. Le texte le dit : ni prédiction, ni devis.
@@ -70,7 +70,7 @@ Sources consultées (décembre 2026) :
 
 Aucune fausse rareté, aucun faux compteur d'utilisateurs, aucun témoignage inventé, aucun prix barré. Ces leviers-là sont écartés volontairement : ils convertissent vite et détruisent la confiance, qui est précisément le produit.
 
-## 4. État de livraison
+## 4. État de livraison de la maquette — 10/12/2026 (historique)
 
 | Fonction                           | Code présent        | Test exécuté                          | Test réussi                                  | Parcours vérifié                                            | Production vérifiée                                         |
 | ---------------------------------- | ------------------- | ------------------------------------- | -------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
@@ -98,7 +98,7 @@ Mesures relevées par le script : 0 erreur JavaScript, 0 px de débordement hori
   production par `curl` ; les prix de la maquette HTML restent des traces historiques.
 - **Nom de l'espace** : déduit de l'adresse dans la maquette ; dans l'app, le déduire de l'email ou du domaine du compte, sans jamais écraser une saisie.
 
-## 7. Intégration dans l'app — 10/12/2026
+## 7. Intégration dans l'app — version 6 écrans du 10/12/2026 (historique)
 
 L'écran `/app/onboarding` ne reprend pas la maquette telle quelle : il en garde le principe (réponses → conséquence visible → forfait) et le branche sur les données réelles.
 
@@ -110,7 +110,7 @@ L'écran `/app/onboarding` ne reprend pas la maquette telle quelle : il en garde
 
 | Fonction                                                 | Code présent                                     | Test exécuté                                                           | Test réussi                                              | Parcours vérifié                                                | Production vérifiée                                      |
 | -------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
-| Onboarding 6 écrans (4 questions + diagnostic + forfait) | Oui, `apps/web/src/pages/app/Onboarding.tsx`     | Oui, `node .qa-onboarding-app.mjs 1440` et `390`, 10/12/2026           | Oui, 0 erreur console, 0 px de débordement               | Oui, compte neuf → « Le forfait est actif »                     | Non — **NON VÉRIFIÉ** (local uniquement)                 |
+| Onboarding 6 écrans (version historique)                 | Remplacé par le protocole 7 étapes (§9)          | Oui, `node .qa-onboarding-app.mjs 1440` et `390`, 10/12/2026           | Oui, 0 erreur console, 0 px de débordement               | Oui, compte neuf → « Le forfait est actif »                     | Non — historique                                         |
 | Métriques du registre + graphe par module                | Oui, `onboardingMetrics.ts`, `OnboardingArt.tsx` | Oui, `npx vitest run apps/web/src/pages/app/onboardingMetrics.test.ts` | Oui, 9 tests                                             | Oui, 3 modules / 4 contrôles affichés pour « parcours d'achat » | **ABSENT** en production (pas déployé)                   |
 | Catalogue de forfaits réel                               | Oui                                              | Oui, même script                                                       | Oui, les forfaits et prix publics lus                            | Oui, mensuel/annuel                                             | **NON VÉRIFIÉ**                                          |
 | Caisse + activation vérifiée (sandbox)                   | Oui                                              | Oui, même script                                                       | Oui, `checkout/start` 201, settle 200, statut `entitled` | Oui                                                             | **ABSENT** : aucun credentials SasPay, sandbox seulement |
@@ -129,8 +129,28 @@ Sept événements, une liste fermée, stockés en first-party. Aucun script tier
 
 | Fonction                       | Code présent                                               | Test exécuté                                                       | Test réussi                                                                 | Parcours vérifié                                                           | Production vérifiée     |
 | ------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------- |
-| Événements par écran + abandon | Oui, `onboarding_events`, `POST /api/v1/onboarding/events` | Oui, `npx vitest run apps/api/test/onboarding.test.ts`, 10/12/2026 | Oui, 10 tests dont drop-off, isolation d'espaces, refus d'événement inconnu | Oui, `node .qa-onboarding-app.mjs 1440` et `390` : 6 écrans vus, 1 session | **NON VÉRIFIÉ** (local) |
+| Événements par écran + abandon | Oui, `onboarding_events`, `POST /api/v1/onboarding/events` | Oui, `pnpm exec vitest run apps/api/test/onboarding.test.ts`, 13/12/2026 | Oui, 21 tests dont dérivation, quota gratuit, drop-off, isolation d'espaces, refus d'événement inconnu | Oui, Playwright 7 étapes sur desktop et mobile, 13/12/2026 | **NON VÉRIFIÉ** (déploiement en attente) |
 | Acceptation du forfait         | Oui, `buildOnboardingFunnel`                               | Oui, même commande : 1 accepté sur 2 sélections ⇒ 50 %             | Oui                                                                         | Oui, `acceptance=100%` après paiement                                      | **NON VÉRIFIÉ**         |
 | Paiement vérifié               | Oui, émis sur le verdict serveur                           | Oui, QA jusqu'à « Le forfait est actif »                           | Oui, `paid=1`                                                               | Oui (sandbox)                                                              | **NON VÉRIFIÉ**         |
 
 Limites nommées : les événements sont **déclarés par le client** ; la vérité d'un abonnement reste la table des abonnements, pas `payment_verified`. L'endpoint d'écriture est authentifié mais **non limité en débit** par espace. Aucune page ne lit encore le funnel : il se consulte par l'API, en attendant un écran d'analyse.
+
+
+## 9. Protocole 7 étapes intégré — 13/12/2026
+
+Le protocole de la maquette est maintenant le parcours réel de `/app/onboarding`. Les sections 3, 4 et 7 décrivent l'ancienne version et restent comme historique.
+
+- **Écrans** : `workspace` → `profile` (rôle, risque, délai) → `address` → `analysis` → `impact` → `simulation` → `plan`. Le client envoie `teamScale`, `role`, `risk`, `deadline` ; le serveur dérive `goal` et `level` (`goalForRisk`, `levelForRole`) et accepte encore `goal`/`level` explicites pour les anciens clients.
+- **Scan réel** : l'écran `analysis` appelle `POST /api/v1/audits` pour une seule page. Aucun faux rapport, aucune donnée de démonstration. Le quota est vérifié côté client et côté serveur (`free_analysis_used`), et une analyse offerte n'est comptée que si un preview est réellement renvoyé.
+- **Retour dans un dossier** : un dossier existant rouvre la première question non répondue (`workspace`, `profile`, `address`, puis `impact`) sans relancer de scan. Le nom de l'espace est synchronisé séparément pour qu'une renomination ne réinitialise pas l'étape.
+- **Données persistées** : migration D1 `0031_onboarding_protocol.sql` ajoute `team_scale`, `role`, `risk`, `deadline` à `workspace_onboarding`. Appliquée en production le 13/12/2026 (D1 `proofcore`, `4dd9116b-df79-47f4-99ef-eb19aa019405`).
+- **Compatibilité** : `ONBOARDING_REQUIRED_FIELDS` reste basé sur `projectType`, `goal`, `level`, `target`. Un dossier ancien reste `completed` ; un nouveau dossier peut donc être marqué complet avant d'avoir répondu au protocole, limite assumée et à corriger lors d'un prochain changement de contrat.
+
+| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
+| --- | --- | --- | --- | --- | --- |
+| Protocole 7 étapes, FR/EN | Oui, `Onboarding.tsx` + `onboarding-protocol.css` | Oui, `pnpm test:e2e tests/e2e/onboarding.spec.ts`, 13/12/2026 | Oui, 8/8 (desktop + mobile) | Oui, `/app/onboarding`, 13/12/2026 | **PARTIEL** : migration D1 appliquée, SPA/Worker pas encore redéployés |
+| Dérivation risque → goal, rôle → level | Oui, API + core | Oui, `vitest` API (21 tests) et core (7 tests), 13/12/2026 | Oui | Oui, Playwright (`.ob-derived`) | **PARTIEL** : code non déployé |
+| Quota 2 analyses offertes | Oui, client + serveur | Oui, `vitest` API (test `freeAnalyses`) | Oui, `used: 1, limit: 2` | Oui, écran `analysis` | **PARTIEL** : code non déployé |
+| Scan réel dans l'onboarding | Oui, `runScan` → `/api/v1/audits` | Oui, suite unitaire + E2E avec cible locale | Oui | Oui, cible sans page et cible locale | **NON VÉRIFIÉ** : scan externe réel non rejoué en production |
+
+Limites nommées : la version anglaise n'a pas été relue par un anglophone ; le quota de scans est limité en mémoire par isolate Worker (20 scans/heure/utilisateur), pas globalement ; les scans avec rendu navigateur retombent sur le HTML serveur si Browser Run refuse une session, sans que l'interface ne le distingue clairement.

@@ -4,12 +4,12 @@ import {
   goalForRisk,
   ONBOARDING_DEADLINE_LABELS,
   ONBOARDING_DEADLINES,
-  type OnboardingDeadline,
   ONBOARDING_RISK_LABELS,
   ONBOARDING_RISKS,
-  type OnboardingRisk,
   ONBOARDING_ROLE_LABELS,
   ONBOARDING_ROLES,
+  type OnboardingDeadline,
+  type OnboardingRisk,
   type OnboardingRole,
   type OnboardingState,
   PROJECT_TYPE_LABELS,
@@ -125,11 +125,46 @@ interface ScanPayload {
 }
 
 const STEPS = [
-  { id: "workspace", fr: "Votre espace", en: "Your workspace", gauge: 12, timeFr: "≈ 2 min", timeEn: "≈ 2 min" },
-  { id: "profile", fr: "Votre rôle", en: "Your role", gauge: 31, timeFr: "≈ 1 min", timeEn: "≈ 1 min" },
-  { id: "address", fr: "Une adresse", en: "An address", gauge: 42, timeFr: "≈ 30 s", timeEn: "≈ 30 s" },
-  { id: "analysis", fr: "Une analyse", en: "One analysis", gauge: 50, timeFr: "≈ 1 min", timeEn: "≈ 1 min" },
-  { id: "impact", fr: "Ce que ça change", en: "What changes", gauge: 64, timeFr: "≈ 1 min", timeEn: "≈ 1 min" },
+  {
+    id: "workspace",
+    fr: "Votre espace",
+    en: "Your workspace",
+    gauge: 12,
+    timeFr: "≈ 2 min",
+    timeEn: "≈ 2 min",
+  },
+  {
+    id: "profile",
+    fr: "Votre rôle",
+    en: "Your role",
+    gauge: 31,
+    timeFr: "≈ 1 min",
+    timeEn: "≈ 1 min",
+  },
+  {
+    id: "address",
+    fr: "Une adresse",
+    en: "An address",
+    gauge: 42,
+    timeFr: "≈ 30 s",
+    timeEn: "≈ 30 s",
+  },
+  {
+    id: "analysis",
+    fr: "Une analyse",
+    en: "One analysis",
+    gauge: 50,
+    timeFr: "≈ 1 min",
+    timeEn: "≈ 1 min",
+  },
+  {
+    id: "impact",
+    fr: "Ce que ça change",
+    en: "What changes",
+    gauge: 64,
+    timeFr: "≈ 1 min",
+    timeEn: "≈ 1 min",
+  },
   { id: "simulation", fr: "90 jours", en: "90 days", gauge: 79, timeFr: "30 s", timeEn: "30 s" },
   { id: "plan", fr: "Le forfait", en: "The plan", gauge: 91, timeFr: "≈ 1 min", timeEn: "≈ 1 min" },
 ] as const;
@@ -179,87 +214,119 @@ function statusOrder(status: ScanStatus): number {
 function impactCopy(risk: OnboardingRisk | null, fr: boolean) {
   if (risk === "money") {
     return {
-      title: fr ? "Un paiement qui aboutit, ou la raison exacte du blocage." : "A payment that completes, or the exact reason it does not.",
+      title: fr
+        ? "Un paiement qui aboutit, ou la raison exacte du blocage."
+        : "A payment that completes, or the exact reason it does not.",
       lead: fr
         ? "Le parcours d'achat est lu comme un client le vit : de la page au retour du prestataire. Ce qui casse est nommé, daté, et rejouable."
         : "The purchase journey is read the way a customer lives it: from the page to the provider's return. What breaks is named, dated and replayable.",
       points: [
         {
           title: fr ? "Le parcours entier" : "The whole journey",
-          body: fr ? "Panier, paiement, confirmation : les étapes qui perdent une vente." : "Cart, payment, confirmation: the steps that lose a sale.",
+          body: fr
+            ? "Panier, paiement, confirmation : les étapes qui perdent une vente."
+            : "Cart, payment, confirmation: the steps that lose a sale.",
         },
         {
           title: fr ? "La preuve datée" : "Dated evidence",
-          body: fr ? "Chaque contrôle laisse une trace lisible par la personne qui doit corriger." : "Every check leaves a trace the person fixing it can read.",
+          body: fr
+            ? "Chaque contrôle laisse une trace lisible par la personne qui doit corriger."
+            : "Every check leaves a trace the person fixing it can read.",
         },
         {
           title: fr ? "Le rejeu" : "Replay",
-          body: fr ? "Le même scénario repart après correction : la régression ne revient pas en silence." : "The same scenario runs again after the fix: the regression does not return silently.",
+          body: fr
+            ? "Le même scénario repart après correction : la régression ne revient pas en silence."
+            : "The same scenario runs again after the fix: the regression does not return silently.",
         },
       ],
     };
   }
   if (risk === "data") {
     return {
-      title: fr ? "Savoir quelles données sont exposées, et à quelle page." : "Know which data is exposed, and on which page.",
+      title: fr
+        ? "Savoir quelles données sont exposées, et à quelle page."
+        : "Know which data is exposed, and on which page.",
       lead: fr
         ? "Une page peut montrer à un visiteur les données d'un autre. PROOFCORE lit ce que la page renvoie vraiment, sans supposer que le code fait ce qu'il annonce."
         : "A page can show one visitor another's data. PROOFCORE reads what the page actually returns, without assuming the code does what it claims.",
       points: [
         {
           title: fr ? "Ce qui sort" : "What leaves",
-          body: fr ? "Les en-têtes, les identifiants et les réponses observés, pas une politique théorique." : "Observed headers, identifiers and responses, not a theoretical policy.",
+          body: fr
+            ? "Les en-têtes, les identifiants et les réponses observés, pas une politique théorique."
+            : "Observed headers, identifiers and responses, not a theoretical policy.",
         },
         {
           title: fr ? "Ce qui manque" : "What is missing",
-          body: fr ? "Une protection absente est un constat, pas un avis." : "A missing protection is a finding, not an opinion.",
+          body: fr
+            ? "Une protection absente est un constat, pas un avis."
+            : "A missing protection is a finding, not an opinion.",
         },
         {
           title: fr ? "Ce qui reste" : "What remains",
-          body: fr ? "Un contrôle impossible à exécuter rend SKIPPED, jamais « aucun problème »." : "A check that cannot run returns SKIPPED, never “no problem”.",
+          body: fr
+            ? "Un contrôle impossible à exécuter rend SKIPPED, jamais « aucun problème »."
+            : "A check that cannot run returns SKIPPED, never “no problem”.",
         },
       ],
     };
   }
   if (risk === "agent") {
     return {
-      title: fr ? "Un agent qui reste dans son périmètre, avec la preuve." : "An agent that stays within its remit, with proof.",
+      title: fr
+        ? "Un agent qui reste dans son périmètre, avec la preuve."
+        : "An agent that stays within its remit, with proof.",
       lead: fr
         ? "Un agent qui agit sur un site doit être jugé sur ses actes, pas sur sa promesse. Les contrôles observent les actions autorisées et celles qui ne le sont pas."
         : "An agent acting on a site must be judged on its acts, not its promise. The checks observe permitted actions and the ones that are not.",
       points: [
         {
           title: fr ? "Le périmètre" : "The remit",
-          body: fr ? "Ce que l'agent peut lire, écrire et déclencher, contrôlé à chaque exécution." : "What the agent may read, write and trigger, checked on every run.",
+          body: fr
+            ? "Ce que l'agent peut lire, écrire et déclencher, contrôlé à chaque exécution."
+            : "What the agent may read, write and trigger, checked on every run.",
         },
         {
           title: fr ? "La trace" : "The trail",
-          body: fr ? "Une action hors périmètre laisse une preuve horodatée, pas une impression." : "An out-of-remit action leaves dated evidence, not an impression.",
+          body: fr
+            ? "Une action hors périmètre laisse une preuve horodatée, pas une impression."
+            : "An out-of-remit action leaves dated evidence, not an impression.",
         },
         {
           title: fr ? "La limite" : "The limit",
-          body: fr ? "PROOFCORE ne certifie pas l'agent : il prouve ce qu'il a observé, à cet instant." : "PROOFCORE does not certify the agent: it proves what it observed, at that moment.",
+          body: fr
+            ? "PROOFCORE ne certifie pas l'agent : il prouve ce qu'il a observé, à cet instant."
+            : "PROOFCORE does not certify the agent: it proves what it observed, at that moment.",
         },
       ],
     };
   }
   return {
-    title: fr ? "Une page qui répond, et ce qui la fait tomber." : "A page that answers, and what makes it fall.",
+    title: fr
+      ? "Une page qui répond, et ce qui la fait tomber."
+      : "A page that answers, and what makes it fall.",
     lead: fr
       ? "La disponibilité n'est pas une promesse de statut : c'est une lecture répétée de la page, de ses ressources et de son temps de réponse."
       : "Uptime is not a status promise: it is a repeated reading of the page, its resources and its response time.",
     points: [
       {
         title: fr ? "La réponse" : "The response",
-        body: fr ? "Le statut HTTP et le délai réellement mesurés, à l'instant du contrôle." : "The HTTP status and delay actually measured at check time.",
+        body: fr
+          ? "Le statut HTTP et le délai réellement mesurés, à l'instant du contrôle."
+          : "The HTTP status and delay actually measured at check time.",
       },
       {
         title: fr ? "Les ressources" : "The resources",
-        body: fr ? "Une page peut répondre et rester inutilisable parce qu'un fichier manque." : "A page can answer and remain unusable because a file is missing.",
+        body: fr
+          ? "Une page peut répondre et rester inutilisable parce qu'un fichier manque."
+          : "A page can answer and remain unusable because a file is missing.",
       },
       {
         title: fr ? "La répétition" : "Repetition",
-        body: fr ? "Un historique de contrôles dit ce qui a changé, pas seulement l'état du jour." : "A history of checks says what changed, not only today's state.",
+        body: fr
+          ? "Un historique de contrôles dit ce qui a changé, pas seulement l'état du jour."
+          : "A history of checks says what changed, not only today's state.",
       },
     ],
   };
@@ -403,7 +470,7 @@ export function OnboardingPage() {
   // the step the person is on.
   useEffect(() => {
     setWorkspaceName(workspace?.name ?? "");
-  }, [workspace?.id, workspace?.name]);
+  }, [workspace?.name]);
 
   useEffect(() => {
     void load();
@@ -468,9 +535,7 @@ export function OnboardingPage() {
 
   const projectCount = projectCountFromUsage(billing?.usage);
   const seatsNeeded = requiredSeats({ teamScale, role });
-  const recommendedKey = plans
-    ? recommendPlanKey(plans.items, projectCount, seatsNeeded)
-    : null;
+  const recommendedKey = plans ? recommendPlanKey(plans.items, projectCount, seatsNeeded) : null;
 
   useEffect(() => {
     if (view !== "plan" || !plans || !recommendedKey) return;
@@ -750,21 +815,56 @@ export function OnboardingPage() {
   const failed = findings.filter((item) => item.status === "FAIL").length;
   const warnings = findings.filter((item) => item.status === "WARN").length;
   const passed = findings.filter((item) => item.status === "PASS").length;
-  const topFindings = [...findings].sort((a, b) => statusOrder(a.status) - statusOrder(b.status)).slice(0, 3);
+  const topFindings = [...findings]
+    .sort((a, b) => statusOrder(a.status) - statusOrder(b.status))
+    .slice(0, 3);
   const impact = impactCopy(risk, fr);
 
   const timeline = fr
     ? [
-        { day: "J+9", without: "Une régression passe. Personne ne l’a vue : le contrôle manquait.", withProof: "Le contrôle échoue avant la mise en ligne. La livraison attend, la preuve est datée." },
-        { day: "J+23", without: "« Je suis facturé deux fois. » Le client l’a découvert avant vous.", withProof: "Le correctif a été rejoué ; le parcours repart avec sa preuve." },
-        { day: "J+58", without: "Le questionnaire du client tombe. La réponse est une promesse.", withProof: "Un lien daté part le jour même. Le dossier parle à votre place." },
-        { day: "J+90", without: "On ne sait pas dire ce qui a été vérifié, ni quand.", withProof: "Un historique de preuves, du premier contrôle au dernier." },
+        {
+          day: "J+9",
+          without: "Une régression passe. Personne ne l’a vue : le contrôle manquait.",
+          withProof:
+            "Le contrôle échoue avant la mise en ligne. La livraison attend, la preuve est datée.",
+        },
+        {
+          day: "J+23",
+          without: "« Je suis facturé deux fois. » Le client l’a découvert avant vous.",
+          withProof: "Le correctif a été rejoué ; le parcours repart avec sa preuve.",
+        },
+        {
+          day: "J+58",
+          without: "Le questionnaire du client tombe. La réponse est une promesse.",
+          withProof: "Un lien daté part le jour même. Le dossier parle à votre place.",
+        },
+        {
+          day: "J+90",
+          without: "On ne sait pas dire ce qui a été vérifié, ni quand.",
+          withProof: "Un historique de preuves, du premier contrôle au dernier.",
+        },
       ]
     : [
-        { day: "D+9", without: "A regression ships. Nobody saw it: the check was missing.", withProof: "The check fails before release. Shipping waits; the proof is dated." },
-        { day: "D+23", without: "“I was charged twice.” The customer found it before you did.", withProof: "The fix was replayed; the journey restarts with its proof." },
-        { day: "D+58", without: "The client's security questionnaire lands. The answer is a promise.", withProof: "A dated link goes out the same day. The dossier speaks for you." },
-        { day: "D+90", without: "Nobody can say what was checked, or when.", withProof: "A history of evidence, from the first check to the last." },
+        {
+          day: "D+9",
+          without: "A regression ships. Nobody saw it: the check was missing.",
+          withProof: "The check fails before release. Shipping waits; the proof is dated.",
+        },
+        {
+          day: "D+23",
+          without: "“I was charged twice.” The customer found it before you did.",
+          withProof: "The fix was replayed; the journey restarts with its proof.",
+        },
+        {
+          day: "D+58",
+          without: "The client's security questionnaire lands. The answer is a promise.",
+          withProof: "A dated link goes out the same day. The dossier speaks for you.",
+        },
+        {
+          day: "D+90",
+          without: "Nobody can say what was checked, or when.",
+          withProof: "A history of evidence, from the first check to the last.",
+        },
       ];
 
   return (
@@ -781,14 +881,23 @@ export function OnboardingPage() {
 
         <div className="ob-dossier">
           <p className="ob-mono">{fr ? "dossier ouvert" : "dossier open"}</p>
-          <p className="ob-dossier-name">{workspaceName.trim() || (fr ? "sans titre" : "untitled")}</p>
-          <p className="ob-dossier-host">{target.trim() ? hostOf(target) : fr ? "adresse à définir" : "address to define"}</p>
+          <p className="ob-dossier-name">
+            {workspaceName.trim() || (fr ? "sans titre" : "untitled")}
+          </p>
+          <p className="ob-dossier-host">
+            {target.trim() ? hostOf(target) : fr ? "adresse à définir" : "address to define"}
+          </p>
         </div>
 
         <nav className="ob-nav">
           <ol className="ob-steps">
             {STEPS.map((entry, position) => {
-              const state = position < stepIndex || active ? "done" : position === stepIndex ? "current" : "todo";
+              const state =
+                position < stepIndex || active
+                  ? "done"
+                  : position === stepIndex
+                    ? "current"
+                    : "todo";
               return (
                 <li key={entry.id} data-state={state}>
                   <i>{String(position + 1).padStart(2, "0")}</i>
@@ -821,7 +930,10 @@ export function OnboardingPage() {
       <main className="ob-main">
         <header className="ob-bar">
           <span>
-            {fr ? "dossier / protocole" : "dossier / protocol"} · <b>{fr ? "étape" : "step"} {stepIndex + 1} / {STEPS.length}</b>
+            {fr ? "dossier / protocole" : "dossier / protocol"} ·{" "}
+            <b>
+              {fr ? "étape" : "step"} {stepIndex + 1} / {STEPS.length}
+            </b>
           </span>
           <span>
             <b>{step[fr ? "timeFr" : "timeEn"]}</b> ·{" "}
@@ -848,7 +960,9 @@ export function OnboardingPage() {
                 </p>
 
                 <div className="ob-field">
-                  <label htmlFor="ob-workspace-name">{fr ? "Nom de l’espace" : "Workspace name"}</label>
+                  <label htmlFor="ob-workspace-name">
+                    {fr ? "Nom de l’espace" : "Workspace name"}
+                  </label>
                   <input
                     id="ob-workspace-name"
                     type="text"
@@ -860,7 +974,10 @@ export function OnboardingPage() {
                     aria-invalid={nameError !== null}
                     aria-describedby={nameError ? "ob-name-error" : undefined}
                   />
-                  <p className={nameError ? "ob-help ob-error" : "ob-help"} id={nameError ? "ob-name-error" : undefined}>
+                  <p
+                    className={nameError ? "ob-help ob-error" : "ob-help"}
+                    id={nameError ? "ob-name-error" : undefined}
+                  >
                     {nameError
                       ? nameError
                       : canRename
@@ -923,7 +1040,9 @@ export function OnboardingPage() {
             {view === "profile" ? (
               <>
                 <h1 ref={headingRef} tabIndex={-1}>
-                  {fr ? "Quel est votre rôle dans la décision ?" : "What is your role in the decision?"}
+                  {fr
+                    ? "Quel est votre rôle dans la décision ?"
+                    : "What is your role in the decision?"}
                 </h1>
                 <p className="ob-lead">
                   {fr
@@ -954,7 +1073,9 @@ export function OnboardingPage() {
                 </div>
 
                 <div className="ob-block">
-                  <p className="ob-q">{fr ? "Qu’est-ce qui peut coûter le plus cher ?" : "What can cost the most?"}</p>
+                  <p className="ob-q">
+                    {fr ? "Qu’est-ce qui peut coûter le plus cher ?" : "What can cost the most?"}
+                  </p>
                   <div className="ob-options">
                     {ONBOARDING_RISKS.map((value) => (
                       <button
@@ -1029,7 +1150,9 @@ export function OnboardingPage() {
                 </p>
 
                 <div className="ob-block">
-                  <p className="ob-q">{fr ? "Ce que vous voulez mesurer" : "What you want to measure"}</p>
+                  <p className="ob-q">
+                    {fr ? "Ce que vous voulez mesurer" : "What you want to measure"}
+                  </p>
                   <div className="ob-types">
                     {PROJECT_TYPES.map((value) => (
                       <button
@@ -1120,7 +1243,13 @@ export function OnboardingPage() {
             {view === "analysis" ? (
               <>
                 <h1 ref={headingRef} tabIndex={-1}>
-                  {hasPage ? (fr ? "La première lecture." : "The first reading.") : fr ? "Pas de page à lire." : "No page to read."}
+                  {hasPage
+                    ? fr
+                      ? "La première lecture."
+                      : "The first reading."
+                    : fr
+                      ? "Pas de page à lire."
+                      : "No page to read."}
                 </h1>
                 <p className="ob-lead">
                   {hasPage
@@ -1134,7 +1263,9 @@ export function OnboardingPage() {
 
                 {!hasPage ? (
                   <div className="ob-note">
-                    <p className="ob-note-title">{fr ? "Aucune analyse de page possible" : "No page analysis possible"}</p>
+                    <p className="ob-note-title">
+                      {fr ? "Aucune analyse de page possible" : "No page analysis possible"}
+                    </p>
                     <p>
                       {recommendation
                         ? recommendation.reason[fr ? "fr" : "en"]
@@ -1257,10 +1388,21 @@ export function OnboardingPage() {
                         {topFindings.length > 0 ? (
                           <ul className="ob-findings">
                             {topFindings.map((finding) => (
-                              <li key={`${finding.module}-${finding.id}`} className={finding.status === "FAIL" ? "is-fail" : finding.status === "WARN" ? "is-warn" : ""}>
+                              <li
+                                key={`${finding.module}-${finding.id}`}
+                                className={
+                                  finding.status === "FAIL"
+                                    ? "is-fail"
+                                    : finding.status === "WARN"
+                                      ? "is-warn"
+                                      : ""
+                                }
+                              >
                                 <span className="ob-finding-status">{finding.status}</span>
                                 <span className="ob-finding-body">
-                                  <b>{finding.module} / {finding.id}</b>
+                                  <b>
+                                    {finding.module} / {finding.id}
+                                  </b>
                                   <small>{finding.observed || finding.why}</small>
                                 </span>
                               </li>
@@ -1284,7 +1426,9 @@ export function OnboardingPage() {
 
                     <div className="ob-second-slot">
                       <div>
-                        <p className="ob-note-title">{fr ? "La seconde analyse" : "The second analysis"}</p>
+                        <p className="ob-note-title">
+                          {fr ? "La seconde analyse" : "The second analysis"}
+                        </p>
                         <p>
                           {freeUsed >= freeLimit
                             ? fr
@@ -1302,7 +1446,9 @@ export function OnboardingPage() {
 
                     {scan ? (
                       <div className="ob-block">
-                        <p className="ob-q">{fr ? "Ce que le profil prévoit" : "What the profile plans"}</p>
+                        <p className="ob-q">
+                          {fr ? "Ce que le profil prévoit" : "What the profile plans"}
+                        </p>
                         <div className="ob-coverage">
                           <CoverageBars
                             rows={coverage}
@@ -1322,7 +1468,12 @@ export function OnboardingPage() {
                   <button type="button" className="ob-back" onClick={() => setView("address")}>
                     {fr ? "Retour" : "Back"}
                   </button>
-                  <button type="button" className="ob-cta" disabled={scanBusy} onClick={continueAnalysis}>
+                  <button
+                    type="button"
+                    className="ob-cta"
+                    disabled={scanBusy}
+                    onClick={continueAnalysis}
+                  >
                     {fr ? "Continuer" : "Continue"}
                     <ArrowRight size={15} aria-hidden />
                   </button>
@@ -1340,7 +1491,9 @@ export function OnboardingPage() {
                 <div className="ob-impact">
                   {impact.points.map((point, position) => (
                     <article key={point.title}>
-                      <span className="ob-impact-index">{String(position + 1).padStart(2, "0")}</span>
+                      <span className="ob-impact-index">
+                        {String(position + 1).padStart(2, "0")}
+                      </span>
                       <h2>{point.title}</h2>
                       <p>{point.body}</p>
                     </article>
@@ -1350,7 +1503,13 @@ export function OnboardingPage() {
                 <div className="ob-dossier-card">
                   <div className="ob-dossier-head">
                     <span>{fr ? "le dossier, maintenant" : "the dossier, now"}</span>
-                    <b>{profile ? profile[fr ? "fr" : "en"].name : fr ? "aucun profil" : "no profile"}</b>
+                    <b>
+                      {profile
+                        ? profile[fr ? "fr" : "en"].name
+                        : fr
+                          ? "aucun profil"
+                          : "no profile"}
+                    </b>
                   </div>
                   <dl>
                     <div>
@@ -1385,7 +1544,11 @@ export function OnboardingPage() {
 
                 {unavailable.length > 0 ? (
                   <div className="ob-note">
-                    <p className="ob-note-title">{fr ? "Ce ne sera pas mesuré, et pourquoi" : "What will not be measured, and why"}</p>
+                    <p className="ob-note-title">
+                      {fr
+                        ? "Ce ne sera pas mesuré, et pourquoi"
+                        : "What will not be measured, and why"}
+                    </p>
                     <ul>
                       {unavailable.map((item) => (
                         <li key={item.module}>
@@ -1429,23 +1592,34 @@ export function OnboardingPage() {
                     : "The table below is an illustrative scenario, not a history. The two sliders compute only your arithmetic."}
                 </p>
 
-                <div className="ob-timeline" role="table" aria-label={fr ? "Exemple de trimestre" : "Example quarter"}>
-                  <div className="ob-timeline-head" role="row">
-                    <div role="columnheader">{fr ? "sans preuve" : "without proof"}</div>
-                    <div role="columnheader">{fr ? "avec PROOFCORE" : "with PROOFCORE"}</div>
-                  </div>
-                  {timeline.map((row) => (
-                    <div className="ob-timeline-row" role="row" key={row.day}>
-                      <div role="cell">
-                        <b>{row.day}</b>
-                        {row.without}
-                      </div>
-                      <div role="cell" className="ob-with">
-                        {row.withProof}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <table
+                  className="ob-timeline"
+                  aria-label={fr ? "Exemple de trimestre" : "Example quarter"}
+                >
+                  <thead>
+                    <tr className="ob-timeline-head">
+                      <th scope="col" aria-label={fr ? "Jour" : "Day"} />
+                      <th scope="col">{fr ? "sans preuve" : "without proof"}</th>
+                      <th scope="col">{fr ? "avec PROOFCORE" : "with PROOFCORE"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {timeline.map((row) => (
+                      <tr className="ob-timeline-row" key={row.day}>
+                        <td data-label={fr ? "jour" : "day"}>
+                          <b>{row.day}</b>
+                          {row.without}
+                        </td>
+                        <td
+                          className="ob-with"
+                          data-label={fr ? "avec PROOFCORE" : "with PROOFCORE"}
+                        >
+                          {row.withProof}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
 
                 <div className="ob-calc">
                   <div className="ob-calc-head">
@@ -1467,7 +1641,9 @@ export function OnboardingPage() {
                   </label>
                   <label className="ob-slider" htmlFor="ob-cost">
                     <span>{fr ? "Coût d’une heure d’arrêt" : "Cost of one hour down"}</span>
-                    <output htmlFor="ob-cost">{money(hourlyCost, displayCurrency, displayLocale)}</output>
+                    <output htmlFor="ob-cost">
+                      {money(hourlyCost, displayCurrency, displayLocale)}
+                    </output>
                     <input
                       id="ob-cost"
                       type="range"
@@ -1519,7 +1695,13 @@ export function OnboardingPage() {
             {view === "plan" ? (
               <>
                 <h1 ref={headingRef} tabIndex={-1}>
-                  {active ? (fr ? "Le dossier est ouvert." : "The dossier is open.") : fr ? "Ce que coûte la preuve." : "What the proof costs."}
+                  {active
+                    ? fr
+                      ? "Le dossier est ouvert."
+                      : "The dossier is open."
+                    : fr
+                      ? "Ce que coûte la preuve."
+                      : "What the proof costs."}
                 </h1>
 
                 {active ? (
@@ -1529,9 +1711,7 @@ export function OnboardingPage() {
                       <span>PROOFCORE</span>
                     </div>
                     <div>
-                      <p className="ob-note-title">
-                        {fr ? "Forfait actif." : "Plan active."}
-                      </p>
+                      <p className="ob-note-title">{fr ? "Forfait actif." : "Plan active."}</p>
                       <p>
                         {fr
                           ? "Confirmé par le statut vérifié de la transaction, pas par une redirection du navigateur."
@@ -1565,7 +1745,13 @@ export function OnboardingPage() {
                           data-haptic="selection"
                           onClick={() => setPeriod(value)}
                         >
-                          {value === "monthly" ? (fr ? "Mensuel" : "Monthly") : fr ? "Annuel" : "Yearly"}
+                          {value === "monthly"
+                            ? fr
+                              ? "Mensuel"
+                              : "Monthly"
+                            : fr
+                              ? "Annuel"
+                              : "Yearly"}
                         </button>
                       ))}
                     </div>
@@ -1597,20 +1783,33 @@ export function OnboardingPage() {
                                     billing.subscription.planKey === plan.key
                                 );
                               return (
-                                <article key={plan.key} className={isRecommended ? "is-recommended" : ""}>
+                                <article
+                                  key={plan.key}
+                                  className={isRecommended ? "is-recommended" : ""}
+                                >
                                   <div className="ob-plan-head">
                                     <h2>{plan.name}</h2>
                                     {isRecommended ? (
-                                      <span className="ob-plan-tag">{fr ? "suffisant" : "sufficient"}</span>
+                                      <span className="ob-plan-tag">
+                                        {fr ? "suffisant" : "sufficient"}
+                                      </span>
                                     ) : null}
                                   </div>
                                   <p className="ob-plan-copy">
-                                    {fr ? (PLAN_COPY_FR[plan.key] ?? plan.description) : plan.description}
+                                    {fr
+                                      ? (PLAN_COPY_FR[plan.key] ?? plan.description)
+                                      : plan.description}
                                   </p>
                                   <p className="ob-plan-price">
                                     {priceLabel(plan)}
                                     <span>
-                                      {period === "monthly" ? (fr ? "/ mois" : "/ month") : fr ? "/ an" : "/ year"}
+                                      {period === "monthly"
+                                        ? fr
+                                          ? "/ mois"
+                                          : "/ month"
+                                        : fr
+                                          ? "/ an"
+                                          : "/ year"}
                                     </span>
                                   </p>
                                   <dl className="ob-plan-limits">
@@ -1629,12 +1828,20 @@ export function OnboardingPage() {
                                   </dl>
                                   <button
                                     type="button"
-                                    className={isRecommended ? "ob-cta ob-plan-cta" : "ob-secondary ob-plan-cta"}
+                                    className={
+                                      isRecommended
+                                        ? "ob-cta ob-plan-cta"
+                                        : "ob-secondary ob-plan-cta"
+                                    }
                                     data-haptic="selection"
-                                    disabled={isCurrent || busyPlan !== null || !plans.paymentAvailable}
+                                    disabled={
+                                      isCurrent || busyPlan !== null || !plans.paymentAvailable
+                                    }
                                     onClick={() => void startCheckout(plan)}
                                   >
-                                    {busyPlan === plan.key ? <Loader2 size={14} className="ob-spin" aria-hidden /> : null}
+                                    {busyPlan === plan.key ? (
+                                      <Loader2 size={14} className="ob-spin" aria-hidden />
+                                    ) : null}
                                     {isCurrent
                                       ? fr
                                         ? "Offre actuelle"
@@ -1669,7 +1876,9 @@ export function OnboardingPage() {
                         {checkout ? (
                           <div className="ob-checkout">
                             <p className="ob-note-title">
-                              {fr ? "Paiement en cours de vérification" : "Payment awaiting verification"}
+                              {fr
+                                ? "Paiement en cours de vérification"
+                                : "Payment awaiting verification"}
                             </p>
                             <p>
                               {fr
@@ -1683,7 +1892,9 @@ export function OnboardingPage() {
                                 disabled={busyPlan !== null}
                                 onClick={() => void checkPayment()}
                               >
-                                {busyPlan === "status" ? <Loader2 size={14} className="ob-spin" aria-hidden /> : null}
+                                {busyPlan === "status" ? (
+                                  <Loader2 size={14} className="ob-spin" aria-hidden />
+                                ) : null}
                                 {fr ? "Vérifier l’état" : "Check status"}
                               </button>
                               {plans.provider === "sandbox" ? (
@@ -1693,7 +1904,9 @@ export function OnboardingPage() {
                                   disabled={busyPlan !== null}
                                   onClick={() => void settleSandbox()}
                                 >
-                                  {busyPlan === "settle" ? <Loader2 size={14} className="ob-spin" aria-hidden /> : null}
+                                  {busyPlan === "settle" ? (
+                                    <Loader2 size={14} className="ob-spin" aria-hidden />
+                                  ) : null}
                                   {fr ? "Régler en sandbox" : "Settle in sandbox"}
                                 </button>
                               ) : null}
@@ -1740,7 +1953,11 @@ export function OnboardingPage() {
               </>
             ) : null}
 
-            {error ? <p className="ob-error" role="alert">{error.message}</p> : null}
+            {error ? (
+              <p className="ob-error" role="alert">
+                {error.message}
+              </p>
+            ) : null}
           </div>
         </div>
       </main>

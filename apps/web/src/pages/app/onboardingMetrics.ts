@@ -96,8 +96,7 @@ export function recommendPlanKey(
       projectCount === null ||
       (typeof projects === "number" && (projects < 0 || projects >= projectCount));
     const seatsCovered =
-      seatsNeeded === 0 ||
-      (typeof seats === "number" && (seats < 0 || seats >= seatsNeeded));
+      seatsNeeded === 0 || (typeof seats === "number" && (seats < 0 || seats >= seatsNeeded));
     if (projectsCovered && seatsCovered) return plan.key;
   }
   return ordered[ordered.length - 1]?.key ?? null;

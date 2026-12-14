@@ -1,3 +1,4 @@
+import type { ScanResult } from "@proofcore/core";
 import { scanPage } from "@proofcore/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
@@ -34,13 +35,17 @@ async function bootstrap() {
   const db = NodeSqliteDatabase.open(":memory:");
   await migrate(db, migrationFiles());
   const built = createApp({ db, env: ENV });
+  const fresh = createApp({ db, env: ENV });
   const config = readConfig(ENV);
+  const send = (app: typeof built.app, path: string, init: RequestInit = {}) =>
+    app.request(`http://localhost${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", origin: config.webOrigin, ...init.headers },
+    });
   return {
-    request: (path: string, init: RequestInit = {}) =>
-      built.app.request(`http://localhost${path}`, {
-        ...init,
-        headers: { "content-type": "application/json", origin: config.webOrigin, ...init.headers },
-      }),
+    request: (path: string, init: RequestInit = {}) => send(built.app, path, init),
+    /** A second app on the same database: the proof a limit is not per isolate. */
+    freshRequest: (path: string, init: RequestInit = {}) => send(fresh.app, path, init),
     store: built.services.store,
     // Exposed so quota tests can seed usage through the real meter instead of
     // hand-writing rows the resolver might not read the same way.
@@ -956,5 +961,48 @@ describe("page audit quota (monthly_ai_audits)", () => {
         vi.unstubAllGlobals();
       }
     });
+  });
+});
+
+describe("durable scan limit", () => {
+  it("shares the hourly counter between two app instances", async () => {
+    const { cookie, workspaceId } = await signUp("durable-limit@example.com");
+    const result: ScanResult = {
+      url: "https://example.com/",
+      finalUrl: "https://example.com/",
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      bytes: 512,
+      durationMs: 12,
+      scannedAt: "2026-12-13T10:00:00.000Z",
+      findings: [],
+      modules: [],
+      probes: [],
+      clientRendered: false,
+      ownership: "unverified",
+      redacted: false,
+      login: null,
+      verification: { tokenProvided: false, found: false, where: null },
+    };
+    harness.services.scan = (async () => result) as typeof harness.services.scan;
+
+    for (let index = 0; index < 20; index += 1) {
+      const response = await harness.request("/api/v1/audits", {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({ workspaceId, url: "https://example.com/" }),
+      });
+      expect(response.status, `scan ${index + 1}`).toBe(201);
+    }
+
+    // A different app instance has its own in-memory state. The counter must still say 21.
+    const refused = await harness.freshRequest("/api/v1/audits", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({ workspaceId, url: "https://example.com/" }),
+    });
+    expect(refused.status).toBe(429);
+    const body = (await refused.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("scan_rate_limited");
   });
 });

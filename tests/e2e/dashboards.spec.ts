@@ -44,9 +44,7 @@ async function scan(page: Page): Promise<void> {
 }
 
 test.describe("a scan is counted where the customer looks", () => {
-  test("the module index, the analyses list and the billing meter all see it", async ({
-    page,
-  }) => {
+  test("the module index, the analyses list and the billing meter all see it", async ({ page }) => {
     test.setTimeout(120_000);
     await signUp(page, `dashboards.${Date.now()}@example.test`);
 
@@ -56,16 +54,10 @@ test.describe("a scan is counted where the customer looks", () => {
       const session = await (await fetch("/api/auth/session")).json();
       const workspaceId = session.workspaceId ?? session.workspaces?.[0]?.id;
       const overview = await (await fetch(`/api/v1/overview?workspaceId=${workspaceId}`)).json();
-      const analyses = await (
-        await fetch(`/api/v1/analyses?workspaceId=${workspaceId}`)
-      ).json();
-      const billing = await (
-        await fetch(`/api/v1/billing?workspaceId=${workspaceId}`)
-      ).json();
+      const analyses = await (await fetch(`/api/v1/analyses?workspaceId=${workspaceId}`)).json();
+      const billing = await (await fetch(`/api/v1/billing?workspaceId=${workspaceId}`)).json();
       const counters = billing.usage ?? billing.billing?.usage ?? [];
-      const runs = counters.find(
-        (counter: { key: string }) => counter.key === "monthly_test_runs"
-      );
+      const runs = counters.find((counter: { key: string }) => counter.key === "monthly_test_runs");
       return {
         modules: overview.modules.filter((module: { lastRunAt?: string }) => module.lastRunAt)
           .length,
@@ -103,7 +95,10 @@ test.describe("a scan is counted where the customer looks", () => {
     const table = page.locator("table.app-table").first();
     await expect(table).toBeVisible({ timeout: 20_000 });
     // The row that carries the meter is the run counter; its "used" cell is not zero.
-    const row = table.locator("tbody tr").filter({ hasText: /tests exécutés|test runs/i }).first();
+    const row = table
+      .locator("tbody tr")
+      .filter({ hasText: /tests exécutés|test runs/i })
+      .first();
     await expect(row).toBeVisible();
     await expect(row.locator(".app-usage-number")).not.toHaveText("0");
   });

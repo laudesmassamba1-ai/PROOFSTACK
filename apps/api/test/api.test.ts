@@ -549,8 +549,10 @@ describe("webhooks", () => {
     // KICHUB posts a bare request and refuses the URL unless it answers 2xx.
     // The handshake must never touch a store — a probe is not an event.
     for (const method of ["POST", "GET", "HEAD"] as const) {
-      const response = await h.request("/api/webhooks/saspay",
-        method === "POST" ? { method, body: "" } : { method });
+      const response = await h.request(
+        "/api/webhooks/saspay",
+        method === "POST" ? { method, body: "" } : { method }
+      );
       expect(response.status).toBe(200);
     }
     expect(await h.services.billing.listWebhooks(10)).toHaveLength(0);

@@ -130,9 +130,7 @@ test.describe("onboarding protocol", () => {
     await next(page).click();
 
     // 5 — impact: the risk chosen above decides the copy shown here.
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /payment that completes/i
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/payment that completes/i);
     await expect(page.locator(".ob-dossier-card")).toContainText(/localhost:8787/i);
     await next(page).click();
 

@@ -14,6 +14,7 @@
       "!**/coverage",
       "!**/test-results",
       "!**/playwright-report",
+      "!**/test/fixtures/n8n-verify-signature.js",
       "!**/Docs/research",
       "!**/*.png",
       "!.agents/skills",

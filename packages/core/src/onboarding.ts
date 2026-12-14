@@ -55,7 +55,10 @@ export const TEAM_SCALE_LABELS: Record<
 > = {
   solo: {
     name: { fr: "Moi seul", en: "Just me" },
-    hint: { fr: "Un projet, une personne aux commandes.", en: "One project, one person in charge." },
+    hint: {
+      fr: "Un projet, une personne aux commandes.",
+      en: "One project, one person in charge.",
+    },
   },
   team: {
     name: { fr: "Une équipe", en: "A team" },

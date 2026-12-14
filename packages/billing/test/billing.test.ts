@@ -11,8 +11,8 @@ import {
   planChangeEffect,
   plansForDisplay,
   ReconciliationService,
-  SUPPORTED_CURRENCIES,
   resolveEntitlements,
+  SUPPORTED_CURRENCIES,
   type Subscription,
   UsageMeter,
   WebhookProcessor,
@@ -610,7 +610,9 @@ describe("plan catalogue", () => {
         expect(monthly, `${plan.key} has no ${currency} monthly price`).toBeDefined();
         expect(yearly, `${plan.key} has no ${currency} yearly price`).toBeDefined();
         // Ten months paid, two offered — the badge reads the same in every currency.
-        expect(BigInt(yearly?.amount.minor ?? "0")).toBe(BigInt(monthly?.amount.minor ?? "0") * 10n);
+        expect(BigInt(yearly?.amount.minor ?? "0")).toBe(
+          BigInt(monthly?.amount.minor ?? "0") * 10n
+        );
         // XOF and XAF have no subunit: the formatter must not divide the stored whole
         // francs by 100 (3300 FCFA would print as 33 FCFA).
         if (currency === "XOF" || currency === "XAF") {

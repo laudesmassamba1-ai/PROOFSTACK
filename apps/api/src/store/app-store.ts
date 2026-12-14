@@ -435,11 +435,65 @@ export interface NotificationRecord {
   createdAt: string;
 }
 
+export type ScanJobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+/** One queued scan, as the API and the worker see it. */
+export interface ScanJobRecord {
+  id: string;
+  workspaceId: string;
+  createdBy: string;
+  projectId: string | null;
+  url: string;
+  host: string;
+  status: ScanJobStatus;
+  attempts: number;
+  availableAt: string;
+  leaseUntil: string | null;
+  auditId: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+
+function scanJobFromRow(row: Row): ScanJobRecord {
+  return {
+    id: str(row, "id"),
+    workspaceId: str(row, "workspace_id"),
+    createdBy: str(row, "created_by"),
+    projectId: nullableStr(row, "project_id"),
+    url: str(row, "url"),
+    host: str(row, "host"),
+    status: str(row, "status") as ScanJobStatus,
+    attempts: num(row, "attempts"),
+    availableAt: str(row, "available_at"),
+    leaseUntil: nullableStr(row, "lease_until"),
+    auditId: nullableStr(row, "audit_id"),
+    errorCode: nullableStr(row, "error_code"),
+    errorMessage: nullableStr(row, "error_message"),
+    createdAt: str(row, "created_at"),
+    updatedAt: str(row, "updated_at"),
+    completedAt: nullableStr(row, "completed_at"),
+  };
+}
+
 export class AppStore {
   constructor(
     readonly db: Database,
     private readonly clock: () => Date = () => new Date()
   ) {}
+
+  /** Serializes enqueue transactions on the single local connection. */
+  private enqueueTail: Promise<void> = Promise.resolve();
 
   // ------------------------------------------------------------------ users
 
@@ -2168,6 +2222,7 @@ export class AppStore {
       "browser_sessions",
       "support_messages",
       "workspace_invitations",
+      "scan_jobs",
       "page_audits",
       "workspace_memory",
       // Spend history is tenant data too: it names who used the assistant and how much.
@@ -2247,6 +2302,58 @@ export class AppStore {
     return row ? num(row, "count") : 0;
   }
 
+  /**
+   * Reserve one free analysis before the scan starts.
+   *
+   * The old gate counted finished audits and only wrote the next one after the scan: two
+   * concurrent requests both saw one use and both were allowed. The counter is seeded from
+   * the audits that already exist, then incremented atomically, so the decision and the
+   * reservation are one write. A failed scan calls `releaseFreePreview`.
+   */
+  async reserveFreePreview(
+    userId: string,
+    limit: number,
+    now = this.clock()
+  ): Promise<{ allowed: boolean; used: number }> {
+    const scope = "free_preview";
+    const start = iso(now);
+    const expiresAt = "9999-12-31T23:59:59.999Z";
+    await this.db
+      .prepare(
+        `INSERT INTO rate_limits (scope, key, window_start, count, expires_at)
+         SELECT ?, ?, ?, (SELECT COUNT(*) FROM page_audits WHERE created_by = ? AND free_preview = 1), ?
+         WHERE NOT EXISTS (
+           SELECT 1 FROM rate_limits WHERE scope = ? AND key = ?
+         )
+         ON CONFLICT(scope, key) DO NOTHING`
+      )
+      .bind(scope, userId, start, userId, expiresAt, scope, userId)
+      .run();
+    const hit = await this.hitRateLimit({
+      scope,
+      key: userId,
+      windowMs: 100 * 365 * 24 * 60 * 60 * 1000,
+      now,
+    });
+    if (hit.count > limit) {
+      await this.releaseFreePreview(userId);
+      return { allowed: false, used: limit };
+    }
+    return { allowed: true, used: hit.count };
+  }
+
+  /** Give back a reservation when the scan that reserved it never produced a report. */
+  async releaseFreePreview(userId: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE rate_limits
+         SET count = CASE WHEN count > 0 THEN count - 1 ELSE 0 END
+         WHERE scope = 'free_preview' AND key = ?`
+      )
+      .bind(userId)
+      .run();
+  }
+
   async getPageAudit(workspaceId: string, id: string): Promise<Row | null> {
     const row = await this.db
       .prepare("SELECT * FROM page_audits WHERE workspace_id = ? AND id = ?")
@@ -2293,6 +2400,266 @@ export class AppStore {
       )
       .bind(workspaceId, projectId, limit)
       .all<Row>();
+  }
+
+  // --------------------------------------------------------------- scan queue
+
+  /**
+   * A queued scan.
+   *
+   * The queue is intentionally separate from `page_audits`: a job can fail, be cancelled
+   * or wait for capacity without pretending a report exists. `audit_id` is the link to
+   * the report once the worker has produced one.
+   */
+  async enqueueScanJobs(input: {
+    workspaceId: string;
+    createdBy: string;
+    projectId?: string | null;
+    urls: readonly string[];
+    now?: Date;
+  }): Promise<ScanJobRecord[]> {
+    const now = iso(input.now ?? this.clock());
+    const jobs: ScanJobRecord[] = input.urls.map((url) => ({
+      id: `job_${uuid().replaceAll("-", "").slice(0, 20)}`,
+      workspaceId: input.workspaceId,
+      createdBy: input.createdBy,
+      projectId: input.projectId ?? null,
+      url,
+      host: hostOf(url),
+      status: "queued",
+      attempts: 0,
+      availableAt: now,
+      leaseUntil: null,
+      auditId: null,
+      errorCode: null,
+      errorMessage: null,
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+    }));
+    const exec = this.db.exec?.bind(this.db);
+    const insert = async () => {
+      // D1 caps bound parameters per statement. Fifty rows of ten columns is comfortably
+      // below the limit and keeps a thousand-URL batch to twenty inserts.
+      for (let start = 0; start < jobs.length; start += 50) {
+        const chunk = jobs.slice(start, start + 50);
+        const values = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
+        await this.db
+          .prepare(
+            `INSERT INTO scan_jobs
+             (id, workspace_id, created_by, project_id, url, host, status, available_at,
+              created_at, updated_at)
+           VALUES ${values}`
+          )
+          .bind(
+            ...chunk.flatMap((job) => [
+              job.id,
+              job.workspaceId,
+              job.createdBy,
+              job.projectId,
+              job.url,
+              job.host,
+              job.status,
+              job.availableAt,
+              job.createdAt,
+              job.updatedAt,
+            ])
+          )
+          .run();
+      }
+    };
+    // One transaction on the local server: the queue must accept a batch before it can
+    // be a queue. The process owns a single connection, so two concurrent enqueues would
+    // collide ("cannot start a transaction within a transaction"): they wait their turn.
+    // D1 has no `exec`, so it keeps the per-chunk autocommit path.
+    if (exec === undefined) {
+      await insert();
+      return jobs;
+    }
+    const run = this.enqueueTail.then(async () => {
+      exec("BEGIN IMMEDIATE");
+      try {
+        await insert();
+        exec("COMMIT");
+      } catch (error) {
+        exec("ROLLBACK");
+        throw error;
+      }
+    });
+    this.enqueueTail = run.then(
+      () => undefined,
+      () => undefined
+    );
+    await run;
+    return jobs;
+  }
+
+  async countScanJobs(
+    options: { workspaceId?: string; statuses?: readonly ScanJobStatus[] } = {}
+  ): Promise<number> {
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (options.workspaceId) {
+      where.push("workspace_id = ?");
+      args.push(options.workspaceId);
+    }
+    if (options.statuses && options.statuses.length > 0) {
+      where.push(`status IN (${options.statuses.map(() => "?").join(",")})`);
+      args.push(...options.statuses);
+    }
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM scan_jobs${where.length ? ` WHERE ${where.join(" AND ")}` : ""}`
+      )
+      .bind(...args)
+      .first<Row>();
+    return row ? num(row, "count") : 0;
+  }
+
+  /**
+   * Claim one job, atomically.
+   *
+   * The subquery chooses the row and the outer UPDATE marks it in the same statement, so
+   * two workers cannot claim the same id. An expired lease is eligible again: a process
+   * that died mid-scan must not strand its job until the end of time.
+   */
+  async claimScanJob(input: { now?: Date; leaseMs: number }): Promise<ScanJobRecord | null> {
+    const now = input.now ?? this.clock();
+    const nowIso = iso(now);
+    const leaseUntil = iso(new Date(now.getTime() + input.leaseMs));
+    // Two statements, not one `OR`: SQLite turns the OR into a MULTI-INDEX OR with a
+    // temporary sort, which made a 500k queue claim in 180 ms instead of 8 ms. Expired
+    // leases are rare, so the common path is the indexed queued query.
+    const expired = await this.db
+      .prepare(
+        `UPDATE scan_jobs
+         SET status = 'running', attempts = attempts + 1, lease_until = ?, updated_at = ?
+         WHERE id = (
+           SELECT id FROM scan_jobs
+           WHERE status = 'running' AND lease_until IS NOT NULL AND lease_until <= ?
+           ORDER BY lease_until
+           LIMIT 1
+         )
+         RETURNING *`
+      )
+      .bind(leaseUntil, nowIso, nowIso)
+      .first<Row>();
+    if (expired) return scanJobFromRow(expired);
+    const row = await this.db
+      .prepare(
+        `UPDATE scan_jobs
+         SET status = 'running', attempts = attempts + 1, lease_until = ?, updated_at = ?
+         WHERE id = (
+           SELECT id FROM scan_jobs
+           WHERE status = 'queued' AND available_at <= ?
+           ORDER BY available_at, created_at
+           LIMIT 1
+         )
+         RETURNING *`
+      )
+      .bind(leaseUntil, nowIso, nowIso)
+      .first<Row>();
+    return row ? scanJobFromRow(row) : null;
+  }
+
+  async completeScanJob(input: { id: string; auditId: string; now?: Date }): Promise<boolean> {
+    const now = iso(input.now ?? this.clock());
+    const result = await this.db
+      .prepare(
+        `UPDATE scan_jobs
+         SET status = 'completed', audit_id = ?, lease_until = NULL, updated_at = ?,
+             completed_at = ?
+         WHERE id = ? AND status = 'running'`
+      )
+      .bind(input.auditId, now, now, input.id)
+      .run();
+    return Number(result.changes ?? 0) > 0;
+  }
+
+  /** Put a transient failure back in the queue with a backoff. */
+  async retryScanJob(input: {
+    id: string;
+    availableAt: string;
+    code: string;
+    message: string;
+    now?: Date;
+  }): Promise<boolean> {
+    const now = iso(input.now ?? this.clock());
+    const result = await this.db
+      .prepare(
+        `UPDATE scan_jobs
+         SET status = 'queued', available_at = ?, lease_until = NULL, error_code = ?,
+             error_message = ?, updated_at = ?
+         WHERE id = ? AND status = 'running'`
+      )
+      .bind(input.availableAt, input.code, input.message, now, input.id)
+      .run();
+    return Number(result.changes ?? 0) > 0;
+  }
+
+  async failScanJob(input: {
+    id: string;
+    code: string;
+    message: string;
+    now?: Date;
+  }): Promise<boolean> {
+    const now = iso(input.now ?? this.clock());
+    const result = await this.db
+      .prepare(
+        `UPDATE scan_jobs
+         SET status = 'failed', error_code = ?, error_message = ?, lease_until = NULL,
+             updated_at = ?, completed_at = ?
+         WHERE id = ? AND status = 'running'`
+      )
+      .bind(input.code, input.message, now, now, input.id)
+      .run();
+    return Number(result.changes ?? 0) > 0;
+  }
+
+  async cancelScanJob(input: {
+    workspaceId: string;
+    id: string;
+    now?: Date;
+  }): Promise<ScanJobRecord | null> {
+    const now = iso(input.now ?? this.clock());
+    const result = await this.db
+      .prepare(
+        `UPDATE scan_jobs
+         SET status = 'cancelled', lease_until = NULL, updated_at = ?, completed_at = ?
+         WHERE id = ? AND workspace_id = ? AND status = 'queued'`
+      )
+      .bind(now, now, input.id, input.workspaceId)
+      .run();
+    if (Number(result.changes ?? 0) === 0) return null;
+    return this.getScanJob(input.workspaceId, input.id);
+  }
+
+  async getScanJob(workspaceId: string, id: string): Promise<ScanJobRecord | null> {
+    const row = await this.db
+      .prepare("SELECT * FROM scan_jobs WHERE workspace_id = ? AND id = ?")
+      .bind(workspaceId, id)
+      .first<Row>();
+    return row ? scanJobFromRow(row) : null;
+  }
+
+  async listScanJobs(
+    workspaceId: string,
+    options: { limit: number; offset: number; status?: ScanJobStatus | null }
+  ): Promise<{ rows: ScanJobRecord[]; total: number }> {
+    const filter = options.status ? " AND status = ?" : "";
+    const args: unknown[] = options.status ? [workspaceId, options.status] : [workspaceId];
+    const total = await this.db
+      .prepare(`SELECT COUNT(*) AS count FROM scan_jobs WHERE workspace_id = ?${filter}`)
+      .bind(...args)
+      .first<Row>();
+    const rows = await this.db
+      .prepare(
+        `SELECT * FROM scan_jobs WHERE workspace_id = ?${filter}
+         ORDER BY created_at DESC LIMIT ? OFFSET ?`
+      )
+      .bind(...args, options.limit, options.offset)
+      .all<Row>();
+    return { rows: rows.map(scanJobFromRow), total: total ? num(total, "count") : 0 };
   }
 
   // ------------------------------------------------------------------ analyses
@@ -2853,25 +3220,37 @@ export class AppStore {
     // parsing every stored report. The payload remains the source of truth, and the
     // finding id is stable per (run, finding) so a re-upload replaces rather than
     // duplicates.
-    for (const finding of run.findings ?? []) {
+    //
+    // One finding per statement cost ~1.5 ms each on `node:sqlite`, which made a
+    // seventy-finding scan spend more time writing rows than scanning the page. Rows are
+    // grouped: nine at a time on D1 (eleven columns keeps every statement at 99 bound
+    // parameters, under its 100-parameter limit),  eighty on the local server where SQLite
+    // accepts the larger statement and fewer calls matter more.
+    const findings = run.findings ?? [];
+    const chunkSize = this.db.exec === undefined ? 9 : 80;
+    for (let start = 0; start < findings.length; start += chunkSize) {
+      const chunk = findings.slice(start, start + chunkSize);
+      const values = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
       await this.db
         .prepare(
           `INSERT OR REPLACE INTO findings (id, report_id, workspace_id, project_id, module, title, severity,
                                             status, code, fingerprint, detected_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES ${values}`
         )
         .bind(
-          finding.id,
-          reportId,
-          input.workspaceId,
-          input.projectId,
-          finding.module,
-          finding.title,
-          finding.severity,
-          finding.status,
-          finding.failure?.code ?? null,
-          finding.fingerprint,
-          finding.endedAt
+          ...chunk.flatMap((finding) => [
+            finding.id,
+            reportId,
+            input.workspaceId,
+            input.projectId,
+            finding.module,
+            finding.title,
+            finding.severity,
+            finding.status,
+            finding.failure?.code ?? null,
+            finding.fingerprint,
+            finding.endedAt,
+          ])
         )
         .run();
     }

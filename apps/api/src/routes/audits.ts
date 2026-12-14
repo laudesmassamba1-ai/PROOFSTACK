@@ -1,10 +1,7 @@
 import { plansForDisplay, resolveEntitlements } from "@proofcore/billing";
 import {
-  assertScannableUrl,
-  auditSite,
   detectLoginWall,
   hmacSha256Hex,
-  scanPage,
   VERIFICATION_META_NAME,
   VERIFICATION_WELL_KNOWN,
 } from "@proofcore/core";
@@ -14,11 +11,23 @@ import { z } from "zod";
 import type { AppConfig } from "../env.js";
 import { buildPreview, FREE_PREVIEW_LIMIT } from "../free-preview.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "../http/entitlement-http.js";
-import { HttpError, RateLimiter } from "../http/errors.js";
+import { HttpError } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
 import { pageBody, readPage } from "../http/pagination.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { recordScanExecution } from "../scan-execution.js";
+import {
+  ALLOW_PRIVATE_SCANS,
+  compareScans,
+  executeScan,
+  findingKey,
+  loginOutcome,
+  type PageFinding,
+  runScan,
+  scanFindings,
+  scannable,
+} from "../scan-service.js";
+import type { ScanJobRecord, ScanJobStatus } from "../store/app-store.js";
 import { recordScanAnalysis } from "./analyses.js";
 
 /**
@@ -34,9 +43,9 @@ async function freeAnalysisGate(
   userId: string,
   workspaceId: string,
   body: { crawl?: unknown; login?: unknown }
-): Promise<boolean> {
+): Promise<{ isFree: boolean; release: () => Promise<void> }> {
   const effective = await resolveEntitlements(services.billing, workspaceId, services.clock());
-  if (effective.entitled) return false;
+  if (effective.entitled) return { isFree: false, release: async () => undefined };
   if (body.crawl !== undefined || body.login !== undefined) {
     throw new HttpError(
       403,
@@ -44,8 +53,12 @@ async function freeAnalysisGate(
       "L'analyse gratuite porte sur une seule page, sans connexion ni exploration du site. Un abonnement donne accès à l'analyse complète."
     );
   }
-  const used = await services.store.countFreePreviews(userId);
-  if (used >= FREE_PREVIEW_LIMIT) {
+  const reservation = await services.store.reserveFreePreview(
+    userId,
+    FREE_PREVIEW_LIMIT,
+    services.clock()
+  );
+  if (!reservation.allowed) {
     // Free is an internal state, not a plan a person can buy. Offer the cheapest
     // *purchasable* plan instead of pointing at a catalogue entry that no longer exists.
     const cheapest = plansForDisplay().find((plan) => plan.publiclyAvailable && plan.active)?.key;
@@ -55,12 +68,46 @@ async function freeAnalysisGate(
       `Tu as utilisé tes ${FREE_PREVIEW_LIMIT} analyses gratuites. Un abonnement donne accès à l'analyse complète.`,
       {
         limit: FREE_PREVIEW_LIMIT,
-        used,
+        used: reservation.used,
         ...(cheapest ? { requiredPlanKey: cheapest } : {}),
       }
     );
   }
-  return true;
+  return {
+    isFree: true,
+    release: () => services.store.releaseFreePreview(userId),
+  };
+}
+
+/**
+ * One durable fixed-window limit, shared by every isolate.
+ *
+ * The old `RateLimiter` was a Map in one isolate: a cold start reset it, and ten
+ * concurrent scans landed in ten maps. This writes the counter to the same store the
+ * rest of the request uses, so the limit is the same on the Worker and the Node server.
+ */
+async function enforceHourlyLimit(
+  services: Services,
+  c: { header: (name: string, value: string) => void },
+  input: { scope: string; key: string; limit: number; code: string; message: string }
+): Promise<void> {
+  const now = services.clock();
+  const hit = await services.store.hitRateLimit({
+    scope: input.scope,
+    key: input.key,
+    windowMs: 60 * 60_000,
+    now,
+  });
+  if (hit.count <= input.limit) return;
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((Date.parse(hit.resetAt) - now.getTime()) / 1000)
+  );
+  c.header("Retry-After", String(retryAfterSeconds));
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  throw new HttpError(429, input.code, `${input.message} Réessaie dans ${minutes} min.`, {
+    retryAfterSeconds,
+  });
 }
 
 /**
@@ -166,120 +213,6 @@ const scanSchema = z
   .strict();
 
 /**
- * One engine for both routes.
- *
- * A crawl or a login goes through `auditSite`: real session, real pages, site-level controls,
- * computed scores. A plain scan stays one request, because that is all it costs. Extracted so
- * the streaming route cannot drift from the plain one — the two used to duplicate this block.
- */
-async function runScan(
-  body: {
-    url: string;
-    headers?: Record<string, string>;
-    login?: LoginInput;
-    crawl?: CrawlInput;
-    ownershipToken?: string;
-  },
-  target: URL,
-  onProgress:
-    | ((event: { step: string; message: string; done?: number; total?: number }) => void)
-    | undefined,
-  renderer: Services["renderer"]
-): Promise<{
-  result: Awaited<ReturnType<typeof scanPage>>;
-  site: Awaited<ReturnType<typeof auditSite>> | null;
-}> {
-  if (body.crawl === undefined && body.login === undefined) {
-    const result = await scanPage(target.toString(), {
-      headers: body.headers,
-      allowPrivate: ALLOW_PRIVATE_SCANS,
-      maxBytes: 1_500_000,
-      timeoutMs: 15_000,
-      ...(renderer === undefined ? {} : { renderer }),
-      // A remote site is only ever "verified" by publishing the token: the API has no way to
-      // know who is asking, and an unproven report must not name locations.
-      ownershipHint: "remote",
-      ...(body.ownershipToken ? { ownershipToken: body.ownershipToken } : {}),
-    });
-    return { result, site: null };
-  }
-  const site = await auditSite({
-    url: target.toString(),
-    allowPrivate: ALLOW_PRIVATE_SCANS,
-    timeoutMs: 15_000,
-    ...(renderer === undefined ? {} : { renderer }),
-    // A pasted session cookie must follow the crawl too, not just the first page.
-    ...(body.headers === undefined ? {} : { headers: body.headers }),
-    ...(body.ownershipToken === undefined ? {} : { ownershipToken: body.ownershipToken }),
-    ...(body.login
-      ? {
-          login: {
-            loginPageUrl: body.login.url,
-            ...(body.login.endpoint === undefined ? {} : { loginUrl: body.login.endpoint }),
-            ...(body.login.verifyUrl === undefined ? {} : { verifyUrl: body.login.verifyUrl }),
-            email: body.login.email,
-            password: body.login.password,
-            ...(body.login.emailField === undefined ? {} : { emailField: body.login.emailField }),
-            ...(body.login.passwordField === undefined
-              ? {}
-              : { passwordField: body.login.passwordField }),
-            ...(body.login.extraFields === undefined
-              ? {}
-              : { extraFields: body.login.extraFields }),
-          },
-        }
-      : {}),
-    crawl: {
-      // Without an explicit crawl request the engine still reads the site's own declarations
-      // (robots, sitemap) but does not roam: one page, no depth.
-      maxPages: body.crawl?.maxPages ?? (body.crawl ? 2000 : 1),
-      // every page the crawl reaches gets measured with the control set. No crawl
-      // request means one page; a crawl request has no depth cap.
-      maxDepth: body.crawl?.maxDepth ?? (body.crawl ? Number.POSITIVE_INFINITY : 0),
-      ...(body.crawl?.pathPrefix === undefined ? {} : { pathPrefix: body.crawl.pathPrefix }),
-      ...(body.crawl?.allowExternal === undefined
-        ? {}
-        : { allowExternal: body.crawl.allowExternal }),
-    },
-    ...(onProgress === undefined ? {} : { onProgress }),
-  });
-  return { result: site.scan, site };
-}
-
-/**
- * The login outcome the browser reads: one stable shape whether the scan was a page or a
- * whole site. The engine's richer sign-in report stays in the engine.
- */
-function loginOutcome(
-  report: { ok: boolean; status: number | null; reason: string | null } | null
-): { attempted: true; ok: boolean; status: number | null; reason?: string } | null {
-  if (report === null) return null;
-  return {
-    attempted: true,
-    ok: report.ok,
-    status: report.status,
-    ...(report.ok ? {} : { reason: report.reason ?? "the session could not be established" }),
-  };
-}
-
-type LoginInput = {
-  url: string;
-  email: string;
-  password: string;
-  endpoint?: string;
-  verifyUrl?: string;
-  emailField?: string;
-  passwordField?: string;
-  extraFields?: Record<string, string>;
-};
-type CrawlInput = {
-  maxPages?: number;
-  maxDepth?: number;
-  pathPrefix?: string;
-  allowExternal?: boolean;
-};
-
-/**
  * The engine's progress, in French.
  *
  * The engine emits `{step, page, done, total, status}` in English; the app writes its own
@@ -341,26 +274,47 @@ const correctionSchema = z
   })
   .strict();
 
-type PageFinding = {
-  module: string;
-  id: string;
-  status: string;
-  observed: string;
-  why: string;
-};
-
 const CORRECTION_STATES = new Set(["todo", "in_progress", "fixed", "verify"]);
 
-function scanFindings(payload: unknown): PageFinding[] {
-  const raw = (payload as { findings?: unknown })?.findings;
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (item): item is PageFinding =>
-      typeof item === "object" &&
-      item !== null &&
-      typeof (item as PageFinding).module === "string" &&
-      typeof (item as PageFinding).id === "string"
-  );
+/**
+ * A batch is a list of public URLs, never a request to replay with a session.
+ *
+ * `headers` and `login` are deliberately absent: a queued job outlives the request, and
+ * storing a cookie or a password would turn the queue into a credential vault. Batch
+ * scanning is therefore a paid, anonymous-target feature.
+ */
+const scanJobsBody = z
+  .object({
+    workspaceId: z.string().min(1),
+    projectId: z.string().min(1).optional(),
+    urls: z.array(z.string().trim().min(1)).min(1).max(1000),
+  })
+  .strict();
+
+const SCAN_JOB_STATUSES = new Set<ScanJobStatus>([
+  "queued",
+  "running",
+  "completed",
+  "failed",
+  "cancelled",
+]);
+
+function scanJobJson(job: ScanJobRecord): Record<string, unknown> {
+  return {
+    id: job.id,
+    url: job.url,
+    host: job.host,
+    status: job.status,
+    attempts: job.attempts,
+    projectId: job.projectId,
+    auditId: job.auditId,
+    errorCode: job.errorCode,
+    errorMessage: job.errorMessage,
+    availableAt: job.availableAt,
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt,
+    completedAt: job.completedAt,
+  };
 }
 
 /** The last verification of a tracked finding, as the board needs it. */
@@ -372,55 +326,6 @@ function verificationOf(state: Record<string, unknown> | undefined) {
     observed: state.verified_observed ? String(state.verified_observed) : null,
     before: state.verified_before ? String(state.verified_before) : null,
     verdict: state.verified_verdict ? String(state.verified_verdict) : null,
-  };
-}
-
-function findingKey(item: Pick<PageFinding, "module" | "id">): string {
-  return `${item.module}:${item.id}`;
-}
-
-/**
- * What changed between two scans of the same project.
- *
- * The comparison is by `module:id`, the identity the scanner itself uses. Nothing is
- * inferred: a finding is "resolved" only when the later scan no longer reports it, and
- * "persisting" only when it still does. A caller cannot turn this into a green verdict.
- */
-function compareScans(
-  beforeId: string,
-  beforePayload: unknown,
-  afterId: string,
-  afterPayload: unknown
-) {
-  const before = new Map(scanFindings(beforePayload).map((item) => [findingKey(item), item]));
-  const after = new Map(scanFindings(afterPayload).map((item) => [findingKey(item), item]));
-  const brief = (item: PageFinding) => ({
-    key: findingKey(item),
-    module: item.module,
-    id: item.id,
-    status: item.status,
-    observed: item.observed,
-  });
-  const resolved = [...before.entries()]
-    .filter(([key]) => !after.has(key))
-    .map(([, item]) => brief(item));
-  const persisting = [...after.entries()]
-    .filter(([key]) => before.has(key))
-    .map(([, item]) => brief(item));
-  const appeared = [...after.entries()]
-    .filter(([key]) => !before.has(key))
-    .map(([, item]) => brief(item));
-  return {
-    before: beforeId,
-    after: afterId,
-    resolved,
-    persisting,
-    appeared,
-    counts: {
-      resolved: resolved.length,
-      persisting: persisting.length,
-      appeared: appeared.length,
-    },
   };
 }
 
@@ -464,40 +369,21 @@ async function verificationToken(secret: string, workspaceId: string): Promise<s
   return `pcv_${digest.slice(0, 48)}`;
 }
 
-/**
- * The public-address rule, with the test-only exemption.
- *
- * An end-to-end scan must reach a page, and reaching the internet would make the suite
- * fail for reasons this repository does not control. The exemption is read once, and only
- * when the process is a test process, so a deployment cannot be talked into scanning its
- * own network.
- */
-const ALLOW_PRIVATE_SCANS =
-  process.env.NODE_ENV === "test" && process.env.ALLOW_PRIVATE_SCANS === "true";
-
-const scannable = (raw: string) => assertScannableUrl(raw, { allowPrivate: ALLOW_PRIVATE_SCANS });
-
 export function auditRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
-  const limiter = new RateLimiter(MAX_SCANS_PER_HOUR, 60 * 60_000);
-  const loginCheckLimiter = new RateLimiter(MAX_LOGIN_CHECKS_PER_HOUR, 60 * 60_000);
 
   // Asked before a scan when the person has not offered credentials yet. It reads one page
   // and reports what kind of login it found; it never submits anything and never stores the
   // target. A separate limiter keeps it from becoming a general-purpose fetch proxy.
   app.post("/audits/login-check", async (c) => {
     const user = c.get("user");
-    const limited = loginCheckLimiter.check(user.id);
-    if (!limited.allowed) {
-      c.header("Retry-After", String(limited.retryAfterSeconds));
-      const minutes = Math.max(1, Math.ceil(limited.retryAfterSeconds / 60));
-      throw new HttpError(
-        429,
-        "login_check_rate_limited",
-        `Trop de vérifications de connexion sur cette heure. Réessaie dans ${minutes} min.`,
-        { retryAfterSeconds: limited.retryAfterSeconds }
-      );
-    }
+    await enforceHourlyLimit(services, c, {
+      scope: "audit_login_check",
+      key: user.id,
+      limit: MAX_LOGIN_CHECKS_PER_HOUR,
+      code: "login_check_rate_limited",
+      message: "Trop de vérifications de connexion sur cette heure.",
+    });
 
     const body = await readBody(c, loginCheckSchema);
     await requireWorkspace(c, services, body.workspaceId);
@@ -530,17 +416,13 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
 
   app.post("/audits", async (c) => {
     const user = c.get("user");
-    const limited = limiter.check(user.id);
-    if (!limited.allowed) {
-      c.header("Retry-After", String(limited.retryAfterSeconds));
-      const minutes = Math.max(1, Math.ceil(limited.retryAfterSeconds / 60));
-      throw new HttpError(
-        429,
-        "scan_rate_limited",
-        `Trop de scans sur cette heure. Réessaie dans ${minutes} min.`,
-        { retryAfterSeconds: limited.retryAfterSeconds }
-      );
-    }
+    await enforceHourlyLimit(services, c, {
+      scope: "audit_scan",
+      key: user.id,
+      limit: MAX_SCANS_PER_HOUR,
+      code: "scan_rate_limited",
+      message: "Trop de scans sur cette heure.",
+    });
 
     const body = await readBody(c, scanSchema);
     const { workspace, role } = await requireWorkspace(c, services, body.workspaceId);
@@ -551,264 +433,31 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         "Viewers cannot start a scan. Ask for member rights."
       );
     }
-    // Decided before any work: a free analysis is one page, at 60 %, twice per person.
-    // A paid workspace keeps the full scan and its normal metering.
-    const isFree = await freeAnalysisGate(services, user.id, workspace.id, body);
+    // Decided and reserved before any work: a free analysis is one page, at 60 %, twice
+    // per person. The reservation is atomic, so two concurrent requests cannot both take
+    // the last slot.
+    const free = await freeAnalysisGate(services, user.id, workspace.id, body);
+    const isFree = free.isFree;
 
-    // Checked before the scan runs: a scan billed to the workspace and then refused for a
-    // project that does not exist here would cost a unit for nothing.
-    if (body.projectId && !(await services.store.getProject(workspace.id, body.projectId))) {
-      throw new HttpError(404, "project_not_found", "No project with this id in this workspace.");
-    }
-    // Read before the new row exists: this scan is the baseline of the re-control.
-    const previous = body.projectId
-      ? (await services.store.latestPageAudits(workspace.id, body.projectId, 1))[0]
-      : undefined;
-
-    // The scan id is minted before the gate so gate and meter name the same subject:
-    // the gate is a pure check (nothing recorded), and the meter below only writes
-    // once the page has actually been read.
-    const auditId = `aud_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
-    // A free analysis is not billed to the workspace: it has its own, personal limit.
-    const gate = isFree
-      ? { allowed: true as const }
-      : await services.meter.authorize({
-          workspaceId: workspace.id,
-          check: { key: "monthly_ai_audits", requested: 1 },
-          subjectId: auditId,
-          quantity: 0,
-        });
-    if (!gate.allowed && "decision" in gate) {
-      throw quotaErrorFromDecision(gate.decision, "AI-audit");
-    }
-
-    // Validate before the request, and name the fix in the message: the most common
-    // failure here is someone pasting their dev server.
-    let target: URL;
+    let stored = false;
     try {
-      target = scannable(body.url.trim());
-    } catch (error) {
-      throw new HttpError(
-        400,
-        "url_not_scannable",
-        error instanceof Error ? error.message : "This URL cannot be scanned."
-      );
-    }
-
-    // Wall-clock start, kept so the canonical analysis reports the duration the scan
-    // actually took rather than the time the request spent in the queue.
-    const scanStartedAt = services.clock().toISOString();
-    let result: Awaited<ReturnType<typeof scanPage>>;
-    let site: Awaited<ReturnType<typeof auditSite>> | null = null;
-    try {
-      const run = await runScan(body, target, undefined, services.renderer);
-      result = run.result;
-      site = run.site;
-    } catch (error) {
-      // A scan that could not happen is a harness problem, not a finding about the site:
-      // it must not appear as a red result the customer would act on.
-      throw new HttpError(
-        502,
-        "scan_failed",
-        `Could not reach ${target.hostname}: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`
-      );
-    }
-
-    // A free analysis is cut here, on the server. The full findings are never stored,
-    // never returned and never rendered: CSS cannot reveal what was never sent.
-    const report = isFree ? buildPreview(result) : result;
-    const preview = isFree ? (report as ReturnType<typeof buildPreview>).preview : null;
-
-    // The scan happened and produced a report: only now does it consume the
-    // workspace's monthly AI-audit quota. A scan that failed above (502) is a
-    // harness problem and is never billed — same policy as a failed test run.
-    // A free analysis is limited per person by freeAnalysisGate, not by the workspace's
-    // paid quota: metering it here would consume a unit the visitor never bought.
-    const metered = isFree
-      ? {
-          reason: "recorded" as const,
-          counted: false,
-          usage: 0,
-          limit: 0,
-          remaining: 0,
-          decision: { allowed: true },
-        }
-      : await services.meter.meter({
-          workspaceId: workspace.id,
-          kind: "ai_audit",
-          subjectId: auditId,
-          quantity: 1,
-          at: services.clock(),
-        });
-    if (metered.reason === "quota_exhausted") {
-      // Race window between the gate and the meter (a concurrent scan consumed the
-      // last unit): deny here rather than record an over-quota report.
-      throw quotaErrorFromMeter(metered, "AI-audit");
-    }
-
-    const failed = result.findings.filter((item) => item.status === "FAIL").length;
-    const warnings = result.findings.filter((item) => item.status === "WARN").length;
-    const worstVerdict = failed > 0 ? "fail" : warnings > 0 ? "warnings" : "pass";
-    const id = auditId;
-    await services.store.createPageAudit({
-      id,
-      workspaceId: workspace.id,
-      createdBy: user.id,
-      url: result.url,
-      finalUrl: result.finalUrl,
-      status: result.status,
-      durationMs: result.durationMs,
-      worstVerdict,
-      failed,
-      warnings,
-      // The payload is the report: one page's findings, the site section when a crawl ran,
-      // the computed scores, and the login outcome (never a credential).
-      payload: JSON.stringify({
-        ...report,
-        ...(site === null
-          ? {}
-          : {
-              site: site.site,
-              scores: site.scores,
-              score: site.score,
-              login: loginOutcome(site.login),
-            }),
-      }),
-      ownership: result.ownership,
-      redacted: result.redacted,
-      projectId: body.projectId ?? null,
-      freePreview: isFree,
-    });
-
-    // The same scan is an execution. Without this projection a scan stayed invisible to
-    // every counter, module card and history the tracker owns: the work happened, and the
-    // dashboards said nothing had run. Recording it here, before the analysis, lets the
-    // analysis point at the very run it produced.
-    const execution = await recordScanExecution(services, {
-      auditId: id,
-      workspaceId: workspace.id,
-      projectId: body.projectId ?? null,
-      url: result.url,
-      startedAt: scanStartedAt,
-      endedAt: services.clock().toISOString(),
-      result,
-      freePreview: isFree,
-    });
-
-    // A scan is a run, so it consumes one. Without this the history listed executions
-    // that the billing meter called zero: "45 conversations, 0 test runs" on the same
-    // workspace. Metered on the run id, so a retried request still counts once.
-    const runMeter = await services.meter.meter({
-      workspaceId: workspace.id,
-      kind: "test_run",
-      subjectId: execution.runId,
-      quantity: 1,
-      at: services.clock(),
-    });
-    if (runMeter.reason === "quota_exhausted") {
-      // The run exists and the history shows it; the quota cannot un-run it. Record it
-      // as not counted so the ledger says so instead of hiding the event.
-      await services.meter.meter({
-        workspaceId: workspace.id,
-        kind: "test_run",
-        subjectId: execution.runId,
-        quantity: 1,
-        countable: false,
-        at: services.clock(),
-      });
-    }
-
-    // The scan is now in the canonical history too. Recorded after the payload exists so
-    // the analysis always points at evidence that can be read back.
-    await recordScanAnalysis(services, {
-      auditId: id,
-      workspaceId: workspace.id,
-      projectId: body.projectId ?? null,
-      createdBy: user.id,
-      url: result.url,
-      source: "WEB",
-      startedAt: scanStartedAt,
-      endedAt: services.clock().toISOString(),
-      modules: result.findings.map((item) => String(item.module)),
-      ...(site === null
-        ? {}
-        : {
-            pages: {
-              discovered: site.site.pages.length + site.site.skipped.length,
-              scanned: site.site.pages.filter((page) => page.measured).length,
-            },
-          }),
-      // A live scan reads a real, reachable URL: that is the production environment.
-      environment: "production",
-      result: {
-        failed: result.findings.filter((item) => item.status === "FAIL").length,
-        warnings: result.findings.filter((item) => item.status === "WARN").length,
-        passed: result.findings.filter((item) => item.status === "PASS").length,
-        httpStatus: result.status,
-      },
-      runId: execution.runId,
-      freePreview: isFree,
-    });
-
-    // The comparison is computed from two stored scans, not from a promise: a finding is
-    // "fixed" only once a later scan no longer reports it.
-    let comparison: ReturnType<typeof compareScans> | null = null;
-    if (body.projectId && previous) {
-      comparison = compareScans(
-        String(previous.id),
-        JSON.parse(String(previous.payload)),
-        id,
-        result
-      );
-      // A tracked finding that disappears becomes "to verify": the person who fixed it
-      // confirms the result, the tool does not declare victory on its own.
-      const tracked = new Map(
-        (await services.store.listAuditFindingStates(workspace.id, body.projectId)).map((row) => [
-          String(row.finding_key),
-          {
-            state: String(row.state),
-            note: row.note ? String(row.note) : null,
-          },
-        ])
-      );
-      for (const item of comparison.resolved) {
-        const current = tracked.get(item.key);
-        if (current?.state === "todo" || current?.state === "in_progress") {
-          await services.store.setAuditFindingState({
-            workspaceId: workspace.id,
-            projectId: body.projectId,
-            findingKey: item.key,
-            state: "verify",
-            // The automatic transition is about the code disappearing; it must not
-            // erase the human note attached to the finding.
-            note: current.note,
-          });
-        }
-      }
-    }
-
-    return c.json(
-      {
-        audit: {
-          id,
-          projectId: body.projectId ?? null,
-          ...report,
-          ...(site === null
-            ? {}
-            : {
-                site: site.site,
-                scores: site.scores,
-                score: site.score,
-                login: loginOutcome(site.login),
-              }),
+      const outcome = await executeScan(services, {
+        user,
+        workspace,
+        body,
+        source: "WEB",
+        isFree,
+        onStored: () => {
+          stored = true;
         },
-        ...(preview ? { preview } : {}),
-        comparison,
-      },
-      201
-    );
+      });
+      return c.json(outcome, 201);
+    } catch (error) {
+      // A failed scan, a refused project or a URL that cannot be read must not spend a
+      // free analysis. Once the report is stored, the reservation is earned.
+      if (!stored) await free.release();
+      throw error;
+    }
   });
 
   /**
@@ -828,17 +477,13 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
    */
   app.post("/audits/stream", async (c) => {
     const user = c.get("user");
-    const limited = limiter.check(user.id);
-    if (!limited.allowed) {
-      c.header("Retry-After", String(limited.retryAfterSeconds));
-      const minutes = Math.max(1, Math.ceil(limited.retryAfterSeconds / 60));
-      throw new HttpError(
-        429,
-        "scan_rate_limited",
-        `Trop de scans sur cette heure. Réessaie dans ${minutes} min.`,
-        { retryAfterSeconds: limited.retryAfterSeconds }
-      );
-    }
+    await enforceHourlyLimit(services, c, {
+      scope: "audit_scan",
+      key: user.id,
+      limit: MAX_SCANS_PER_HOUR,
+      code: "scan_rate_limited",
+      message: "Trop de scans sur cette heure.",
+    });
     const body = await readBody(c, scanSchema);
     const { workspace, role } = await requireWorkspace(c, services, body.workspaceId);
     if (role === "viewer") {
@@ -848,14 +493,16 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         "Viewers cannot start a scan. Ask for member rights."
       );
     }
+    const free = await freeAnalysisGate(services, user.id, workspace.id, body);
+    const isFree = free.isFree;
     if (body.projectId && !(await services.store.getProject(workspace.id, body.projectId))) {
+      await free.release();
       throw new HttpError(404, "project_not_found", "No project with this id in this workspace.");
     }
     const previous = body.projectId
       ? (await services.store.latestPageAudits(workspace.id, body.projectId, 1))[0]
       : undefined;
 
-    const isFree = await freeAnalysisGate(services, user.id, workspace.id, body);
     const auditId = `aud_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
     const gate = isFree
       ? { allowed: true as const }
@@ -865,13 +512,16 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           subjectId: auditId,
           quantity: 0,
         });
-    if (!gate.allowed && "decision" in gate)
+    if (!gate.allowed && "decision" in gate) {
+      await free.release();
       throw quotaErrorFromDecision(gate.decision, "AI-audit");
+    }
 
     let target: URL;
     try {
       target = scannable(body.url.trim());
     } catch (error) {
+      await free.release();
       throw new HttpError(
         400,
         "url_not_scannable",
@@ -890,6 +540,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         detail?: string
       ) => emit({ type: "step", id, label, status, ...(detail ? { detail } : {}) });
 
+      let stored = false;
       try {
         const scanStartedAt = services.clock().toISOString();
         await step("request", "Demande validée et quota réservé", "done");
@@ -983,6 +634,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           projectId: body.projectId ?? null,
           freePreview: isFree,
         });
+        stored = true;
 
         // Le flux est le même scan, donc il doit laisser les mêmes traces que la requête
         // unique : une exécution, un run facturé, une analyse. Sans ce bloc, un scan lancé
@@ -1107,6 +759,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           comparison,
         });
       } catch (error) {
+        if (!stored) await free.release();
         const status = error instanceof HttpError ? error.status : 502;
         const code = error instanceof HttpError ? error.code : "scan_failed";
         await emit({
@@ -1179,6 +832,151 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         page
       )
     );
+  });
+
+  /**
+   * Queue scans instead of holding the request open.
+   *
+   * A target that cannot be scanned is refused at enqueue time, not later in a worker:
+   * a job that can never succeed should never occupy a queue slot. The response is 202
+   * with one job per URL; the report appears under the job's `auditId` when it finishes.
+   */
+  app.post("/audits/jobs", async (c) => {
+    if (!services.config.scanQueueEnabled) {
+      throw new HttpError(
+        503,
+        "scan_queue_unavailable",
+        "Cette instance ne traite pas de file de scans. Utilise le serveur qui possède la base."
+      );
+    }
+    const body = await readBody(c, scanJobsBody);
+    const user = c.get("user");
+    const { workspace } = await requireWorkspace(c, services, body.workspaceId);
+    const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
+    if (!effective.entitled) {
+      throw new HttpError(
+        403,
+        "plan_required",
+        "La file de scans est réservée aux abonnements. L'analyse gratuite reste une page à la fois."
+      );
+    }
+    if (body.projectId && !(await services.store.getProject(workspace.id, body.projectId))) {
+      throw new HttpError(404, "project_not_found", "No project with this id in this workspace.");
+    }
+    if (body.urls.length > services.config.scanQueueBatchSize) {
+      throw new HttpError(
+        400,
+        "batch_too_large",
+        `One batch accepts at most ${services.config.scanQueueBatchSize} URLs.`
+      );
+    }
+    const targets: string[] = [];
+    for (const raw of body.urls) {
+      try {
+        targets.push(scannable(raw).toString());
+      } catch (error) {
+        throw new HttpError(
+          400,
+          "url_not_scannable",
+          error instanceof Error ? error.message : "This URL cannot be scanned."
+        );
+      }
+    }
+    // The same URL twice in one batch is one job: duplicate work helps nobody.
+    const urls = [...new Set(targets)];
+    const active = await services.store.countScanJobs({
+      statuses: ["queued", "running"],
+    });
+    if (active + urls.length > services.config.scanQueueLimit) {
+      c.header("Retry-After", "60");
+      throw new HttpError(
+        503,
+        "scan_queue_full",
+        "La file de scans est pleine. Réessaie dans une minute.",
+        { limit: services.config.scanQueueLimit, active }
+      );
+    }
+    const mine = await services.store.countScanJobs({
+      workspaceId: workspace.id,
+      statuses: ["queued", "running"],
+    });
+    if (mine + urls.length > services.config.scanQueuePerWorkspace) {
+      c.header("Retry-After", "60");
+      throw new HttpError(
+        429,
+        "scan_queue_workspace_full",
+        `Ce workspace a déjà ${services.config.scanQueuePerWorkspace} scans en attente.`,
+        { limit: services.config.scanQueuePerWorkspace, active: mine }
+      );
+    }
+    const jobs = await services.store.enqueueScanJobs({
+      workspaceId: workspace.id,
+      createdBy: user.id,
+      projectId: body.projectId ?? null,
+      urls,
+    });
+    return c.json({ jobs: jobs.map(scanJobJson), accepted: jobs.length }, 202);
+  });
+
+  app.get("/audits/jobs", async (c) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const page = readPage(c);
+    const requested = c.req.query("status");
+    if (requested !== undefined && !SCAN_JOB_STATUSES.has(requested as ScanJobStatus)) {
+      throw new HttpError(400, "invalid_status", "Unknown scan job status.");
+    }
+    const { rows, total } = await services.store.listScanJobs(workspace.id, {
+      ...page,
+      status: (requested as ScanJobStatus | undefined) ?? null,
+    });
+    return c.json(pageBody(rows.map(scanJobJson), total, page));
+  });
+
+  app.get("/audits/jobs/:jobId", async (c) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const job = await services.store.getScanJob(workspace.id, c.req.param("jobId"));
+    if (!job) throw new HttpError(404, "scan_job_not_found", "No scan job with this id.");
+    const audit =
+      job.auditId === null ? null : await services.store.getPageAudit(workspace.id, job.auditId);
+    return c.json({
+      job: scanJobJson(job),
+      ...(audit
+        ? {
+            audit: {
+              id: String(audit.id),
+              createdAt: String(audit.created_at),
+              ownership: String(audit.ownership ?? "unverified"),
+              redacted: Boolean(Number(audit.redacted ?? 1)),
+              projectId: audit.project_id ? String(audit.project_id) : null,
+              result: JSON.parse(String(audit.payload)),
+            },
+          }
+        : {}),
+    });
+  });
+
+  app.delete("/audits/jobs/:jobId", async (c) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const job = await services.store.getScanJob(workspace.id, c.req.param("jobId"));
+    if (!job) throw new HttpError(404, "scan_job_not_found", "No scan job with this id.");
+    if (job.status === "running") {
+      throw new HttpError(
+        409,
+        "scan_job_running",
+        "This scan is already running and cannot be stopped safely."
+      );
+    }
+    if (job.status !== "queued") {
+      throw new HttpError(409, "scan_job_not_cancellable", "This scan job is already finished.");
+    }
+    const cancelled = await services.store.cancelScanJob({
+      workspaceId: workspace.id,
+      id: job.id,
+    });
+    if (!cancelled) {
+      throw new HttpError(409, "scan_job_not_cancellable", "This scan job just finished.");
+    }
+    return c.json({ job: scanJobJson(cancelled) });
   });
 
   app.get("/audits/:auditId", async (c) => {
@@ -1292,17 +1090,13 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     const project = await services.store.getProject(workspace.id, c.req.param("projectId"));
     if (!project) throw new HttpError(404, "project_not_found", "Project not found.");
 
-    const limited = limiter.check(`verify:${workspace.id}`);
-    if (!limited.allowed) {
-      c.header("Retry-After", String(limited.retryAfterSeconds));
-      const minutes = Math.max(1, Math.ceil(limited.retryAfterSeconds / 60));
-      throw new HttpError(
-        429,
-        "scan_rate_limited",
-        `Trop de vérifications sur cette heure. Réessaie dans ${minutes} min.`,
-        { retryAfterSeconds: limited.retryAfterSeconds }
-      );
-    }
+    await enforceHourlyLimit(services, c, {
+      scope: "audit_verify",
+      key: workspace.id,
+      limit: MAX_SCANS_PER_HOUR,
+      code: "scan_rate_limited",
+      message: "Trop de vérifications sur cette heure.",
+    });
 
     const key = c.req.param("key");
     const audits = await services.store.latestPageAudits(workspace.id, project.id, 1);

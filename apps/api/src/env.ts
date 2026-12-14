@@ -96,6 +96,18 @@ export interface AppConfig {
   machineRateLimitPerMinute: number;
   /** Failed `psk_` authentications per minute allowed from one client address. */
   machineAuthFailuresPerMinute: number;
+  /** Jobs waiting or running in the durable scan queue. The queue is the capacity gate. */
+  scanQueueLimit: number;
+  /** Jobs one workspace may keep waiting or running, so one tenant cannot fill the queue. */
+  scanQueuePerWorkspace: number;
+  /** URLs accepted by one batch request. */
+  scanQueueBatchSize: number;
+  /**
+   * Whether this process can actually drain the queue. The Cloudflare Worker stores jobs
+   * in D1 but has no long-running worker, so accepting there would be a lie. The Node
+   * server enables it because it owns both the database and the processing loop.
+   */
+  scanQueueEnabled: boolean;
   /**
    * The deployment's own AI provider, used when a person has not connected one.
    *
@@ -209,6 +221,10 @@ export function readConfig(env: Env): AppConfig {
     aiTurnDeadlineMs: boundedInt(env.AI_TURN_DEADLINE_MS, 25_000, 5_000, 1_800_000),
     machineRateLimitPerMinute: positiveInt(env.MACHINE_RATE_LIMIT_PER_MINUTE, 120),
     machineAuthFailuresPerMinute: positiveInt(env.MACHINE_AUTH_FAILURES_PER_MINUTE, 20),
+    scanQueueLimit: boundedInt(env.SCAN_QUEUE_LIMIT, 500_000, 1, 5_000_000),
+    scanQueuePerWorkspace: boundedInt(env.SCAN_QUEUE_PER_WORKSPACE, 10_000, 1, 1_000_000),
+    scanQueueBatchSize: boundedInt(env.SCAN_QUEUE_BATCH_SIZE, 1_000, 1, 1_000),
+    scanQueueEnabled: env.SCAN_QUEUE_ENABLED === "true",
     managedAi: readManagedAi(env),
     cfBrowserToken: env.CF_BROWSER_TOKEN?.trim() || undefined,
     githubToken: env.GITHUB_TOKEN?.trim() || undefined,

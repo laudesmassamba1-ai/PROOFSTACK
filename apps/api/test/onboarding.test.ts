@@ -37,7 +37,9 @@ afterEach(async () => {
   await harness.close();
 });
 
-async function signUp(email: string): Promise<{ cookie: string; workspaceId: string }> {
+async function signUp(
+  email: string
+): Promise<{ cookie: string; workspaceId: string; userId: string }> {
   const response = await harness.request("/api/auth/sign-up/email", {
     method: "POST",
     body: JSON.stringify({ email, password: PASSWORD, name: "Tester" }),
@@ -46,16 +48,26 @@ async function signUp(email: string): Promise<{ cookie: string; workspaceId: str
   const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
   const session = (await (
     await harness.request("/api/auth/session", { headers: { cookie } })
-  ).json()) as { workspaceId: string };
-  return { cookie, workspaceId: session.workspaceId };
+  ).json()) as { workspaceId: string; user: { id: string } };
+  return { cookie, workspaceId: session.workspaceId, userId: session.user.id };
 }
 
 interface OnboardingBody {
   experience: string;
   steps: string[];
-  onboarding: { completed: boolean; target: string | null };
+  onboarding: {
+    completed: boolean;
+    target: string | null;
+    goal: string | null;
+    level: string | null;
+    teamScale: string | null;
+    role: string | null;
+    risk: string | null;
+    deadline: string | null;
+  };
   progress: { filled: number; total: number; next: string | null; complete: boolean };
   recommendation: { profile: { id: string } | null; modules: string[] } | null;
+  freeAnalyses: { used: number; limit: number };
 }
 
 interface FunnelBody {
@@ -264,6 +276,66 @@ describe("workspace onboarding", () => {
     expect(body.onboarding.completed).toBe(true);
     expect(body.recommendation?.profile?.id).toBe("conversion");
     expect(body.recommendation?.modules.length).toBeGreaterThan(0);
+  });
+
+  it("derives the engine's goal and level from the protocol's risk and role", async () => {
+    const auth = await signUp("protocol@example.com");
+    await harness.services.store.createPageAudit({
+      id: "aud_free_protocol",
+      workspaceId: auth.workspaceId,
+      createdBy: auth.userId,
+      url: "https://shop.example/",
+      finalUrl: "https://shop.example/",
+      status: 200,
+      durationMs: 900,
+      worstVerdict: "pass",
+      failed: 0,
+      warnings: 0,
+      payload: JSON.stringify({ findings: [] }),
+      ownership: "unproven",
+      redacted: true,
+      freePreview: true,
+    });
+    const response = await harness.request(`/api/v1/onboarding?workspaceId=${auth.workspaceId}`, {
+      method: "PUT",
+      headers: { cookie: auth.cookie },
+      body: JSON.stringify({
+        projectType: "site",
+        target: "https://shop.example",
+        teamScale: "team",
+        role: "quality",
+        risk: "data",
+        deadline: "month",
+      }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as OnboardingBody;
+    // The client sends the protocol's words; the stored profile still gets the engine's.
+    expect(body.onboarding.goal).toBe("security");
+    expect(body.onboarding.level).toBe("expert");
+    expect(body.onboarding.teamScale).toBe("team");
+    expect(body.onboarding.role).toBe("quality");
+    expect(body.onboarding.risk).toBe("data");
+    expect(body.onboarding.deadline).toBe("month");
+    expect(body.freeAnalyses).toEqual({ used: 1, limit: 2 });
+  });
+
+  it("still accepts an explicit goal and level from an older client", async () => {
+    const auth = await signUp("legacy-client@example.com");
+    const response = await harness.request(`/api/v1/onboarding?workspaceId=${auth.workspaceId}`, {
+      method: "PUT",
+      headers: { cookie: auth.cookie },
+      body: JSON.stringify({
+        projectType: "shop",
+        goal: "conversion",
+        level: "beginner",
+        target: "https://shop.example",
+      }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = (await response.json()) as OnboardingBody;
+    expect(body.onboarding.goal).toBe("conversion");
+    expect(body.onboarding.level).toBe("beginner");
   });
 
   it("switches to studio without losing the answers already given", async () => {

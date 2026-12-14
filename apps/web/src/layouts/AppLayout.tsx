@@ -320,11 +320,7 @@ export function AppLayout() {
       [t("ws.nav.onboarding"), "/app/onboarding", <Compass key="onboarding" size={15} />],
       [locale === "fr" ? "Analyser" : "Scan", "/app/start", <Search key="start" size={15} />],
       ["Analyses", "/app/analyses", <Activity key="analyses" size={15} />],
-      [
-        locale === "fr" ? "Fichiers" : "Files",
-        "/app/files",
-        <FileCode2 key="files" size={15} />,
-      ],
+      [locale === "fr" ? "Fichiers" : "Files", "/app/files", <FileCode2 key="files" size={15} />],
       [
         t("ws.nav.remediations"),
         "/app/remediations",

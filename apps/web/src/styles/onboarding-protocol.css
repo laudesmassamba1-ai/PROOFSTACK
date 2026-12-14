@@ -58,7 +58,11 @@ body:has(.ob-shell) .app-footer {
   padding: 24px 20px 18px;
   overflow-y: auto;
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-raised) 88%, transparent), transparent 180px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--paper-raised) 88%, transparent),
+      transparent 180px
+    ),
     var(--paper);
   scrollbar-width: thin;
 }
@@ -1130,9 +1134,17 @@ body:has(.ob-shell) .app-footer {
 /* ── Le trimestre et les curseurs ───────────────────────────────────────── */
 
 .ob-timeline {
+  display: block;
+  width: 100%;
   margin-top: 26px;
   border: 1px solid var(--rule);
+  border-collapse: collapse;
   background: var(--paper-raised);
+}
+
+.ob-timeline thead,
+.ob-timeline tbody {
+  display: block;
 }
 
 .ob-timeline-head {
@@ -1145,15 +1157,13 @@ body:has(.ob-shell) .app-footer {
   text-transform: uppercase;
 }
 
-.ob-timeline-head > div {
+.ob-timeline-head > th {
   padding: 9px 12px;
+  font-weight: 400;
+  text-align: left;
 }
 
-.ob-timeline-head > div:first-child {
-  grid-column: 2;
-}
-
-.ob-timeline-head > div + div {
+.ob-timeline-head > th + th {
   border-left: 1px solid var(--rule);
 }
 
@@ -1167,22 +1177,23 @@ body:has(.ob-shell) .app-footer {
   border-bottom: 0;
 }
 
-.ob-timeline-row > div {
+.ob-timeline-row > td {
   padding: 12px;
   font-size: 0.76rem;
   line-height: 1.5;
+  vertical-align: top;
 }
 
-.ob-timeline-row > div + div {
+.ob-timeline-row > td + td {
   border-left: 1px solid var(--rule);
 }
 
-.ob-timeline-row > div:first-child {
+.ob-timeline-row > td:first-child {
   padding-left: 12px;
   color: var(--ink-soft);
 }
 
-.ob-timeline-row > div:first-child b {
+.ob-timeline-row > td:first-child b {
   display: block;
   margin-bottom: 5px;
   color: var(--ink);
@@ -1643,23 +1654,23 @@ body:has(.ob-shell) .app-footer {
     display: block;
   }
 
-  .ob-timeline-row > div,
-  .ob-timeline-row > div + div,
-  .ob-timeline-row > div:first-child {
+  .ob-timeline-row > td,
+  .ob-timeline-row > td + td,
+  .ob-timeline-row > td:first-child {
     border-left: 0;
     border-right: 0;
     padding: 11px 12px;
   }
 
-  .ob-timeline-row > div:first-child {
+  .ob-timeline-row > td:first-child {
     border-left: 2px solid var(--rule);
   }
 
-  .ob-timeline-row > div.ob-with {
+  .ob-timeline-row > td.ob-with {
     border-left: 2px solid var(--ink);
   }
 
-  .ob-timeline-row > div:first-child::before {
+  .ob-timeline-row > td:first-child::before {
     display: block;
     margin-bottom: 5px;
     color: var(--ink-soft);
@@ -1670,7 +1681,7 @@ body:has(.ob-shell) .app-footer {
     content: attr(data-label);
   }
 
-  .ob-timeline-row > div.ob-with::before {
+  .ob-timeline-row > td.ob-with::before {
     display: block;
     margin-bottom: 5px;
     color: var(--ink);

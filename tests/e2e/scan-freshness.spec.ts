@@ -170,7 +170,12 @@ test.describe("a scan, from the field to the dashboards", () => {
     const historyToggle = page.getByRole("button", {
       name: /afficher l'historique|show history/i,
     });
-    if (await historyToggle.first().isVisible().catch(() => false)) {
+    if (
+      await historyToggle
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
       await historyToggle.first().click();
     }
     // The narrow layout keeps the history in a collapsible panel: the desktop project

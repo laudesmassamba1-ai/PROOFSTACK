@@ -20,6 +20,11 @@ export interface DbStatement {
 
 export interface Database {
   prepare(sql: string): DbStatement;
+  /**
+   * Multi-statement control for batch writes. D1 has no equivalent (`batch` is a
+   * different signature), so callers must treat it as an optional local optimisation.
+   */
+  exec?(sql: string): void;
 }
 
 /** D1 rejects booleans; convert at the boundary rather than scattering 0/1 ints. */
