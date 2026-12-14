@@ -2803,6 +2803,374 @@ const controls: Control[] = [
       { stack: "PROOFCORE", code: "Publish the verification meta tag, then rerun the scan." },
     ],
   },
+  // ------------------------------------------------- VISIT: gestures, made by a browser
+  {
+    id: "visit_errors",
+    module: "clean",
+    fr: {
+      title: "Erreurs pendant la visite",
+      objective:
+        "Établit si un script de la page s'arrête sur une erreur pendant qu'un visiteur l'utilise.",
+      consequence:
+        "Un script arrêté laisse derrière lui des boutons qui ne répondent plus et des zones vides, sans aucun message.",
+      fix: "Ouvrir la console du navigateur, corriger la première erreur, puis recharger : les suivantes en découlent souvent.",
+      verify:
+        "La console du navigateur reste vide pendant un chargement et un défilement complets.",
+    },
+    en: {
+      title: "Errors during the visit",
+      objective:
+        "Establishes whether a script of the page stops on an error while a visitor uses it.",
+      consequence:
+        "A stopped script leaves dead buttons and empty areas behind it, without any message.",
+      fix: "Open the browser console, fix the first error, then reload: the next ones often follow from it.",
+      verify: "The browser console stays empty during a full load and scroll.",
+    },
+    complexity: "medium",
+    risk: "medium",
+    method: "Exceptions et fichiers du site en échec, relevés par le navigateur.",
+    result: "Nombre d'erreurs et premier message",
+    fixes: [
+      {
+        stack: "JavaScript",
+        code: "window.addEventListener('error', (event) => report(event.message));",
+      },
+    ],
+  },
+  {
+    id: "visit_images",
+    module: "clean",
+    fr: {
+      title: "Images réellement affichées",
+      objective: "Établit si chaque image apparaît une fois la page parcourue jusqu'en bas.",
+      consequence:
+        "Une image absente laisse un trou ou une icône cassée à l'endroit où la page devait convaincre.",
+      fix: "Corriger l'adresse de l'image ou remettre le fichier en ligne, puis vérifier les images à chargement différé.",
+      verify: "Parcourir la page jusqu'en bas : aucune icône d'image cassée n'apparaît.",
+    },
+    en: {
+      title: "Images actually displayed",
+      objective:
+        "Establishes whether every image appears once the page has been scrolled to the bottom.",
+      consequence:
+        "A missing image leaves a hole or a broken icon where the page wanted to convince.",
+      fix: "Fix the image address or put the file back online, then check the lazily loaded ones.",
+      verify: "Scroll the page to the bottom: no broken image icon appears.",
+    },
+    complexity: "low",
+    risk: "medium",
+    method: "Défilement complet dans un navigateur, puis taille réelle de chaque image.",
+    result: "Images vues et images absentes",
+    fixes: [
+      {
+        stack: "HTML",
+        code: '<img src="/photo.webp" alt="…" width="800" height="600" loading="lazy">',
+      },
+    ],
+  },
+  {
+    id: "visit_speed",
+    module: "clean",
+    fr: {
+      title: "Vitesse ressentie",
+      objective:
+        "Établit en combien de temps le contenu principal apparaît et s'il se déplace ensuite.",
+      consequence:
+        "Une page lente est quittée avant d'être lue ; une page qui bouge fait appuyer au mauvais endroit.",
+      fix: "Alléger l'image principale, la charger en priorité et réserver la place des images et des bandeaux.",
+      verify: "PageSpeed Insights affiche un LCP sous 2,5 s et un CLS sous 0,1.",
+    },
+    en: {
+      title: "Perceived speed",
+      objective:
+        "Establishes how long the main content takes to appear and whether it moves afterwards.",
+      consequence:
+        "A slow page is left before it is read; a page that moves makes people press the wrong thing.",
+      fix: "Lighten the main image, load it first, and reserve space for images and banners.",
+      verify: "PageSpeed Insights shows an LCP under 2.5 s and a CLS under 0.1.",
+    },
+    complexity: "high",
+    risk: "medium",
+    method: "Mesures LCP et CLS du navigateur, une visite depuis le serveur de PROOFCORE.",
+    result: "Millisecondes et score de déplacement",
+    fixes: [
+      {
+        stack: "HTML",
+        code: '<img src="/hero.webp" fetchpriority="high" width="1200" height="630" alt="…">',
+      },
+    ],
+  },
+  {
+    id: "visit_keyboard",
+    module: "clean",
+    fr: {
+      title: "Navigation au clavier",
+      objective:
+        "Établit si la touche Tab atteint les éléments de la page et si l'on voit où l'on se trouve.",
+      consequence:
+        "Une personne qui ne peut pas utiliser de souris ne peut ni acheter, ni s'inscrire, ni demander de l'aide.",
+      fix: "Utiliser de vrais boutons et liens, et donner à `:focus-visible` un contour bien contrasté.",
+      verify: "Poser la souris et parcourir la page avec Tab : chaque élément atteint se voit.",
+    },
+    en: {
+      title: "Keyboard navigation",
+      objective:
+        "Establishes whether the Tab key reaches the controls of the page and whether one can see where one is.",
+      consequence: "Someone who cannot use a mouse cannot buy, sign up or ask for help.",
+      fix: "Use real buttons and links, and give `:focus-visible` a well contrasted outline.",
+      verify:
+        "Put the mouse down and go through the page with Tab: each control reached is visible.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Douze appuis sur Tab, comparaison de l'apparence avec et sans focus.",
+    result: "Éléments atteints et éléments sans repère visible",
+    fixes: [
+      {
+        stack: "CSS",
+        code: ":focus-visible {\n  outline: 3px solid currentColor;\n  outline-offset: 3px;\n}",
+      },
+    ],
+  },
+  {
+    id: "visit_phone",
+    module: "clean",
+    fr: {
+      title: "Page sur un téléphone",
+      objective:
+        "Établit si la page tient dans un écran de 390 pixels et si ses boutons se touchent du doigt.",
+      consequence:
+        "Une page qui glisse sur le côté ou dont les boutons sont minuscules est fermée en quelques secondes.",
+      fix: "Remplacer les largeurs fixes par `max-width: 100%` et donner au moins 24 px, mieux 44, à chaque bouton.",
+      verify: "Ouvrir la page sur un téléphone : elle ne glisse pas sur le côté.",
+    },
+    en: {
+      title: "Page on a phone",
+      objective:
+        "Establishes whether the page fits a 390 pixel screen and whether its controls can be tapped.",
+      consequence: "A page that slides sideways or has tiny buttons is closed within seconds.",
+      fix: "Replace fixed widths with `max-width: 100%` and give every control at least 24 px, better 44.",
+      verify: "Open the page on a phone: it does not slide sideways.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Affichage réel à 390 pixels de large, largeur et zones tactiles mesurées.",
+    result: "Largeur de la page et éléments qui dépassent",
+    fixes: [
+      {
+        stack: "CSS",
+        code: "img, video, table { max-width: 100%; }\nbutton { min-height: 44px; }",
+      },
+    ],
+  },
+  {
+    id: "visit_requests",
+    module: "fail",
+    fr: {
+      title: "Requêtes parties du navigateur",
+      objective:
+        "Établit vers quels serveurs la page envoie des requêtes et si l'une d'elles part sans chiffrement.",
+      consequence: "Une seule requête en clair peut être lue ou modifiée sur un réseau public.",
+      fix: "Remplacer chaque adresse `http://` par `https://` et retirer les scripts tiers devenus inutiles.",
+      verify: "Dans l'onglet Réseau du navigateur, aucune requête ne commence par http://.",
+    },
+    en: {
+      title: "Requests leaving the browser",
+      objective:
+        "Establishes which servers the page sends requests to and whether any leaves without encryption.",
+      consequence: "A single clear-text request can be read or modified on a public network.",
+      fix: "Replace each `http://` address with `https://` and remove third-party scripts you no longer need.",
+      verify: "In the browser's Network tab, no request starts with http://.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Toutes les requêtes relevées par le navigateur pendant la visite.",
+    result: "Nombre d'autres serveurs et de requêtes en clair",
+    fixes: [{ stack: "HTTP", code: "Content-Security-Policy: upgrade-insecure-requests" }],
+  },
+  {
+    id: "visit_storage",
+    module: "fail",
+    fr: {
+      title: "Secrets lisibles par les scripts",
+      objective:
+        "Établit si un jeton ou un cookie de session est accessible au JavaScript de la page.",
+      consequence:
+        "Un script injecté, ou un script tiers compromis, peut copier ce jeton et agir à la place de la personne.",
+      fix: "Garder la session dans un cookie `HttpOnly; Secure; SameSite=Lax` plutôt que dans localStorage.",
+      verify: "`document.cookie` et localStorage ne contiennent aucun jeton de session.",
+    },
+    en: {
+      title: "Secrets readable by scripts",
+      objective:
+        "Establishes whether a token or a session cookie is available to the page's JavaScript.",
+      consequence:
+        "An injected script, or a compromised third-party one, can copy that token and act as the person.",
+      fix: "Keep the session in an `HttpOnly; Secure; SameSite=Lax` cookie rather than in localStorage.",
+      verify: "`document.cookie` and localStorage hold no session token.",
+    },
+    complexity: "high",
+    risk: "high",
+    method:
+      "Lecture des noms dans le stockage du navigateur ; les valeurs ne quittent jamais la page.",
+    result: "Noms des entrées concernées, jamais leur valeur",
+    fixes: [
+      { stack: "HTTP", code: "Set-Cookie: session=…; HttpOnly; Secure; SameSite=Lax; Path=/" },
+    ],
+  },
+  {
+    id: "visit_journeys",
+    module: "flow",
+    fr: {
+      title: "Parcours d'achat et d'inscription",
+      objective:
+        "Établit si les boutons qui mènent à l'achat, au prix ou à l'inscription conduisent quelque part.",
+      consequence: "Un bouton qui ne fait rien perd la personne qui avait déjà décidé d'acheter.",
+      fix: "Vérifier l'adresse du lien ou le script du bouton, et retirer ce qui le recouvre.",
+      verify: "Appuyer sur chaque bouton nommé dans le rapport : une page ou une fenêtre s'ouvre.",
+    },
+    en: {
+      title: "Purchase and sign-up journeys",
+      objective:
+        "Establishes whether the controls leading to a purchase, a price or a sign-up go anywhere.",
+      consequence: "A button that does nothing loses the person who had already decided to buy.",
+      fix: "Check the link address or the button's script, and remove whatever covers it.",
+      verify: "Press each control named in the report: a page or a window opens.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Clic réel dans un navigateur, aucun envoi autorisé, observation de ce qui change.",
+    result: "Parcours qui aboutissent et parcours en échec",
+    fixes: [{ stack: "HTML", code: '<a class="button" href="/tarifs">Voir les tarifs</a>' }],
+  },
+  {
+    id: "visit_menu",
+    module: "flow",
+    fr: {
+      title: "Menu sur téléphone",
+      objective: "Établit si le menu replié s'ouvre et montre des liens sur un écran de téléphone.",
+      consequence:
+        "Si le menu ne s'ouvre pas, le reste du site n'existe pas pour les visiteurs sur téléphone.",
+      fix: "Relier le bouton à son panneau, tenir `aria-expanded` à jour et vérifier que le panneau passe devant la page.",
+      verify: "Sur un téléphone, appuyer sur le menu : les liens apparaissent.",
+    },
+    en: {
+      title: "Phone menu",
+      objective: "Establishes whether the folded menu opens and shows links on a phone screen.",
+      consequence:
+        "If the menu does not open, the rest of the site does not exist for phone visitors.",
+      fix: "Wire the button to its panel, keep `aria-expanded` up to date and check the panel sits above the page.",
+      verify: "On a phone, press the menu: the links appear.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Appui sur le bouton de menu à 390 pixels, liens visibles comptés avant et après.",
+    result: "Nombre de liens apparus",
+    fixes: [
+      { stack: "HTML", code: '<button aria-expanded="false" aria-controls="menu">Menu</button>' },
+    ],
+  },
+  {
+    id: "visit_input",
+    module: "world",
+    fr: {
+      title: "Noms du monde entier",
+      objective:
+        "Établit si un champ de texte garde intact un nom avec accents, en chinois et en arabe.",
+      consequence:
+        "Un nom déformé ou refusé dit à la personne que le produit n'est pas fait pour elle.",
+      fix: "Utiliser UTF-8 partout et retirer les filtres qui n'acceptent que les lettres de A à Z.",
+      verify: "Saisir « Zoë 王小明 محمد » dans le champ : le texte reste identique.",
+    },
+    en: {
+      title: "Names from around the world",
+      objective:
+        "Establishes whether a text field keeps a name with accents, in Chinese and in Arabic.",
+      consequence: "A mangled or refused name tells that person the product was not made for them.",
+      fix: "Use UTF-8 everywhere and remove filters that accept only the letters A to Z.",
+      verify: 'Type "Zoë 王小明 محمد" in the field: the text stays the same.',
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Saisie réelle dans le premier champ de texte libre, sans envoi du formulaire.",
+    result: "Texte saisi et texte conservé",
+    fixes: [{ stack: "JavaScript", code: "const valid = /^[\\p{L}\\p{M}' .-]+$/u.test(name);" }],
+  },
+  {
+    id: "visit_language",
+    module: "world",
+    fr: {
+      title: "Changement de langue",
+      objective: "Établit si le sélecteur de langue change vraiment la page.",
+      consequence:
+        "Une personne qui ne lit pas la langue affichée repart si le bouton prévu pour elle ne fait rien.",
+      fix: "Donner une adresse à chaque langue et mettre à jour l'attribut `lang` de la page.",
+      verify: "Appuyer sur l'autre langue : le texte et l'attribut `lang` changent.",
+    },
+    en: {
+      title: "Language switch",
+      objective: "Establishes whether the language switch really changes the page.",
+      consequence:
+        "Someone who cannot read the displayed language leaves when the button meant for them does nothing.",
+      fix: "Give each language an address and update the page's `lang` attribute.",
+      verify: "Press the other language: the text and the `lang` attribute change.",
+    },
+    complexity: "medium",
+    risk: "medium",
+    method: "Appui sur le sélecteur, comparaison du texte, de l'adresse et de l'attribut lang.",
+    result: "Langue atteinte ou absence de changement",
+    fixes: [{ stack: "HTML", code: '<a href="/en/" hreflang="en" lang="en">English</a>' }],
+  },
+  {
+    id: "visit_exit_path",
+    module: "exit",
+    fr: {
+      title: "Chemin vers ses données",
+      objective:
+        "Établit si les liens d'export, de confidentialité et de contact mènent quelque part.",
+      consequence:
+        "Une personne qui ne peut ni récupérer ses données ni joindre quelqu'un perd confiance et le fait savoir.",
+      fix: "Garder en pied de page un lien d'export, de confidentialité et de contact qui répondent.",
+      verify: "Appuyer sur chacun de ces liens : une page s'ouvre avec la réponse attendue.",
+    },
+    en: {
+      title: "Way to one's data",
+      objective: "Establishes whether the export, privacy and contact links lead somewhere.",
+      consequence:
+        "Someone who can neither retrieve their data nor reach anyone loses trust and says so.",
+      fix: "Keep working export, privacy and contact links in the footer.",
+      verify: "Press each of these links: a page opens with the expected answer.",
+    },
+    complexity: "low",
+    risk: "medium",
+    method: "Clic réel sur les liens de données et de contact, observation de la page atteinte.",
+    result: "Liens qui aboutissent et liens en échec",
+    fixes: [{ stack: "HTML", code: '<a href="/confidentialite">Confidentialité</a>' }],
+  },
+  {
+    id: "visit_copy",
+    module: "exit",
+    fr: {
+      title: "Texte que l'on peut copier",
+      objective: "Établit si un visiteur peut sélectionner et copier le texte de la page.",
+      consequence:
+        "Bloquer la copie gêne les clients et les lecteurs d'écran sans arrêter personne.",
+      fix: "Retirer `user-select: none` du contenu et les scripts qui interceptent la copie.",
+      verify: "Sélectionner un paragraphe, le copier, le coller ailleurs : le texte est là.",
+    },
+    en: {
+      title: "Text one can copy",
+      objective: "Establishes whether a visitor can select and copy the text of the page.",
+      consequence: "Blocking copy annoys customers and screen readers without stopping anyone.",
+      fix: "Remove `user-select: none` from the content and scripts that intercept copying.",
+      verify: "Select a paragraph, copy it, paste it elsewhere: the text is there.",
+    },
+    complexity: "low",
+    risk: "low",
+    method: "Sélection du contenu principal puis copie simulée dans le navigateur.",
+    result: "Part du texte sélectionnable",
+    fixes: [{ stack: "CSS", code: "main { user-select: text; }" }],
+  },
 ];
 
 /** Grouped lookup, built once. */

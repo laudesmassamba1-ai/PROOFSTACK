@@ -1929,8 +1929,15 @@ export class AppStore {
     // unique constraint as the authority and retry, rather than to trust the read.
     let slug = base;
     let inserted = false;
-    for (let attempt = 0; attempt < 50 && !inserted; attempt += 1) {
-      slug = attempt === 0 ? base : `${base}-${attempt + 1}`;
+    for (let attempt = 0; attempt < 12 && !inserted; attempt += 1) {
+      // Readable numbers first, then a random ending: "Mon espace" is a name thousands of
+      // people pick, and a counter alone refused every sign-up after the fiftieth.
+      slug =
+        attempt === 0
+          ? base
+          : attempt < 5
+            ? `${base}-${attempt + 1}`
+            : `${base}-${uuid().replaceAll("-", "").slice(0, 8)}`;
       const workspace: WorkspaceRecord = {
         id: `ws_${uuid().replaceAll("-", "").slice(0, 20)}`,
         name: input.name,
@@ -1958,7 +1965,7 @@ export class AppStore {
     }
 
     throw new ProofCoreError({
-      message: `Could not allocate a unique workspace slug from "${input.name}" after 50 attempts`,
+      message: `Could not allocate a unique workspace slug from "${input.name}" after 12 attempts`,
       category: "INTERNAL",
       code: "workspace_slug_exhausted",
     });

@@ -4,6 +4,7 @@ import {
   hmacSha256Hex,
   VERIFICATION_META_NAME,
   VERIFICATION_WELL_KNOWN,
+  withRendererSession,
 } from "@proofcore/core";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -28,6 +29,7 @@ import {
   scannable,
 } from "../scan-service.js";
 import type { ScanJobRecord, ScanJobStatus } from "../store/app-store.js";
+import { visitPlanner } from "../visit-planner.js";
 import { recordScanAnalysis } from "./analyses.js";
 
 /**
@@ -418,10 +420,12 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       );
     }
     try {
-      const login = await detectLoginWall(target.toString(), {
-        timeoutMs: 10_000,
-        ...(services.renderer === undefined ? {} : { renderer: services.renderer }),
-      });
+      const login = await withRendererSession(services.renderer, (renderer) =>
+        detectLoginWall(target.toString(), {
+          timeoutMs: 10_000,
+          ...(renderer === undefined ? {} : { renderer }),
+        })
+      );
       return c.json({ login });
     } catch (error) {
       throw new HttpError(
@@ -572,6 +576,9 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         await step("fetch", fetchLabel, "running");
         // Each phase below is emitted when the engine actually reaches it: a crawl that takes
         // four seconds shows four seconds of real work, not a timer filling the gap.
+        const plan = services.renderer?.visit
+          ? await visitPlanner(services, { workspaceId: workspace.id, userId: user.id })
+          : undefined;
         const run = await runScan(
           body,
           target,
@@ -582,7 +589,27 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
               "running"
             ).catch(() => undefined);
           },
-          services.renderer
+          services.renderer,
+          {
+            ...(plan === undefined ? {} : { plan }),
+            onStep: (gesture) =>
+              emit({
+                type: "step",
+                id: gesture.id,
+                module: gesture.module,
+                status: gesture.status,
+                label: gesture.label.fr,
+                labelEn: gesture.label.en,
+                // The free report withholds part of the results; a gesture's outcome would
+                // give them away before the report does.
+                ...(gesture.detail && !isFree
+                  ? { detail: gesture.detail.fr, detailEn: gesture.detail.en }
+                  : {}),
+              }).catch(() => undefined),
+            onView: (view) => {
+              void emit({ type: "view", ...view }).catch(() => undefined);
+            },
+          }
         );
         const fullResult = run.result;
         const report = isFree ? buildPreview(fullResult) : fullResult;

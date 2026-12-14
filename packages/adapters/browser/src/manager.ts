@@ -17,6 +17,16 @@ import { BrowserPage, normalizeBrowserUrl } from "./session.js";
 
 export interface OpenPageOptions extends LaunchOptions {
   url?: string;
+  /**
+   * Give this page its own cookies and storage, destroyed with it.
+   *
+   * Pages share one browser profile by default, which is what a person driving several tabs
+   * expects. A server scanning for several customers must not: without this, the session one
+   * customer opened on a site is still there when the next one scans it.
+   */
+  isolated?: boolean;
+  /** Open in the same isolated session as this page, so a sign-in done there still holds. */
+  sessionOf?: string;
 }
 
 export interface BrowserPageSummary {
@@ -33,6 +43,7 @@ export class BrowserManager {
   private launched: Promise<LaunchedBrowser> | undefined;
   private readonly pages = new Map<string, BrowserPage>();
   private readonly titles = new Map<string, string>();
+  private readonly contexts = new Map<string, string>();
   private counter = 0;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private unsubscribe: (() => void) | undefined;
@@ -72,8 +83,26 @@ export class BrowserManager {
   }> {
     this.cancelIdleClose();
     const engine = await this.engine(options);
+    let contextId = options.sessionOf ? this.contexts.get(options.sessionOf) : undefined;
+    const ownsContext = contextId === undefined && options.isolated === true;
+    if (ownsContext) {
+      const context = await engine.connection.send<{ browserContextId?: string }>(
+        "Target.createBrowserContext",
+        { disposeOnDetach: true }
+      );
+      contextId = context.browserContextId;
+      if (!contextId) {
+        // Falling back to the shared profile would silently break the promise above.
+        throw new ProofCoreError({
+          message: "The browser did not create an isolated session.",
+          category: "NETWORK",
+          code: "browser_context_failed",
+        });
+      }
+    }
     const created = await engine.connection.send<{ targetId?: string }>("Target.createTarget", {
       url: "about:blank",
+      ...(contextId ? { browserContextId: contextId } : {}),
     });
     const targetId = created.targetId;
     if (!targetId) {
@@ -101,6 +130,7 @@ export class BrowserManager {
     }
     const id = `page-${++this.counter}`;
     this.pages.set(id, page);
+    if (contextId && ownsContext) this.contexts.set(id, contextId);
     if (options.url) {
       const state = await page.navigate(options.url, { settle: true });
       this.titles.set(id, state.title || state.url);
@@ -266,6 +296,14 @@ export class BrowserManager {
     await page.close();
     this.pages.delete(id);
     this.titles.delete(id);
+    const contextId = this.contexts.get(id);
+    if (contextId) {
+      this.contexts.delete(id);
+      const engine = await this.launched?.catch(() => undefined);
+      await engine?.connection
+        .send("Target.disposeBrowserContext", { browserContextId: contextId })
+        .catch(() => undefined);
+    }
     if (this.pages.size === 0) this.scheduleIdleClose();
     return { closed: [id] };
   }
@@ -274,6 +312,7 @@ export class BrowserManager {
     const pages = [...this.pages.values()];
     this.pages.clear();
     this.titles.clear();
+    this.contexts.clear();
     await Promise.all(pages.map((page) => page.close().catch(() => undefined)));
     this.scheduleIdleClose();
   }

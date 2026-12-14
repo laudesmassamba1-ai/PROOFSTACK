@@ -13,6 +13,7 @@ import {
   stableStringify,
   summarizeFindings,
   validateFlowScenario,
+  withRendererSession,
 } from "@proofcore/core";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -345,7 +346,7 @@ interface AiConnection {
  * operator configured one. Both keys stay server-side. Chat and patch share this, so a
  * new AI action cannot invent a second, weaker configuration path.
  */
-async function loadAiConnection(
+export async function loadAiConnection(
   services: Services,
   userId: string
 ): Promise<{ connection: AiConnection; managedConfig: Services["config"]["managedAi"] }> {
@@ -551,7 +552,7 @@ function wireParameters(parameters: Record<string, unknown>): Record<string, unk
 }
 
 /** Calls the provider once. Throws HttpError with an actionable code on failure. */
-async function callUpstream(input: {
+export async function callUpstream(input: {
   kind: string;
   baseUrl: string;
   model: string;
@@ -4510,14 +4511,16 @@ async function siteAudit(args: Record<string, unknown>, workspaceId: string, ser
 
   let result: Awaited<ReturnType<typeof auditSite>>;
   try {
-    result = await auditSite({
-      url,
-      allowPrivate: false,
-      timeoutMs: 15_000,
-      ...(services.renderer === undefined ? {} : { renderer: services.renderer }),
-      crawl: { maxPages },
-      ...(login === undefined ? {} : { login }),
-    });
+    result = await withRendererSession(services.renderer, (renderer) =>
+      auditSite({
+        url,
+        allowPrivate: false,
+        timeoutMs: 15_000,
+        ...(renderer === undefined ? {} : { renderer }),
+        crawl: { maxPages },
+        ...(login === undefined ? {} : { login }),
+      })
+    );
   } catch (error) {
     return {
       content: stableStringify({

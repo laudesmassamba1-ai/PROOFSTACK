@@ -129,6 +129,8 @@ export class BrowserPage {
   private lastStatus: number | null = null;
   private viewport = { width: 1280, height: 800 };
   private unsubscribe: (() => void) | undefined;
+  private requestRule: ((request: { url: string; method: string }) => boolean) | undefined;
+  private readonly refusedLog: { method: string; url: string }[] = [];
   private closed = false;
   private readonly closeTarget: boolean;
 
@@ -181,6 +183,26 @@ export class BrowserPage {
   /** Uncaught exceptions, separate from `console.error`: they stopped the page. */
   get pageErrors(): { message: string; source?: string }[] {
     return [...this.errorLog];
+  }
+
+  /** Requests the rule given to `guardRequests` refused. */
+  get refused(): { method: string; url: string }[] {
+    return [...this.refusedLog];
+  }
+
+  /**
+   * Ask `allow` before any request of this page leaves the browser.
+   *
+   * The refusal happens in the network layer, so it holds whatever the page's own code does:
+   * a form, a `fetch`, a beacon. Service workers are bypassed because their requests would
+   * leave through another door. Calling it again replaces the rule.
+   */
+  async guardRequests(allow: (request: { url: string; method: string }) => boolean): Promise<void> {
+    const first = this.requestRule === undefined;
+    this.requestRule = allow;
+    if (!first) return;
+    await this.send("Network.setBypassServiceWorker", { bypass: true }).catch(() => undefined);
+    await this.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   }
 
   get dialogLog(): { type: string; message: string; at: string }[] {
@@ -279,6 +301,20 @@ export class BrowserPage {
           this.requests.delete(requestId);
         }
         this.inflight = Math.max(0, this.inflight - 1);
+        break;
+      }
+      case "Fetch.requestPaused": {
+        const request = (params.request ?? {}) as { url?: string; method?: string };
+        const asked = { url: String(request.url ?? ""), method: String(request.method ?? "GET") };
+        const requestId = String(params.requestId ?? "");
+        if (this.requestRule?.(asked) ?? true) {
+          void this.send("Fetch.continueRequest", { requestId }).catch(() => undefined);
+        } else {
+          this.refusedLog.push({ method: asked.method, url: asked.url.slice(0, 500) });
+          void this.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }).catch(
+            () => undefined
+          );
+        }
         break;
       }
       case "Page.javascriptDialogOpening": {

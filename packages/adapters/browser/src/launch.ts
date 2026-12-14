@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -217,7 +217,10 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Launch
     connection.close();
     if (!child.killed) child.kill("SIGKILL");
     if (ownsProfile) {
-      await rm(profile, { recursive: true, force: true }).catch(() => undefined);
+      // Chromium's children can write for an instant after the kill: retry, do not leak.
+      await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(
+        () => undefined
+      );
     }
   };
 
@@ -226,7 +229,13 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Launch
   process.once("exit", () => {
     if (!child.killed) child.kill("SIGKILL");
     if (ownsProfile && existsSync(profile)) {
-      void rm(profile, { recursive: true, force: true }).catch(() => undefined);
+      // Synchronous on purpose: nothing asynchronous runs once the process is exiting, and
+      // an asynchronous removal here left one 50 MB profile behind per run.
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      } catch {
+        // The operating system clears its temporary directory; nothing else can be done here.
+      }
     }
   });
 

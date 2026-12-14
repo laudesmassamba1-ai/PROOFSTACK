@@ -72,9 +72,14 @@ export function buildPreview(result: ScanResult): PreviewResult {
     module: finding.module,
     id: finding.id,
   }));
-  const { modules: _modules, findings: _findings, ...rest } = result;
+  const { modules: _modules, findings: _findings, visit, ...rest } = result;
   return {
     ...rest,
+    // The gestures are named, their results are not: a step's detail can give away the
+    // result of a withheld test.
+    ...(visit
+      ? { visit: { ...visit, steps: visit.steps.map(({ detail: _detail, ...step }) => step) } }
+      : {}),
     findings: shown,
     preview: {
       sharePercent: FREE_PREVIEW_SHARE_PERCENT,

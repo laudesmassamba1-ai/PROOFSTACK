@@ -1,4 +1,11 @@
-import { assertScannableUrl, auditSite, type ScanModule, scanPage } from "@proofcore/core";
+import {
+  assertScannableUrl,
+  auditSite,
+  type ScanModule,
+  type ScanOptions,
+  scanPage,
+  withRendererSession,
+} from "@proofcore/core";
 import { buildPreview } from "./free-preview.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "./http/entitlement-http.js";
 import { HttpError } from "./http/errors.js";
@@ -6,6 +13,7 @@ import type { Services } from "./http/services.js";
 import { recordScanAnalysis } from "./routes/analyses.js";
 import { recordScanExecution } from "./scan-execution.js";
 import type { UserRecord, WorkspaceRecord } from "./store/app-store.js";
+import { visitPlanner } from "./visit-planner.js";
 
 /** The query a scan request carries, once validation has accepted it. */
 export interface ScanBody {
@@ -64,11 +72,25 @@ export async function runScan(
   onProgress:
     | ((event: { step: string; message: string; done?: number; total?: number }) => void)
     | undefined,
-  renderer: Services["renderer"]
+  shared: Services["renderer"],
+  /** How the browser visit reports and plans. The visit itself always takes place. */
+  visit: NonNullable<ScanOptions["visit"]> = {}
 ): Promise<{
   result: Awaited<ReturnType<typeof scanPage>>;
   site: Awaited<ReturnType<typeof auditSite>> | null;
 }> {
+  return withRendererSession(shared, (renderer) =>
+    scanWith(body, target, onProgress, renderer, visit)
+  );
+}
+
+async function scanWith(
+  body: ScanBody,
+  target: URL,
+  onProgress: Parameters<typeof runScan>[2],
+  renderer: Services["renderer"],
+  visit: NonNullable<ScanOptions["visit"]>
+): ReturnType<typeof runScan> {
   if (body.crawl === undefined && body.login === undefined) {
     const result = await scanPage(target.toString(), {
       headers: body.headers,
@@ -77,6 +99,7 @@ export async function runScan(
       maxBytes: 1_500_000,
       timeoutMs: 15_000,
       ...(renderer === undefined ? {} : { renderer }),
+      visit,
       // A remote site is only ever "verified" by publishing the token: the API has no way to
       // know who is asking, and an unproven report must not name locations.
       ownershipHint: "remote",
@@ -90,6 +113,7 @@ export async function runScan(
     ...(body.modules === undefined ? {} : { modules: body.modules }),
     timeoutMs: 15_000,
     ...(renderer === undefined ? {} : { renderer }),
+    visit,
     // A pasted session cookie must follow the crawl too, not just the first page.
     ...(body.headers === undefined ? {} : { headers: body.headers }),
     ...(body.ownershipToken === undefined ? {} : { ownershipToken: body.ownershipToken }),
@@ -293,7 +317,14 @@ export async function executeScan(
   let result: Awaited<ReturnType<typeof scanPage>>;
   let site: Awaited<ReturnType<typeof auditSite>> | null = null;
   try {
-    const run = await runScan(body, target, undefined, services.renderer);
+    const plan = await visitPlanner(services, { workspaceId: workspace.id, userId: user.id });
+    const run = await runScan(
+      body,
+      target,
+      undefined,
+      services.renderer,
+      plan === undefined ? {} : { plan }
+    );
     result = run.result;
     site = run.site;
   } catch (error) {

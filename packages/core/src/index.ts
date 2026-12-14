@@ -23,3 +23,4 @@ export * from "./site-audit.js";
 export * from "./site-scan.js";
 export * from "./text.js";
 export * from "./time.js";
+export * from "./visit.js";

@@ -42,6 +42,7 @@ import {
 import { isAlias } from "./controls.js";
 import { discoverLoginForm, signIn } from "./session.js";
 import { readHtmlTitle } from "./text.js";
+import type { VisitInput, VisitReport } from "./visit.js";
 
 export type ScanModule = "fail" | "clean" | "flow" | "world" | "exit" | "offense";
 export type ScanStatus = "PASS" | "WARN" | "FAIL" | "SKIPPED";
@@ -98,6 +99,34 @@ export interface PageRenderer {
     headers?: Record<string, string>;
     timeoutMs?: number;
   }): Promise<{ name: string; url: string; html: string; status: number }[]>;
+  /**
+   * Use the page like a person: scroll, keyboard, phone, menus, journeys. See `visit.ts`.
+   * A deployment without a browser leaves it out, and the report says no gesture was made.
+   */
+  visit?(
+    input: VisitInput & { allowPrivate?: boolean }
+  ): Promise<{ report: VisitReport; findings: ScanFinding[] }>;
+  /**
+   * A renderer of one's own: cookies and storage that nobody else sees, gone at `close`.
+   *
+   * One audit signs in, crawls and visits in the same session; the next audit, possibly
+   * another customer's on the same site, must start signed out.
+   */
+  session?(): Promise<PageRenderer & { close(): Promise<void> }>;
+}
+
+/** Run `work` with a renderer session that belongs to it alone, and close it whatever happens. */
+export async function withRendererSession<T>(
+  renderer: PageRenderer | undefined,
+  work: (renderer: PageRenderer | undefined) => Promise<T>
+): Promise<T> {
+  if (!renderer?.session) return work(renderer);
+  const own = await renderer.session();
+  try {
+    return await work(own);
+  } finally {
+    await own.close().catch(() => undefined);
+  }
 }
 
 /** True when the response is a client-rendered shell whose DOM needs a browser. */
@@ -170,6 +199,11 @@ export interface ScanResult {
    * n'est pas du HTML.
    */
   structure?: PageStructure | null;
+  /**
+   * What the browser did on the page, gesture by gesture. Absent when no visit was asked
+   * for; `ran: false` with a reason when one was asked for and could not happen.
+   */
+  visit?: VisitReport;
 }
 
 /**
@@ -231,6 +265,11 @@ export interface ScanOptions {
    * shells; absent means the scan measures the server response and says so.
    */
   renderer?: PageRenderer;
+  /**
+   * Also use the page like a person, when the renderer can. Opt-in: it costs a browser and
+   * up to a minute, so a crawl does it once, on the page that was asked for.
+   */
+  visit?: Pick<VisitInput, "plan" | "onStep" | "onView" | "budgetMs">;
   /** Skip the extra probes (exposed files, checkout entry) — one request, no more. */
   light?: boolean;
   /**
@@ -1388,6 +1427,36 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     else findings.push(observed);
   }
 
+  let visit: VisitReport | undefined;
+  if (options.visit) {
+    const idle = (reason: string): VisitReport => ({
+      ran: false,
+      reason,
+      plannedBy: null,
+      steps: [],
+      durationMs: 0,
+    });
+    if (!html || status >= 400) {
+      visit = idle("the address did not answer with a page");
+    } else if (!options.renderer?.visit) {
+      visit = idle("no browser on this deployment");
+    } else {
+      try {
+        const seen = await options.renderer.visit({
+          url: finalUrl.toString(),
+          modules: scope,
+          ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
+          ...options.visit,
+        });
+        visit = seen.report;
+        findings.push(...seen.findings);
+      } catch (error) {
+        // The document was read and judged; losing the browser must not lose the report.
+        visit = idle(error instanceof Error ? error.message.slice(0, 200) : "browser failure");
+      }
+    }
+  }
+
   const probes: { url: string; status: number | null }[] = [];
 
   // One extra request, and only when the page actually advertises a journey entry point:
@@ -1597,6 +1666,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     ),
     renderedInBrowser: rendered,
     structure: analysis.structure,
+    ...(visit ? { visit } : {}),
     ownership,
     redacted: ownership === "unverified",
     login: loginAttempt?.result ?? null,

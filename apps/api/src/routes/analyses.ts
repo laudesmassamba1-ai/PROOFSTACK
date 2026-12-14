@@ -20,6 +20,7 @@ import {
   REMEDIATION_STEPS,
   seedRemediation,
   summarizeFindings,
+  withRendererSession,
 } from "@proofcore/core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -428,15 +429,17 @@ export function analysisRoutes(services: Services): Hono<AppEnv> {
       const scanStartedAt = services.clock().toISOString();
       let site: Awaited<ReturnType<typeof services.siteAudit>>;
       try {
-        site = await services.siteAudit({
-          url: target.toString(),
-          allowPrivate: false,
-          timeoutMs: 15_000,
-          ...(services.renderer === undefined ? {} : { renderer: services.renderer }),
-          // A site analysis describes the site, not the first ten pages: read up to the
-          // 2000-page safety ceiling the crawl accepts, then measure every answered page.
-          crawl: { maxPages: 2000 },
-        });
+        site = await withRendererSession(services.renderer, (renderer) =>
+          services.siteAudit({
+            url: target.toString(),
+            allowPrivate: false,
+            timeoutMs: 15_000,
+            ...(renderer === undefined ? {} : { renderer }),
+            // A site analysis describes the site, not the first ten pages: read up to the
+            // 2000-page safety ceiling the crawl accepts, then measure every answered page.
+            crawl: { maxPages: 2000 },
+          })
+        );
       } catch (error) {
         throw new HttpError(
           502,

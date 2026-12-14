@@ -90,7 +90,12 @@ function scriptedModel(): Response {
 
 const db = NodeSqliteDatabase.open(process.env.DATA_PATH ?? ":memory:");
 await migrate(db, migrationFiles());
-const { app } = createApp({ db });
+const { app, services } = createApp({ db });
+// The suite measures documents by default: a browser visit takes half a minute per scan.
+// `E2E_BROWSER=true` runs the product as a person gets it, gestures included.
+if (process.env.E2E_BROWSER === "true") {
+  services.renderer = (await import("../src/local-renderer.js")).localRenderer;
+}
 const port = Number(process.env.PORT ?? 8788);
 
 serve(

@@ -48,6 +48,8 @@ export interface SiteAuditOptions {
    * submit a login form can still audit the whole authenticated surface. Never stored.
    */
   headers?: Record<string, string>;
+  /** Use the named page like a person, once, before the crawl. See `ScanOptions.visit`. */
+  visit?: ScanOptions["visit"];
   crawl?: {
     maxPages?: number;
     maxDepth?: number;
@@ -277,6 +279,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
     ...(options.modules === undefined ? {} : { modules: options.modules }),
     ...(options.renderer === undefined ? {} : { renderer: options.renderer }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    ...(options.visit === undefined ? {} : { visit: options.visit }),
   };
   const scope = scanScope(options.modules);
   const scan = await scanPage(start.toString(), scanOptions);

@@ -12,8 +12,9 @@
  * the links the crawl needs and the forms the login detection needs; the report says what
  * was actually measured.
  */
-import type { PageRenderer } from "@proofcore/core";
+import { type PageRenderer, runVisit } from "@proofcore/core";
 import { browsePage, signInWithBinding } from "./browser-render.js";
+import { type PuppeteerPage, puppeteerVisitPage } from "./worker-visit.js";
 
 export function workerRenderer(
   binding: unknown,
@@ -28,6 +29,17 @@ export function workerRenderer(
       : {
           async signIn(input) {
             return signInWithBinding(binding, input);
+          },
+          // One browser per visit: nothing a customer's page stored outlives the visit.
+          async visit(input) {
+            const puppeteer = await import("@cloudflare/puppeteer");
+            const browser = await puppeteer.default.launch(binding as never);
+            try {
+              const page = (await browser.newPage()) as unknown as PuppeteerPage;
+              return await runVisit(await puppeteerVisitPage(page), input);
+            } finally {
+              await browser.close().catch(() => undefined);
+            }
           },
         }),
     async render(input) {
