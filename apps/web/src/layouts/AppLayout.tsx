@@ -622,6 +622,7 @@ export function AppLayout() {
               <button
                 type="button"
                 className="app-btn ws-ask"
+                aria-label={locale === "fr" ? "Demander à l'assistant" : "Ask the assistant"}
                 onClick={() => openAssistant()}
                 aria-expanded={assistantOpen}
                 aria-keyshortcuts="Meta+J Control+J"

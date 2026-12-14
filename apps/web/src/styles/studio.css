@@ -2771,9 +2771,6 @@
   .ws-sites .app-badge {
     justify-self: start;
   }
-  .app-shell .chat-topbar .chat-action-btn {
-    padding-inline: 0.6rem;
-  }
   .app-shell .analysis-body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2864,5 +2861,65 @@
   .app-shell *::after {
     transition-duration: 1ms;
     animation-duration: 1ms;
+  }
+}
+
+/* Fields sit in a frame that already lights up: one ring, not two. */
+.app-shell
+  :is(
+    .ws-composer textarea,
+    .ws-launch-row input,
+    .v2-scan-row input,
+    .welcome-input
+  ):focus-visible {
+  outline: none;
+}
+
+/* ---- last settings: tight tables in half-width cards, the history rail ---- */
+.app-shell .app-card .app-table :is(th, td) {
+  padding-inline: 1.1rem;
+}
+.app-shell .chat-search {
+  padding: 0.25rem 0.75rem 0.6rem;
+  border: 0;
+  background: none;
+}
+.app-shell .chat-search input {
+  height: 2.375rem;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r-control);
+  background: var(--ws-1);
+  font-family: var(--font-sans);
+  font-size: 0.9063rem;
+}
+.app-shell .chat-list-label {
+  font-family: var(--font-sans);
+  font-size: 0.8438rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-shell .chat-scope {
+  padding-inline: 0.85rem;
+}
+@media (max-width: 760px) {
+  .app-shell .chat-topbar .chat-action-btn {
+    width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0;
+  }
+  .app-shell .chat-topbar .chat-action-btn svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 760px) {
+  /* Fourteen days on a phone: the columns touch so that each stays wide enough to tap. */
+  .app-shell .bars {
+    gap: 0;
+    margin-inline: -0.75rem;
+  }
+  .app-shell .bars-stack {
+    margin-inline: 3px;
   }
 }

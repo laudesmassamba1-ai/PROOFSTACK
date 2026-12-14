@@ -379,6 +379,16 @@ async function verificationToken(secret: string, workspaceId: string): Promise<s
   return `pcv_${digest.slice(0, 48)}`;
 }
 
+/** The names the interface gives the modules, for the steps a person reads. */
+const MODULE_WORD = {
+  world: "international",
+  flow: "achat et parcours",
+  exit: "données récupérables",
+  fail: "sécurité",
+  clean: "qualité de la page",
+  offense: "surface exposée",
+} as const;
+
 export function auditRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
@@ -554,11 +564,11 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       try {
         const scanStartedAt = services.clock().toISOString();
         await step("request", "Adresse acceptée", "done");
-        const fetchLabel = `Lecture de ${target.hostname} et contrôles ${(
-          body.modules ?? ["tous les modules"]
-        )
-          .join(", ")
-          .toUpperCase()}`;
+        const chosen = (body.modules ?? []).map((module) => MODULE_WORD[module]);
+        const fetchLabel =
+          chosen.length > 0
+            ? `Lecture de ${target.hostname} : ${chosen.join(", ")}`
+            : `Lecture de ${target.hostname}, tous les contrôles`;
         await step("fetch", fetchLabel, "running");
         // Each phase below is emitted when the engine actually reaches it: a crawl that takes
         // four seconds shows four seconds of real work, not a timer filling the gap.
