@@ -1,22 +1,22 @@
 import { ArrowUpRight, Globe, Timer, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type AnyModule, isModule, MODULE_COPY } from "../../lib/modules.js";
 import type { ScanStep } from "../../lib/scanStream.js";
+import { ModuleShape } from "../brand/ModuleShape.js";
 
 /**
- * La fenêtre d'analyse.
+ * La visite en direct.
  *
- * Elle s'ouvre quand un scan démarre et se ferme quand la personne le décide. Elle
+ * Elle s'ouvre quand un scan démarre et ne se ferme que si la personne le décide. Elle
  * montre deux choses, et n'en invente aucune :
  *
- *  - à gauche, le site lui-même, dans un cadre. Certains sites refusent d'être affichés
- *    dans un cadre (`X-Frame-Options`) : le cadre reste vide, et la fenêtre le dit au
- *    lieu de laisser croire que le site est en train de charger ;
- *  - à droite, les étapes réelles de la requête, avec l'heure de chacune, puis ce qui a
- *    été compté dans la page : sections, titres, images, formulaires, et les trois
- *    déclarations qui décident de l'affichage sur un téléphone.
+ *  - à gauche, ce que le navigateur du serveur voit, image après image : la page sur un
+ *    ordinateur, l'endroit où mène chaque bouton, la page sur un téléphone. Une fois la
+ *    visite finie, chaque image se revoit ;
+ *  - à droite, chaque geste, avec le module qui l'a demandé et ce qu'il a donné.
  *
- * Une étape n'apparaît que lorsque l'événement a eu lieu. Pendant l'attente, la fenêtre
- * affiche le temps écoulé et rien d'autre : pas de barre qui progresse au hasard.
+ * Un serveur sans navigateur lit la page sans l'utiliser. La fenêtre le dit, et montre le
+ * site dans un cadre quand celui-ci l'accepte.
  */
 
 export interface AnalysisStructure {
@@ -51,6 +51,14 @@ export interface AnalysisFacts {
   structure?: AnalysisStructure | null;
 }
 
+/** Une image de la visite, et le geste en cours quand elle a été prise. */
+export interface AnalysisView {
+  picture: string;
+  device: "desktop" | "phone";
+  url: string;
+  caption: { fr: string; en: string };
+}
+
 interface Props {
   open: boolean;
   target: string;
@@ -61,6 +69,9 @@ interface Props {
   facts: AnalysisFacts | null;
   /** Les étapes envoyées par le serveur, dans l'ordre où il les a atteintes. */
   steps: ScanStep[];
+  views: AnalysisView[];
+  /** `null` tant que le serveur n'a pas dit s'il dispose d'un navigateur. */
+  browser: boolean | null;
   error: string | null;
   fr: boolean;
   onClose: () => void;
@@ -76,6 +87,47 @@ function Count({ label, value }: { label: string; value: number }) {
   );
 }
 
+/** Le site dans un cadre : seulement quand aucun navigateur ne peut le montrer. */
+function FramedSite({ target, fr }: { target: string; fr: boolean }) {
+  const [state, setState] = useState<"waiting" | "loaded" | "blocked">("waiting");
+  // Un site qui refuse le cadre ne déclenche jamais `load` : au bout de cinq secondes on
+  // le dit, avec le lien pour l'ouvrir dans un onglet.
+  useEffect(() => {
+    const id = window.setTimeout(
+      () => setState((current) => (current === "waiting" ? "blocked" : current)),
+      5000
+    );
+    return () => window.clearTimeout(id);
+  }, []);
+  if (state === "blocked") {
+    return (
+      <div className="analysis-blocked">
+        <p>
+          {fr
+            ? "Ce site refuse de s'afficher dans un cadre. Le scan, lui, lit la page."
+            : "This site refuses to be shown inside a frame. The scan itself reads the page."}
+        </p>
+        <a href={target} target="_blank" rel="noreferrer noopener">
+          {fr ? "Ouvrir le site dans un onglet" : "Open the site in a tab"}
+          <ArrowUpRight size={13} aria-hidden />
+        </a>
+      </div>
+    );
+  }
+  return (
+    <iframe
+      className="analysis-frame"
+      src={target}
+      title={fr ? "Aperçu du site analysé" : "Preview of the scanned site"}
+      // Pas de `allow-same-origin` : la page affichée ne doit pas pouvoir lire la session
+      // de cette application.
+      sandbox="allow-scripts allow-forms allow-popups"
+      referrerPolicy="no-referrer"
+      onLoad={() => setState("loaded")}
+    />
+  );
+}
+
 export function AnalysisWindow({
   open,
   target,
@@ -83,16 +135,18 @@ export function AnalysisWindow({
   respondedAt,
   facts,
   steps,
+  views,
+  browser,
   error,
   fr,
   onClose,
 }: Props) {
+  const frame = useRef<HTMLDivElement>(null);
   const [elapsed, setElapsed] = useState(0);
-  const [frameState, setFrameState] = useState<"waiting" | "loaded" | "blocked">("waiting");
-  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  /** L'image choisie à la main ; `null` suit la visite. */
+  const [chosen, setChosen] = useState<number | null>(null);
 
-  // Le chronomètre ne tourne que pendant la requête : une fois la réponse là, le temps
-  // affiché est celui que le serveur a mesuré, pas celui de l'onglet.
+  // Le chronomètre ne tourne que pendant la requête.
   useEffect(() => {
     if (!startedAt) {
       setElapsed(0);
@@ -105,38 +159,41 @@ export function AnalysisWindow({
     return () => window.clearInterval(id);
   }, [startedAt, respondedAt]);
 
-  // Un site qui refuse le cadre ne déclenche jamais `load`. Au bout de cinq secondes on
-  // le dit, avec le lien pour l'ouvrir dans un onglet — c'est ce qu'un visiteur ferait.
-  // `target` est voulu ici : recharger la fenêtre sur une autre adresse doit remettre
-  // l'attente à zéro, sinon un ancien « chargé » décrirait la nouvelle page.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: remise à zéro par adresse
+  // biome-ignore lint/correctness/useExhaustiveDependencies: un nouveau scan repart du direct
   useEffect(() => {
-    if (!open) return;
-    setFrameState("waiting");
-    const id = window.setTimeout(() => {
-      setFrameState((state) => (state === "waiting" ? "blocked" : state));
-    }, 5000);
-    return () => window.clearTimeout(id);
-  }, [open, target]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    setChosen(null);
+    if (!startedAt) return;
+    // The visit starts below the form: bring it into view, or it plays where nobody looks.
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    frame.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  }, [startedAt]);
 
   if (!open) return null;
 
   const structure = facts?.structure ?? null;
-  const seconds = (elapsed / 1000).toFixed(1);
   const done = respondedAt !== null;
+  const at = chosen ?? views.length - 1;
+  const view = views[at];
+  const current = [...steps].reverse().find((step) => step.status === "running");
+  const say = (step: ScanStep) => ({
+    label: fr ? step.label : (step.en?.label ?? step.label),
+    detail: fr ? step.detail : (step.en?.detail ?? step.detail),
+  });
+  const caption =
+    chosen !== null || done
+      ? view
+        ? fr
+          ? view.caption.fr
+          : view.caption.en
+        : ""
+      : current
+        ? say(current).label
+        : "";
+  const address = (view?.url || target).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const gestures = steps.filter((step) => step.module !== undefined);
 
-  // Dans la page, pas par-dessus : le rapport ne doit jamais se lire derrière une fenêtre.
   return (
-    <div className="analysis-overlay">
+    <div className="analysis-overlay" ref={frame}>
       <section
         className="analysis-window"
         data-state={done ? "done" : "running"}
@@ -146,16 +203,28 @@ export function AnalysisWindow({
           <p className="analysis-title">
             <Globe size={15} aria-hidden />
             {done
-              ? fr
-                ? "Ce que le scan a lu"
-                : "What the scan read"
-              : fr
-                ? "Scan en cours"
-                : "Scan running"}
+              ? error
+                ? fr
+                  ? "Scan interrompu"
+                  : "Scan interrupted"
+                : gestures.length > 0
+                  ? fr
+                    ? "Visite terminée"
+                    : "Visit finished"
+                  : fr
+                    ? "Ce que le scan a lu"
+                    : "What the scan read"
+              : browser
+                ? fr
+                  ? "Un navigateur visite votre site"
+                  : "A browser is visiting your site"
+                : fr
+                  ? "Scan en cours"
+                  : "Scan running"}
             <span className="analysis-target">{target}</span>
           </p>
           <span className="analysis-clock" aria-live="off">
-            <Timer size={13} aria-hidden /> {seconds} s
+            <Timer size={13} aria-hidden /> {(elapsed / 1000).toFixed(1)} s
           </span>
           <button
             type="button"
@@ -168,33 +237,71 @@ export function AnalysisWindow({
         </header>
 
         <div className="analysis-body">
-          <div className="analysis-preview">
-            {frameState !== "blocked" ? (
-              <iframe
-                ref={frameRef}
-                className="analysis-frame"
-                src={target}
-                title={fr ? "Aperçu du site analysé" : "Preview of the scanned site"}
-                // Pas de `allow-same-origin` : la page affichée ne doit pas pouvoir lire
-                // la session de cette application.
-                sandbox="allow-scripts allow-forms allow-popups"
-                referrerPolicy="no-referrer"
-                onLoad={() => setFrameState("loaded")}
-              />
-            ) : null}
-            {frameState === "blocked" ? (
-              <div className="analysis-blocked">
-                <p>
-                  {fr
-                    ? "Ce site refuse de s'afficher dans un cadre. Ce n'est pas une erreur du scan : le scan, lui, lit la page."
-                    : "This site refuses to be shown inside a frame. That is not a scan error: the scan itself reads the page."}
-                </p>
-                <a href={target} target="_blank" rel="noreferrer noopener">
-                  {fr ? "Ouvrir le site dans un onglet" : "Open the site in a tab"}
-                  <ArrowUpRight size={13} aria-hidden />
-                </a>
+          <div className="analysis-stage">
+            {browser === false ? (
+              <div className="analysis-preview">
+                <FramedSite key={target} target={target} fr={fr} />
               </div>
-            ) : null}
+            ) : (
+              <>
+                <div className="analysis-device" data-device={view?.device ?? "desktop"}>
+                  <div className="analysis-bar" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <span>{address}</span>
+                  </div>
+                  <div className="analysis-screen">
+                    {view ? (
+                      <img
+                        key={at}
+                        className="analysis-shot"
+                        src={view.picture}
+                        alt={
+                          fr
+                            ? `La page vue par le navigateur : ${view.caption.fr}`
+                            : `The page as the browser sees it: ${view.caption.en}`
+                        }
+                      />
+                    ) : (
+                      <p className="analysis-waiting">
+                        {done
+                          ? fr
+                            ? "Aucune image de cette visite."
+                            : "No picture of this visit."
+                          : fr
+                            ? "Le navigateur ouvre la page"
+                            : "The browser is opening the page"}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <p className="analysis-caption" aria-live="polite">
+                  {caption}
+                </p>
+                {views.length > 1 ? (
+                  <ol
+                    className="analysis-film"
+                    aria-label={fr ? "Images de la visite" : "Pictures of the visit"}
+                  >
+                    {views.map((entry, index) => (
+                      <li key={`${entry.device}-${entry.caption.fr}`}>
+                        <button
+                          type="button"
+                          aria-pressed={index === at}
+                          aria-label={fr ? entry.caption.fr : entry.caption.en}
+                          onClick={() =>
+                            setChosen(!done && index === views.length - 1 ? null : index)
+                          }
+                        >
+                          <img src={entry.picture} alt="" data-device={entry.device} />
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+              </>
+            )}
           </div>
 
           <div className="analysis-steps">
@@ -202,105 +309,125 @@ export function AnalysisWindow({
               {steps.length === 0 ? (
                 <li className="analysis-step" data-done="running">
                   <span className="analysis-step-name">
-                    {fr ? "Connexion au flux du scan" : "Connecting to the scan stream"}
-                  </span>
-                  <span className="analysis-step-detail">
-                    {fr ? "aucune étape reçue pour l'instant" : "no step received yet"}
+                    {fr ? "Connexion au serveur" : "Connecting to the server"}
                   </span>
                 </li>
               ) : null}
-              {steps.map((step) => (
-                <li
-                  key={step.id}
-                  className="analysis-step"
-                  data-done={
-                    step.status === "done" || step.status === "failed"
-                      ? "true"
-                      : step.status === "running"
-                        ? "running"
-                        : "pending"
-                  }
-                  data-failed={step.status === "failed" ? "true" : "false"}
-                >
-                  <span className="analysis-step-name">{step.label}</span>
-                  <span className="analysis-step-detail">
-                    {step.detail ??
-                      (step.status === "running" ? (fr ? "en cours" : "running") : "")}
-                  </span>
-                </li>
-              ))}
+              {steps.map((step, index) => {
+                const { label, detail } = say(step);
+                const module: AnyModule | null =
+                  step.module && isModule(step.module) ? step.module : null;
+                return (
+                  <li
+                    key={step.id}
+                    className="analysis-step"
+                    data-done={
+                      step.status === "done" || step.status === "failed"
+                        ? "true"
+                        : step.status === "running"
+                          ? "running"
+                          : "pending"
+                    }
+                    data-failed={step.status === "failed" ? "true" : "false"}
+                    style={{ "--i": index } as CSSProperties}
+                  >
+                    <span className="analysis-step-name">{label}</span>
+                    {module ? (
+                      <span className="analysis-step-module">
+                        <ModuleShape module={module} size={12} />
+                        {MODULE_COPY[module].name[fr ? "fr" : "en"]}
+                      </span>
+                    ) : null}
+                    {detail ? <span className="analysis-step-detail">{detail}</span> : null}
+                  </li>
+                );
+              })}
             </ol>
 
+            {browser === false && done && !error ? (
+              <p className="analysis-note">
+                {fr
+                  ? "Ce serveur n'a pas de navigateur : la page a été lue, mais personne n'a cliqué, tapé ni ouvert le menu."
+                  : "This server has no browser: the page was read, but nobody clicked, typed or opened the menu."}
+              </p>
+            ) : null}
+
             {structure ? (
-              <div className="analysis-facts">
-                <div className="analysis-facts-block">
-                  <p className="analysis-facts-title">{fr ? "Structure" : "Structure"}</p>
-                  <div className="analysis-counts">
-                    <Count
-                      label={fr ? "sections" : "sections"}
-                      value={structure.landmarks.section}
-                    />
-                    <Count label={fr ? "article" : "article"} value={structure.landmarks.article} />
-                    <Count label={fr ? "principal" : "main"} value={structure.landmarks.main} />
-                    <Count label={fr ? "navigation" : "nav"} value={structure.landmarks.nav} />
-                    <Count label={fr ? "en-tête" : "header"} value={structure.landmarks.header} />
-                    <Count label={fr ? "pied" : "footer"} value={structure.landmarks.footer} />
+              <details className="analysis-contents" open={gestures.length === 0}>
+                <summary>{fr ? "Contenu de la page" : "Page contents"}</summary>
+                <div className="analysis-facts">
+                  <div className="analysis-facts-block">
+                    <p className="analysis-facts-title">{fr ? "Structure" : "Structure"}</p>
+                    <div className="analysis-counts">
+                      <Count
+                        label={fr ? "sections" : "sections"}
+                        value={structure.landmarks.section}
+                      />
+                      <Count
+                        label={fr ? "article" : "article"}
+                        value={structure.landmarks.article}
+                      />
+                      <Count label={fr ? "principal" : "main"} value={structure.landmarks.main} />
+                      <Count label={fr ? "navigation" : "nav"} value={structure.landmarks.nav} />
+                      <Count label={fr ? "en-tête" : "header"} value={structure.landmarks.header} />
+                      <Count label={fr ? "pied" : "footer"} value={structure.landmarks.footer} />
+                    </div>
+                  </div>
+                  <div className="analysis-facts-block">
+                    <p className="analysis-facts-title">{fr ? "Contenu" : "Content"}</p>
+                    <div className="analysis-counts">
+                      <Count label="h1" value={structure.headings.h1} />
+                      <Count label="h2" value={structure.headings.h2} />
+                      <Count label="h3" value={structure.headings.h3} />
+                      <Count label={fr ? "images" : "images"} value={structure.images.total} />
+                      <Count
+                        label={fr ? "images avec alt" : "images with alt"}
+                        value={structure.images.withAlt}
+                      />
+                      <Count label={fr ? "liens" : "links"} value={structure.links} />
+                      <Count label={fr ? "formulaires" : "forms"} value={structure.forms} />
+                      <Count label={fr ? "champs" : "inputs"} value={structure.inputs} />
+                    </div>
+                  </div>
+                  <div className="analysis-facts-block">
+                    <p className="analysis-facts-title">
+                      {fr ? "Affichage sur téléphone" : "Display on a phone"}
+                    </p>
+                    <ul className="analysis-checks">
+                      <li data-ok={structure.viewport.declared ? "true" : "false"}>
+                        {structure.viewport.declared
+                          ? fr
+                            ? `viewport déclaré : ${structure.viewport.content.slice(0, 48)}`
+                            : `viewport declared: ${structure.viewport.content.slice(0, 48)}`
+                          : fr
+                            ? "aucun viewport : la page ne s'adapte pas à un téléphone"
+                            : "no viewport: the page does not adapt to a phone"}
+                      </li>
+                      <li data-ok={structure.viewport.deviceWidth ? "true" : "false"}>
+                        {structure.viewport.deviceWidth
+                          ? "width=device-width"
+                          : fr
+                            ? "largeur fixe au lieu de l'écran"
+                            : "fixed width instead of the screen"}
+                      </li>
+                      <li data-ok={structure.viewport.zoomAllowed ? "true" : "false"}>
+                        {structure.viewport.zoomAllowed
+                          ? fr
+                            ? "zoom autorisé"
+                            : "zoom allowed"
+                          : fr
+                            ? "zoom bloqué"
+                            : "zoom blocked"}
+                      </li>
+                    </ul>
+                    <p className="analysis-note">
+                      {fr
+                        ? "Compté sur la page reçue, pas sur un rendu : une page dessinée en JavaScript peut répondre zéro section."
+                        : "Counted on the received page, not on a render: a JavaScript-drawn page can answer zero sections."}
+                    </p>
                   </div>
                 </div>
-                <div className="analysis-facts-block">
-                  <p className="analysis-facts-title">{fr ? "Contenu" : "Content"}</p>
-                  <div className="analysis-counts">
-                    <Count label="h1" value={structure.headings.h1} />
-                    <Count label="h2" value={structure.headings.h2} />
-                    <Count label="h3" value={structure.headings.h3} />
-                    <Count label={fr ? "images" : "images"} value={structure.images.total} />
-                    <Count
-                      label={fr ? "images avec alt" : "images with alt"}
-                      value={structure.images.withAlt}
-                    />
-                    <Count label={fr ? "liens" : "links"} value={structure.links} />
-                    <Count label={fr ? "formulaires" : "forms"} value={structure.forms} />
-                    <Count label={fr ? "champs" : "inputs"} value={structure.inputs} />
-                  </div>
-                </div>
-                <div className="analysis-facts-block">
-                  <p className="analysis-facts-title">
-                    {fr ? "Affichage sur téléphone" : "Display on a phone"}
-                  </p>
-                  <ul className="analysis-checks">
-                    <li data-ok={structure.viewport.declared ? "true" : "false"}>
-                      {structure.viewport.declared
-                        ? fr
-                          ? `viewport déclaré : ${structure.viewport.content.slice(0, 48)}`
-                          : `viewport declared: ${structure.viewport.content.slice(0, 48)}`
-                        : fr
-                          ? "aucun viewport : la page ne s'adapte pas à un téléphone"
-                          : "no viewport: the page does not adapt to a phone"}
-                    </li>
-                    <li data-ok={structure.viewport.deviceWidth ? "true" : "false"}>
-                      {structure.viewport.deviceWidth
-                        ? "width=device-width"
-                        : fr
-                          ? "largeur fixe au lieu de l'écran"
-                          : "fixed width instead of the screen"}
-                    </li>
-                    <li data-ok={structure.viewport.zoomAllowed ? "true" : "false"}>
-                      {structure.viewport.zoomAllowed
-                        ? fr
-                          ? "zoom autorisé"
-                          : "zoom allowed"
-                        : fr
-                          ? "zoom bloqué"
-                          : "zoom blocked"}
-                    </li>
-                  </ul>
-                  <p className="analysis-note">
-                    {fr
-                      ? "Compté sur la page reçue, pas sur un rendu : une page dessinée en JavaScript peut répondre zéro section."
-                      : "Counted on the received page, not on a render: a JavaScript-drawn page can answer zero sections."}
-                  </p>
-                </div>
-              </div>
+              </details>
             ) : null}
 
             {error ? <p className="analysis-error">{error}</p> : null}

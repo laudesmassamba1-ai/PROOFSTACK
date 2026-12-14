@@ -2,10 +2,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { browsers, launchBrowser } from "@proofcore/adapter-browser";
 import {
+  rulesPlan,
   runVisit,
   SCAN_MODULES,
   type ScanModule,
   scanPage,
+  type VisitControl,
   type VisitStep,
   withRendererSession,
 } from "@proofcore/core";
@@ -235,4 +237,26 @@ describe("visiting a page like a person", () => {
     // Within an audit the session holds; the next audit arrives without it.
     expect(cookiesSeen).toEqual(["", "client=A", "", "client=A"]);
   }, 60_000);
+});
+
+describe("choosing without a model", () => {
+  const at = (index: number, text: string): VisitControl => ({
+    index,
+    text,
+    href: `https://example.com/${index}`,
+    role: "link",
+  });
+  it("reads buttons, not headlines that happen to contain the word", () => {
+    const controls = [
+      at(0, "I'm leaving the company and planning to support my family"),
+      at(1, "Contact"),
+      at(2, "Switch to English"),
+      at(3, "Se déconnecter"),
+    ];
+    const plan = rulesPlan(controls, ["flow", "exit", "world"]);
+    expect(plan.map((entry) => [entry.module, entry.control])).toEqual([
+      ["exit", 1],
+      ["world", 2],
+    ]);
+  });
 });

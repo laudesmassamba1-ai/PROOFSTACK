@@ -567,6 +567,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       let stored = false;
       try {
         const scanStartedAt = services.clock().toISOString();
+        await emit({ type: "start", browser: services.renderer?.visit !== undefined });
         await step("request", "Adresse acceptée", "done");
         const chosen = (body.modules ?? []).map((module) => MODULE_WORD[module]);
         const fetchLabel =

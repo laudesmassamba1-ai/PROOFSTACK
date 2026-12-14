@@ -153,7 +153,7 @@ const RULES: { module: JourneyModule; match: RegExp; goal: { fr: string; en: str
   {
     module: "world",
     match:
-      /^(fr|en|es|de|pt|ar|it|fran[çc]ais|english|espa[ñn]ol|deutsch|portugu[êe]s|italiano|العربية|中文|日本語)$/i,
+      /^(fr|en|es|de|pt|ar|it)$|\b(fran[çc]ais|english|espa[ñn]ol|deutsch|portugu[êe]s|italiano)\b|العربية|中文|日本語/i,
     goal: { fr: "Changer de langue", en: "Change the language" },
   },
 ];
@@ -168,7 +168,11 @@ export function rulesPlan(
   for (const rule of RULES) {
     if (!modules.includes(rule.module)) continue;
     const found = controls.find(
-      (control) => !taken.has(control.index) && pressable(control) && rule.match.test(control.text)
+      (control) =>
+        !taken.has(control.index) &&
+        pressable(control) &&
+        isShortLabel(control.text) &&
+        rule.match.test(control.text)
     );
     if (!found) continue;
     taken.add(found.index);
@@ -176,6 +180,9 @@ export function rulesPlan(
   }
   return out.slice(0, MAX_JOURNEYS);
 }
+
+/** A button says what it does in a few words; a headline that contains "help" is a headline. */
+const isShortLabel = (text: string) => text.length <= 40 && text.split(" ").length <= 5;
 
 /** Whether the visit may press this control at all. */
 export function pressable(control: VisitControl): boolean {
@@ -626,7 +633,7 @@ export async function runVisit(
       if (!banner) return { fr: "aucun bandeau à refuser", en: "no banner to refuse" };
       await page.click(banner.x, banner.y);
       await wait(500);
-      return { fr: `« ${clip(banner.text, 40)} »`, en: `"${clip(banner.text, 40)}"` };
+      return { fr: `«\u00a0${clip(banner.text, 40)}\u00a0»`, en: `"${clip(banner.text, 40)}"` };
     }
   );
 
@@ -718,7 +725,7 @@ export async function runVisit(
           "A form that mangles a name tells that customer the product was not made for them."
         );
         return {
-          fr: `dans « ${field.name} », rien n'est envoyé`,
+          fr: `dans «\u00a0${field.name}\u00a0», rien n'est envoyé`,
           en: `in "${field.name}", nothing sent`,
         };
       }
@@ -803,7 +810,7 @@ export async function runVisit(
         `visit:journey-${order + 1}`,
         journey.module,
         {
-          fr: `${journey.goal.fr} : appuie sur « ${name} »`,
+          fr: `${journey.goal.fr} : appuie sur «\u00a0${name}\u00a0»`,
           en: `${journey.goal.en}: presses "${name}"`,
         },
         async () => {
@@ -940,6 +947,16 @@ async function press(page: VisitPage, control: VisitControl): Promise<Outcome> {
       after.tail !== before.tail;
     if (changed && after.ready !== "loading") break;
   }
+  // The address changes before the next screen is drawn. Wait until two readings agree, or
+  // the picture and the title would still be those of the page one is leaving.
+  for (let turn = 0; changed && after && turn < 6; turn += 1) {
+    await wait(300);
+    const next = (await page.evaluate(SIGNATURE).catch(() => null)) as Signature | null;
+    if (!next) continue;
+    const still = next.length === after.length && next.title === after.title && next.length > 0;
+    after = next;
+    if (still) break;
+  }
   if (!changed || !after) {
     if (page.events().refused.length > refusedBefore) return { kind: "stopped" };
     if (target.covered) return { kind: "covered", by: clip(target.by, 40) };
@@ -971,7 +988,7 @@ function sameDocument(a: string, b: string): boolean {
 function describe(outcome: Outcome): { fr: string; en: string } {
   switch (outcome.kind) {
     case "moved":
-      return { fr: `arrive sur « ${outcome.where} »`, en: `lands on "${outcome.where}"` };
+      return { fr: `arrive sur «\u00a0${outcome.where}\u00a0»`, en: `lands on "${outcome.where}"` };
     case "opened":
       return { fr: "la page répond sur place", en: "the page answers in place" };
     case "broken":

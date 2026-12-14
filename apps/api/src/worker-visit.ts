@@ -86,7 +86,8 @@ export async function puppeteerVisitPage(
   return {
     async goto(url, timeoutMs) {
       requests = [];
-      const response = await page.goto(url, { waitUntil: "networkidle2", timeout: timeoutMs });
+      const response = await page.goto(url, { waitUntil: "load", timeout: timeoutMs });
+      await new Promise((resolve) => setTimeout(resolve, 900));
       return { status: response?.status() ?? null };
     },
     evaluate: (expression) => page.evaluate(expression),

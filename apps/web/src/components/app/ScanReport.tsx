@@ -29,6 +29,18 @@ export interface ReportScan {
   durationMs?: number;
   clientRendered?: boolean;
   renderedInBrowser?: boolean;
+  visit?: {
+    ran: boolean;
+    reason?: string;
+    plannedBy: "ai" | "rules" | null;
+    steps: {
+      id: string;
+      module: string | null;
+      status: string;
+      label: { fr: string; en: string };
+      detail?: { fr: string; en: string };
+    }[];
+  };
   findings: PublicFinding[];
 }
 
@@ -268,9 +280,56 @@ export function ScanReport({
               </Link>
             </div>
           ) : null}
+          <VisitLog visit={scan.visit} locale={locale} />
         </div>
         {children}
       </div>
     </section>
+  );
+}
+
+/** What the browser did to reach these results, gesture by gesture, or why it did nothing. */
+function VisitLog({ visit, locale }: { visit: ReportScan["visit"]; locale: "fr" | "en" }) {
+  if (!visit) return null;
+  const fr = locale === "fr";
+  if (!visit.ran) {
+    return (
+      <p className="ws-visit-none">
+        {fr
+          ? "Aucun geste n'a été fait sur la page : le clavier, les boutons, le menu et l'affichage sur téléphone restent à tester."
+          : "No gesture was made on the page: keyboard, buttons, menu and phone layout remain to be tested."}
+      </p>
+    );
+  }
+  return (
+    <details className="ws-visit">
+      <summary>
+        {fr ? "Ce que le visiteur a fait" : "What the visitor did"}
+        <small>
+          {visit.plannedBy === "ai"
+            ? fr
+              ? "Parcours proposés par l'IA, résultats mesurés par le navigateur"
+              : "Journeys proposed by the AI, results measured by the browser"
+            : fr
+              ? "Résultats mesurés par un vrai navigateur"
+              : "Results measured by a real browser"}
+        </small>
+      </summary>
+      <ol>
+        {visit.steps.map((step) => (
+          <li key={step.id} data-failed={step.status === "failed" ? "true" : undefined}>
+            <span>{step.label[locale]}</span>
+            {step.detail ? <small>{step.detail[locale]}</small> : null}
+          </li>
+        ))}
+      </ol>
+      {visit.reason ? (
+        <p className="ws-muted">
+          {fr
+            ? "La visite s'est arrêtée avant la fin : le temps prévu était écoulé."
+            : "The visit stopped before the end: the allotted time had run out."}
+        </p>
+      ) : null}
+    </details>
   );
 }

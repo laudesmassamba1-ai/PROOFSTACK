@@ -516,13 +516,20 @@ function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<vo
 /** The gestures of a visit, on this machine's Chromium. */
 async function visitPage(page: SharedTab["page"], allowPrivate: boolean): Promise<VisitPage> {
   let readOnly = false;
+  let first = true;
   await page.guardRequests(
     (request) =>
       reachable(request.url, allowPrivate) && (!readOnly || /^(GET|HEAD)$/i.test(request.method))
   );
   return {
     async goto(url, timeoutMs) {
-      const state = await page.navigate(url, { timeoutMs, settle: true });
+      // The scan has just read this page in the same session: without this, the first
+      // visit would be timed on files that are already here.
+      await page.setCache(!first);
+      const state = await page.navigate(url, { timeoutMs, settle: false });
+      // A page that polls or keeps a connection open never goes quiet: stop waiting early.
+      await page.settle(350, first ? 4_000 : 1_800);
+      first = false;
       // `status` is the last response of any kind; the document's own is the one that counts.
       const document = page.network.filter((entry) => entry.type === "Document").at(-1);
       return { status: document?.status || state.status };

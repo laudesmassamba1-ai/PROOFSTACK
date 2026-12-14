@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   type AnalysisFacts,
   type AnalysisStructure,
+  type AnalysisView,
   AnalysisWindow,
 } from "../../components/app/AnalysisWindow.js";
 import { ScanMarkdown } from "../../components/app/ChatMarkdown.js";
@@ -172,6 +173,8 @@ export function StartPage(): React.ReactElement {
    * décide. `respondedAt` est l'heure réelle de la réponse, pas une estimation.
    */
   const [steps, setSteps] = useState<ScanStep[]>([]);
+  const [views, setViews] = useState<AnalysisView[]>([]);
+  const [browser, setBrowser] = useState<boolean | null>(null);
   const [live, setLive] = useState<{
     target: string;
     startedAt: number;
@@ -230,6 +233,9 @@ export function StartPage(): React.ReactElement {
     setExplainError(null);
     setLive({ target, startedAt: Date.now(), respondedAt: null });
     setSteps([]);
+    setViews([]);
+    setBrowser(null);
+    let gesture = { fr: "Ouvre la page", en: "Opens the page" };
     const respond = () =>
       setLive((current) =>
         // Une réponse déjà datée n'est pas redatée : c'est l'instant où elle est arrivée.
@@ -245,12 +251,23 @@ export function StartPage(): React.ReactElement {
           ...(modules.length > 0 ? { modules } : {}),
           ...(choice === "site" ? { crawl: { maxPages } } : {}),
         },
-        (step) =>
-          setSteps((current) => {
-            const index = current.findIndex((entry) => entry.id === step.id);
-            if (index === -1) return [...current, step];
-            return current.map((entry, position) => (position === index ? step : entry));
-          })
+        {
+          onStart: (start) => setBrowser(start.browser),
+          onStep: (step) => {
+            if (step.status === "running") {
+              gesture = { fr: step.label, en: step.en?.label ?? step.label };
+            }
+            setSteps((current) => {
+              const index = current.findIndex((entry) => entry.id === step.id);
+              if (index === -1) return [...current, step];
+              return current.map((entry, position) => (position === index ? step : entry));
+            });
+          },
+          onView: (view) => {
+            const caption = gesture;
+            setViews((current) => [...current, { ...view, caption }].slice(-12));
+          },
+        }
       );
       setScan(body.audit);
       setPreview(body.preview ?? null);
@@ -287,6 +304,8 @@ export function StartPage(): React.ReactElement {
       startedAt={live?.startedAt ?? null}
       respondedAt={live?.respondedAt ?? null}
       steps={steps}
+      views={views}
+      browser={browser}
       facts={
         scan
           ? ({
@@ -320,8 +339,8 @@ export function StartPage(): React.ReactElement {
         <h1 className="app-page-title">{fr ? "Nouveau scan" : "New scan"}</h1>
         <p className="app-page-description">
           {fr
-            ? "Donnez une adresse, choisissez quoi contrôler. Le rapport arrive en quelques secondes."
-            : "Give an address, choose what to check. The report arrives in a few seconds."}
+            ? "Donnez une adresse, choisissez quoi contrôler. Comptez jusqu'à une minute."
+            : "Give an address, choose what to check. Allow up to a minute."}
         </p>
       </header>
 
@@ -416,8 +435,8 @@ export function StartPage(): React.ReactElement {
                 ? "Réservé aux abonnements. Les pages non lues seront listées."
                 : "For subscriptions. Pages left unread will be listed."
               : fr
-                ? "Lecture seule : rien n'est cliqué, envoyé ni modifié."
-                : "Read only: nothing is clicked, sent or changed."}
+                ? "Un navigateur utilise la page comme un visiteur. Rien n'est envoyé, payé ni supprimé."
+                : "A browser uses the page like a visitor. Nothing is sent, paid or deleted."}
           </p>
           <Link to="/app/scan" className="ws-link">
             {fr ? "Page derrière une connexion" : "Page behind a login"}

@@ -16,9 +16,33 @@ export interface ScanStep {
   label: string;
   status: "pending" | "running" | "done" | "failed";
   detail?: string;
+  /** Set on the gestures of the browser visit: the module the gesture belongs to. */
+  module?: string | null;
+  en?: { label: string; detail?: string };
+}
+
+/** What the server's browser saw at one moment of the visit. */
+export interface ScanView {
+  picture: string;
+  url: string;
+  device: "desktop" | "phone";
+}
+
+export interface ScanStreamEvents {
+  onStep: (step: ScanStep) => void;
+  onView?: (view: ScanView) => void;
+  /** Whether a real browser will use the page, known before the first gesture. */
+  onStart?: (start: { browser: boolean }) => void;
 }
 
 type StreamMessage = {
+  labelEn?: string;
+  detailEn?: string;
+  module?: string | null;
+  picture?: string;
+  url?: string;
+  device?: string;
+  browser?: boolean;
   type?: string;
   id?: string;
   label?: string;
@@ -39,8 +63,9 @@ export interface ScanStreamResult<TAudit, TComparison, TPreview> {
 
 export async function streamScan<TAudit, TComparison = null, TPreview = null>(
   payload: unknown,
-  onStep: (step: ScanStep) => void
+  listener: ((step: ScanStep) => void) | ScanStreamEvents
 ): Promise<ScanStreamResult<TAudit, TComparison, TPreview>> {
+  const events: ScanStreamEvents = typeof listener === "function" ? { onStep: listener } : listener;
   // Un audit de site peut mesurer jusqu'à 2000 pages. Un minuteur fixe a déjà coupé un
   // scan qui envoyait encore de vraies étapes, et l'application annonçait un échec pour
   // un travail terminé. Le budget appartient au serveur ; seul l'utilisateur arrête.
@@ -88,11 +113,32 @@ export async function streamScan<TAudit, TComparison = null, TPreview = null>(
         continue;
       }
       if (message.type === "step" && message.id && message.label) {
-        onStep({
+        events.onStep({
           id: message.id,
           label: message.label,
           status: typeof message.status === "string" ? message.status : "running",
           ...(message.detail ? { detail: message.detail } : {}),
+          ...(message.module === undefined ? {} : { module: message.module }),
+          ...(message.labelEn
+            ? {
+                en: {
+                  label: message.labelEn,
+                  ...(message.detailEn ? { detail: message.detailEn } : {}),
+                },
+              }
+            : {}),
+        });
+      } else if (message.type === "start") {
+        events.onStart?.({ browser: message.browser === true });
+      } else if (
+        message.type === "view" &&
+        // Only a picture made by our own server is ever put in an <img>.
+        message.picture?.startsWith("data:image/jpeg;base64,")
+      ) {
+        events.onView?.({
+          picture: message.picture,
+          url: message.url ?? "",
+          device: message.device === "phone" ? "phone" : "desktop",
         });
       } else if (message.type === "error") {
         throw new ApiError(

@@ -848,6 +848,11 @@ export class BrowserPage {
     return { accepted, failed };
   }
 
+  /** Off, every file is fetched again: the only way to time what a first visitor waits for. */
+  async setCache(enabled: boolean): Promise<void> {
+    await this.send("Network.setCacheDisabled", { cacheDisabled: !enabled });
+  }
+
   async clearCookies(): Promise<void> {
     // Browser-wide by protocol design: it clears every cookie in this engine's profile,
     // which is why the tool documents it as a sign-out, not a per-site cleanup.
