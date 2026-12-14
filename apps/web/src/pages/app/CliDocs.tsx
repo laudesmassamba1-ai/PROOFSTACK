@@ -1,7 +1,6 @@
-import { ArrowLeft, BookOpen, Check, Copy, Keyboard, ShieldCheck, Terminal } from "lucide-react";
+import { ArrowLeft, Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Card } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 
@@ -64,108 +63,88 @@ export function CliDocs() {
   };
 
   return (
-    <>
+    <div className="scr ws-enter">
       <PageHeader
-        eyebrow={fr ? "CLI / GUIDE" : "CLI / GUIDE"}
-        title={fr ? "LE MOTEUR, DANS LE TERMINAL." : "THE ENGINE, IN THE TERMINAL."}
+        title={fr ? "Le moteur dans le terminal" : "The engine in the terminal"}
         description={
           fr
-            ? "Les mêmes commandes et les mêmes outils que l’app, depuis un terminal."
-            : "The same commands and tools as the app, with no interface to load. Everything runs on this machine; the account is used for session, reports and sync."
+            ? "Les commandes de tous les jours. Copiez, puis collez dans un terminal à la racine de votre projet."
+            : "The everyday commands. Copy one, then paste it in a terminal at the root of your project."
         }
         actions={
           <Link to="/app/cli" className="app-btn">
-            <ArrowLeft size={14} /> {fr ? "Retour au CLI" : "Back to CLI"}
+            <ArrowLeft size={16} /> {fr ? "Retour au CLI" : "Back to CLI"}
           </Link>
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
-        <Card
-          title={fr ? "Commandes essentielles" : "Essential commands"}
-          description={
-            fr
-              ? "Copiez une commande, collez-la dans un terminal à la racine du projet."
-              : "Copy a command and paste it in a terminal at the project root."
-          }
-          enhanced
-        >
-          <ul className="divide-y divide-line px-5">
-            {COMMANDS.map((entry) => (
-              <li key={entry.command} className="flex items-start gap-3 py-3">
-                <code className="min-w-0 flex-1 break-words rounded-[var(--radius)] bg-surface-alt px-3 py-2 app-mono text-[0.75rem]">
-                  {entry.command}
-                </code>
-                <button
-                  type="button"
-                  className="app-btn px-2"
-                  onClick={() => void copy(entry.command)}
-                  aria-label={fr ? `Copier ${entry.command}` : `Copy ${entry.command}`}
-                >
-                  {copied === entry.command ? <Check size={13} /> : <Copy size={13} />}
-                </button>
-                <p className="mt-2 w-[42%] shrink-0 text-xs leading-relaxed text-muted">
-                  {fr ? entry.fr : entry.en}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Card>
+      <section className="ws-panel scr-flush" aria-label={fr ? "Commandes" : "Commands"}>
+        <ul className="scr-commands">
+          {COMMANDS.map((entry) => (
+            <li key={entry.command}>
+              <code>{entry.command}</code>
+              <p>{fr ? entry.fr : entry.en}</p>
+              <button
+                type="button"
+                className="ws-icon"
+                onClick={() => void copy(entry.command)}
+                aria-label={fr ? `Copier ${entry.command}` : `Copy ${entry.command}`}
+              >
+                {copied === entry.command ? <Check size={18} /> : <Copy size={18} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="sr-only" role="status">
+        {copied ? (fr ? "Copié" : "Copied") : ""}
+      </p>
 
-        <div className="grid gap-4">
-          <Card
-            title={fr ? "Hub plein écran" : "Full-screen hub"}
-            description={
-              fr
-                ? "Lancez `proofcore` sans argument : le hub prend le terminal, affiche l’aide, l’historique et complète les commandes."
-                : "Run `proofcore` with no argument: the hub takes the terminal, shows help, history and completes commands."
-            }
-          >
-            <div className="px-5 py-4">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <Terminal size={14} className="text-primary" />
-                {fr ? "Toujours sur cette machine" : "Always on this machine"}
+      <div className="scr-pair">
+        <section className="scr-section" aria-labelledby="cli-hub-title">
+          <header className="scr-head">
+            <h2 id="cli-hub-title">{fr ? "Le hub plein écran" : "The full-screen hub"}</h2>
+            <p>
+              {fr
+                ? "Tapez proofcore sans rien d'autre. Il fonctionne aussi dans un terminal distant ou dans la CI."
+                : "Type proofcore and nothing else. It also works in a remote terminal or in CI."}
+            </p>
+          </header>
+          <dl className="scr-facts">
+            {SHORTCUTS.map((entry) => (
+              <div key={entry.keys}>
+                <dt>{fr ? entry.fr : entry.en}</dt>
+                <dd>
+                  <kbd>{entry.keys}</kbd>
+                </dd>
               </div>
-              <ul className="mt-3 space-y-2.5">
-                {SHORTCUTS.map((entry) => (
-                  <li
-                    key={entry.keys}
-                    className="flex items-center justify-between gap-3 text-xs text-muted"
-                  >
-                    <kbd className=" border border-line bg-surface-alt px-1.5 py-0.5 app-mono text-[0.75rem] text-ink">
-                      {entry.keys}
-                    </kbd>
-                    <span className="text-right">{fr ? entry.fr : entry.en}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Card>
+            ))}
+          </dl>
+        </section>
 
-          <Card title={fr ? "Ce qui reste local" : "What stays local"}>
-            <div className="grid gap-3 px-5 py-4 text-xs leading-relaxed text-muted">
-              <p className="flex gap-2">
-                <ShieldCheck size={15} className="mt-0.5 shrink-0 text-success" />
-                {fr
-                  ? "Lecture, modification, tests, audits, bac à sable et index."
-                  : "Reads, edits, tests, audits, sandbox and index run here. Source code is not uploaded by sync."}
-              </p>
-              <p className="flex gap-2">
-                <BookOpen size={15} className="mt-0.5 shrink-0 text-primary" />
-                {fr
-                  ? "Le modèle du compte est utilisé automatiquement."
-                  : "The model key stays encrypted on the site. The engine uses the authenticated relay and re-reads the account model on each turn."}
-              </p>
-              <p className="flex gap-2">
-                <Keyboard size={15} className="mt-0.5 shrink-0 text-primary" />
-                {fr
-                  ? "Le hub fonctionne aussi dans un terminal distant ou un runner CI : la session est lue depuis ~/.config/proofcore/session.json en mode 0600."
-                  : "The hub also works in a remote terminal or CI runner: the session is read from ~/.config/proofcore/session.json with mode 0600."}
-              </p>
-            </div>
-          </Card>
-        </div>
+        <section className="scr-section" aria-labelledby="cli-local-title">
+          <header className="scr-head">
+            <h2 id="cli-local-title">{fr ? "Ce qui reste chez vous" : "What stays with you"}</h2>
+          </header>
+          <ul className="scr-limits">
+            <li>
+              {fr
+                ? "Lecture, modification, tests et audits tournent sur votre machine. La synchronisation n'envoie pas le code source."
+                : "Reads, edits, tests and audits run on your machine. Sync does not send the source code."}
+            </li>
+            <li>
+              {fr
+                ? "La clé du modèle reste chiffrée sur le site. Le moteur passe par votre session."
+                : "The model key stays encrypted on the site. The engine goes through your session."}
+            </li>
+            <li>
+              {fr
+                ? "La session est lue dans ~/.config/proofcore/session.json, lisible par vous seul (mode 0600)."
+                : "The session is read from ~/.config/proofcore/session.json, readable only by you (mode 0600)."}
+            </li>
+          </ul>
+        </section>
       </div>
-    </>
+    </div>
   );
 }

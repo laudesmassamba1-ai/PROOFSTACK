@@ -1,0 +1,24 @@
+{
+  "name": "proofcore-film",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "PROOFCORE film, product loop and share banners, rendered with Remotion. Not part of the pnpm workspace.",
+  "scripts": {
+    "studio": "remotion studio",
+    "stills": "bash scripts/render.sh stills",
+    "render": "bash scripts/render.sh all",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}

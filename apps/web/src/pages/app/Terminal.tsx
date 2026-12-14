@@ -164,12 +164,12 @@ export function TerminalPage() {
       scrollback: 4_000,
       allowProposedApi: false,
       theme: {
-        background: "#0c0f0e",
-        foreground: "#e7e4da",
-        cursor: "#8fe3c6",
-        cursorAccent: "#0c0f0e",
-        selectionBackground: "rgba(143, 227, 198, 0.22)",
-        black: "#1a1f1d",
+        background: "#0b0b0b",
+        foreground: "#eef0ec",
+        cursor: "#eef0ec",
+        cursorAccent: "#0b0b0b",
+        selectionBackground: "rgba(238, 240, 236, 0.2)",
+        black: "#1b1b1a",
         red: "#f07b72",
         green: "#8fe3c6",
         yellow: "#e5c07b",
@@ -258,7 +258,7 @@ export function TerminalPage() {
           : "Live";
 
   return (
-    <>
+    <div className="scr ws-enter">
       <PageHeader
         eyebrow="Shell"
         title="Terminal"
@@ -266,8 +266,8 @@ export function TerminalPage() {
           session
             ? `${session.cwd}${session.mode === "pipe" ? (fr ? " · mode ligne" : " · line mode") : ""}`
             : fr
-              ? "Un shell sur cette machine."
-              : "A shell on this machine."
+              ? "Les commandes tournent sur cette machine."
+              : "Commands run on this machine."
         }
         actions={
           <div className="terminal-actions">
@@ -317,6 +317,6 @@ export function TerminalPage() {
           aria-label={fr ? "Terminal" : "Terminal"}
         />
       </div>
-    </>
+    </div>
   );
 }

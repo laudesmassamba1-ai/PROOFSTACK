@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Loader2, Plus, ShieldCheck, Trash2, Users, X } from "lucide-react";
+import { ArrowRight, Loader2, Plus, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorState, Loading } from "../../components/app/ui.js";
@@ -326,18 +326,17 @@ export function WorkspacePage(): React.ReactElement {
   const list = session.workspaces;
 
   return (
-    <div className="mx-auto w-full max-w-[980px] px-5 py-8 lg:px-8">
+    <div className="scr scr-workspace ws-enter">
       <PageHeader
         title={fr ? "Espaces de travail" : "Workspaces"}
-        eyebrow="02"
         description={
           fr
-            ? "Un espace regroupe vos projets, exécutions et conversations. Changez d'espace, invitez l'équipe, renommez ou supprimez."
-            : "A workspace groups your projects, runs and conversations. Switch, invite the team, rename or delete."
+            ? "Un espace regroupe vos projets, vos résultats et votre équipe."
+            : "A workspace groups your projects, your results and your team."
         }
       />
 
-      <div className="grid gap-4" data-reveal>
+      <div className="grid gap-4">
         {/* All workspaces */}
         <Card
           title={fr ? "Mes espaces de travail" : "My workspaces"}
@@ -354,9 +353,8 @@ export function WorkspacePage(): React.ReactElement {
                 <li key={workspace.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                   <span
                     aria-hidden
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center  border border-line text-sm font-semibold ${
-                      active ? "bg-accent text-accent-foreground" : "bg-muted text-foreground"
-                    }`}
+                    className="scr-avatar"
+                    data-active={active ? "true" : undefined}
                   >
                     {workspace.name.slice(0, 1).toUpperCase()}
                   </span>
@@ -374,11 +372,7 @@ export function WorkspacePage(): React.ReactElement {
                       {formatDay(workspace.createdAt, locale)}
                     </p>
                   </div>
-                  {active ? (
-                    <span className="flex items-center gap-1.5 text-xs text-muted">
-                      <Check size={13} aria-hidden /> {fr ? "actuel" : "current"}
-                    </span>
-                  ) : (
+                  {active ? null : (
                     <button
                       type="button"
                       className="app-btn"
@@ -386,9 +380,9 @@ export function WorkspacePage(): React.ReactElement {
                       disabled={switchingTo === workspace.id}
                     >
                       {switchingTo === workspace.id ? (
-                        <Loader2 size={13} className="animate-spin" aria-hidden />
+                        <Loader2 size={16} className="animate-spin" aria-hidden />
                       ) : (
-                        <ArrowRight size={13} aria-hidden />
+                        <ArrowRight size={16} aria-hidden />
                       )}
                       {fr ? "Activer" : "Switch"}
                     </button>
@@ -430,14 +424,14 @@ export function WorkspacePage(): React.ReactElement {
             />
             <button
               type="button"
-              className="app-btn app-btn-primary"
+              className="app-btn"
               onClick={() => void create()}
               disabled={creating || name.trim().length < 2}
             >
               {creating ? (
-                <Loader2 size={13} className="animate-spin" aria-hidden />
+                <Loader2 size={16} className="animate-spin" aria-hidden />
               ) : (
-                <Plus size={13} aria-hidden />
+                <Plus size={16} aria-hidden />
               )}
               {fr ? "Créer" : "Create"}
             </button>
@@ -478,7 +472,7 @@ export function WorkspacePage(): React.ReactElement {
                 onClick={() => void rename()}
                 disabled={renaming || renameDraft.trim().length < 2}
               >
-                {renaming ? <Loader2 size={13} className="animate-spin" aria-hidden /> : null}
+                {renaming ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
                 {fr ? "Renommer" : "Rename"}
               </button>
               {isOwner ? (
@@ -496,9 +490,9 @@ export function WorkspacePage(): React.ReactElement {
                       disabled={deleting}
                     >
                       {deleting ? (
-                        <Loader2 size={13} className="animate-spin" aria-hidden />
+                        <Loader2 size={16} className="animate-spin" aria-hidden />
                       ) : (
-                        <Trash2 size={13} aria-hidden />
+                        <Trash2 size={16} aria-hidden />
                       )}
                       {fr ? "Confirmer la suppression" : "Confirm delete"}
                     </button>
@@ -508,7 +502,7 @@ export function WorkspacePage(): React.ReactElement {
                       onClick={() => setConfirmingDelete(false)}
                       aria-label={fr ? "Annuler" : "Cancel"}
                     >
-                      <X size={13} aria-hidden />
+                      <X size={16} aria-hidden />
                     </button>
                   </span>
                 ) : (
@@ -517,7 +511,7 @@ export function WorkspacePage(): React.ReactElement {
                     className="app-btn app-btn-danger"
                     onClick={() => setConfirmingDelete(true)}
                   >
-                    <Trash2 size={13} aria-hidden />
+                    <Trash2 size={16} aria-hidden />
                     {fr ? "Supprimer l'espace" : "Delete workspace"}
                   </button>
                 )
@@ -527,7 +521,7 @@ export function WorkspacePage(): React.ReactElement {
 
           <div className="px-5 py-4">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-              <Users size={13} aria-hidden /> {fr ? "Équipe" : "Team"}
+              <Users size={16} aria-hidden /> {fr ? "Équipe" : "Team"}
             </p>
             {members === null && !error ? (
               <div className="py-6">
@@ -539,19 +533,13 @@ export function WorkspacePage(): React.ReactElement {
                 {fr ? "Aucun membre pour l'instant." : "No members yet."}
               </p>
             ) : null}
-            <ul className="mt-2 grid gap-2">
+            <ul className="scr-people mt-2">
               {(members ?? []).map((member) => {
                 const self = member.userId === session.user?.id;
                 const canTouch = isOwner || (canManage && !self && member.role !== "owner");
                 return (
-                  <li
-                    key={member.userId}
-                    className="flex flex-wrap items-center gap-3  border border-line px-3.5 py-2.5"
-                  >
-                    <span
-                      aria-hidden
-                      className="avatar-chamfer flex h-8 w-8 shrink-0 items-center justify-center bg-muted text-xs font-semibold"
-                    >
+                  <li key={member.userId} className="flex flex-wrap items-center gap-3 py-3">
+                    <span aria-hidden className="scr-avatar">
                       {member.name.slice(0, 1).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -566,7 +554,7 @@ export function WorkspacePage(): React.ReactElement {
                     {canTouch && !(self && detail?.myRole !== "owner") ? (
                       <>
                         <select
-                          className="app-shell-pill app-shell-select"
+                          className="app-select scr-select"
                           value={member.role}
                           onChange={(event) => void changeRole(member, event.target.value)}
                           disabled={busyMember === member.userId}
@@ -594,9 +582,9 @@ export function WorkspacePage(): React.ReactElement {
                           }
                         >
                           {busyMember === member.userId ? (
-                            <Loader2 size={13} className="animate-spin" aria-hidden />
+                            <Loader2 size={16} className="animate-spin" aria-hidden />
                           ) : self ? null : (
-                            <X size={13} aria-hidden />
+                            <X size={16} aria-hidden />
                           )}
                           {self ? (fr ? "Quitter" : "Leave") : ""}
                         </button>
@@ -619,16 +607,10 @@ export function WorkspacePage(): React.ReactElement {
                     ? "Ces personnes n'ont aucun accès tant qu'elles n'ont pas accepté."
                     : "These people have no access until they accept."}
                 </p>
-                <ul className="mt-2 grid gap-2">
+                <ul className="scr-people mt-2">
                   {invitations.map((invitation) => (
-                    <li
-                      key={invitation.id}
-                      className="flex flex-wrap items-center gap-3  border border-dashed border-line px-3.5 py-2.5"
-                    >
-                      <span
-                        aria-hidden
-                        className="avatar-chamfer flex h-8 w-8 shrink-0 items-center justify-center border border-dashed border-line text-xs font-semibold text-muted"
-                      >
+                    <li key={invitation.id} className="flex flex-wrap items-center gap-3 py-3">
+                      <span aria-hidden className="scr-avatar scr-avatar-pending">
                         {invitation.name.slice(0, 1).toUpperCase()}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -648,9 +630,9 @@ export function WorkspacePage(): React.ReactElement {
                         }
                       >
                         {revokingInvitation === invitation.id ? (
-                          <Loader2 size={13} className="animate-spin" aria-hidden />
+                          <Loader2 size={16} className="animate-spin" aria-hidden />
                         ) : (
-                          <X size={13} aria-hidden />
+                          <X size={16} aria-hidden />
                         )}
                         {fr ? "Annuler" : "Revoke"}
                       </button>
@@ -661,7 +643,7 @@ export function WorkspacePage(): React.ReactElement {
             ) : null}
 
             {canManage ? (
-              <div className="mt-4 grid gap-2  border border-line bg-muted/40 px-3.5 py-3">
+              <div className="scr-invite">
                 <div className="flex flex-wrap items-center gap-2">
                   <ShieldCheck size={14} aria-hidden className="text-muted" />
                   <input
@@ -680,7 +662,7 @@ export function WorkspacePage(): React.ReactElement {
                     aria-label={fr ? "Email à inviter" : "Email to invite"}
                   />
                   <select
-                    className="app-shell-pill app-shell-select"
+                    className="app-select scr-select"
                     value={inviteRole}
                     onChange={(event) =>
                       setInviteRole(event.target.value as (typeof INVITABLE_ROLES)[number])
@@ -700,9 +682,9 @@ export function WorkspacePage(): React.ReactElement {
                     disabled={inviting || !inviteEmail.includes("@")}
                   >
                     {inviting ? (
-                      <Loader2 size={13} className="animate-spin" aria-hidden />
+                      <Loader2 size={16} className="animate-spin" aria-hidden />
                     ) : (
-                      <Plus size={13} aria-hidden />
+                      <Plus size={16} aria-hidden />
                     )}
                     {fr ? "Envoyer l'invitation" : "Send invitation"}
                   </button>
@@ -719,7 +701,7 @@ export function WorkspacePage(): React.ReactElement {
       </div>
 
       {notice ? (
-        <p role="status" className="mt-4  border border-line bg-muted px-4 py-3 text-sm">
+        <p role="status" className="scr-note mt-4">
           {notice}
         </p>
       ) : null}

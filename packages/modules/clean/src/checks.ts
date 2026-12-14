@@ -11,6 +11,8 @@
  * text cannot be wrong, and saying "PASS" would claim a measurement nobody made.
  */
 
+import { attr, attrTags, contentMarkup, elements, withoutTags, zoomIsBlocked } from "./markup.js";
+
 export type ScanStatus = "PASS" | "WARN" | "FAIL" | "SKIPPED";
 
 export interface CleanFinding {
@@ -40,15 +42,12 @@ export interface CleanInput {
    * never receives whole.
    */
   rendered?: boolean;
-}
-
-function attrTags(html: string, tag: string): string[] {
-  return [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))].map((match) => match[0]);
-}
-
-function attr(tag: string, name: string): string | null {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
-  return match ? (match[2] ?? match[3] ?? match[4] ?? "") : null;
+  /**
+   * The document the server sent, when `html` is the rendered one. Style attributes are
+   * judged there: an animation library writes hundreds of them at run time, and none of
+   * those costs the author's cache anything.
+   */
+  served?: string;
 }
 
 /** A hidden element is not announced, so a missing name on it is not a defect. */
@@ -61,17 +60,16 @@ function finding(id: string, status: ScanStatus, observed: string, why: string):
 }
 
 export function cleanFindings(input: CleanInput): CleanFinding[] {
-  const { html, text, bytes, rendered = false } = input;
+  const { html, text, bytes, rendered = false, served = html } = input;
+  // What the visitor gets. A commented-out image or a tracking pixel kept for browsers
+  // without JavaScript is not part of the interface, and must not be judged as such.
+  const content = contentMarkup(html);
   const findings: CleanFinding[] = [];
 
   // A short page can be finished: example.com is one sentence and a script tag. Written
   // prose in the response means there is an interface to judge, so it is not a shell.
-  const prose = [
-    ...html
-      .replace(/<(noscript|script|style|template)\b[\s\S]*?<\/\1>/gi, " ")
-      .matchAll(/<(p|h[1-6]|li|blockquote|td)\b[^>]*>([\s\S]*?)<\/\1>/gi),
-  ]
-    .map((match) => (match[2] ?? "").replace(/<[^>]+>/g, " ").trim())
+  const prose = [...content.matchAll(/<(p|h[1-6]|li|blockquote|td)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((match) => withoutTags(match[2] ?? "").trim())
     .join(" ");
   const shellOnly =
     text.length < 300 &&
@@ -136,9 +134,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   );
   const viewportContent = viewport ? (attr(viewport, "content") ?? "") : "";
   const viewportWidth = /width\s*=\s*device-width/i.test(viewportContent);
-  const zoomBlocked = /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?\b/i.test(
-    viewportContent
-  );
+  const zoomBlocked = zoomIsBlocked(viewportContent);
   findings.push(
     finding(
       "viewport",
@@ -153,9 +149,17 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "Without it the page is rendered at desktop width on a phone; blocking zoom takes the choice away."
     )
   );
-  const landmarks = ["main", "nav", "header", "footer"].filter((tag) =>
-    new RegExp(`<${tag}\\b`, "i").test(html)
-  );
+  const LANDMARKS = [
+    ["main", "main"],
+    ["nav", "navigation"],
+    ["header", "banner"],
+    ["footer", "contentinfo"],
+  ] as const;
+  const landmarks = LANDMARKS.filter(
+    ([tag, role]) =>
+      attrTags(content, tag).length > 0 ||
+      new RegExp(`\\brole\\s*=\\s*["']?${role}\\b`, "i").test(content)
+  ).map(([tag]) => tag);
   findings.push(
     finding(
       "landmarks",
@@ -164,7 +168,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "Landmarks are how a screen-reader user jumps between regions."
     )
   );
-  const images = attrTags(html, "img").filter((tag) => !isHidden(tag));
+  const images = attrTags(content, "img").filter((tag) => !isHidden(tag));
   const withoutAlt = images.filter((tag) => attr(tag, "alt") === null).length;
   findings.push(
     finding(
@@ -186,7 +190,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "An image with no alt is silence to a screen reader."
     )
   );
-  const headings = [...html.matchAll(/<h([1-6])\b/gi)].map((match) => Number(match[1]));
+  const headings = [...content.matchAll(/<h([1-6])\b/gi)].map((match) => Number(match[1]));
   const h1 = headings.filter((level) => level === 1).length;
   findings.push(
     finding(
@@ -221,7 +225,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "The HTML alone is what has to arrive before anything can be drawn."
     )
   );
-  const inlineStyles = (html.match(/\bstyle="/g) ?? []).length;
+  const inlineStyles = (contentMarkup(served).match(/\sstyle\s*=\s*["']/gi) ?? []).length;
   findings.push(
     finding(
       "inline_styles",
@@ -230,19 +234,17 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "Inline styles defeat caching and make theming a rewrite."
     )
   );
-  const inputs = attrTags(html, "input").filter(
-    (tag) => !["hidden", "submit", "button"].includes((attr(tag, "type") ?? "text").toLowerCase())
+  const inputs = attrTags(content, "input").filter(
+    (tag) =>
+      !isHidden(tag) &&
+      !["hidden", "submit", "button", "reset", "image"].includes(
+        (attr(tag, "type") ?? "text").toLowerCase()
+      )
   );
   // An id is not a label. The accessible name comes from aria-*, a <label for="id">,
   // a wrapping <label>, or a title. Counting the bare id made an unlabelled input pass.
-  const labelTargets = new Set(
-    [...html.matchAll(/<label\b[^>]*\bfor\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map(
-      (match) => match[2] ?? match[3] ?? match[4] ?? ""
-    )
-  );
-  const labelBlocks = [...html.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gi)].map(
-    (match) => match[0]
-  );
+  const labelTargets = new Set(attrTags(content, "label").map((tag) => attr(tag, "for") ?? ""));
+  const labelBlocks = elements(content, "label").map((label) => label.inner);
   const labelled = inputs.filter((tag) => {
     const id = attr(tag, "id");
     return Boolean(
@@ -275,7 +277,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   );
   // A duplicate id is invalid HTML and breaks `label for`, `aria-labelledby` and anchors:
   // the browser resolves the first one, so the second control silently loses its name.
-  const ids = [...html.matchAll(/\sid\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map(
+  const ids = [...content.matchAll(/\sid\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map(
     (match) => match[2] ?? match[3] ?? match[4] ?? ""
   );
   const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
@@ -305,24 +307,23 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
     "lire la suite",
     "plus",
   ]);
-  const anchors = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)]
-    .map((match) => match[0])
-    .filter((tag) => {
-      const open = tag.slice(0, tag.indexOf(">") + 1);
-      return attr(open, "href") !== null && !isHidden(open);
-    });
+  const anchors = elements(content, "a").filter(
+    ({ open }) => attr(open, "href") !== null && !isHidden(open)
+  );
   let unnamedLinks = 0;
   let genericLinks = 0;
-  for (const tag of anchors) {
-    const open = tag.slice(0, tag.indexOf(">") + 1);
-    const inner = tag.slice(tag.indexOf(">") + 1, tag.lastIndexOf("</a>"));
-    const visible = inner
-      .replace(/<[^>]+>/g, " ")
+  for (const { open, inner } of anchors) {
+    const visible = withoutTags(inner)
       .replace(/&[a-z0-9#]+;/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
-    const imageAlt = [...inner.matchAll(/<img\b[^>]*>/gi)]
-      .map((match) => attr(match[0], "alt") ?? "")
+    // An icon names its link too: `<img alt>`, an SVG `<title>`, or an inner `aria-label`.
+    const imageAlt = [
+      ...attrTags(inner, "img").map((image) => attr(image, "alt") ?? ""),
+      ...[...inner.matchAll(/\saria-label\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map(
+        (match) => match[1] ?? match[2] ?? ""
+      ),
+    ]
       .join(" ")
       .trim();
     const referenced = (attr(open, "aria-labelledby") ?? "").trim();
@@ -361,7 +362,7 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
       "A link read out of context must say where it goes; the name is all a screen reader has."
     )
   );
-  const iframes = attrTags(html, "iframe").filter((tag) => !isHidden(tag));
+  const iframes = attrTags(content, "iframe").filter((tag) => !isHidden(tag));
   const untitledIframes = iframes.filter((tag) => (attr(tag, "title") ?? "").trim().length === 0);
   findings.push(
     finding(
@@ -442,11 +443,12 @@ export interface PageStructure {
 const count = (html: string, tag: string): number => attrTags(html, tag).length;
 
 export function pageStructure(html: string, text: string): PageStructure {
+  const content = contentMarkup(html);
   const viewportTag = attrTags(html, "meta").find(
     (tag) => (attr(tag, "name") ?? "").toLowerCase() === "viewport"
   );
   const viewportContent = viewportTag ? (attr(viewportTag, "content") ?? "") : "";
-  const images = attrTags(html, "img");
+  const images = attrTags(content, "img");
   const htmlTag = attrTags(html, "html")[0];
   return {
     doctype: /^\s*<!doctype\s+html\b/i.test(html),
@@ -457,34 +459,34 @@ export function pageStructure(html: string, text: string): PageStructure {
       deviceWidth: /width\s*=\s*device-width/i.test(viewportContent),
       // Blocker le zoom est le défaut classique : une personne qui voit mal ne peut
       // plus agrandir, et le contrôle est dans une seule balise.
-      zoomAllowed: !/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?\b/i.test(viewportContent),
+      zoomAllowed: !zoomIsBlocked(viewportContent),
     },
     landmarks: {
-      main: count(html, "main"),
-      nav: count(html, "nav"),
-      header: count(html, "header"),
-      footer: count(html, "footer"),
-      aside: count(html, "aside"),
-      article: count(html, "article"),
-      section: count(html, "section"),
+      main: count(content, "main"),
+      nav: count(content, "nav"),
+      header: count(content, "header"),
+      footer: count(content, "footer"),
+      aside: count(content, "aside"),
+      article: count(content, "article"),
+      section: count(content, "section"),
     },
     headings: {
-      h1: count(html, "h1"),
-      h2: count(html, "h2"),
-      h3: count(html, "h3"),
-      h4: count(html, "h4"),
-      h5: count(html, "h5"),
-      h6: count(html, "h6"),
+      h1: count(content, "h1"),
+      h2: count(content, "h2"),
+      h3: count(content, "h3"),
+      h4: count(content, "h4"),
+      h5: count(content, "h5"),
+      h6: count(content, "h6"),
     },
     images: {
       total: images.length,
       // Une image `aria-hidden` n'est pas annoncée : l'alt n'y est pas requis.
       withAlt: images.filter((tag) => !isHidden(tag) && attr(tag, "alt") !== null).length,
     },
-    forms: count(html, "form"),
-    inputs: attrTags(html, "input").length,
-    buttons: count(html, "button"),
-    links: count(html, "a"),
+    forms: count(content, "form"),
+    inputs: attrTags(content, "input").length,
+    buttons: count(content, "button"),
+    links: count(content, "a"),
     textLength: text.trim().length,
   };
 }

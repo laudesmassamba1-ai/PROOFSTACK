@@ -36,6 +36,8 @@ export interface NetworkEntry {
   type: string;
   mimeType?: string;
   failed?: boolean;
+  /** The page or the browser gave up on the request; the file itself may be fine. */
+  canceled?: boolean;
 }
 
 export interface InteractiveState {
@@ -294,6 +296,7 @@ export class BrowserPage {
         if (record) {
           if (method === "Network.loadingFailed") {
             record.failed = true;
+            if (params.canceled === true) record.canceled = true;
             record.status = 0;
           }
           this.networkLog.push(record);

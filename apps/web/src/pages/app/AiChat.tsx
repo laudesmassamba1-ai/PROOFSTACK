@@ -1,21 +1,19 @@
 import {
+  ArrowUp,
   ArrowUpRight,
   BadgeCheck,
   ChevronDown,
-  ChevronUp,
   Eraser,
   FileCode2,
   FileText,
   FolderGit2,
   FolderKanban,
-  Gauge,
   Globe,
   History,
   LayoutDashboard,
   Loader2,
   Lock,
   Maximize2,
-  MessageSquareText,
   MessagesSquare,
   Minimize2,
   Monitor,
@@ -27,8 +25,8 @@ import {
   RefreshCw,
   ScanSearch,
   Search,
-  Send,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
   Users,
   Wrench,
@@ -37,6 +35,7 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { AssistantActions, LiveSteps, MeasuredFacts } from "../../components/app/AssistantTurn.js";
 import { AssistantVisualView } from "../../components/app/AssistantVisual.js";
 import { BrowserPanel } from "../../components/app/BrowserPanel.js";
 import {
@@ -46,7 +45,20 @@ import {
 } from "../../components/app/ChatMarkdown.js";
 import { KeyGuide } from "../../components/app/KeyGuide.js";
 import { LoadMore } from "../../components/app/LoadMore.js";
+import { ModuleShape } from "../../components/brand/ModuleShape.js";
 import { useI18n } from "../../i18n/index.js";
+import { apiFetch } from "../../lib/api.js";
+import {
+  type AssistantAction,
+  askAssistant,
+  type LiveStep,
+  type Period,
+  periodOf,
+  type ScreenContext,
+  suggestionsFor,
+  type TurnPhase,
+  turnActions,
+} from "../../lib/assistantTurn.js";
 import {
   type Attachment,
   AttachmentError,
@@ -55,6 +67,7 @@ import {
   extractAttachment,
   MAX_TOTAL,
 } from "../../lib/attachments.js";
+import { LEAD_MODULES, MODULE_COPY } from "../../lib/modules.js";
 import { useSession } from "../../lib/session.js";
 import { type AnswerFact, memoryQuery, splitAnswer, usageLine } from "./aiScope.js";
 import "../../styles/chat-browser.css";
@@ -158,12 +171,6 @@ const EFFORTS: EffortLevel[] = [
   },
 ];
 
-const TOOL_ICONS: Record<string, typeof BadgeCheck> = {
-  fail_scan: ShieldAlert,
-  clean_audit: BadgeCheck,
-  fetch_web: Globe,
-};
-
 /** Short notes only. The provider list itself is read from /api/v1/ai/providers. */
 interface ProviderOption {
   id: string;
@@ -189,6 +196,8 @@ interface AgentTraceStep {
   tool: string;
   /** A chart, table or layout the server rendered for this step. */
   visual?: { kind: "svg" | "table" | "layout"; title?: string; svg?: string; html?: string };
+  /** What the person can start from this step. */
+  actions?: AssistantAction[];
   summary: string;
   view?: {
     kind: "browser";
@@ -423,91 +432,12 @@ function uid(): string {
 
 /* ---------- pieces of the composer ---------- */
 
-function EffortPicker({
-  effort,
-  onSelect,
-  fr,
-}: {
-  effort: EffortLevel["id"];
-  onSelect: (id: EffortLevel["id"]) => void;
-  fr: boolean;
-}): React.ReactElement {
-  const [open, setOpen] = useState(false);
-  const active = EFFORTS.find((level) => level.id === effort) ?? EFFORTS[1];
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: PointerEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [open]);
-
-  if (!active) return <span />;
-
-  return (
-    <div className="chat-effort" ref={wrapRef}>
-      <button
-        type="button"
-        className="chat-effort-trigger"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((value) => !value)}
-      >
-        {active.label[fr ? "fr" : "en"]}{" "}
-        <span className="chat-effort-burn">
-          · {active.burn} · {active.subagents} {fr ? "agents" : "agents"}
-        </span>
-        <ChevronDown
-          size={12}
-          style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform 140ms" }}
-        />
-      </button>
-      {open && (
-        <div className="chat-effort-menu" role="menu">
-          {EFFORTS.map((level) => (
-            <button
-              key={level.id}
-              type="button"
-              role="menuitem"
-              className={`chat-effort-item ${effort === level.id ? "is-active" : ""}`}
-              onClick={() => {
-                onSelect(level.id);
-                setOpen(false);
-              }}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="chat-effort-name">
-                  {level.label[fr ? "fr" : "en"]}{" "}
-                  <span className="chat-effort-burn">· {level.burn}</span>
-                </span>
-                <span className="chat-effort-hint">{level.hint[fr ? "fr" : "en"]}</span>
-                <span className="chat-effort-agents">
-                  <Users size={11} />
-                  {level.subagents} {fr ? "sous-agents" : "sub-agents"}
-                </span>
-              </span>
-            </button>
-          ))}
-          <p className="chat-effort-note">
-            {fr
-              ? "Chaque niveau lance au moins deux sous-agents de relecture, puis une synthèse. Plus l'effort monte, plus il y a de relecteurs, et plus de jetons consommés sur votre propre clé."
-              : "Every level runs at least two reviewing sub-agents, then a synthesis. Higher effort means more reviewers, and more tokens spent on your own key."}
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
  * The reviewer panel.
  *
  * It is shown even when every reviewer failed, because "no reviewer answered" is
- * information the reader needs before trusting the answer above it. Collapsed by default:
- * the notes are evidence, not the product.
+ * information the reader needs before trusting the answer above it. It sits inside the
+ * collapsed details of an answer: the notes are evidence, not the product.
  */
 /** One word, two forms: a count of one takes the singular. */
 function plural(count: number, one: string, many: string): string {
@@ -533,8 +463,8 @@ function ReviewPanel({
     ? `${answered}/${reviews.length} relecteurs ont répondu`
     : `${answered}/${reviews.length} reviewers answered`;
   return (
-    <details className="chat-review">
-      <summary className="chat-review-summary">
+    <div className="chat-review">
+      <p className="chat-review-summary">
         <Users size={12} />
         {summary}
         {failed > 0 ? (
@@ -543,11 +473,11 @@ function ReviewPanel({
         {skipped.length > 0 ? (
           <span className="chat-review-skipped">
             {fr
-              ? `${skipped.length} ${plural(skipped.length, "autre", "autres")} ${plural(skipped.length, "lentille", "lentilles")} ${plural(skipped.length, "non lancée", "non lancées")} à ce niveau d'effort`
-              : `${skipped.length} other ${plural(skipped.length, "lens", "lenses")} not launched at this effort level`}
+              ? `${skipped.length} ${plural(skipped.length, "angle non relu", "angles non relus")} à cette profondeur`
+              : `${skipped.length} ${plural(skipped.length, "angle", "angles")} not reviewed at this depth`}
           </span>
         ) : null}
-      </summary>
+      </p>
       <ul className="chat-review-list">
         {reviews.map((review) => (
           <li key={review.id} className={review.ok ? "" : "is-failed"}>
@@ -566,13 +496,13 @@ function ReviewPanel({
             <span className="chat-review-label">{lens.label}</span>
             <span className="chat-review-note">
               {fr
-                ? "Non exécutée : le niveau d'effort choisi ne lance que les premières lentilles, donc cet angle n'a pas été vérifié."
-                : "Not run: the chosen effort level only runs the first lenses, so this angle was not cross-checked."}
+                ? "Non relu : la profondeur choisie ne relit pas cet angle."
+                : "Not reviewed: the chosen depth does not cover this angle."}
             </span>
           </li>
         ))}
       </ul>
-    </details>
+    </div>
   );
 }
 
@@ -584,37 +514,41 @@ function compactTokens(value: number): string {
 }
 
 /**
- * What this conversation has spent, and how much room the next question still has.
+ * How deep the answer goes, and what the conversation has used: the settings a person
+ * rarely touches, behind one button.
  *
- * The number comes from the provider's own `usage`, not from a character estimate: an
- * estimate shown as a bill would be a lie. The bar tracks the enforced input budget the
- * server trims history to, so it can go down when a turn is short.
+ * The ring beside the button fills with the context in use, from the provider's own counts
+ * and never from an estimate. The words and the figures are one press away.
  */
-function TokenMeter({
+function AnswerSettings({
+  effort,
+  onEffort,
   input,
   output,
   contextUsed,
   budget,
   fr,
 }: {
+  effort: EffortLevel["id"];
+  onEffort: (id: EffortLevel["id"]) => void;
   input: number;
   output: number;
   contextUsed: number;
   budget: number;
   fr: boolean;
 }): React.ReactElement {
-  const pct = budget > 0 ? Math.min(100, Math.round((contextUsed / budget) * 100)) : 0;
-  const tone = pct >= 90 ? "is-hot" : pct >= 75 ? "is-warm" : "";
-  const remaining = Math.max(0, budget - contextUsed);
-  const [showRemaining, setShowRemaining] = useState(false);
-  const moreRef = useRef<HTMLSpanElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!showRemaining) return undefined;
+    if (!open) return undefined;
     const closeOutside = (event: PointerEvent) => {
-      if (!moreRef.current?.contains(event.target as Node)) setShowRemaining(false);
+      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowRemaining(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
@@ -622,20 +556,31 @@ function TokenMeter({
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [showRemaining]);
-  const label = fr
-    ? `Contexte : ${compactTokens(contextUsed)} sur ${compactTokens(budget)} jetons, ${compactTokens(remaining)} restants. ${compactTokens(input)} entrée et ${compactTokens(output)} sortie consommés dans cette conversation.`
-    : `Context: ${compactTokens(contextUsed)} of ${compactTokens(budget)} tokens, ${compactTokens(remaining)} left. ${compactTokens(input)} input and ${compactTokens(output)} output spent in this conversation.`;
+  }, [open]);
+
+  const pct = budget > 0 ? Math.min(100, Math.round((contextUsed / budget) * 100)) : 0;
+  const remaining = Math.max(0, budget - contextUsed);
+  const locale = fr ? "fr" : "en";
+  const name = fr ? "Réglages de la réponse" : "Answer settings";
   return (
-    <div className={`chat-tokens ${tone}`} title={label}>
-      <Gauge size={12} aria-hidden />
-      <span className="chat-tokens-label">
-        <span>{fr ? "Contexte" : "Context"}</span>
-        <strong>{compactTokens(contextUsed)}</strong>
-        <span className="chat-tokens-of">/ {compactTokens(budget)}</span>
-      </span>
+    <div className="as-settings" ref={wrap}>
+      <button
+        ref={trigger}
+        type="button"
+        className="chat-attach-btn"
+        data-testid="token-remaining-toggle"
+        aria-expanded={open}
+        aria-controls="chat-answer-settings"
+        aria-label={name}
+        title={name}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <SlidersHorizontal size={16} aria-hidden />
+      </button>
       <span
-        className="chat-tokens-track"
+        className="as-ring"
+        data-full={pct >= 75 || undefined}
+        style={{ "--used": `${pct}%` } as React.CSSProperties}
         role="progressbar"
         aria-label={fr ? "Contexte utilisé" : "Context used"}
         aria-valuemin={0}
@@ -646,36 +591,56 @@ function TokenMeter({
             ? `${compactTokens(contextUsed)} utilisés sur ${compactTokens(budget)}, ${compactTokens(remaining)} restants`
             : `${compactTokens(contextUsed)} used of ${compactTokens(budget)}, ${compactTokens(remaining)} left`
         }
-      >
-        <span style={{ width: `${pct}%` }} />
-      </span>
-      <span className="chat-tokens-left-wrap" ref={moreRef}>
-        <span className="chat-tokens-left">
-          {fr ? "reste" : "left"} {compactTokens(remaining)}
-        </span>
-        <button
-          type="button"
-          className="chat-tokens-more"
-          data-testid="token-remaining-toggle"
-          aria-expanded={showRemaining}
-          aria-controls="chat-tokens-remaining"
-          aria-label={fr ? "Afficher les jetons restants" : "Show remaining tokens"}
-          onClick={() => setShowRemaining((open) => !open)}
+      />
+      {open ? (
+        <div
+          id="chat-answer-settings"
+          className="as-settings-pop"
+          data-testid="token-remaining-pop"
         >
-          <ChevronUp size={12} aria-hidden />
-        </button>
-        {showRemaining ? (
-          <span
-            id="chat-tokens-remaining"
-            className="chat-tokens-pop"
-            data-testid="token-remaining-pop"
-            role="status"
-          >
-            {fr ? "reste" : "left"} {compactTokens(remaining)}
-          </span>
-        ) : null}
-      </span>
-      <span className="chat-tokens-cum">{compactTokens(input + output)} tok</span>
+          <fieldset>
+            <legend>{fr ? "Profondeur de la réponse" : "Answer depth"}</legend>
+            {EFFORTS.map((level) => (
+              <label key={level.id}>
+                <input
+                  type="radio"
+                  name="chat-effort"
+                  checked={effort === level.id}
+                  onChange={() => onEffort(level.id)}
+                />
+                <span>
+                  <strong>{level.label[locale]}</strong>
+                  <small>{level.hint[locale]}</small>
+                </span>
+                <small>
+                  {level.burn} {fr ? "jetons" : "tokens"}
+                </small>
+              </label>
+            ))}
+          </fieldset>
+          <p>
+            {fr
+              ? "Plus la réponse est profonde, plus elle est relue, et plus elle consomme de jetons."
+              : "A deeper answer is reviewed more, and uses more tokens."}
+          </p>
+          <dl>
+            <div>
+              <dt>{fr ? "Mémoire de la conversation" : "Conversation memory"}</dt>
+              <dd>
+                {fr ? "reste" : "left"} {compactTokens(remaining)} {fr ? "sur" : "of"}{" "}
+                {compactTokens(budget)}
+              </dd>
+            </div>
+            <div>
+              <dt>{fr ? "Jetons utilisés" : "Tokens used"}</dt>
+              <dd>
+                {compactTokens(input)} {fr ? "lus" : "read"}, {compactTokens(output)}{" "}
+                {fr ? "écrits" : "written"}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -766,26 +731,18 @@ function Composer({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             onSend();
           }
         }}
         rows={Math.min(7, Math.max(1, draft.split("\n").length))}
-        placeholder={fr ? "Comment puis-je vous aider aujourd'hui ?" : "How can I help you today?"}
+        placeholder={fr ? "Posez votre question" : "Ask your question"}
         aria-label={fr ? "Message à envoyer à l'assistant" : "Message to send to the assistant"}
         className="chat-composer-input"
       />
       <div className="chat-composer-bar">
         <div className="chat-composer-tools">
-          <EffortPicker effort={effort} onSelect={onEffort} fr={fr} />
-          <TokenMeter
-            input={tokens.input}
-            output={tokens.output}
-            contextUsed={tokens.contextUsed}
-            budget={tokens.budget}
-            fr={fr}
-          />
           <button
             type="button"
             className="chat-attach-btn"
@@ -797,7 +754,7 @@ function Composer({
             }
             onClick={onTools}
           >
-            <Wrench size={13} aria-hidden />
+            <Wrench size={16} aria-hidden />
           </button>
           <button
             type="button"
@@ -814,7 +771,7 @@ function Composer({
             }
             onClick={() => inputRef.current?.click()}
           >
-            <Paperclip size={13} aria-hidden />
+            <Paperclip size={16} aria-hidden />
           </button>
           <input
             ref={inputRef}
@@ -831,6 +788,7 @@ function Composer({
               if (files.length > 0) onAttach(files);
             }}
           />
+          <AnswerSettings effort={effort} onEffort={onEffort} fr={fr} {...tokens} />
         </div>
         <button
           type="button"
@@ -839,7 +797,7 @@ function Composer({
           className="chat-send"
           aria-label={fr ? "Envoyer" : "Send"}
         >
-          <Send size={14} />
+          <ArrowUp size={18} aria-hidden />
         </button>
       </div>
     </div>
@@ -910,6 +868,46 @@ const CHAT_TOOLS: ChatTool[] = [
     starter: {
       fr: "Résume le dernier rapport d'exécution.",
       en: "Summarize the latest run report.",
+    },
+  },
+  {
+    name: "latest_report",
+    icon: <FileText />,
+    fr: "Le dernier scan : points ouverts, gestes du navigateur, tests non mesurés.",
+    en: "The last scan: open points, browser gestures, tests not measured.",
+    starter: {
+      fr: "Expliquez mon dernier rapport simplement.",
+      en: "Explain my latest report in plain words.",
+    },
+  },
+  {
+    name: "correction_order",
+    icon: <History />,
+    fr: "Les points ouverts, dans l'ordre où les corriger, et pourquoi.",
+    en: "The open points, in the order to fix them, and why.",
+    starter: {
+      fr: "Que dois-je corriger en premier ?",
+      en: "What should I fix first?",
+    },
+  },
+  {
+    name: "propose_scan",
+    icon: <ScanSearch />,
+    fr: "Préparer un scan, pour un contrôle ou tous. Vous le lancez d'un clic.",
+    en: "Prepare a scan, for one module or all. You start it with a click.",
+    starter: {
+      fr: "Préparez un scan de cette page : https://",
+      en: "Prepare a scan of this page: https://",
+    },
+  },
+  {
+    name: "compare_analyses",
+    icon: <RefreshCw />,
+    fr: "Ce qui a changé entre deux rapports du même site.",
+    en: "What changed between two reports of the same site.",
+    starter: {
+      fr: "Qu'est-ce qui a changé depuis le scan précédent ?",
+      en: "What changed since the previous scan?",
     },
   },
   {
@@ -1119,17 +1117,13 @@ function ChatToolsPanel({
 
 /* ---------- the page ---------- */
 
-type PageContext =
-  | { kind: "analysis"; analysisId: string }
-  | { kind: "finding"; analysisId: string; findingKey: string }
-  | { kind: "module"; module: "world" | "flow" | "exit" | "fail" | "clean" | "offense" }
-  | { kind: "project"; projectId: string };
-
 /**
  * Read the object the person was looking at from the URL. Only identifiers travel;
  * the server re-resolves them inside the workspace, so this is focus, never authority.
  */
-function readPageContext(search: URLSearchParams): { context: PageContext; label: string } | null {
+function readPageContext(
+  search: URLSearchParams
+): { context: ScreenContext; label: string } | null {
   const label = (search.get("label") ?? "").slice(0, 140);
   if (search.get("context") === "analysis" && search.get("analysis")) {
     return { context: { kind: "analysis", analysisId: search.get("analysis") ?? "" }, label };
@@ -1156,10 +1150,52 @@ function readPageContext(search: URLSearchParams): { context: PageContext; label
   ) {
     return { context: { kind: "module", module }, label };
   }
+  if (search.get("context") === "report" && search.get("audit")) {
+    return { context: { kind: "report", auditId: search.get("audit") ?? "" }, label };
+  }
   if (search.get("context") === "project" && search.get("project")) {
     return { context: { kind: "project", projectId: search.get("project") ?? "" }, label };
   }
   return null;
+}
+
+interface ChatReply {
+  conversationId?: string;
+  title?: string;
+  message?: string;
+  trace?: AgentTraceStep[];
+  subagents?: { id: string; label: string; ok: boolean; note: string }[];
+  skippedSubagents?: { id: string; label: string }[];
+  memory?: {
+    facts: number;
+    added?: { kind: string; text: string; created: boolean }[];
+  };
+  usage?: TurnUsage;
+  answer?: unknown;
+  error?: { code?: string; message?: string; details?: Record<string, unknown> };
+}
+
+interface LastScan {
+  id: string;
+  finalUrl: string;
+  failed: number;
+  warnings: number;
+  createdAt: string;
+}
+
+const PERIODS: Record<Period, { fr: string; en: string }> = {
+  today: { fr: "Aujourd'hui", en: "Today" },
+  yesterday: { fr: "Hier", en: "Yesterday" },
+  week: { fr: "Cette semaine", en: "This week" },
+  older: { fr: "Plus ancien", en: "Older" },
+};
+
+function siteOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 export function AiChatPage(): React.ReactElement {
@@ -1168,6 +1204,8 @@ export function AiChatPage(): React.ReactElement {
   const [search, setSearch] = useSearchParams();
   const pageContext = useMemo(() => readPageContext(search), [search]);
   const fr = locale === "fr";
+  const frRef = useRef(fr);
+  frRef.current = fr;
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [conversationTotal, setConversationTotal] = useState(0);
@@ -1208,6 +1246,15 @@ export function AiChatPage(): React.ReactElement {
   /** What the assistant decided to keep after the last turn, shown once. */
   const [memoryNotice, setMemoryNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The turn in progress, step by step, as the server reports it. */
+  const [live, setLive] = useState<{ steps: LiveStep[]; phase: TurnPhase | null }>({
+    steps: [],
+    phase: null,
+  });
+  const [historyState, setHistoryState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadingThread, setLoadingThread] = useState(false);
+  /** The last scan of the workspace: what most questions are about. `undefined` = not read yet. */
+  const [lastScan, setLastScan] = useState<LastScan | null | undefined>(undefined);
   // The browser opens beside the chat, not inside the transcript: a page you can click is a
   // panel, not a message.
   const [browserOpen, setBrowserOpen] = useState(false);
@@ -1319,15 +1366,33 @@ export function AiChatPage(): React.ReactElement {
         `/api/v1/ai/conversations?workspaceId=${activeWorkspaceId}&limit=50`,
         { credentials: "include" }
       );
-      if (!response.ok) return;
+      if (!response.ok) {
+        setHistoryState("error");
+        return;
+      }
       const data = (await response.json()) as { items: ConversationSummary[]; total: number };
       setConversations(data.items ?? []);
       setConversationTotal(data.total ?? data.items?.length ?? 0);
+      setHistoryState("ready");
     } catch {
+      setHistoryState("error");
       // An offline read keeps the list it already had: emptying it would look like the
       // person's conversations were deleted.
     }
   }, [activeWorkspaceId]);
+
+  const loadLastScan = useCallback(async () => {
+    if (!activeWorkspaceId) return;
+    const query = new URLSearchParams({ workspaceId: activeWorkspaceId, limit: "1" });
+    await apiFetch<{ items?: LastScan[] }>(`/api/v1/audits?${query}`)
+      .then((body) => setLastScan(body.items?.[0] ?? null))
+      // Unknown is not "no scan": the general questions are shown instead.
+      .catch(() => setLastScan(undefined));
+  }, [activeWorkspaceId]);
+  useAutoRefresh(loadLastScan);
+  useEffect(() => {
+    void loadLastScan();
+  }, [loadLastScan]);
 
   // A scan started from another screen writes a conversation here. Re-reading on return
   // is what makes the history say so without a reload.
@@ -1525,8 +1590,25 @@ export function AiChatPage(): React.ReactElement {
     setActiveId(id);
     /* sur téléphone l'historique recouvre le fil : il se referme dès l'ouverture */
     if (window.matchMedia("(max-width: 900px)").matches) setSidebarOpen(false);
-    const response = await fetch(`/api/v1/ai/conversations/${id}`, { credentials: "include" });
-    if (!response.ok) return;
+    setMessages([]);
+    setLoadingThread(true);
+    const response = await fetch(`/api/v1/ai/conversations/${id}`, {
+      credentials: "include",
+    }).catch(() => null);
+    setLoadingThread(false);
+    if (!response?.ok) {
+      setMessages([
+        {
+          id: uid(),
+          role: "assistant",
+          content: "",
+          error: frRef.current
+            ? "Cette conversation n'a pas pu être ouverte. Réessayez depuis l'historique."
+            : "This conversation could not be opened. Try again from the history.",
+        },
+      ]);
+      return;
+    }
     const data = (await response.json()) as {
       messages: {
         role: "user" | "assistant";
@@ -1545,6 +1627,8 @@ export function AiChatPage(): React.ReactElement {
         role: message.role,
         content: message.content,
         trace: message.trace,
+        // Stored turns keep their steps: the same facts, read back from them.
+        facts: message.trace?.map((step) => ({ text: step.summary, source: step.tool })),
         usage: message.usage,
         // Reloaded turns keep the review panel exactly as it was reported, including
         // the lenses that never ran. Rows stored before this field existed kept only the
@@ -1564,6 +1648,12 @@ export function AiChatPage(): React.ReactElement {
       scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "auto" });
     });
   }, []);
+
+  // "Open full page" from the side panel continues the same conversation.
+  const handedOver = search.get("conversation");
+  useEffect(() => {
+    if (handedOver) void loadConversation(handedOver);
+  }, [handedOver, loadConversation]);
 
   const startNewChat = useCallback(() => {
     setActiveId(null);
@@ -1868,162 +1958,161 @@ export function AiChatPage(): React.ReactElement {
     };
   }, []);
 
-  const send = useCallback(async () => {
-    const text = draft.trim();
-    if ((!text && attachments.length === 0) || busy || !activeWorkspaceId) return;
-    if (!profile?.configured) {
-      // Sending with no model connected used to swallow the message and slide a settings
-      // panel open: the question vanished and nothing said why. The message now stays in
-      // the thread, answered by a bubble that explains the one missing piece and offers
-      // the button that fixes it.
-      const kept = text;
-      setDraft("");
-      setAttachments([]);
-      setMessages((items) => [
-        ...items,
-        { id: uid(), role: "user", content: kept },
-        {
-          id: uid(),
-          role: "assistant",
-          content: "",
-          error: fr
-            ? "Aucun modèle n'est connecté, donc je ne peux pas répondre : votre question est gardée ci-dessus. Connectez une clé (la vôtre, chiffrée) et renvoyez-la."
-            : "No model is connected, so I cannot answer: your question is kept above. Connect a key (yours, encrypted) and send it again.",
-        },
-      ]);
-      setSettingsOpen(true);
-      return;
-    }
-    // The model receives the attachments' extracted text; the bubble shows the
-    // plain question plus a summary line.
-    const outgoing = composeMessage(text, attachments);
-    const shown =
-      attachments.length > 0
-        ? `${text || (fr ? "Analyse des pièces jointes" : "Analyse the attachments")}\n\n📎 ${attachments
-            .map((attachment) => attachment.name)
-            .join(" · ")}`
-        : text;
-    setDraft("");
-    setAttachments([]);
-    const userMessage: ChatMessage = { id: uid(), role: "user", content: shown };
-    const pendingId = uid();
-    setMessages((items) => [
-      ...items,
-      userMessage,
-      { id: pendingId, role: "assistant", content: "" },
-    ]);
-    // Asking a question is the strongest reading intent there is: the thread
-    // pins to the bottom and the answer scrolls into view when it lands.
-    pinnedRef.current = true;
-    requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-    });
-    setShowJump(false);
-    setBusy(true);
-    try {
-      const response = await fetch("/api/v1/ai/chat", {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          workspaceId: activeWorkspaceId,
-          ...(activeId ? { conversationId: activeId } : {}),
-          message: outgoing,
-          effort,
-          ...(pageContext ? { context: pageContext.context } : {}),
-          ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
-        }),
-      });
-      const raw = await response.text();
-      let data: {
-        conversationId?: string;
-        title?: string;
-        message?: string;
-        trace?: AgentTraceStep[];
-        subagents?: { id: string; label: string; ok: boolean; note: string }[];
-        skippedSubagents?: { id: string; label: string }[];
-        memory?: {
-          facts: number;
-          added?: { kind: string; text: string; created: boolean }[];
-        };
-        usage?: TurnUsage;
-        answer?: unknown;
-        error?: { code?: string; message?: string; details?: Record<string, unknown> };
-      } = {};
-      try {
-        data = JSON.parse(raw) as typeof data;
-      } catch {
-        data = {};
-      }
-      if (!response.ok) {
-        const message = describeFailure(response.status, data, raw, fr);
-        setMessages((items) =>
-          items.map((item) =>
-            item.id === pendingId ? { ...item, content: "", error: message } : item
-          )
-        );
+  // Known to be missing, not merely unread: a deployment can include a model, and then
+  // nobody needs a key. While unknown, the question goes and the server answers for itself.
+  const noModel =
+    profile?.configured === false && usageInfo !== null && usageInfo.managed.callsPerMonth === null;
+
+  const send = useCallback(
+    async (preset?: string, about?: ScreenContext) => {
+      const text = (preset ?? draft).trim();
+      if ((!text && attachments.length === 0) || busy || !activeWorkspaceId) return;
+      if (noModel) {
+        // Sending with no model connected used to swallow the message and slide a settings
+        // panel open: the question vanished and nothing said why. The message now stays in
+        // the thread, answered by a bubble that explains the one missing piece and offers
+        // the button that fixes it.
+        const kept = text;
+        setDraft("");
+        setAttachments([]);
+        setMessages((items) => [
+          ...items,
+          { id: uid(), role: "user", content: kept },
+          {
+            id: uid(),
+            role: "assistant",
+            content: "",
+            error: fr
+              ? "Aucun modèle n'est connecté, donc je ne peux pas répondre : votre question est gardée ci-dessus. Connectez une clé (la vôtre, chiffrée) et renvoyez-la."
+              : "No model is connected, so I cannot answer: your question is kept above. Connect a key (yours, encrypted) and send it again.",
+          },
+        ]);
+        setSettingsOpen(true);
         return;
       }
-      if (data.conversationId) setActiveId(data.conversationId);
-      setMessages((items) =>
-        items.map((item) =>
-          item.id === pendingId
-            ? {
-                ...item,
-                content: splitAnswer(data.answer).interpretation ?? data.message ?? "",
-                facts: splitAnswer(data.answer).facts,
-                trace: data.trace,
-                reviews: data.subagents,
-                skippedReviews: data.skippedSubagents,
-                usage: data.usage,
-              }
-            : item
-        )
-      );
-      // The assistant may have written a fact during this turn: reload so the counter
-      // and the list are never stale, and say out loud what it decided to keep.
-      const written = (data.memory?.added ?? []).filter((fact) => fact.created);
-      setMemoryNotice(
-        written.length > 0 ? written.map((fact) => `${fact.kind} · ${fact.text}`).join(" — ") : null
-      );
-      void loadMemory();
-      void loadUsage();
-      if (!activeId) {
-        setConversations((items) => [
+      // The model receives the attachments' extracted text; the bubble shows the
+      // plain question plus a summary line.
+      const outgoing = composeMessage(text, attachments);
+      const shown =
+        attachments.length > 0
+          ? `${text || (fr ? "Analyse des pièces jointes" : "Analyse the attachments")}\n\n📎 ${attachments
+              .map((attachment) => attachment.name)
+              .join(" · ")}`
+          : text;
+      setDraft("");
+      setAttachments([]);
+      const userMessage: ChatMessage = { id: uid(), role: "user", content: shown };
+      const pendingId = uid();
+      setMessages((items) => [
+        ...items,
+        userMessage,
+        { id: pendingId, role: "assistant", content: "" },
+      ]);
+      // Asking a question is the strongest reading intent there is: the thread
+      // pins to the bottom and the answer scrolls into view when it lands.
+      pinnedRef.current = true;
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+      });
+      setShowJump(false);
+      setBusy(true);
+      setLive({ steps: [], phase: null });
+      const asked = about ?? pageContext?.context;
+      try {
+        const reply = await askAssistant<ChatReply>(
           {
-            id: data.conversationId ?? uid(),
-            title: data.title ?? text.slice(0, 60),
+            workspaceId: activeWorkspaceId,
+            ...(activeId ? { conversationId: activeId } : {}),
+            message: outgoing,
             effort,
-            updatedAt: new Date().toISOString(),
+            ...(asked ? { context: asked } : {}),
+            ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
           },
-          ...items,
-        ]);
+          {
+            onStep: (index, step) =>
+              setLive((current) => {
+                const steps = [...current.steps];
+                steps[index] = step;
+                return { ...current, steps };
+              }),
+            onPhase: (phase) => setLive((current) => ({ ...current, phase })),
+          }
+        );
+        const { data } = reply;
+        if (!reply.ok) {
+          if (data.error?.code === "ai_not_configured") setSettingsOpen(true);
+          const message = describeFailure(reply.status, data, reply.raw, fr);
+          setMessages((items) =>
+            items.map((item) =>
+              item.id === pendingId ? { ...item, content: "", error: message } : item
+            )
+          );
+          return;
+        }
+        if (data.conversationId) setActiveId(data.conversationId);
+        setMessages((items) =>
+          items.map((item) =>
+            item.id === pendingId
+              ? {
+                  ...item,
+                  content: splitAnswer(data.answer).interpretation ?? data.message ?? "",
+                  facts: splitAnswer(data.answer).facts,
+                  trace: data.trace,
+                  reviews: data.subagents,
+                  skippedReviews: data.skippedSubagents,
+                  usage: data.usage,
+                }
+              : item
+          )
+        );
+        // The assistant may have written a fact during this turn: reload so the counter
+        // and the list are never stale, and say out loud what it decided to keep.
+        const written = (data.memory?.added ?? []).filter((fact) => fact.created);
+        setMemoryNotice(
+          written.length > 0
+            ? written.map((fact) => `${fact.kind} · ${fact.text}`).join(" — ")
+            : null
+        );
+        void loadMemory();
+        void loadUsage();
+        if (!activeId) {
+          setConversations((items) => [
+            {
+              id: data.conversationId ?? uid(),
+              title: data.title ?? text.slice(0, 60),
+              effort,
+              updatedAt: new Date().toISOString(),
+            },
+            ...items,
+          ]);
+        }
+      } catch {
+        setMessages((items) =>
+          items.map((item) =>
+            item.id === pendingId
+              ? { ...item, error: fr ? "Connexion interrompue." : "Connection interrupted." }
+              : item
+          )
+        );
+      } finally {
+        setBusy(false);
       }
-    } catch {
-      setMessages((items) =>
-        items.map((item) =>
-          item.id === pendingId
-            ? { ...item, error: fr ? "Connexion interrompue." : "Connection interrupted." }
-            : item
-        )
-      );
-    } finally {
-      setBusy(false);
-    }
-  }, [
-    draft,
-    attachments,
-    busy,
-    activeWorkspaceId,
-    profile,
-    activeId,
-    effort,
-    fr,
-    loadMemory,
-    loadUsage,
-    pageContext,
-    scopeProjectId,
-  ]);
+    },
+    [
+      draft,
+      attachments,
+      busy,
+      activeWorkspaceId,
+      noModel,
+      activeId,
+      effort,
+      fr,
+      loadMemory,
+      loadUsage,
+      pageContext,
+      scopeProjectId,
+    ]
+  );
 
   /** Reads each dropped/selected file, keeps successes, surfaces failures honestly. */
   const handleAttach = useCallback(
@@ -2073,7 +2162,17 @@ export function AiChatPage(): React.ReactElement {
   const filteredConversations = conversations.filter((conversation) =>
     conversation.title.toLowerCase().includes(conversationFilter.trim().toLowerCase())
   );
-  const hasMessages = messages.length > 0;
+  const hasMessages = messages.length > 0 || loadingThread;
+  const groups = (Object.keys(PERIODS) as Period[])
+    .map((period) => ({
+      period,
+      items: filteredConversations.filter((item) => periodOf(item.updatedAt) === period),
+    }))
+    .filter((group) => group.items.length > 0);
+  const suggestions = suggestionsFor(
+    { kind: pageContext?.context.kind, hasReport: lastScan !== null },
+    fr
+  );
 
   return (
     <div className="chat-shell">
@@ -2104,74 +2203,6 @@ export function AiChatPage(): React.ReactElement {
           </button>
         </div>
 
-        <div className="chat-search">
-          <Search size={13} aria-hidden />
-          <input
-            value={conversationFilter}
-            onChange={(event) => setConversationFilter(event.target.value)}
-            placeholder={fr ? "Rechercher…" : "Search…"}
-            aria-label={fr ? "Rechercher une conversation" : "Search conversations"}
-          />
-        </div>
-
-        <div className="chat-list">
-          {filteredConversations.length === 0 && (
-            <p className="chat-list-empty">
-              {conversations.length === 0
-                ? fr
-                  ? "Aucune conversation pour l'instant."
-                  : "No conversations yet."
-                : fr
-                  ? "Aucun résultat."
-                  : "No matches."}
-            </p>
-          )}
-          {filteredConversations.length > 0 && (
-            <p className="chat-list-label">
-              {fr
-                ? `Conversations · ${filteredConversations.length}`
-                : `Conversations · ${filteredConversations.length}`}
-            </p>
-          )}
-          {filteredConversations.map((conversation) => (
-            <div
-              key={conversation.id}
-              className="chat-row"
-              aria-current={activeId === conversation.id}
-            >
-              <button
-                type="button"
-                onClick={() => void loadConversation(conversation.id)}
-                className="chat-row-title"
-                title={conversation.title}
-              >
-                {conversation.title}
-              </button>
-              <button
-                type="button"
-                onClick={() => void deleteConversation(conversation.id)}
-                className="chat-row-delete"
-                aria-label={fr ? "Supprimer" : "Delete"}
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
-          {/* Only offered when no local search is narrowing the list: otherwise "more"
-              would look like it applies to the filtered result. */}
-          {conversationFilter.trim() === "" ? (
-            <LoadMore
-              shown={conversations.length}
-              total={conversationTotal}
-              loading={loadingMoreConversations}
-              onLoad={() => void loadMoreConversations()}
-              fr={fr}
-              noun={fr ? "conversations" : "conversations"}
-              label={fr ? "Charger 50 de plus" : "Load 50 more"}
-            />
-          ) : null}
-        </div>
-
         <div className="chat-scope">
           <label>
             <span>{fr ? "Projet" : "Project"}</span>
@@ -2188,6 +2219,95 @@ export function AiChatPage(): React.ReactElement {
               ))}
             </select>
           </label>
+        </div>
+
+        <div className="chat-search">
+          <Search size={15} aria-hidden />
+          <input
+            value={conversationFilter}
+            onChange={(event) => setConversationFilter(event.target.value)}
+            placeholder={fr ? "Rechercher…" : "Search…"}
+            aria-label={fr ? "Rechercher une conversation" : "Search conversations"}
+          />
+        </div>
+
+        <div className="chat-list">
+          {filteredConversations.length === 0 ? (
+            historyState === "loading" ? (
+              <div className="as-skeleton" role="status">
+                <span className="sr-only">{fr ? "Chargement…" : "Loading…"}</span>
+                <i />
+                <i />
+                <i />
+              </div>
+            ) : (
+              <p className="chat-list-empty">
+                {historyState === "error"
+                  ? fr
+                    ? "L'historique n'a pas pu être lu."
+                    : "The history could not be read."
+                  : conversations.length === 0
+                    ? fr
+                      ? "Vos conversations s'afficheront ici."
+                      : "Your conversations will appear here."
+                    : fr
+                      ? "Aucun résultat."
+                      : "No matches."}
+                {historyState === "error" ? (
+                  <button type="button" onClick={() => void loadConversations()}>
+                    {fr ? "Réessayer" : "Try again"}
+                  </button>
+                ) : null}
+              </p>
+            )
+          ) : null}
+          {groups.map((group) => (
+            <section key={group.period} className="as-period">
+              <h2 className="chat-list-label">{PERIODS[group.period][fr ? "fr" : "en"]}</h2>
+              {group.items.map((conversation) => (
+                <div
+                  key={conversation.id}
+                  className="chat-row"
+                  aria-current={activeId === conversation.id}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void loadConversation(conversation.id)}
+                    className="chat-row-title"
+                    title={conversation.title}
+                  >
+                    {conversation.title}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deleteConversation(conversation.id)}
+                    className="chat-row-delete"
+                    aria-label={
+                      fr ? `Supprimer « ${conversation.title} »` : `Delete “${conversation.title}”`
+                    }
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </section>
+          ))}
+          {/* Only offered when no local search is narrowing the list: otherwise "more"
+              would look like it applies to the filtered result. */}
+          {conversationFilter.trim() === "" ? (
+            <LoadMore
+              shown={conversations.length}
+              total={conversationTotal}
+              loading={loadingMoreConversations}
+              onLoad={() => void loadMoreConversations()}
+              fr={fr}
+              noun={fr ? "conversations" : "conversations"}
+              label={fr ? "Charger 50 de plus" : "Load 50 more"}
+            />
+          ) : null}
+        </div>
+
+        <div className="as-foot-usage">
           {usageInfo ? (
             <p className="chat-usage">
               <span>
@@ -2196,7 +2316,7 @@ export function AiChatPage(): React.ReactElement {
               </span>
               <span>
                 {fr ? "Clé personnelle : " : "Personal key: "}
-                {usageInfo.personal.calls} {fr ? "questions ce mois-ci" : "questions this month"}
+                {usageInfo.personal.calls} {fr ? "ce mois-ci" : "this month"}
               </span>
               <span className="chat-usage-pricing">
                 {fr ? "Coût : non tarifé" : "Cost: not priced"}
@@ -2310,7 +2430,6 @@ export function AiChatPage(): React.ReactElement {
             </button>
           )}
           <div className="chat-topbar-title">
-            <MessagesSquare size={15} className="text-accent" />
             {fr ? "Assistant PROOFCORE" : "PROOFCORE Assistant"}
           </div>
           {activeWorkspace && <span className="chat-workspace-chip">{activeWorkspace.name}</span>}
@@ -2402,22 +2521,16 @@ export function AiChatPage(): React.ReactElement {
             {/* empty state: centered greeting + composer, like the reference */}
             {!hasMessages && (
               <div className="chat-greeting">
-                <MessageSquareText
-                  size={40}
-                  strokeWidth={1.5}
-                  className="chat-greeting-mark"
-                  aria-hidden
-                />
                 <h1 className="chat-greeting-title">{greeting}</h1>
                 <p className="chat-greeting-support">
                   {fr
-                    ? "Posez une question sur vos rapports. Les réponses partent de ce que les scans ont mesuré."
-                    : "Ask about your reports. Answers start from what the scans measured."}
+                    ? "Je réponds à partir de ce que vos scans ont mesuré."
+                    : "I answer from what your scans measured."}
                 </p>
                 {/* The only other door to connecting a model is the sidebar footer.
                     On a fresh account that door sits below the fold on short windows,
                     so the greeting carries the same action where the eye already is. */}
-                {!profile?.configured && !usageInfo?.managed.callsPerMonth ? (
+                {noModel ? (
                   <button
                     type="button"
                     className="chat-connect-cta"
@@ -2449,36 +2562,59 @@ export function AiChatPage(): React.ReactElement {
                     tokens={tokenStats}
                     toolCount={catalogue.length}
                   />
-                  <p className="chat-disclaimer">
-                    {fr
-                      ? "L'assistant lit vos vraies données d'espace de travail. Vérifiez les informations importantes."
-                      : "The assistant reads your real workspace data. Verify important information."}
-                  </p>
-                  {/* Honest starters: each is a real question the assistant can answer
-                      from workspace data — they only fill the composer, never send. */}
-                  <div className="chat-starters">
-                    {(fr
-                      ? [
-                          "Où en est mon espace ?",
-                          "Quels tests échouent ?",
-                          "Que corriger en premier ?",
-                        ]
-                      : [
-                          "Where does my workspace stand?",
-                          "Which tests fail?",
-                          "What should I fix first?",
-                        ]
-                    ).map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        className="chat-starter"
-                        onClick={() => setDraft(prompt)}
-                      >
-                        {prompt}
-                      </button>
+                  <ul className="chat-starters">
+                    {suggestions.map((prompt) => (
+                      <li key={prompt}>
+                        <button
+                          type="button"
+                          className="chat-starter"
+                          disabled={busy}
+                          onClick={() => void send(prompt)}
+                        >
+                          {prompt}
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
+                  {lastScan ? (
+                    <section className="as-last">
+                      <div>
+                        <h2>{fr ? "Dernier rapport" : "Latest report"}</h2>
+                        <p>
+                          <strong>{siteOf(lastScan.finalUrl)}</strong>
+                          <span>
+                            {new Date(lastScan.createdAt).toLocaleDateString(
+                              fr ? "fr-FR" : "en-GB",
+                              { day: "numeric", month: "long" }
+                            )}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="as-modules">
+                        {LEAD_MODULES.map((module) => {
+                          const name = MODULE_COPY[module].name[fr ? "fr" : "en"];
+                          return (
+                            <button
+                              key={module}
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void send(
+                                  fr
+                                    ? `Qu'a trouvé le contrôle « ${name} » dans mon dernier rapport ?`
+                                    : `What did the “${name}” check find in my latest report?`,
+                                  { kind: "report", auditId: lastScan.id }
+                                )
+                              }
+                            >
+                              <ModuleShape module={module} size={18} />
+                              {name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ) : null}
                 </div>
               </div>
             )}
@@ -2495,25 +2631,10 @@ export function AiChatPage(): React.ReactElement {
                         </div>
                       ) : (
                         <div key={message.id} className="chat-msg chat-msg-ai">
-                          <div className="chat-msg-avatar">
-                            <MessagesSquare size={14} />
-                          </div>
                           <div className="chat-msg-body">
-                            {message.trace && message.trace.length > 0 && (
-                              <div className="chat-trace">
-                                {message.trace.map((step) => {
-                                  const Icon = TOOL_ICONS[step.tool] ?? BadgeCheck;
-                                  return (
-                                    <span
-                                      key={`${step.tool}:${step.summary}`}
-                                      className={`chat-trace-chip${step.summary.startsWith("tool error") ? " is-error" : ""}`}
-                                    >
-                                      <Icon size={10} /> {step.tool} · {step.summary}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            )}
+                            {message.content ? (
+                              <MeasuredFacts facts={message.facts ?? []} fr={fr} />
+                            ) : null}
                             {message.trace
                               ?.filter((step) => step.visual)
                               .map((step) => (
@@ -2541,65 +2662,65 @@ export function AiChatPage(): React.ReactElement {
                                   }
                                 />
                               ))}
-                            {message.reviews && message.reviews.length > 0 && (
-                              <ReviewPanel
-                                reviews={message.reviews}
-                                skipped={message.skippedReviews}
-                                fr={fr}
-                              />
-                            )}
                             {message.error ? (
                               <div className="chat-error">{message.error}</div>
                             ) : message.content ? (
                               <>
-                                {message.facts && message.facts.length > 0 ? (
-                                  <section
-                                    className="chat-facts"
-                                    aria-label={fr ? "Faits observés" : "Observed facts"}
-                                  >
-                                    <h4>
-                                      {fr ? "Faits (sorties d'outils)" : "Facts (tool outputs)"}
-                                    </h4>
-                                    <ul>
-                                      {message.facts.map((fact, index) => (
-                                        // Facts are a static, ordered list per message: position is a stable key.
-                                        // biome-ignore lint/suspicious/noArrayIndexKey: static ordered list per message
-                                        <li key={index}>
-                                          <span>{fact.text}</span>
-                                          {fact.source ? <code>{fact.source}</code> : null}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </section>
-                                ) : null}
                                 <h4 className="chat-interpretation-label">
                                   {fr ? "Interprétation (modèle)" : "Interpretation (model)"}
                                 </h4>
                                 <ChatMarkdown text={message.content} />
-                                <MessageActions text={message.content} fr={fr} />
-                                {message.usage ? (
-                                  <p className="chat-msg-usage">
-                                    <span>
-                                      ↑ {compactTokens(message.usage.input)} {fr ? "entrée" : "in"}
-                                    </span>
-                                    <span>
-                                      ↓ {compactTokens(message.usage.output)}{" "}
-                                      {fr ? "sortie" : "out"}
-                                    </span>
-                                  </p>
+                                {activeWorkspaceId ? (
+                                  <AssistantActions
+                                    actions={turnActions(message.trace)}
+                                    workspaceId={activeWorkspaceId}
+                                    fr={fr}
+                                    disabled={busy}
+                                    onAsk={(text, about) => void send(text, about)}
+                                  />
                                 ) : null}
+                                <div className="as-msg-foot">
+                                  <MessageActions text={message.content} fr={fr} />
+                                  {message.reviews?.length || message.usage ? (
+                                    <details className="as-details">
+                                      <summary>
+                                        {fr ? "Détails de la réponse" : "Answer details"}
+                                      </summary>
+                                      {message.reviews?.length ? (
+                                        <ReviewPanel
+                                          reviews={message.reviews}
+                                          skipped={message.skippedReviews}
+                                          fr={fr}
+                                        />
+                                      ) : null}
+                                      {message.usage ? (
+                                        <p className="as-usage">
+                                          {compactTokens(message.usage.input)}{" "}
+                                          {fr ? "jetons lus" : "tokens read"},{" "}
+                                          {compactTokens(message.usage.output)}{" "}
+                                          {fr ? "écrits" : "written"}
+                                        </p>
+                                      ) : null}
+                                    </details>
+                                  ) : null}
+                                </div>
                               </>
                             ) : busy ? (
-                              <div className="chat-thinking" aria-live="polite">
-                                <span />
-                                <span />
-                                <span />
-                              </div>
+                              <LiveSteps steps={live.steps} phase={live.phase} fr={fr} />
                             ) : null}
                           </div>
                         </div>
                       )
                     )}
+                    {loadingThread ? (
+                      <div className="as-skeleton" role="status">
+                        <span className="sr-only">
+                          {fr ? "Ouverture de la conversation…" : "Opening the conversation…"}
+                        </span>
+                        <i />
+                        <i />
+                      </div>
+                    ) : null}
                     <div ref={endSentinel} />
                   </div>
                 </div>
@@ -2641,8 +2762,8 @@ export function AiChatPage(): React.ReactElement {
                   />
                   <p className="chat-disclaimer">
                     {fr
-                      ? "L'assistant lit vos vraies données d'espace de travail. Vérifiez les informations importantes."
-                      : "The assistant reads your real workspace data. Verify important information."}
+                      ? "L'assistant peut se tromper. Les faits mesurés sont affichés à part."
+                      : "The assistant can be wrong. Measured facts are shown apart."}
                   </p>
                 </div>
               </>

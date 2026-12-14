@@ -96,19 +96,18 @@ export function FilesPage() {
   }, [report]);
 
   return (
-    <div className="app-page app-files-page">
+    <div className="app-page app-files-page scr ws-enter">
       <PageHeader
-        eyebrow={fr ? "PROOFCORE / FICHIERS" : "PROOFCORE / FILES"}
-        title={fr ? "UN DOSSIER, SANS SERVEUR." : "A FOLDER, NO SERVER."}
+        title={fr ? "Fichiers de code" : "Code files"}
         description={
           fr
-            ? "Choisissez un dossier ou quelques fichiers. L'analyse se fait dans votre navigateur : rien n'est envoyé, rien n'est installé."
-            : "Pick a folder or a few files. The analysis runs in your browser: nothing is uploaded, nothing is installed."
+            ? "Donnez un dossier ou quelques fichiers. Votre navigateur les lit et signale les défauts, ligne par ligne."
+            : "Give a folder or a few files. Your browser reads them and reports defects, line by line."
         }
         actions={
           files ? (
             <button type="button" className="app-btn" onClick={reset}>
-              <RotateCcw size={14} /> {fr ? "Choisir autre chose" : "Pick something else"}
+              <RotateCcw size={16} /> {fr ? "Choisir autre chose" : "Pick something else"}
             </button>
           ) : undefined
         }
@@ -129,15 +128,14 @@ export function FilesPage() {
             onDragLeave={() => setDragging(false)}
             onDrop={(event) => void onDrop(event)}
           >
-            <p className="app-eyebrow">{fr ? "DÉPOSER ICI" : "DROP HERE"}</p>
-            <FileCode2 size={34} className="files-drop-icon" aria-hidden />
+            <FolderOpen size={36} strokeWidth={1.5} className="files-drop-icon" aria-hidden />
             <p className="files-drop-title">
-              {fr ? "Glissez un dossier, ou choisissez-le." : "Drag a folder here, or choose one."}
+              {fr ? "Déposez des fichiers ici" : "Drop files here"}
             </p>
             <p className="files-drop-note">
               {fr
-                ? `Fichiers texte uniquement, ${MAX_FILES} au plus, 2 Mo par fichier. Les binaires sont comptés et ignorés, jamais devinés.`
-                : `Text files only, up to ${MAX_FILES} files and 2 MB each. Binaries are counted and skipped, never guessed.`}
+                ? `Fichiers texte, ${MAX_FILES} au plus, 2 Mo chacun. Les binaires sont comptés et ignorés.`
+                : `Text files, up to ${MAX_FILES}, 2 MB each. Binaries are counted and skipped.`}
             </p>
             <div className="files-drop-actions">
               <button
@@ -146,7 +144,7 @@ export function FilesPage() {
                 disabled={busy}
                 onClick={() => folderRef.current?.click()}
               >
-                <FolderOpen size={14} />
+                <FolderOpen size={16} />
                 {busy
                   ? fr
                     ? "Lecture…"
@@ -156,7 +154,7 @@ export function FilesPage() {
                     : "Choose a folder"}
               </button>
               <label className="app-btn files-pick">
-                <Upload size={14} aria-hidden />
+                <Upload size={16} aria-hidden />
                 {fr ? "Choisir des fichiers" : "Choose files"}
                 <input
                   id="files-input"
@@ -178,12 +176,16 @@ export function FilesPage() {
               />
             </div>
             <p className="files-promise">
-              <ShieldCheck size={13} aria-hidden />
+              <ShieldCheck size={16} aria-hidden />
               {fr
                 ? "Aucune requête réseau : le contenu des fichiers ne quitte pas cette page."
                 : "No network request: the file contents never leave this page."}
             </p>
-            {error ? <p className="files-error">{error}</p> : null}
+            {error ? (
+              <p className="files-error" role="alert">
+                {error}
+              </p>
+            ) : null}
           </div>
         </>
       ) : (
@@ -191,32 +193,32 @@ export function FilesPage() {
           <section className="files-summary" aria-live="polite">
             <div>
               <span className="files-summary-value">{report.filesRead}</span>
-              <span className="app-eyebrow">{fr ? "FICHIERS LUS" : "FILES READ"}</span>
+              <span className="app-eyebrow">{fr ? "Fichiers lus" : "Files read"}</span>
             </div>
             <div>
               <span className="files-summary-value">{report.totals.fail}</span>
-              <span className="app-eyebrow">{fr ? "ÉCHECS" : "FAILURES"}</span>
+              <span className="app-eyebrow">{fr ? "Échecs" : "Failures"}</span>
             </div>
             <div>
               <span className="files-summary-value">{report.totals.warn}</span>
-              <span className="app-eyebrow">{fr ? "AVERTISSEMENTS" : "WARNINGS"}</span>
+              <span className="app-eyebrow">{fr ? "Avertissements" : "Warnings"}</span>
             </div>
             <div>
               <span className="files-summary-value">{report.filesSkipped}</span>
-              <span className="app-eyebrow">{fr ? "BINAIRES IGNORÉS" : "BINARIES SKIPPED"}</span>
+              <span className="app-eyebrow">{fr ? "Binaires ignorés" : "Binaries skipped"}</span>
             </div>
             <p className="files-verdict" data-blocked={report.blocked ? "true" : "false"}>
               {report.blocked
                 ? fr
-                  ? "À corriger avant de publier."
-                  : "Fix these before you publish."
+                  ? "À corriger avant de publier"
+                  : "Fix these before you publish"
                 : report.findings.length === 0
                   ? fr
-                    ? "Rien à signaler dans ces règles."
-                    : "Nothing to report under these rules."
+                    ? "Rien à signaler dans ces règles"
+                    : "Nothing to report under these rules"
                   : fr
-                    ? "Rien de bloquant, mais des points à regarder."
-                    : "Nothing blocking, but worth a look."}
+                    ? "Rien de bloquant, mais des points à regarder"
+                    : "Nothing blocking, but worth a look"}
             </p>
           </section>
 
@@ -231,7 +233,7 @@ export function FilesPage() {
               {byFile.map(([path, findings]) => (
                 <li key={path} className="files-group">
                   <p className="files-group-path">
-                    <FileCode2 size={13} aria-hidden /> {path}
+                    <FileCode2 size={16} aria-hidden /> {path}
                   </p>
                   <ul>
                     {findings.map((finding) => (
@@ -241,7 +243,17 @@ export function FilesPage() {
                         data-status={finding.status}
                       >
                         <span className="files-finding-head">
-                          <span className="files-status">{finding.status}</span>
+                          <span className="files-status">
+                            {finding.status === "FAIL"
+                              ? fr
+                                ? "Échec"
+                                : "Failed"
+                              : finding.status === "WARN"
+                                ? fr
+                                  ? "Avertissement"
+                                  : "Warning"
+                                : finding.status}
+                          </span>
                           <strong>{ruleLabel(finding.id)[fr ? "fr" : "en"]}</strong>
                           <span className="files-rule">
                             {finding.id}
@@ -260,8 +272,8 @@ export function FilesPage() {
 
           <p className="files-count">
             {fr
-              ? `${files?.length ?? 0} fichier(s) donné(s) · analyse faite dans le navigateur · aucun envoi`
-              : `${files?.length ?? 0} file(s) given · analysed in the browser · nothing sent`}
+              ? `Analyse faite dans ce navigateur. Aucun fichier envoyé.`
+              : `Analysed in this browser. No file was sent.`}
           </p>
         </>
       )}

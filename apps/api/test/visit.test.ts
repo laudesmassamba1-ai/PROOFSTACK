@@ -13,6 +13,7 @@ import {
 } from "@proofcore/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localRenderer } from "../src/local-renderer.js";
+import { renderInTab } from "../src/worker-renderer.js";
 import { type PuppeteerPage, puppeteerVisitPage } from "../src/worker-visit.js";
 
 /**
@@ -53,13 +54,75 @@ const BAD = shell(
   `<style>@media(max-width:600px){#n{display:none}}*:focus{outline:none}a:focus,button:focus,input:focus{outline:none!important;box-shadow:none!important}</style>`
 );
 
+/** Pages with one subject each: the defect a gesture looks for, beside what resembles it. */
+const PAGES: Record<string, string> = {
+  "/pale": shell(
+    `<main><h1>Titre</h1><p>Un texte sombre.</p><p style="color:#bbb">Un texte pâle</p>
+     <p style="color:#777;font-size:30px">Un grand titre gris</p>
+     <button disabled style="color:#ccc">Désactivé</button>
+     <div style="background:linear-gradient(#000,#111)"><p style="color:#eee">Sur un dégradé</p></div>
+     <div style="position:relative;height:60px"><img src="${PIXEL}" alt="" style="position:absolute;inset:0;width:100%;height:60px;background:#000"><p style="position:relative;color:#fff">Sur une image</p></div></main>`
+  ),
+  "/loupe": shell(
+    `<main><h1>Loupe</h1><div id="boite" style="height:60px;overflow:hidden"><p>${"Un texte qui remplit sa boite. ".repeat(6)}</p></div>
+     <div style="height:20px;overflow:hidden"><p>${"Deja coupe a taille normale. ".repeat(30)}</p></div></main>`
+  ),
+  "/loupe-large": shell(`<main><h1>Loupe</h1><div id="fixe" style="width:900px">x</div></main>`),
+  "/rtl": shell(
+    `<main><h1>Sens</h1><div style="position:absolute;left:-400px;width:300px" id="hors">hors champ</div></main>`
+  ),
+  "/formulaire": shell(
+    `<main><form action="/ecrire" method="post"><label>Courriel * <input type="email" name="e" required></label><button>Envoyer</button></form></main>`
+  ),
+  "/formulaire-muet": shell(
+    `<main><form action="/ecrire" method="post"><label>Nom * <input name="n"></label><button>Envoyer</button></form></main>`
+  ),
+  "/formulaire-bloque": shell(
+    `<main><form action="/ecrire" method="post"><label>Nom <input name="n"></label><input name="pays" required style="display:none"><button>Envoyer</button></form></main>`
+  ),
+  "/formulaire-script": shell(
+    `<main><form novalidate onsubmit="fetch('/ecrire',{method:'POST'});return false"><label>Nom * <input name="n"></label><button>Envoyer</button></form></main>`
+  ),
+  "/piege": shell(
+    `<main><h1>Piège</h1><p>${"Du contenu. ".repeat(40)}</p><a href="/tarifs">Nos tarifs</a></main>
+     <script>addEventListener('pageshow',()=>{if(sessionStorage.vu)document.querySelector('main').remove();sessionStorage.vu='1'})</script>`
+  ),
+  "/onglet": shell(
+    `<main><h1>Onglet</h1><a href="/tarifs" target="_blank">Nos tarifs</a> <a href="/guide.zip">Télécharger</a> <a href="/membres">Contact</a></main>`
+  ),
+  "/erreurs": shell(
+    `<main><h1>Erreurs</h1></main><script>fetch('/membres');fetch('/api/clients/8841?jeton=secret');</script><script src="/manque.js?jeton=secret"></script>`
+  ),
+  "/focus-lent": shell(
+    `<main><h1>Focus</h1><a href="/tarifs">Un</a> <a href="/contact">Deux</a> <a href="/panier">Trois</a></main>`,
+    `<style>a{display:inline-block;padding:14px;transition:background-color .4s;background:#fff}a:focus{outline:none;background:#fd0}</style>`
+  ),
+  "/menu-boutons": shell(
+    `<header><button aria-label="Menu" id="m" style="width:48px;height:48px">M</button><div id="n" hidden style="position:fixed;inset:48px 0 0;background:#fff"><button>Produits</button><button>Services</button></div></header>
+     <main><a href="/tarifs">Nos tarifs</a></main><script>m.onclick=()=>{n.hidden=!n.hidden}</script>`
+  ),
+  "/cases": shell(
+    `<main><h1>Cases</h1><label style="display:block;padding:14px"><input type="checkbox"> J'accepte les conditions</label></main>`
+  ),
+};
+
 const server = createServer((request, response) => {
   if (request.method !== "GET") writes.push(`${request.method} ${request.url}`);
   const html = (body: string, status = 200, headers = {}) => {
     response.writeHead(status, { "content-type": "text/html; charset=utf-8", ...headers });
     response.end(body);
   };
+  const page = PAGES[request.url ?? ""];
+  if (page) return html(page);
   switch (request.url) {
+    case "/guide.zip":
+      response.writeHead(200, {
+        "content-type": "application/zip",
+        "content-disposition": "attachment; filename=guide.zip",
+      });
+      return response.end("PK");
+    case "/membres":
+      return html("connexion requise", 401);
     case "/bonne":
       return html(GOOD);
     case "/mauvaise":
@@ -139,6 +202,14 @@ describe("visiting a page like a person", () => {
     expect(of("visit_language")).toMatch(/^PASS/);
     expect(of("visit_copy")).toMatch(/^PASS/);
     expect(of("visit_storage")).toMatch(/^PASS/);
+    expect(of("visit_contrast")).toMatch(/^PASS \d+ texts measured/);
+    expect(of("visit_zoom")).toMatch(/^PASS/);
+    expect(of("visit_rtl")).toMatch(/^PASS/);
+    expect(of("visit_back")).toBe(
+      'PASS after "Acheter maintenant", the back button returns to the page'
+    );
+    expect(of("visit_required")).toMatch(/^SKIPPED no form/);
+    expect(result.visit?.durationMs).toBeLessThan(45_000);
     expect([...devices].sort()).toEqual(["desktop", "phone"]);
     // Each step is announced before it is concluded: the live view shows work, not a replay.
     const keyboard = steps.filter((step) => step.id === "visit:keyboard");
@@ -164,7 +235,11 @@ describe("visiting a page like a person", () => {
   it("makes only the gestures of the module that was asked for", async () => {
     const { result } = await visit("/bonne", ["world"]);
     const gestures = result.findings.filter((item) => item.id.startsWith("visit_"));
-    expect(gestures.map((item) => item.id).sort()).toEqual(["visit_input", "visit_language"]);
+    expect(gestures.map((item) => item.id).sort()).toEqual([
+      "visit_input",
+      "visit_language",
+      "visit_rtl",
+    ]);
     expect(result.visit?.steps.some((step) => step.id === "visit:phone")).toBe(false);
   }, 60_000);
 
@@ -220,6 +295,26 @@ describe("visiting a page like a person", () => {
     }
   }, 120_000);
 
+  it("hands the scanner the document the Worker's browser drew, not a summary of it", async () => {
+    const puppeteer = (await import("@cloudflare/puppeteer")).default as unknown as {
+      connect(options: { browserWSEndpoint: string }): Promise<{
+        newPage(): Promise<PuppeteerPage>;
+        disconnect(): unknown;
+      }>;
+    };
+    const engine = await launchBrowser({ headless: true });
+    try {
+      const browser = await puppeteer.connect({ browserWSEndpoint: engine.wsUrl });
+      const view = await renderInTab(await browser.newPage(), `${origin}/bonne`, true);
+      expect(view?.html).toMatch(/^<!DOCTYPE html><html lang="fr">/);
+      expect(view?.html).toContain("<h1>Boutique</h1>");
+      expect(view?.html).toContain('name="viewport"');
+      await browser.disconnect();
+    } finally {
+      await engine.close();
+    }
+  }, 60_000);
+
   it("says no gesture was made when there is no browser, instead of passing", async () => {
     const result = await scanPage(`${origin}/bonne`, { allowPrivate: true, visit: {} });
     expect(result.visit).toMatchObject({ ran: false, reason: "no browser on this deployment" });
@@ -236,6 +331,78 @@ describe("visiting a page like a person", () => {
     }
     // Within an audit the session holds; the next audit arrives without it.
     expect(cookiesSeen).toEqual(["", "client=A", "", "client=A"]);
+  }, 60_000);
+});
+
+describe("a gesture judges its own subject, and nothing that only resembles it", () => {
+  const seen = async (path: string, module: ScanModule, id: string) =>
+    (await visit(path, [module])).of(id);
+
+  it("measures the text people read, not a disabled button or a text over a picture", async () => {
+    const verdict = await seen("/pale", "clean", "visit_contrast");
+    expect(verdict).toMatch(/^FAIL 1 of \d+ texts are too pale: "Un texte pâle" 1\.9:1$/);
+  }, 60_000);
+
+  it("enlarges the page twice and names what is cut or slides away", async () => {
+    expect(await seen("/loupe", "clean", "visit_zoom")).toMatch(/^WARN .* cut in 1 places/);
+    expect(await seen("/loupe-large", "clean", "visit_zoom")).toMatch(/^FAIL .*div#fixe/);
+  }, 90_000);
+
+  it("mirrors the page", async () => {
+    expect(await seen("/rtl", "world", "visit_rtl")).toMatch(/^WARN right to left.*div#hors/);
+  }, 60_000);
+
+  it("lets the browser check a form, and never submits it", async () => {
+    writes.length = 0;
+    const of = (path: string) => seen(path, "flow", "visit_required");
+    expect(await of("/formulaire")).toBe('PASS the browser stops at the empty field "Courriel"');
+    expect(await of("/formulaire-muet")).toMatch(/^WARN the field "Nom" is marked mandatory/);
+    expect(await of("/formulaire-bloque")).toMatch(/^FAIL .*"pays"/);
+    expect(await of("/formulaire-script")).toMatch(/^SKIPPED .*own script/);
+    expect(writes).toEqual([]);
+  }, 120_000);
+
+  it("notices a page that comes back empty", async () => {
+    expect(await seen("/piege", "flow", "visit_back")).toMatch(/^FAIL .*without its content/);
+  }, 60_000);
+
+  it("accepts a download and a sign-in page, and asks no 'back' of a new tab", async () => {
+    const { of } = await visit("/onglet", ["flow", "exit"]);
+    expect(of("visit_journeys")).toMatch(/^PASS/);
+    expect(of("visit_back")).toMatch(/^SKIPPED/);
+    expect(of("visit_exit_path")).toMatch(/^PASS 1 journeys lead somewhere: "Télécharger"/);
+  }, 60_000);
+
+  it("names a missing file without its address, and ignores 'who am I' answered by 401", async () => {
+    const verdict = await seen("/erreurs", "clean", "visit_errors");
+    expect(verdict).toBe("WARN 2 of the page's own files do not load: manque.js");
+  }, 60_000);
+
+  it("sees a focus colour that arrives slowly", async () => {
+    expect(await seen("/focus-lent", "clean", "visit_keyboard")).toMatch(/^PASS/);
+  }, 60_000);
+
+  it("recognises a menu made of buttons, and a checkbox as large as its label", async () => {
+    expect(await seen("/menu-boutons", "flow", "visit_menu")).toBe(
+      "PASS the menu opens and shows 2 more buttons"
+    );
+    expect(await seen("/cases", "clean", "visit_phone")).toMatch(/^PASS/);
+  }, 90_000);
+
+  it("keeps its time, and names each control it had no time for", async () => {
+    const { result } = await visit("/bonne", undefined, { budgetMs: 1 });
+    expect(result.visit?.reason).toBe("time budget reached");
+    const late = result.findings.filter((item) => item.observed.startsWith("not done: the time"));
+    expect(late.map((item) => item.id)).toEqual(
+      expect.arrayContaining(["visit_back", "visit_menu", "visit_contrast", "visit_rtl"])
+    );
+    expect(late.every((item) => item.status === "SKIPPED")).toBe(true);
+  }, 60_000);
+
+  it("records how long the visit really took, not only the reading of the page", async () => {
+    const { result } = await visit("/bonne", ["world"]);
+    expect(result.totalDurationMs).toBeGreaterThanOrEqual(result.visit?.durationMs ?? 0);
+    expect(result.totalDurationMs).toBeGreaterThan(result.durationMs);
   }, 60_000);
 });
 

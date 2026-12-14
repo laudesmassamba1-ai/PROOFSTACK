@@ -2,14 +2,38 @@ import { ArrowUp, Maximize2, MessageSquareText, Plug, Plus, X } from "lucide-rea
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useI18n } from "../../i18n/index.js";
-import { type ApiError, apiFetch } from "../../lib/api.js";
+import { apiFetch } from "../../lib/api.js";
 import { type AssistantRequest, onAssistantRequest } from "../../lib/assistant.js";
+import {
+  type AssistantAction,
+  askAssistant,
+  contextOfScreen,
+  type LiveStep,
+  type ScreenContext,
+  suggestionsFor,
+  type TurnPhase,
+  turnActions,
+} from "../../lib/assistantTurn.js";
 import { errorText } from "../../lib/errorText.js";
 import { isModule, MODULE_COPY } from "../../lib/modules.js";
 import { useSession } from "../../lib/session.js";
+import { AssistantActions, LiveSteps, MeasuredFacts } from "./AssistantTurn.js";
 import { ChatMarkdown } from "./ChatMarkdown.js";
 
-type Message = { id: number; role: "user" | "assistant"; text: string };
+type Message = {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  facts?: { text: string; source: string }[];
+  actions?: AssistantAction[];
+};
+
+interface PanelAnswer {
+  conversationId?: string;
+  message?: string;
+  trace?: { tool: string; summary: string; actions?: AssistantAction[] }[];
+  error?: { code?: string; message?: string; details?: Record<string, unknown> };
+}
 type Availability = "loading" | "ready" | "missing";
 
 /**
@@ -29,6 +53,10 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   const [conversation, setConversation] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<{ steps: LiveStep[]; phase: TurnPhase | null }>({
+    steps: [],
+    phase: null,
+  });
   const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState<Pick<AssistantRequest, "context" | "label">>({});
   const input = useRef<HTMLTextAreaElement>(null);
@@ -46,11 +74,28 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
 
   // A module page is about that module without the person having to say so.
   const routeModule = /^\/app\/modules\/([a-z]+)/.exec(location.pathname)?.[1];
-  const context =
-    focus.context ??
-    (isModule(routeModule) ? ({ kind: "module", module: routeModule } as const) : undefined);
+  const screen: ScreenContext | null = isModule(routeModule)
+    ? { kind: "module", module: routeModule }
+    : contextOfScreen(location.pathname, location.search);
+  const context: ScreenContext | undefined = focus.context ?? screen ?? undefined;
+  const contextKey = JSON.stringify(context ?? null);
   const label =
-    focus.label ?? (isModule(routeModule) ? MODULE_COPY[routeModule].name[locale] : undefined);
+    focus.label ??
+    (isModule(routeModule)
+      ? MODULE_COPY[routeModule].name[locale]
+      : screen?.kind === "report"
+        ? fr
+          ? "ce rapport"
+          : "this report"
+        : screen?.kind === "project"
+          ? fr
+            ? "ce site"
+            : "this site"
+          : undefined);
+
+  // What was handed over belongs to the screen it came from.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the screen is the trigger
+  useEffect(() => setFocus({}), [location.pathname, location.search]);
 
   useEffect(() => {
     if (!open || !workspaceId) return;
@@ -90,65 +135,80 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new message is the trigger
   useEffect(() => {
     thread.current?.scrollTo({ top: thread.current.scrollHeight });
-  }, [messages, busy]);
+  }, [messages, busy, live]);
 
   const suggestions = useMemo(
-    () =>
-      fr
-        ? [
-            "Que dois-je corriger en premier ?",
-            "Explique-moi mon dernier rapport simplement.",
-            "Qu'est-ce qui n'a pas pu être testé ?",
-          ]
-        : [
-            "What should I fix first?",
-            "Explain my latest report in plain words.",
-            "What could not be tested?",
-          ],
-    [fr]
+    () => suggestionsFor({ kind: context?.kind, pathname: location.pathname }, fr),
+    [context?.kind, location.pathname, fr]
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `contextKey` is `context` by value
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, about?: ScreenContext) => {
       const message = text.trim();
       if (!message || busy || !workspaceId) return;
+      const asked = about ?? context;
       setDraft("");
       setError(null);
       setBusy(true);
+      setLive({ steps: [], phase: null });
       counter.current += 1;
       setMessages((items) => [...items, { id: counter.current, role: "user", text: message }]);
-      try {
-        const body = await apiFetch<{ conversationId: string; message: string }>(
-          "/api/v1/ai/chat",
-          {
-            method: "POST",
-            body: {
-              workspaceId,
-              message,
-              effort: "balanced",
-              ...(conversation ? { conversationId: conversation } : {}),
-              ...(context ? { context } : {}),
-            },
-          }
-        );
-        setConversation(body.conversationId);
-        counter.current += 1;
-        setMessages((items) => [
-          ...items,
-          { id: counter.current, role: "assistant", text: body.message },
-        ]);
-      } catch (caught) {
-        const apiError = caught as ApiError;
-        if (apiError.code === "ai_not_configured") setAvailability("missing");
-        else setError(errorText(apiError, fr));
+      const giveBack = () => {
         // The question goes back in the field: a failure must not cost what was typed.
         setMessages((items) => items.slice(0, -1));
         setDraft(message);
+      };
+      try {
+        const reply = await askAssistant<PanelAnswer>(
+          {
+            workspaceId,
+            message,
+            effort: "balanced",
+            ...(conversation ? { conversationId: conversation } : {}),
+            ...(asked ? { context: asked } : {}),
+          },
+          {
+            onStep: (index, step) =>
+              setLive((current) => {
+                const steps = [...current.steps];
+                steps[index] = step;
+                return { ...current, steps };
+              }),
+            onPhase: (phase) => setLive((current) => ({ ...current, phase })),
+          }
+        );
+        if (!reply.ok) {
+          if (reply.data.error?.code === "ai_not_configured") setAvailability("missing");
+          else setError(errorText(reply.data.error ?? { message: `HTTP ${reply.status}` }, fr));
+          giveBack();
+          return;
+        }
+        const { conversationId, message: answer, trace } = reply.data;
+        if (conversationId) setConversation(conversationId);
+        counter.current += 1;
+        setMessages((items) => [
+          ...items,
+          {
+            id: counter.current,
+            role: "assistant",
+            text: answer ?? "",
+            facts: (trace ?? []).map((step) => ({ text: step.summary, source: step.tool })),
+            actions: turnActions(trace),
+          },
+        ]);
+      } catch {
+        setError(
+          fr
+            ? "La connexion s'est coupée avant la réponse. Votre question est gardée."
+            : "The connection was cut before the answer. Your question is kept."
+        );
+        giveBack();
       } finally {
         setBusy(false);
       }
     },
-    [busy, workspaceId, conversation, context, fr]
+    [busy, workspaceId, conversation, contextKey, fr]
   );
 
   const submit = (event: FormEvent) => {
@@ -181,7 +241,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
           </button>
         ) : null}
         <Link
-          to="/app/ai"
+          to={conversation ? `/app/ai?conversation=${conversation}` : "/app/ai"}
           className="ws-icon"
           aria-label={fr ? "Ouvrir en grand" : "Open full page"}
           onClick={onClose}
@@ -223,8 +283,8 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
           <div className="ws-assistant-empty">
             <p>
               {fr
-                ? "Posez votre question en français. Je réponds à partir de vos rapports."
-                : "Ask in plain words. I answer from your reports."}
+                ? "Posez votre question. Je réponds à partir de ce que vos scans ont mesuré."
+                : "Ask your question. I answer from what your scans measured."}
             </p>
             <ul>
               {suggestions.map((suggestion) => (
@@ -242,19 +302,24 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
               {message.role === "user" ? (
                 <p>{message.text}</p>
               ) : (
-                <ChatMarkdown text={message.text} />
+                <>
+                  <MeasuredFacts facts={message.facts ?? []} fr={fr} level="h3" />
+                  <ChatMarkdown text={message.text} />
+                  {workspaceId ? (
+                    <AssistantActions
+                      actions={message.actions ?? []}
+                      workspaceId={workspaceId}
+                      fr={fr}
+                      disabled={busy}
+                      onAsk={(text, about) => void send(text, about)}
+                    />
+                  ) : null}
+                </>
               )}
             </div>
           ))
         )}
-        {busy ? (
-          <p className="ws-thinking" role="status">
-            <span aria-hidden="true" />
-            <span aria-hidden="true" />
-            <span aria-hidden="true" />
-            {fr ? "Lecture de vos rapports" : "Reading your reports"}
-          </p>
-        ) : null}
+        {busy ? <LiveSteps steps={live.steps} phase={live.phase} fr={fr} /> : null}
         {error ? (
           <p className="ws-assistant-error" role="alert">
             {error}

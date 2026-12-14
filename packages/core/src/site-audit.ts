@@ -137,6 +137,7 @@ function riskOf(module: string, id: string): "low" | "medium" | "high" | undefin
 }
 
 export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditResult> {
+  const startedAt = Date.now();
   const doFetch = options.fetchImpl ?? fetch;
   const guard = (url: URL): void => {
     assertScannableUrl(url.toString(), { allowPrivate: options.allowPrivate });
@@ -588,7 +589,12 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   ];
 
   return {
-    scan: { ...scan, findings: mergedFindings, modules: moduleSummaries },
+    scan: {
+      ...scan,
+      totalDurationMs: Date.now() - startedAt,
+      findings: mergedFindings,
+      modules: moduleSummaries,
+    },
     login: loginReport,
     site: {
       pages: measured,

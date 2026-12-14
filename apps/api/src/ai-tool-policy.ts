@@ -18,6 +18,11 @@ export const AI_TOOL_PERMISSIONS: Record<string, PermissionClass> = {
   recent_runs: "read",
   recent_findings: "read",
   get_report: "read",
+  latest_report: "read",
+  correction_order: "read",
+  // Prepares a button and launches nothing: the scan starts on the person's click, through
+  // the product's own route, with its role, quota and rate checks.
+  propose_scan: "read",
   project_code: "read",
   read_repo: "read",
   capabilities: "read",

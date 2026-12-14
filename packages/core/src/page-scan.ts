@@ -25,10 +25,14 @@
  */
 
 import {
+  attr,
+  attrTags,
   cleanFindings,
+  contentMarkup,
   imageFindings,
   type PageStructure,
   pageStructure,
+  withoutTags,
 } from "@proofcore/module-clean";
 import { failFindings } from "@proofcore/module-fail";
 import {
@@ -63,6 +67,12 @@ export interface PageRenderer {
     status: number;
     /** How it was rendered, written into the report so nothing is claimed silently. */
     basis: "rendered_dom";
+    /**
+     * Set when `html` is a summary (links, headings, forms, text) and not the document: good
+     * enough to crawl and to find a sign-in, but it lost the language, the heading levels and
+     * the viewport, and judging it would invent defects.
+     */
+    partial?: boolean;
   } | null>;
   /**
    * Sign in through the page itself, in the browser.
@@ -164,6 +174,11 @@ export interface ScanModuleSummary {
 }
 
 export interface ScanResult {
+  /**
+   * Everything the scan took, browser visit included. `durationMs` is the reading of the page
+   * alone: a page that answers in 120 ms may be visited for twenty seconds.
+   */
+  totalDurationMs: number;
   url: string;
   finalUrl: string;
   status: number;
@@ -659,9 +674,7 @@ const ENTITIES: Record<string, string> = {
 
 /** The text a reader would see, roughly: tags removed, entities decoded, spacing normalised. */
 export function visibleText(html: string): string {
-  return html
-    .replace(/<(script|style|template|noscript)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+  return withoutTags(contentMarkup(html))
     .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, entity: string) => {
       if (entity.startsWith("#x"))
         return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
@@ -694,14 +707,8 @@ function renderedIsRicher(before: string, after: string): boolean {
   return visibleText(after).length > visibleText(before).length + 20;
 }
 
-function attrTags(html: string, tag: string): string[] {
-  return [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))].map((match) => match[0]);
-}
-
-function attr(tag: string, name: string): string | null {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
-  return match ? (match[2] ?? match[3] ?? match[4] ?? "") : null;
-}
+/** The reason written on every reading that needs the page a browser would have drawn. */
+const SHELL_OBSERVATION = "client-rendered shell; this requires a browser to measure";
 
 function finding(
   module: ScanModule,
@@ -713,33 +720,64 @@ function finding(
   return { module, id, status, observed, why };
 }
 
-/** Dates written in formats that only one region understands: 12/31/2024, 31.12.2024. */
-function ambiguousDates(text: string): string[] {
-  const patterns = [
-    /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, // 12/31/2024 — ambiguous outside en-US
-    /\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, // 31.12.2024 — ambiguous outside parts of Europe
-  ];
+/**
+ * Dates that two readers understand differently: 03/04/2026 is March or April, and
+ * 12/31/2024 has no 31st month outside the US.
+ *
+ * A day above 12 written first (31/12/2024) can only be read one way, so it is accepted on a
+ * page that is not in English. `2.10.15` is a version and `10.12.34.56` an address: with
+ * dots, only a four-digit year makes a date.
+ */
+function ambiguousDates(text: string, lang: string | null): string[] {
   const found = new Set<string>();
-  for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) found.add(match[0]);
+  const english = !lang || /^en\b/i.test(lang);
+  for (const pattern of [
+    /(?<![\d/.])(\d{1,2})\/(\d{1,2})\/(?:\d{4}|\d{2})(?![\d/])/g,
+    /(?<![\d.])(\d{1,2})\.(\d{1,2})\.\d{4}(?!\d|\.\d)/g,
+  ]) {
+    for (const match of text.matchAll(pattern)) {
+      const first = Number(match[1]);
+      const second = Number(match[2]);
+      if (first < 1 || second < 1 || first > 31 || second > 31) continue;
+      if (first > 12 && second > 12) continue;
+      if (first > 12 && !english) continue;
+      found.add(match[0]);
+    }
     if (found.size > 6) break;
   }
   return [...found].slice(0, 6);
 }
 
-/** The three conventions a price can be written in, which decide how a form is read. */
+/**
+ * The two conventions a price can be written in, which decide how a form is read.
+ *
+ * In `25 € 30 €` the second sign belongs to 25, not to 30: a sign that sits between two
+ * numbers is attributed to the one it touches first, or one convention would look like two.
+ */
 function priceFormats(text: string): string[] {
   const found: string[] = [];
   // XOF/XAF have no minor unit, so the amount may carry no decimals at all: `12 500 FCFA`
   // is a complete price, and a detector that required `,00` would miss most West-African
   // shops — the exact case this product is built for.
-  if (/\d(?:[\d.,\s]*\d)?\s?(?:€|\$|£|XOF|XAF|FCFA|CHF|\bEUR\b|\bUSD\b)\b/i.test(text)) {
+  const sign = "(?:€|\\$|£|(?:XOF|XAF|FCFA|CHF|EUR|USD)(?![a-z]))";
+  if (new RegExp(`(?<!(?:€|\\$|£)\\s?[\\d.,]*)\\d\\s?${sign}`, "i").test(text)) {
     found.push("symbol after the amount (fr/de convention)");
   }
-  if (/(?:€|\$|£|XOF|XAF|FCFA)\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/i.test(text)) {
+  if (new RegExp(`(?<![\\d]\\s?|[a-z])${sign}\\s?\\d`, "i").test(text)) {
     found.push("symbol before the amount (en convention)");
   }
   return found;
+}
+
+const PERSONAL_FIELD = new Set(["text", "email", "tel"]);
+
+/** Fields where a person types something about themselves: a search box is not one. */
+function personalFields(inputs: readonly string[]): string[] {
+  return inputs.filter((tag) => {
+    const type = (attr(tag, "type") ?? "text").toLowerCase() || "text";
+    const name = `${attr(tag, "name") ?? ""} ${attr(tag, "id") ?? ""} ${attr(tag, "role") ?? ""}`;
+    return PERSONAL_FIELD.has(type) && !/(?:^|[\s_-])(?:q|s|query|search|recherche)\b/i.test(name);
+  });
 }
 
 function analyse(body: {
@@ -752,15 +790,31 @@ function analyse(body: {
   probes: { url: string; status: number | null }[];
   /** True when a browser rendered `html`: the interface checks read the real page. */
   rendered?: boolean;
+  /** What the server sent, when `html` is what a browser made of it. */
+  served?: { html: string; bytes: number };
 }): { findings: ScanFinding[]; checkoutUrl: URL | null; structure: PageStructure | null } {
   const { html, headers, url } = body;
   const findings: ScanFinding[] = [];
   const text = visibleText(html);
+  const content = contentMarkup(html);
+  // An empty shell says nothing about fields, prices or links: those readings are skipped,
+  // because "none found" on a page nobody has seen is not a measurement.
+  const unseen = body.rendered !== true && isClientShell(html);
+  const seen = (
+    module: ScanModule,
+    id: string,
+    status: ScanStatus,
+    observed: string,
+    why: string
+  ): ScanFinding =>
+    unseen
+      ? finding(module, id, "SKIPPED", SHELL_OBSERVATION, why)
+      : finding(module, id, status, observed, why);
   // Readings shared with WORLD. CLEAN reads the same facts in its own module; the scan
   // keeps them here so the report has one decoding of the document, not two.
   const htmlTags = attrTags(html, "html");
   const lang = htmlTags[0] ? attr(htmlTags[0] as string, "lang") : null;
-  const inputs = attrTags(html, "input").filter(
+  const inputs = attrTags(content, "input").filter(
     (tag) => !["hidden", "submit", "button"].includes((attr(tag, "type") ?? "text").toLowerCase())
   );
   // FAIL and CLEAN live in their own modules (packages/modules/fail, packages/modules/clean).
@@ -768,12 +822,19 @@ function analyse(body: {
   // finding ids and their order are unchanged.
   findings.push(...failFindings({ html, headers, url, text }));
   findings.push(
-    ...cleanFindings({ html, text, bytes: body.bytes, rendered: body.rendered === true })
+    ...cleanFindings({
+      html,
+      text,
+      // The weight is what travelled, not what scripts built once it had arrived.
+      bytes: body.served?.bytes ?? body.bytes,
+      rendered: body.rendered === true,
+      ...(body.served ? { served: body.served.html } : {}),
+    })
   );
   // Image quality without a vision model: markup and bytes answer what a visitor feels.
   findings.push(...imageFindings({ html, baseUrl: url.toString() }));
 
-  const links = attrTags(html, "a");
+  const links = attrTags(content, "a");
 
   // ----------------------------------------------------------------- FLOW
   //
@@ -786,7 +847,9 @@ function analyse(body: {
     const candidates = links
       .map((tag) => attr(tag, "href") ?? "")
       .filter((href) =>
-        /(?:^|\/)(?:cart|panier|checkout|commande|order|basket|paiement|payment)\b/i.test(href)
+        /(?:^|\/)(?:cart|panier|checkout|commande|order|basket|paiement|payment)(?:\.[a-z]+)?(?:[/?#]|$)/i.test(
+          href
+        )
       );
     return candidates[0] ?? null;
   })();
@@ -799,7 +862,7 @@ function analyse(body: {
     }
   }
   findings.push(
-    finding(
+    seen(
       "flow",
       "journey_entry",
       "PASS",
@@ -808,7 +871,7 @@ function analyse(body: {
     )
   );
   findings.push(
-    finding(
+    seen(
       "flow",
       "journey_tls",
       !checkoutUrl ? "PASS" : checkoutUrl.protocol === "https:" ? "PASS" : "FAIL",
@@ -827,13 +890,16 @@ function analyse(body: {
     ["FedaPay", /fedapay/i],
     ["Kkiapay", /kkiapay/i],
     ["CinetPay", /cinetpay/i],
-    ["Mobile Money", /mobile money|mtn momo|moov money|orange money|wave\b/i],
+    [
+      "Mobile Money",
+      /mobile money|mtn momo|moov money|orange money|\bwave (?:money|mobile)|pay\.wave\.com/i,
+    ],
   ] as const;
   const detectedProviders = providers
     .filter(([, pattern]) => pattern.test(html))
     .map(([name]) => name);
   findings.push(
-    finding(
+    seen(
       "flow",
       "payment_methods",
       "PASS",
@@ -844,15 +910,18 @@ function analyse(body: {
     )
   );
   // A payment form without a token field is a form that can be replayed or forged.
-  const journeyForms = attrTags(html, "form").filter((tag) =>
-    /(?:checkout|payment|paiement|cart|panier)/i.test(attr(tag, "action") ?? "")
+  const journeyForms = attrTags(content, "form").filter(
+    (tag) =>
+      // A GET form only opens an address: there is no order in it to forge.
+      (attr(tag, "method") ?? "get").toLowerCase() === "post" &&
+      /(?:checkout|payment|paiement|cart|panier)/i.test(attr(tag, "action") ?? "")
   );
   const hasToken = attrTags(html, "input").some((tag) => {
     const name = (attr(tag, "name") ?? "").toLowerCase();
     return /csrf|token|nonce|_wpnonce/.test(name);
   });
   findings.push(
-    finding(
+    seen(
       "flow",
       "journey_csrf",
       journeyForms.length === 0 ? "PASS" : hasToken ? "PASS" : "WARN",
@@ -864,14 +933,22 @@ function analyse(body: {
       "Without a token an order form can be replayed or submitted from another site."
     )
   );
+  const prices = priceFormats(text);
+  const refund =
+    /refund|rembours|r[ée]tractation|returns? policy|politique de retours?|retours? (?:gratuits?|et [ée]changes?)|free returns/i.test(
+      `${text} ${links.join(" ")}`
+    );
+  const sells = journeyHref !== null || detectedProviders.length > 0 || prices.length > 0;
   findings.push(
-    finding(
+    seen(
       "flow",
       "refund_path",
-      /(?:refund|remboursement|retour|returns|r\u00e9tractation)/i.test(html) ? "PASS" : "WARN",
-      /(?:refund|remboursement|r\u00e9tractation)/i.test(html)
+      refund ? "PASS" : sells ? "WARN" : "SKIPPED",
+      refund
         ? "a refund or returns reference appears in the page"
-        : "no refund or returns path on this page",
+        : sells
+          ? "no refund or returns path on this page"
+          : "nothing is sold on this page: no refund to describe",
       "A customer who cannot see how to be refunded escalates to a chargeback."
     )
   );
@@ -944,9 +1021,9 @@ function analyse(body: {
       "Arabic and Hebrew need a direction, or the whole layout mirrors wrongly."
     )
   );
-  const dates = ambiguousDates(text);
+  const dates = ambiguousDates(text, lang);
   findings.push(
-    finding(
+    seen(
       "world",
       "ambiguous_dates",
       dates.length === 0 ? "PASS" : "WARN",
@@ -954,9 +1031,8 @@ function analyse(body: {
       "12/31/2024 reads as an error in most of the world, and 31/12/2024 in the US."
     )
   );
-  const prices = priceFormats(text);
   findings.push(
-    finding(
+    seen(
       "world",
       "price_format",
       prices.length >= 2 ? "WARN" : "PASS",
@@ -964,25 +1040,30 @@ function analyse(body: {
       "Two price conventions on one page means one of them is wrong for that reader."
     )
   );
-  const telInputs = attrTags(html, "input").filter((tag) => (attr(tag, "type") ?? "") === "tel");
-  const autocomplete = attrTags(html, "input").filter((tag) => attr(tag, "autocomplete"));
+  const personal = personalFields(inputs);
+  const telInputs = personal.filter((tag) => (attr(tag, "type") ?? "").toLowerCase() === "tel");
+  const autocomplete = personal.filter((tag) => attr(tag, "autocomplete"));
+  const hinted = personal.filter(
+    (tag) =>
+      /^(?:tel|email)$/i.test(attr(tag, "type") ?? "") ||
+      attr(tag, "autocomplete") ||
+      attr(tag, "inputmode")
+  );
   findings.push(
-    finding(
+    seen(
       "world",
       "input_hints",
-      telInputs.length > 0 || autocomplete.length > 0
-        ? "PASS"
-        : inputs.length > 0
-          ? "WARN"
-          : "PASS",
+      personal.length === 0 || hinted.length > 0 ? "PASS" : "WARN",
       inputs.length === 0
         ? "no fields: no input hint to give"
-        : `${telInputs.length} tel, ${autocomplete.length} with autocomplete`,
+        : personal.length === 0
+          ? "no personal field: no input hint to give"
+          : `${telInputs.length} tel, ${autocomplete.length} with autocomplete`,
       "inputmode and autocomplete are what give the right keyboard in the right country."
     )
   );
   findings.push(
-    finding(
+    seen(
       "world",
       "translation_targets",
       "PASS",
@@ -1000,7 +1081,7 @@ function analyse(body: {
       /\.(?:csv|json|xml|xlsx?|pdf|zip|tsv|ndjson)(?:\?|#|$)/i.test(attr(tag, "href") ?? "")
   );
   findings.push(
-    finding(
+    seen(
       "exit",
       "export_affordances",
       downloads.length > 0 ? "PASS" : "WARN",
@@ -1026,9 +1107,17 @@ function analyse(body: {
     finding(
       "exit",
       "structured_data",
-      jsonLd.length === 0 ? "WARN" : validJsonLd === jsonLd.length ? "PASS" : "FAIL",
       jsonLd.length === 0
-        ? "no JSON-LD block"
+        ? unseen
+          ? "SKIPPED"
+          : "WARN"
+        : validJsonLd === jsonLd.length
+          ? "PASS"
+          : "FAIL",
+      jsonLd.length === 0
+        ? unseen
+          ? SHELL_OBSERVATION
+          : "no JSON-LD block"
         : `${validJsonLd} of ${jsonLd.length} JSON-LD block(s) parse`,
       "Machine-readable data that does not parse is data nobody can import."
     )
@@ -1044,12 +1133,20 @@ function analyse(body: {
       "Whether an API can be exported from needs its documentation, not a screenshot."
     )
   );
+  const styles = attrTags(html, "link").filter((tag) => /stylesheet/i.test(attr(tag, "rel") ?? ""));
+  const printRules =
+    /@media[^{]*\bprint\b/i.test(html) ||
+    [...styles, ...attrTags(html, "style")].some((tag) => /print/i.test(attr(tag, "media") ?? ""));
   findings.push(
-    finding(
+    seen(
       "exit",
       "print_styles",
-      /@media\s+print/i.test(html) ? "PASS" : "WARN",
-      /@media\s+print/i.test(html) ? "print stylesheet present" : "not detected in the HTML",
+      printRules ? "PASS" : styles.length > 0 ? "SKIPPED" : "WARN",
+      printRules
+        ? "print stylesheet present"
+        : styles.length > 0
+          ? "the external stylesheets were not read: print rules may be there"
+          : "not detected in the HTML",
       "Receipts and invoices are printed; a page with no print rules wastes the paper."
     )
   );
@@ -1057,6 +1154,23 @@ function analyse(body: {
   // Ce que l'écran d'analyse montre pendant qu'il tourne : sections, titres, images,
   // formulaires et déclarations de mise à l'échelle, comptés sur le document mesuré.
   return { findings, checkoutUrl, structure: pageStructure(html, text) };
+}
+
+/**
+ * A module whose passes are all "there was nothing to check" has judged nothing.
+ *
+ * FLOW on a page without a journey, or any module on a shell no browser drew, must not be
+ * shown as a success: its subject was not there.
+ */
+function nothingToJudge(module: ScanModule, own: ScanFinding[]): boolean {
+  if (own.some((item) => item.status === "SKIPPED" && item.observed === SHELL_OBSERVATION)) {
+    return true;
+  }
+  return (
+    module === "flow" &&
+    own.some((item) => item.id === "journey_reachable" && item.status === "SKIPPED") &&
+    !own.some((item) => item.id.startsWith("visit_") && item.status === "PASS")
+  );
 }
 
 /** Weighted score: a skipped check is neutral, a failure costs more than a warning. */
@@ -1083,7 +1197,9 @@ function summarise(findings: ScanFinding[], module: ScanModule): ScanModuleSumma
         ? "not_measured"
         : warnings > 0
           ? "warnings"
-          : "pass";
+          : nothingToJudge(module, own)
+            ? "not_measured"
+            : "pass";
   return { module, passed, warnings, failed, skipped, score, verdict };
 }
 
@@ -1121,7 +1237,8 @@ export function redactProbes(
 function redactObservation(item: ScanFinding): string {
   // The categories whose observation is a locator or a value, not a measurement.
   if (item.id === "journey_entry") {
-    return item.status === "PASS"
+    // "None on this page" is also a PASS: there was nothing to fail. It is not a discovery.
+    return item.status === "PASS" && !/^no /.test(item.observed)
       ? "an entry point to the journey was found (exact location withheld)"
       : "no entry point to the journey was found on this page";
   }
@@ -1321,6 +1438,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
   // browser, render it and measure the real DOM instead of an empty div. The renderer is
   // called at most once, only for shells, and a failure keeps the server response.
   let rendered = false;
+  let served: { html: string; bytes: number } | undefined;
   if (html && options.renderer) {
     try {
       const view = await options.renderer.render({
@@ -1328,7 +1446,8 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         headers: withLogin.headers,
         timeoutMs: options.timeoutMs,
       });
-      if (view && renderedIsRicher(html, view.html)) {
+      if (view && view.partial !== true && renderedIsRicher(html, view.html)) {
+        served = { html, bytes };
         html = view.html;
         finalUrl = assertScannableUrl(view.finalUrl, { allowPrivate: options.allowPrivate });
         status = view.status;
@@ -1354,6 +1473,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         durationMs,
         probes: [],
         rendered,
+        ...(served ? { served } : {}),
       })
     : {
         findings: [
@@ -1450,6 +1570,13 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
         });
         visit = seen.report;
         findings.push(...seen.findings);
+        // "The images were not requested" stopped being true: the browser displayed them.
+        const shown = seen.findings.find((item) => item.id === "visit_images");
+        const asked = findings.find((item) => item.id === "image_reachable");
+        if (shown && asked && shown.status !== "SKIPPED") {
+          asked.status = shown.status;
+          asked.observed = shown.observed;
+        }
       } catch (error) {
         // The document was read and judged; losing the browser must not lose the report.
         visit = idle(error instanceof Error ? error.message.slice(0, 200) : "browser failure");
@@ -1471,12 +1598,17 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
       const { response: probeResponse } = await fetchFollowing(checked, options, 3);
       probes.push({ url: checked.toString(), status: probeResponse.status });
       const ok = probeResponse.status < 400;
+      // A cart that wants a session, or a server that refuses robots, is not a broken journey:
+      // it was simply not seen.
+      const closed = [401, 403, 407, 429, 999].includes(probeResponse.status);
       findings.push(
         finding(
           "flow",
           "journey_reachable",
-          ok ? "PASS" : "FAIL",
-          `HTTP ${probeResponse.status} on ${checked.pathname || "/"}`,
+          ok ? "PASS" : closed ? "SKIPPED" : "FAIL",
+          closed
+            ? `the entry point refuses an anonymous visitor (HTTP ${probeResponse.status})`
+            : `HTTP ${probeResponse.status} on ${checked.pathname || "/"}`,
           "An entry point that answers an error is a journey the customer cannot start."
         )
       );
@@ -1645,6 +1777,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
   const visibleProbes = redactProbes(probes, ownership);
 
   return {
+    totalDurationMs: Date.now() - started,
     url: url.toString(),
     finalUrl: finalUrl.toString(),
     status,

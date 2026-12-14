@@ -1,6 +1,6 @@
 import { capabilitiesForModule, type Finding, type ScanModule } from "@proofcore/core";
 import { z } from "zod";
-import { findingsForAnalysis } from "./findings.js";
+import { analysisOfReport, readableFindings } from "./ai-reports.js";
 import { HttpError } from "./http/errors.js";
 import type { Services } from "./http/services.js";
 
@@ -15,6 +15,8 @@ import type { Services } from "./http/services.js";
  */
 export const aiContextSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("analysis"), analysisId: z.string().min(1).max(80) }).strict(),
+  /** The report open on the scan screen, known there by its scan id. */
+  z.object({ kind: z.literal("report"), auditId: z.string().min(1).max(80) }).strict(),
   z
     .object({
       kind: z.literal("finding"),
@@ -116,14 +118,22 @@ export async function buildAiPageContext(
     "",
   ];
 
-  if (context.kind === "analysis" || context.kind === "finding") {
-    const analysis = await services.store.getAnalysis(workspaceId, context.analysisId);
+  if (context.kind === "analysis" || context.kind === "finding" || context.kind === "report") {
+    const analysis =
+      context.kind === "report"
+        ? await analysisOfReport(services, workspaceId, context.auditId)
+        : await services.store.getAnalysis(workspaceId, context.analysisId);
     if (!analysis) {
       throw new HttpError(404, "context_not_found", "This analysis is not in your workspace.");
     }
     lines.push(...analysisHeader(analysis));
-    const loaded = await findingsForAnalysis(services, analysis);
+    const loaded = await readableFindings(services, analysis);
     lines.push(...findingsSummary(loaded.findings));
+    if (loaded.withheld.length > 0) {
+      lines.push(
+        `Free report: ${loaded.withheld.length} tests ran but their results are withheld (${loaded.withheld.join(", ")}). Name them if useful; never guess a result.`
+      );
+    }
     if (!loaded.loaded) {
       lines.push("The stored payload could not be read; do not invent findings for it.");
     }

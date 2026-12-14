@@ -25,6 +25,8 @@ export interface VisitRequest {
   type: string;
   status: number;
   failed?: boolean;
+  /** The page or the browser gave up on it: a dropped preload is not a missing file. */
+  canceled?: boolean;
 }
 
 /** The gestures a visit needs. Implemented over CDP locally and over Puppeteer on the Worker. */
@@ -106,6 +108,17 @@ export interface VisitInput {
   onStep?: (step: VisitStep) => void | Promise<void>;
   onView?: (view: { picture: string; url: string; device: "desktop" | "phone" }) => void;
 }
+
+/**
+ * Total time a visit may take, and what a gesture already started may add to it. Together
+ * they keep a visit under 45 seconds, whatever the page does.
+ */
+const BUDGET_MS = 40_000;
+const GRACE_MS = 4_000;
+/** Kept for the phone: five slow journeys must not cost the visit its second half. */
+const PHONE_RESERVE_MS = 9_000;
+/** A model that is slow to choose loses its turn to the built-in reading of the labels. */
+const PLAN_MS = 10_000;
 
 const JOURNEY_MODULES: readonly JourneyModule[] = ["flow", "exit", "world"];
 const MAX_JOURNEYS = 5;
@@ -258,7 +271,10 @@ const READ_CONTROLS = `(() => { ${VISIBLE}
 /** A popup would be a page without our safeguards: keep every journey in this tab. */
 const STAY_HERE = `(() => {
   window.open = (url) => { if (url) location.href = url; return null; };
-  for (const el of document.querySelectorAll('[target]')) el.removeAttribute('target');
+  for (const el of document.querySelectorAll('[target]')) {
+    if (/_blank/i.test(el.getAttribute('target') || '')) el.setAttribute('data-visit-tab', '');
+    el.removeAttribute('target');
+  }
 })()`;
 
 const SIGNATURE = `(() => {
@@ -293,7 +309,7 @@ const aim = (control: VisitControl) => `(() => { ${VISIBLE}
   const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
   const top = document.elementFromPoint(x, y);
   const covered = !!top && top !== el && !el.contains(top) && !top.contains(el);
-  return { x, y, covered, by: covered ? (top.id || String(top.className).slice(0, 40) || top.tagName.toLowerCase()) : '' };
+  return { x, y, tab: el.hasAttribute('data-visit-tab'), covered, by: covered ? (top.id || String(top.className).slice(0, 40) || top.tagName.toLowerCase()) : '' };
 })()`;
 
 const COOKIE_BUTTON = `(() => { ${VISIBLE}
@@ -305,9 +321,12 @@ const COOKIE_BUTTON = `(() => { ${VISIBLE}
   return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), text: label(el) };
 })()`;
 
-const IMAGES = `(() => {
-  const all = [...document.images].filter((img) => img.currentSrc || img.src);
-  const broken = all.filter((img) => img.complete && img.naturalWidth === 0);
+/** A picture that is hidden leaves no hole, and an SVG without a size is not a broken one. */
+const IMAGES = `(async () => {
+  const all = [...document.images].filter((img) => (img.currentSrc || img.src) && img.getClientRects().length > 0);
+  const doubtful = all.filter((img) => img.complete && img.naturalWidth === 0);
+  const checks = await Promise.all(doubtful.map((img) => Promise.race([img.decode().then(() => false, () => true), new Promise((r) => setTimeout(() => r(true), 1500))])));
+  const broken = doubtful.filter((img, i) => checks[i]);
   return { total: all.length, broken: broken.length, names: broken.slice(0, 3).map((img) => (img.currentSrc || img.src).split('?')[0].split('/').pop().slice(0, 60)) };
 })()`;
 
@@ -330,6 +349,9 @@ const STORAGE = `(() => {
 const FOCUSABLE = `(() => { ${VISIBLE}
   document.activeElement && document.activeElement.blur && document.activeElement.blur();
   scrollTo(0, 0);
+  // After a click, Tab resumes from the clicked place. Start from the top, like a newcomer.
+  const start = document.createElement('span'); start.tabIndex = -1;
+  document.body.prepend(start); start.focus({ preventScroll: true }); start.remove();
   return [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[tabindex]')].filter((el) => visible(el) && !el.disabled && el.tabIndex >= 0).length;
 })()`;
 
@@ -337,48 +359,184 @@ const FOCUSABLE = `(() => { ${VISIBLE}
 const FOCUS = `(() => {
   const el = document.activeElement;
   if (!el || el === document.body || el === document.documentElement) return null;
-  const look = (node) => { const s = getComputedStyle(node); return [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineStyle + s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor, s.borderWidth, s.backgroundColor, s.color, s.textDecorationLine].join('|'); };
-  const chain = (node) => [node, node.parentElement].filter(Boolean).map(look).join('/');
-  const focused = chain(el);
+  // A transition would still show the resting colours at the instant we look: stop it first.
+  const parts = [el, el.parentElement].filter(Boolean);
+  const kept = parts.map((node) => node.style.transition);
+  for (const node of parts) node.style.transition = 'none';
+  const paint = (s) => [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineStyle + s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor, s.borderWidth, s.backgroundColor, s.backgroundImage, s.color, s.textDecorationLine, s.opacity, s.transform, s.clipPath].join('|');
+  const look = (node) => { const r = node.getBoundingClientRect(); return [paint(getComputedStyle(node)), paint(getComputedStyle(node, '::before')), paint(getComputedStyle(node, '::after')), Math.round(r.width), Math.round(r.height), Math.round(r.top + scrollY)].join('~'); };
+  const chain = () => parts.map(look).join('/');
+  const focused = chain();
   window.__visitIds = window.__visitIds || new WeakMap();
   window.__visitNext = window.__visitNext || 1;
   if (!window.__visitIds.has(el)) window.__visitIds.set(el, window.__visitNext++);
-  const transition = el.style.transition; el.style.transition = 'none';
-  el.blur(); const resting = chain(el); el.focus({ preventScroll: true });
-  el.style.transition = transition;
+  el.blur(); const resting = chain(); el.focus({ preventScroll: true });
+  parts.forEach((node, i) => { node.style.transition = kept[i]; });
   return { id: window.__visitIds.get(el), visible: focused !== resting, name: String(el.getAttribute('aria-label') || el.innerText || el.name || el.tagName).replace(/\\s+/g, ' ').trim().slice(0, 40) };
 })()`;
 
-const PHONE = `(() => { ${VISIBLE}
+/** Where the page is wider than its window, and what sticks out, on either side. */
+const WIDE = `const overflow = () => {
   // innerWidth grows with the overflow on a phone; the layout width does not.
   const width = document.documentElement.scrollWidth; const view = document.documentElement.clientWidth;
   const wide = [];
   if (width > view + 2) for (const el of document.querySelectorAll('body *')) {
     const r = el.getBoundingClientRect();
-    if (r.right > view + 2 && r.width > 0) { let p = el.parentElement, scrolls = false; while (p && p !== document.body) { if (/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) { scrolls = true; break; } p = p.parentElement; }
+    if ((r.right > view + 2 || r.left < -2) && r.width > 0) { let p = el.parentElement, scrolls = false; while (p && p !== document.body) { if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) { scrolls = true; break; } p = p.parentElement; }
       if (!scrolls) wide.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList[0] ? '.' + el.classList[0] : '')); }
     if (wide.length === 3) break;
   }
-  const small = [...document.querySelectorAll('button,[role="button"],input:not([type=hidden]),select,nav a')].filter((el) => { if (!visible(el)) return false; const r = el.getBoundingClientRect(); return r.width < 24 || r.height < 24; });
-  return { width, view, wide: [...new Set(wide)], small: small.length };
+  return { width, view, wide: [...new Set(wide)] };
+};`;
+
+interface Overflow {
+  width: number;
+  view: number;
+  wide: string[];
+}
+const slides = (seen: Overflow) => seen.width > seen.view + 2;
+const named = (seen: Overflow) => seen.wide.join(", ") || "element not identified";
+
+/**
+ * A small target is a problem when the finger can hit its neighbour instead. A checkbox is
+ * as large as its label, and a short link alone on its line is reached without trouble:
+ * this is the spacing exception of WCAG 2.5.8.
+ */
+const PHONE = `(() => { ${VISIBLE} ${WIDE}
+  const targets = [...document.querySelectorAll('a[href],button,[role="button"],input:not([type=hidden]),select')].filter(visible).map((el) => {
+    const boxes = [el, ...(el.labels || [])].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0);
+    const left = Math.min(...boxes.map((r) => r.left)), right = Math.max(...boxes.map((r) => r.right));
+    const top = Math.min(...boxes.map((r) => r.top)), bottom = Math.max(...boxes.map((r) => r.bottom));
+    return { el, left, right, top, bottom, x: (left + right) / 2, y: (top + bottom) / 2, tiny: right - left < 24 || bottom - top < 24 };
+  });
+  const gap = (a, b) => Math.hypot(Math.max(b.left - a.x, 0, a.x - b.right), Math.max(b.top - a.y, 0, a.y - b.bottom));
+  const small = targets.filter((a) => a.tiny && !a.el.closest('p,li p') && targets.some((b) => b !== a && !a.el.contains(b.el) && !b.el.contains(a.el) && (gap(a, b) < 12 || (b.tiny && Math.hypot(a.x - b.x, a.y - b.y) < 24))));
+  return { ...overflow(), small: small.length };
 })()`;
 
 const MENU = `(() => { ${VISIBLE}
-  const links = () => [...document.querySelectorAll('a[href]')].filter((el) => { if (!visible(el)) return false; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }).length;
+  const onScreen = (el) => { if (!visible(el)) return false; const r = el.getBoundingClientRect(); if (!(r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)) return false;
+    // A full-screen menu hides the links of the page behind it: count what can be touched.
+    const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+    const top = document.elementFromPoint(x, y); return !!top && (el.contains(top) || top.contains(el)); };
+  const counted = (selector) => [...document.querySelectorAll(selector)].filter(onScreen);
+  const links = counted('a[href]').length;
+  const items = new Set(counted('a[href],button,[role="button"],[role="menuitem"],summary')); window.__visitSeen = window.__visitSeen || items;
+  const fresh = [...items].filter((el) => !window.__visitSeen.has(el)).length;
+  const freshLinks = [...items].filter((el) => el.tagName === 'A' && !window.__visitSeen.has(el)).length;
   const el = [...document.querySelectorAll('button,[role="button"],summary,a[href="#"]')].filter(visible).find((node) => {
     const r = node.getBoundingClientRect(); if (r.top > 160) return false;
-    const name = (node.getAttribute('aria-label') || '') + ' ' + (node.innerText || '') + ' ' + (node.getAttribute('aria-controls') || '') + ' ' + node.className + ' ' + node.id;
+    const name = (node.getAttribute('aria-label') || '') + ' ' + (node.innerText || '') + ' ' + (node.getAttribute('aria-controls') || '') + ' ' + (node.getAttribute('class') || '') + ' ' + node.id;
     return /menu|navigation|hamburger|burger|navbar-toggle/i.test(name);
   });
-  if (!el) return { found: false, links: links() };
+  if (!el) return { found: false, links, fresh, freshLinks };
   const r = el.getBoundingClientRect();
-  return { found: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), links: links() };
+  return { found: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), links, fresh, freshLinks };
+})()`;
+
+/**
+ * The contrast a reader gets, from the colours the browser painted.
+ *
+ * A text over a picture, a gradient or a translucent layer has no single background: it is
+ * counted as not read, never as wrong. Each suspect is checked again on screen, in case
+ * something that is not its parent sits between it and the colour we found.
+ */
+const CONTRAST = `(() => { ${VISIBLE}
+  const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
+  const ink = canvas.getContext('2d', { willReadFrequently: true }); const known = new Map();
+  const rgba = (color) => { if (!known.has(color)) { ink.clearRect(0, 0, 1, 1); ink.fillStyle = '#000'; ink.fillStyle = color; ink.fillRect(0, 0, 1, 1); const d = ink.getImageData(0, 0, 1, 1).data; known.set(color, [d[0], d[1], d[2], d[3] / 255]); } return known.get(color); };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+  const light = (c) => { const f = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const backdrop = (el) => { const layers = [];
+    for (let node = el; node; node = node.parentElement) { const s = getComputedStyle(node);
+      if (Number(s.opacity) < 1 || s.filter !== 'none' || s.mixBlendMode !== 'normal') return null;
+      const c = rgba(s.backgroundColor); if (s.backgroundImage !== 'none' && c[3] < 1) return null;
+      if (s.backgroundImage !== 'none') return null;
+      if (c[3] > 0) layers.push(c); if (c[3] === 1) return { owner: node, color: layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255]) }; }
+    if (/dark/.test(getComputedStyle(document.documentElement).colorScheme)) return null;
+    return { owner: null, color: layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255]) }; };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const done = new Set(); const suspects = []; let read = 0, unread = 0;
+  while (walker.nextNode() && done.size < 600) { const el = walker.currentNode.parentElement; const text = walker.currentNode.nodeValue.replace(/s+/g, ' ').trim();
+    if (!el || done.has(el) || !/[p{L}p{N}]{2}/u.test(text)) continue; done.add(el);
+    if (!visible(el) || el.closest('[disabled],[aria-disabled="true"],[inert],[aria-hidden="true"],svg,select,script,style,noscript')) continue;
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el); if (r.width < 3 || r.height < 3) continue;
+    const under = backdrop(el); const color = rgba(s.webkitTextFillColor || s.color); if (!under || color[3] < 0.05) { unread += 1; continue; }
+    const a = light(over(color, under.color)), b = light(under.color); const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const size = parseFloat(s.fontSize); const need = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
+    read += 1; if (ratio < need - 0.05) suspects.push({ el, owner: under.owner, text: text.slice(0, 30), ratio }); }
+  const y = scrollY; const pale = [];
+  for (const one of suspects.slice(0, 80)) { one.el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = one.el.getBoundingClientRect();
+    const stack = document.elementsFromPoint(Math.max(1, Math.min(innerWidth - 1, r.left + Math.min(r.width / 2, 40))), r.top + r.height / 2);
+    const at = stack.findIndex((node) => node === one.el || one.el.contains(node)); const end = one.owner ? stack.indexOf(one.owner) : stack.length;
+    const between = at === -1 ? null : stack.slice(at + 1, end === -1 ? undefined : end).filter((node) => !node.contains(one.el) && !one.el.contains(node));
+    const clear = between !== null && !between.some((node) => /^(IMG|VIDEO|CANVAS|PICTURE|IFRAME|svg)$/.test(node.tagName) || getComputedStyle(node).backgroundImage !== 'none' || rgba(getComputedStyle(node).backgroundColor)[3] > 0);
+    if (clear) pale.push({ text: one.text, ratio: Math.round(one.ratio * 10) / 10 }); else { read -= 1; unread += 1; } }
+  scrollTo({ top: y, behavior: 'instant' });
+  pale.sort((a, b) => a.ratio - b.ratio);
+  return { read, unread, pale: pale.length, names: pale.slice(0, 3) };
+})()`;
+
+/** Texts cut by the box that holds them. Boxes already cut at normal size are left out. */
+const CUT = `const cut = () => [...document.querySelectorAll('body *')].filter((box) => {
+  const s = getComputedStyle(box); if (!/hidden|clip/.test(s.overflowY) || s.webkitLineClamp !== 'none' || s.textOverflow === 'ellipsis') return false;
+  if (box.clientHeight < 8 || box.clientWidth < 8 || box.scrollHeight <= box.clientHeight + 4) return false;
+  const b = box.getBoundingClientRect(); const range = document.createRange(); const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) { const node = walker.currentNode; if (node.nodeValue.trim().length < 3 || !node.parentElement || !visible(node.parentElement)) continue;
+    let inner = node.parentElement, other = false; while (inner && inner !== box) { if (/hidden|clip|auto|scroll/.test(getComputedStyle(inner).overflowY) || /absolute|fixed/.test(getComputedStyle(inner).position)) { other = true; break; } inner = inner.parentElement; }
+    if (other) continue; range.selectNodeContents(node); const r = range.getBoundingClientRect(); if (r.height > 0 && r.top < b.bottom && r.bottom > b.bottom + 4) return true; }
+  return false; });`;
+const MARK_CUT = `(() => { ${VISIBLE} ${CUT} window.__visitCut = new Set(cut()); })()`;
+const ENLARGED = `(() => { ${VISIBLE} ${WIDE} ${CUT}
+  const before = window.__visitCut || new Set(); const boxes = cut().filter((box) => !before.has(box));
+  return { ...overflow(), cut: boxes.length, names: boxes.slice(0, 3).map((box) => box.innerText.replace(/s+/g, ' ').trim().slice(0, 30)) };
+})()`;
+
+/**
+ * Ask the browser itself whether an empty mandatory field stops the form.
+ *
+ * `reportValidity` runs the check a submit button triggers, message included, and stops
+ * there: no submit event, so no script of the page can send anything.
+ */
+const MANDATORY = `(() => { ${VISIBLE}
+  const nameOf = (el) => String((el.labels && el.labels[0] ? el.labels[0].innerText : '') || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || el.type).replace(/[*s]+/g, ' ').trim().slice(0, 40);
+  let own = 0;
+  for (const form of [...document.forms].slice(0, 10)) {
+    const send = [...form.elements].find((el) => /^(submit|image)$/.test(el.type) && visible(el));
+    const fields = [...form.elements].filter((el) => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(hidden|submit|button|reset|image)$/.test(el.type) && !el.disabled);
+    if (!send || !fields.some(visible)) continue;
+    const marked = fields.filter((el) => visible(el) && !el.value && (el.required || el.getAttribute('aria-required') === 'true' || /*s*$|obligatoire|\brequired\b|\bmandatory\b/i.test(el.labels && el.labels[0] ? el.labels[0].innerText.trim() : '')));
+    const stuck = fields.find((el) => el.required && !el.checkValidity() && el.getClientRects().length === 0);
+    if (form.noValidate || send.formNoValidate) { if (marked.length > 0) own += 1; continue; }
+    if (stuck) return { kind: 'stuck', name: nameOf(stuck) };
+    if (marked.length === 0) continue;
+    const silent = marked.find((el) => el.checkValidity());
+    if (silent) return { kind: 'silent', name: nameOf(silent) };
+    send.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const passed = form.reportValidity(); const at = document.activeElement;
+    return { kind: passed ? 'silent' : 'stopped', name: nameOf(at && form.contains(at) && at.matches(':invalid') ? at : marked[0]) };
+  }
+  return own > 0 ? { kind: 'own', name: '' } : { kind: 'none', name: '' };
+})()`;
+const LEAVE_FORM =
+  "(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); scrollTo(0, 0); })()";
+
+/** Read the page in its own direction, then mirrored. */
+const DIRECTION = `(() => { ${VISIBLE} ${WIDE}
+  const root = document.documentElement; const rtl = /^(ar|he|fa|ur)\b/i;
+  const offered = rtl.test(root.lang) || [...document.querySelectorAll('link[hreflang],a[hreflang],a[lang]')].some((el) => rtl.test(el.getAttribute('hreflang') || el.getAttribute('lang') || ''));
+  const own = getComputedStyle(document.body).direction; const before = overflow();
+  if (own === 'rtl') return { own, offered: true, before, after: before };
+  const kept = [root, document.body].map((el) => el.getAttribute('dir')); root.dir = 'rtl'; document.body.dir = 'rtl';
+  const after = overflow();
+  [root, document.body].forEach((el, i) => { if (kept[i] === null) el.removeAttribute('dir'); else el.setAttribute('dir', kept[i]); });
+  return { own, offered, before, after };
 })()`;
 
 const TEXT_FIELD = `(() => { ${VISIBLE}
   const el = [...document.querySelectorAll('input,textarea')].find((node) => visible(node) && !node.disabled && !node.readOnly
+    && !(node.maxLength > 0 && node.maxLength < 24) && !node.pattern && !/numeric|decimal|tel|url/.test(node.inputMode || '')
     && (node.tagName === 'TEXTAREA' || /^(text|search|)$/.test(node.getAttribute('type') || ''))
-    && !/card|cvc|cvv|iban|zip|postal|phone|tel|code|otp|url|captcha|user/i.test((node.name || '') + (node.id || '') + (node.autocomplete || '')));
+    && !/card|cvc|cvv|iban|zip|postal|phone|tel|code|otp|url|captcha|user|date|price|prix|amount|montant|quantit/i.test((node.name || '') + (node.id || '') + (node.autocomplete || '')));
   if (!el) return null;
   el.scrollIntoView({ block: 'center', behavior: 'instant' });
   window.__visitField = el; el.value = '';
@@ -404,12 +562,86 @@ const SELECTION = `(() => {
 const WORLD_NAME = "Zoë Nguyễn 王小明 محمد";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** "1 image", "3 images": the word follows its number, in both languages. */
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const nombre = (n: number, one: string, many = `${one}s`) => `${n} ${n < 2 ? one : many}`;
+
+/** Give up on a page that never answers, instead of waiting for it. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("the page did not answer in time")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Statuses that mean "not you", not "broken": a sign-in, or a door closed to robots. */
+const CLOSED = new Set([401, 403, 407, 429, 999]);
+
+const sameOrigin = (raw: string, origin: string) => {
+  try {
+    return new URL(raw).origin === origin;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The name of a file, and nothing else of its address.
+ *
+ * `app.3f2c.js` tells the owner which file is missing. A path or a query may carry an
+ * identifier or a token, so an address that does not end in a file name is not quoted.
+ */
+function fileName(raw: string): string | null {
+  try {
+    const last = decodeURIComponent(new URL(raw).pathname.split("/").at(-1) ?? "");
+    return /^[\w .()+~-]{1,80}\.[a-z][a-z0-9]{1,9}$/i.test(last) ? clip(last, 50) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Notices browsers raise as errors although nothing stops working. */
+const HARMLESS = /ResizeObserver loop|^Script error\.?$|AbortError|The play\(\) request was/i;
+
 const clip = (text: string, max = 60) => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
 
 type Outcome =
   | { kind: "moved" | "opened" | "broken"; where: string; status?: number }
-  | { kind: "dead" | "stopped" | "missing" }
+  | { kind: "dead" | "stopped" | "missing" | "file" | "guarded" }
   | { kind: "covered"; by: string };
+
+/** The page a journey left, as it was: what the back button has to bring back. */
+interface Departure {
+  url: string;
+  length: number;
+}
+
+const BACK_WHY =
+  "People go back constantly; a page that traps them, or forgets everything, loses them.";
+
+/** Every control a visit answers, by module. One that gets no answer is reported as such. */
+export const VISIT_CONTROLS: Partial<Record<ScanModule, readonly string[]>> = {
+  clean: [
+    "visit_images",
+    "visit_errors",
+    "visit_speed",
+    "visit_keyboard",
+    "visit_contrast",
+    "visit_zoom",
+    "visit_phone",
+  ],
+  fail: ["visit_requests", "visit_storage"],
+  flow: ["visit_required", "visit_journeys", "visit_back", "visit_menu"],
+  world: ["visit_input", "visit_rtl", "visit_language"],
+  exit: ["visit_copy", "visit_exit_path"],
+};
 
 /** Walk the page like a person. Never throws: a failure is part of the report. */
 export async function runVisit(
@@ -417,8 +649,9 @@ export async function runVisit(
   input: VisitInput
 ): Promise<{ report: VisitReport; findings: ScanFinding[] }> {
   const started = Date.now();
-  const deadline = started + (input.budgetMs ?? 75_000);
-  const timeoutMs = input.timeoutMs ?? 20_000;
+  const deadline = started + (input.budgetMs ?? BUDGET_MS);
+  const left = () => deadline - Date.now();
+  const timeoutMs = () => Math.max(3_000, Math.min(input.timeoutMs ?? 20_000, left()));
   const findings: ScanFinding[] = [];
   const steps: VisitStep[] = [];
   let plannedBy: VisitReport["plannedBy"] = null;
@@ -438,7 +671,8 @@ export async function runVisit(
     const picture = await page.picture().catch(() => null);
     if (picture) input.onView({ picture, url, device });
   };
-  const run = async <T>(expression: string) => (await page.evaluate(expression)) as T;
+  const run = async <T>(expression: string) =>
+    (await within(page.evaluate(expression), 8_000)) as T;
 
   /** One gesture: announced, made, concluded. Its failure never stops the others. */
   const gesture = async (
@@ -453,10 +687,11 @@ export async function runVisit(
     }
     await tell({ id, module, label, status: "running" });
     try {
-      const detail = await work();
+      const detail = await within(work(), Math.max(0, left()) + GRACE_MS);
       await tell({ id, module, label, status: "done", ...(detail ? { detail } : {}) });
       return true;
     } catch (error) {
+      if (left() < 0) reason ??= "time budget reached";
       const message = error instanceof Error ? error.message : String(error);
       await tell({
         id,
@@ -473,7 +708,7 @@ export async function runVisit(
   };
 
   const reopen = async () => {
-    await page.goto(input.url, timeoutMs);
+    await page.goto(input.url, timeoutMs());
     await page.evaluate(STAY_HERE);
   };
 
@@ -484,7 +719,7 @@ export async function runVisit(
     { fr: "Ouvre la page comme un visiteur", en: "Opens the page like a visitor" },
     async () => {
       await page.viewport({ width: 1280, height: 800, mobile: false });
-      const { status } = await page.goto(input.url, timeoutMs);
+      const { status } = await page.goto(input.url, timeoutMs());
       await show("desktop", input.url);
       return status === null ? undefined : { fr: `HTTP ${status}`, en: `HTTP ${status}` };
     }
@@ -539,8 +774,8 @@ export async function runVisit(
         "An image that fails to load leaves a hole exactly where the page wanted to convince."
       );
       return {
-        fr: `${images.total} image(s) vues, ${images.broken} absente(s)`,
-        en: `${images.total} image(s) seen, ${images.broken} missing`,
+        fr: `${nombre(images.total, "image vue", "images vues")}, ${nombre(images.broken, "absente")}`,
+        en: `${count(images.total, "image")} seen, ${images.broken} missing`,
       };
     }
   );
@@ -551,18 +786,31 @@ export async function runVisit(
   if (wants("clean")) {
     const own = arrival.requests.filter(
       (entry) =>
-        entry.url.startsWith(origin) &&
+        sameOrigin(entry.url, origin) &&
+        !entry.canceled &&
+        !/\/favicon\.ico(?:\?|$)/.test(entry.url) &&
+        // "Who am I?" answered by 401 is how an application greets an anonymous visitor.
+        !CLOSED.has(entry.status) &&
         (entry.status >= 400 || (entry.failed && entry.status === 0))
     );
+    const names = [...new Set(own.map((entry) => fileName(entry.url)).filter((n) => n !== null))];
+    const errors = arrival.errors.filter((entry) => !HARMLESS.test(entry.message));
+    const mine = errors.filter((entry) => !entry.source || sameOrigin(entry.source, origin));
+    const firstLine = (message: string) =>
+      clip((message.split("\n")[0] ?? "").replace(/\s*\(?https?:\/\/\S+/g, "").trim(), 110);
     add(
       "clean",
       "visit_errors",
-      arrival.errors.length > 0 ? "FAIL" : own.length > 0 ? "WARN" : "PASS",
-      arrival.errors.length > 0
-        ? `${arrival.errors.length} JavaScript errors: ${clip(arrival.errors[0]?.message ?? "", 110)}`
-        : own.length > 0
-          ? `${own.length} of the page's own files do not load: ${clip(new URL(own[0]?.url ?? origin).pathname, 80)}`
-          : "no JavaScript error during the visit",
+      mine.length > 0 ? "FAIL" : errors.length > 0 || own.length > 0 ? "WARN" : "PASS",
+      mine.length > 0
+        ? `${mine.length} JavaScript errors: ${firstLine(mine[0]?.message ?? "")}`
+        : errors.length > 0
+          ? `${errors.length} JavaScript errors in scripts from other sites: ${firstLine(errors[0]?.message ?? "")}`
+          : own.length > 0
+            ? names.length > 0
+              ? `${own.length} of the page's own files do not load: ${names.slice(0, 3).join(", ")}`
+              : `${own.length} of the page's own requests get no valid answer`
+            : "no JavaScript error during the visit",
       "An uncaught error stops the script that raised it: the button it was wiring stays dead."
     );
     if (speed && speed.lcp > 0) {
@@ -643,7 +891,7 @@ export async function runVisit(
   }));
 
   if (wants("clean")) {
-    const done = await gesture(
+    await gesture(
       "visit:keyboard",
       "clean",
       { fr: "Avance au clavier, sans souris", en: "Moves with the keyboard, without a mouse" },
@@ -679,14 +927,81 @@ export async function runVisit(
           "Someone who cannot use a mouse must reach each control and see where they are."
         );
         return {
-          fr: `${reached.size} élément(s) atteints avec Tab`,
-          en: `${reached.size} control(s) reached with Tab`,
+          fr: `${nombre(reached.size, "élément atteint", "éléments atteints")} avec Tab`,
+          en: `${count(reached.size, "control")} reached with Tab`,
         };
       }
     );
-    if (!done) {
-      add("clean", "visit_keyboard", "SKIPPED", "the gesture could not be made", "Not measured.");
-    }
+    await gesture(
+      "visit:contrast",
+      "clean",
+      { fr: "Lit chaque texte sur son fond", en: "Reads each text against its background" },
+      async () => {
+        const seen = await run<{
+          read: number;
+          unread: number;
+          pale: number;
+          names: { text: string; ratio: number }[];
+        }>(CONTRAST);
+        const quotes = seen.names.map((one) => `"${one.text}" ${one.ratio}:1`).join(", ");
+        add(
+          "clean",
+          "visit_contrast",
+          seen.read === 0
+            ? "SKIPPED"
+            : seen.pale === 0
+              ? "PASS"
+              : seen.pale / seen.read > 0.1
+                ? "FAIL"
+                : "WARN",
+          seen.read === 0
+            ? "no text on a plain background to measure"
+            : seen.pale === 0
+              ? `${seen.read} texts measured, all readable on their background`
+              : `${seen.pale} of ${seen.read} texts are too pale: ${quotes}`,
+          "Pale text disappears in sunlight, on an old screen and for tired eyes."
+        );
+        return {
+          fr: `${nombre(seen.read, "texte mesuré", "textes mesurés")}, ${nombre(seen.pale, "trop pâle", "trop pâles")}`,
+          en: `${count(seen.read, "text")} measured, ${seen.pale} too pale`,
+        };
+      }
+    );
+    await gesture(
+      "visit:zoom",
+      "clean",
+      { fr: "Agrandit la page à 200 %", en: "Enlarges the page to 200%" },
+      async () => {
+        await run(MARK_CUT);
+        try {
+          // Enlarging twice is, for the page, a window half as wide and half as high.
+          await page.viewport({ width: 640, height: 400, mobile: false });
+          await wait(450);
+          await show("desktop", input.url);
+          const seen = await run<Overflow & { cut: number; names: string[] }>(ENLARGED);
+          add(
+            "clean",
+            "visit_zoom",
+            slides(seen) ? "FAIL" : seen.cut > 0 ? "WARN" : "PASS",
+            slides(seen)
+              ? `at 200% the page is ${seen.width} px wide on ${seen.view} px: ${named(seen)}`
+              : seen.cut > 0
+                ? `at 200% some text is cut in ${seen.cut} places: ${seen.names.map((n) => `"${n}"`).join(", ")}`
+                : "enlarged to 200%, the page still fits and no text is cut",
+            "Many people read with the page enlarged; what slides away or is cut is lost to them."
+          );
+          return slides(seen)
+            ? { fr: "la page glisse sur le côté", en: "the page slides sideways" }
+            : {
+                fr: `${nombre(seen.cut, "texte coupé", "textes coupés")}`,
+                en: `${count(seen.cut, "text")} cut`,
+              };
+        } finally {
+          await page.viewport({ width: 1280, height: 800, mobile: false });
+          await wait(200);
+        }
+      }
+    );
   }
 
   if (wants("world")) {
@@ -732,6 +1047,99 @@ export async function runVisit(
     );
   }
 
+  if (wants("world")) {
+    await gesture(
+      "visit:rtl",
+      "world",
+      {
+        fr: "Retourne la page pour une lecture de droite à gauche",
+        en: "Mirrors the page for right-to-left reading",
+      },
+      async () => {
+        const seen = await run<{
+          own: string;
+          offered: boolean;
+          before: Overflow;
+          after: Overflow;
+        }>(DIRECTION);
+        const broken = slides(seen.after);
+        const already = seen.own !== "rtl" && slides(seen.before);
+        add(
+          "world",
+          "visit_rtl",
+          already ? "SKIPPED" : !broken ? "PASS" : seen.offered ? "FAIL" : "WARN",
+          already
+            ? "the page already slides sideways in its own direction"
+            : broken
+              ? `right to left, the page is ${seen.after.width} px wide on ${seen.after.view} px: ${named(seen.after)}`
+              : "read from right to left, the page still fits",
+          "Arabic and Hebrew mirror the whole page: a position fixed on the left pushes it off screen."
+        );
+        return already
+          ? { fr: "non jugé : elle déborde déjà", en: "not judged: it already overflows" }
+          : broken
+            ? { fr: "la page déborde", en: "the page overflows" }
+            : { fr: "la page tient", en: "the page fits" };
+      }
+    );
+  }
+
+  if (wants("flow")) {
+    await gesture(
+      "visit:required",
+      "flow",
+      {
+        fr: "Laisse un champ obligatoire vide, sans rien envoyer",
+        en: "Leaves a mandatory field empty, sending nothing",
+      },
+      async () => {
+        const seen = await run<{
+          kind: "stopped" | "silent" | "stuck" | "own" | "none";
+          name: string;
+        }>(MANDATORY);
+        await run(LEAVE_FORM);
+        const said: Record<typeof seen.kind, [ScanStatus, string]> = {
+          stopped: ["PASS", `the browser stops at the empty field "${seen.name}"`],
+          silent: ["WARN", `the field "${seen.name}" is marked mandatory but accepted empty`],
+          stuck: [
+            "FAIL",
+            `a hidden mandatory field blocks the form without a word: "${seen.name}"`,
+          ],
+          own: ["SKIPPED", "the form checks its fields with its own script: it was not submitted"],
+          none: ["SKIPPED", "no form with a mandatory field on this page"],
+        };
+        const [status, observed] = said[seen.kind];
+        add(
+          "flow",
+          "visit_required",
+          status,
+          observed,
+          "A forgotten field must be pointed at once, not after the page has reloaded."
+        );
+        const details: Record<typeof seen.kind, { fr: string; en: string }> = {
+          stopped: {
+            fr: `le navigateur s'arrête sur «\u00a0${seen.name}\u00a0»`,
+            en: `the browser stops at "${seen.name}"`,
+          },
+          silent: {
+            fr: `«\u00a0${seen.name}\u00a0» passe vide`,
+            en: `"${seen.name}" is accepted empty`,
+          },
+          stuck: {
+            fr: "un champ caché bloque le formulaire",
+            en: "a hidden field blocks the form",
+          },
+          own: {
+            fr: "vérification propre au site, non essayée",
+            en: "the site's own check, not tried",
+          },
+          none: { fr: "aucun champ obligatoire ici", en: "no mandatory field here" },
+        };
+        return details[seen.kind];
+      }
+    );
+  }
+
   if (wants("exit")) {
     await gesture(
       "visit:copy",
@@ -752,12 +1160,48 @@ export async function runVisit(
           "Copying is the simplest way to take one's content elsewhere."
         );
         return {
-          fr: `${result.selected} caractères sélectionnés`,
-          en: `${result.selected} characters selected`,
+          fr: nombre(result.selected, "caractère sélectionné", "caractères sélectionnés"),
+          en: `${count(result.selected, "character")} selected`,
         };
       }
     );
   }
+
+  const goBack = (from: Departure, name: string) =>
+    gesture(
+      "visit:back",
+      "flow",
+      { fr: "Revient avec le bouton retour", en: "Comes back with the back button" },
+      async () => {
+        await page.evaluate("history.back()").catch(() => undefined);
+        const home = (address: string) => address.split(/[?#]/)[0];
+        let now: Signature | null = null;
+        for (let turn = 0; turn < 16; turn += 1) {
+          await wait(300);
+          now = (await page.evaluate(SIGNATURE).catch(() => null)) as Signature | null;
+          if (!now || now.ready === "loading" || home(now.url) !== home(from.url)) continue;
+          if (now.length >= from.length / 2) break;
+        }
+        const returned = now !== null && home(now.url) === home(from.url);
+        const whole = returned && (now?.length ?? 0) >= from.length / 2;
+        add(
+          "flow",
+          "visit_back",
+          whole ? "PASS" : "FAIL",
+          whole
+            ? `after "${name}", the back button returns to the page`
+            : returned
+              ? `after "${name}", the back button shows the page without its content`
+              : `after "${name}", the back button does not return to the page`,
+          BACK_WHY
+        );
+        return whole
+          ? { fr: "la page est là, avec son contenu", en: "the page is there, with its content" }
+          : returned
+            ? { fr: "la page revient vide", en: "the page comes back empty" }
+            : { fr: "impossible de revenir", en: "no way back" };
+      }
+    );
 
   // ------------------------------------------------------------------ journeys
   const journeyModules = JOURNEY_MODULES.filter(wants);
@@ -773,14 +1217,15 @@ export async function runVisit(
       async () => {
         const usable = scene.controls.filter(pressable);
         if (input.plan && usable.length > 0) {
-          const proposal = await input
-            .plan({
+          const proposal = await within(
+            input.plan({
               url: input.url,
               title: scene.title,
               controls: usable,
               modules: [...journeyModules],
-            })
-            .catch(() => null);
+            }),
+            PLAN_MS
+          ).catch(() => null);
           const accepted = acceptPlan(proposal, usable, journeyModules);
           if (accepted.length > 0) plan = { journeys: accepted, by: "ai" };
         }
@@ -788,15 +1233,15 @@ export async function runVisit(
           plan = { journeys: rulesPlan(usable, journeyModules), by: "rules" };
         }
         plannedBy = plan.by;
-        const count = plan.journeys.length;
+        const chosen = plan.journeys.length;
         return plan.by === "ai"
           ? {
-              fr: `${count} parcours proposé(s) par l'IA`,
-              en: `${count} journey(s) proposed by the AI`,
+              fr: `${nombre(chosen, "parcours proposé", "parcours proposés")} par l'IA`,
+              en: `${count(chosen, "journey")} proposed by the AI`,
             }
           : {
-              fr: `${count} parcours choisi(s) d'après les libellés`,
-              en: `${count} journey(s) chosen from the labels`,
+              fr: `${nombre(chosen, "parcours choisi", "parcours choisis")} d'après les libellés`,
+              en: `${count(chosen, "journey")} chosen from the labels`,
             };
       }
     );
@@ -805,7 +1250,12 @@ export async function runVisit(
     for (const [order, journey] of plan.journeys.entries()) {
       const control = scene.controls.find((entry) => entry.index === journey.control);
       if (!control) continue;
+      if (left() < PHONE_RESERVE_MS) {
+        reason ??= "time budget reached";
+        break;
+      }
       const name = clip(control.text, 40);
+      let gone: Departure | null = null;
       await gesture(
         `visit:journey-${order + 1}`,
         journey.module,
@@ -816,11 +1266,25 @@ export async function runVisit(
         async () => {
           if (order > 0) await reopen();
           else await page.evaluate(STAY_HERE);
-          const outcome = await press(page, control);
+          const { outcome, departure } = await press(page, control);
+          gone = departure;
           outcomes.push({ journey, control, outcome });
           await show("desktop", outcome.kind === "moved" ? outcome.where : input.url);
           return describe(outcome);
         }
+      );
+      // Once is enough: the question is whether this page survives being left.
+      if (gone && wants("flow") && !findings.some((item) => item.id === "visit_back")) {
+        await goBack(gone, name);
+      }
+    }
+    if (wants("flow") && !outcomes.some(({ outcome }) => outcome.kind === "moved")) {
+      add(
+        "flow",
+        "visit_back",
+        "SKIPPED",
+        "no journey left the page: nothing to come back from",
+        BACK_WHY
       );
     }
     judgeJourneys(journeyModules, outcomes, add);
@@ -837,12 +1301,10 @@ export async function runVisit(
         await reopen();
         await wait(400);
         await show("phone", input.url);
-        const phone = await run<{ width: number; view: number; wide: string[]; small: number }>(
-          PHONE
-        );
+        const phone = await run<Overflow & { small: number }>(PHONE);
         if (wants("clean")) {
           const desktopLayout = phone.view > 420;
-          const overflow = phone.width > phone.view + 2;
+          const overflow = slides(phone);
           add(
             "clean",
             "visit_phone",
@@ -850,7 +1312,7 @@ export async function runVisit(
             desktopLayout
               ? `drawn ${phone.view} px wide on a 390 px phone: the text is too small to read`
               : overflow
-                ? `the page is ${phone.width} px wide on a ${phone.view} px phone: ${phone.wide.join(", ") || "element not identified"}`
+                ? `the page is ${phone.width} px wide on a ${phone.view} px phone: ${named(phone)}`
                 : phone.small > 0
                   ? `fits the screen, but ${phone.small} controls are smaller than a fingertip`
                   : "fits the screen, every control can be tapped",
@@ -884,23 +1346,40 @@ export async function runVisit(
         await page.click(before.x, before.y);
         await wait(700);
         await show("phone", input.url);
-        const after = await run<{ links: number }>(MENU);
-        const shown = after.links - before.links;
+        const after = await run<{ fresh: number; freshLinks: number }>(MENU);
         add(
           "flow",
           "visit_menu",
-          shown > 0 ? "PASS" : "FAIL",
-          shown > 0
-            ? `the menu opens and shows ${shown} more links`
-            : "the menu button was pressed and no link appeared",
+          after.fresh > 0 ? "PASS" : "FAIL",
+          after.freshLinks > 0
+            ? `the menu opens and shows ${after.freshLinks} more links`
+            : after.fresh > 0
+              ? `the menu opens and shows ${after.fresh} more buttons`
+              : "the menu button was pressed and no link appeared",
           "On a phone the menu is the only door to the rest of the site."
         );
         return {
-          fr: `${Math.max(0, shown)} lien(s) de plus à l'écran`,
-          en: `${Math.max(0, shown)} more link(s) on screen`,
+          fr: `${nombre(after.fresh, "choix", "choix")} de plus à l'écran`,
+          en: `${count(after.fresh, "more choice")} on screen`,
         };
       }
     );
+  }
+
+  // What was planned and did not happen is part of the report: absence would look like a pass.
+  for (const module of input.modules) {
+    for (const id of VISIT_CONTROLS[module] ?? []) {
+      if (findings.some((item) => item.id === id)) continue;
+      add(
+        module,
+        id,
+        "SKIPPED",
+        reason
+          ? "not done: the time planned for the visit had run out"
+          : "the gesture could not be made",
+        "Not measured."
+      );
+    }
   }
 
   return {
@@ -916,17 +1395,32 @@ export async function runVisit(
 }
 
 /** Press one control and watch what a person would see happen. */
-async function press(page: VisitPage, control: VisitControl): Promise<Outcome> {
+async function press(
+  page: VisitPage,
+  control: VisitControl
+): Promise<{ outcome: Outcome; departure: Departure | null }> {
+  const ended = (outcome: Outcome) => ({ outcome, departure: null });
   const target = (await page.evaluate(aim(control))) as {
     x: number;
     y: number;
+    tab: boolean;
     covered: boolean;
     by: string;
   } | null;
-  if (!target) return { kind: "missing" };
+  if (!target) return ended({ kind: "missing" });
   await wait(150);
   const before = (await page.evaluate(SIGNATURE)) as Signature;
   const refusedBefore = page.events().refused.length;
+  const documents = () =>
+    page
+      .events()
+      .requests.filter(
+        (entry) =>
+          entry.type.toLowerCase() === "document" &&
+          control.href !== null &&
+          sameDocument(entry.url, control.href)
+      ).length;
+  const documentsBefore = documents();
   await page.click(target.x, target.y);
   const until = Date.now() + 6_000;
   let after: Signature | null = null;
@@ -946,6 +1440,10 @@ async function press(page: VisitPage, control: VisitControl): Promise<Outcome> {
       after.head !== before.head ||
       after.tail !== before.tail;
     if (changed && after.ready !== "loading") break;
+    // The browser asked for a document and stayed here: it received a file, not a page.
+    if (!changed && after.ready === "complete" && documents() > documentsBefore) {
+      return ended({ kind: "file" });
+    }
   }
   // The address changes before the next screen is drawn. Wait until two readings agree, or
   // the picture and the title would still be those of the page one is leaving.
@@ -958,13 +1456,13 @@ async function press(page: VisitPage, control: VisitControl): Promise<Outcome> {
     if (still) break;
   }
   if (!changed || !after) {
-    if (page.events().refused.length > refusedBefore) return { kind: "stopped" };
-    if (target.covered) return { kind: "covered", by: clip(target.by, 40) };
+    if (page.events().refused.length > refusedBefore) return ended({ kind: "stopped" });
+    if (target.covered) return ended({ kind: "covered", by: clip(target.by, 40) });
     // A link to the page one is already on answers by staying there.
     if (control.href && sameDocument(control.href, before.url)) {
-      return { kind: "opened", where: before.title };
+      return ended({ kind: "opened", where: before.title });
     }
-    return { kind: "dead" };
+    return ended({ kind: "dead" });
   }
   if (!sameDocument(after.url, before.url)) {
     const document = page
@@ -973,12 +1471,19 @@ async function press(page: VisitPage, control: VisitControl): Promise<Outcome> {
       .at(-1);
     const status = document?.status ?? 0;
     const where = clip(after.title || new URL(after.url).pathname, 60);
+    if (CLOSED.has(status)) return ended({ kind: "guarded" });
     if (status >= 400 || after.url.startsWith("chrome-error:")) {
-      return { kind: "broken", where, status };
+      return ended({ kind: "broken", where, status });
     }
-    return { kind: "moved", where };
+    // A link meant for a new tab, or a button that may have opened one, leaves the page
+    // where it was: "back" is only asked of a plain link.
+    const plain = control.role === "link" && !target.tab;
+    return {
+      outcome: { kind: "moved", where },
+      departure: plain ? { url: before.url, length: before.length } : null,
+    };
   }
-  return { kind: "opened", where: clip(after.title, 60) };
+  return ended({ kind: "opened", where: clip(after.title, 60) });
 }
 
 function sameDocument(a: string, b: string): boolean {
@@ -1007,6 +1512,13 @@ function describe(outcome: Outcome): { fr: string; en: string } {
       return {
         fr: "voulait envoyer quelque chose : arrêté avant l'envoi",
         en: "tried to send something: stopped before sending",
+      };
+    case "file":
+      return { fr: "un fichier est proposé", en: "a file is offered" };
+    case "guarded":
+      return {
+        fr: "la page demande une connexion ou refuse les robots",
+        en: "the page asks for a sign-in or refuses robots",
       };
     case "missing":
       return { fr: "le bouton n'est plus là", en: "the control is no longer there" };
@@ -1041,7 +1553,8 @@ function judgeJourneys(
     const mine = outcomes.filter((entry) => entry.journey.module === module);
     const of = (...kinds: Outcome["kind"][]) =>
       mine.filter((entry) => kinds.includes(entry.outcome.kind));
-    const good = of("moved", "opened");
+    const good = of("moved", "opened", "file");
+    const closed = of("guarded");
     const bad = of("broken", "dead");
     const blocked = of("covered");
     const names = (entries: typeof mine) =>
@@ -1061,6 +1574,14 @@ function judgeJourneys(
       );
     } else if (good.length > 0) {
       add(module, id, "PASS", `${good.length} journeys lead somewhere: ${names(good)}`, why);
+    } else if (closed.length > 0) {
+      add(
+        module,
+        id,
+        "SKIPPED",
+        `the destination asks for a sign-in or refuses robots: ${names(closed)}`,
+        why
+      );
     } else if (mine.length > 0) {
       add(module, id, "SKIPPED", `stopped before sending: ${names(mine)}`, why);
     } else {

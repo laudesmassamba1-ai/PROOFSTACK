@@ -21,6 +21,7 @@ import {
   PROFILES,
 } from "@proofcore/module-world";
 import { z } from "zod";
+import { readableRun } from "./ai-reports.js";
 import { HttpError } from "./http/errors.js";
 import type { Services } from "./http/services.js";
 import {
@@ -884,8 +885,9 @@ export async function runModule(
  *  control registry already documents. The model writes the recommendation; this
  *  function only supplies facts and known remediations. */
 export async function analyzeRun(services: Services, workspaceId: string, runId: string) {
-  const report = await services.store.getReportByRunId(workspaceId, runId);
-  if (!report) return null;
+  const stored = await services.store.getReportByRunId(workspaceId, runId);
+  if (!stored) return null;
+  const report = await readableRun(services, workspaceId, stored);
 
   const controls = new Map(
     COPILOT_MODULES.flatMap((module) =>

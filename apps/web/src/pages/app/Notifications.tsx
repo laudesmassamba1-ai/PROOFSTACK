@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, Inbox } from "lucide-react";
+import { Check, CheckCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
@@ -144,17 +144,17 @@ export function NotificationsPage() {
     );
   }
 
-  const title = locale === "fr" ? "Notifications" : "Notifications";
-  const description =
-    locale === "fr"
-      ? "Événements réels de cet espace de travail : exécutions, paiements, clés et invitations."
-      : "Real events from this workspace: runs, payments, keys and invitations.";
+  const fr = locale === "fr";
 
   return (
-    <>
+    <div className="scr ws-enter">
       <PageHeader
-        title={title}
-        description={description}
+        title="Notifications"
+        description={
+          fr
+            ? "Ce qui s'est passé dans cet espace : exécutions, paiements, clés et invitations."
+            : "What happened in this workspace: runs, payments, keys and invitations."
+        }
         actions={
           <button
             type="button"
@@ -162,31 +162,30 @@ export function NotificationsPage() {
             disabled={busy || !payload?.unreadCount}
             onClick={() => void markRead()}
           >
-            <CheckCheck size={14} />
-            {locale === "fr" ? "Tout marquer comme lu" : "Mark all read"}
+            <CheckCheck size={16} />
+            {fr ? "Tout marquer comme lu" : "Mark all read"}
           </button>
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
+      <fieldset className="ws-segment" aria-label={fr ? "Filtrer" : "Filter"}>
         {(["all", "unread"] as const).map((value) => (
           <button
             key={value}
             type="button"
-            className={`app-btn ${filter === value ? "app-btn-primary" : ""}`}
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
           >
             {value === "all"
-              ? locale === "fr"
+              ? fr
                 ? "Toutes"
                 : "All"
-              : locale === "fr"
+              : fr
                 ? `Non lues${payload?.unreadCount ? ` (${payload.unreadCount})` : ""}`
                 : `Unread${payload?.unreadCount ? ` (${payload.unreadCount})` : ""}`}
           </button>
         ))}
-      </div>
+      </fieldset>
 
       {error ? (
         <div className="mt-4">
@@ -197,7 +196,7 @@ export function NotificationsPage() {
           label={locale === "fr" ? "Chargement des notifications…" : "Loading notifications…"}
         />
       ) : payload.items.length === 0 ? (
-        <div className="app-card mt-4">
+        <div className="mt-4">
           <Empty
             title={locale === "fr" ? "Aucune notification" : "No notifications"}
             body={
@@ -209,52 +208,43 @@ export function NotificationsPage() {
                   ? "Les exécutions, paiements vérifiés et invitations apparaîtront ici."
                   : "Runs, verified payments and invitations will appear here."
             }
-            action={<Inbox size={22} className="text-muted" />}
           />
         </div>
       ) : (
-        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-[var(--radius-lg)] border border-line bg-surface">
+        <ul className="ws-panel scr-flush scr-inbox mt-4">
           {payload.items.map((item) => (
-            <li key={item.id} className={item.read ? "opacity-65" : ""}>
-              <div className="flex flex-wrap items-start gap-3 px-5 py-4">
-                <span
-                  className={`mt-1 size-2 shrink-0 rounded-full ${item.read ? "bg-line" : "bg-accent"}`}
-                  aria-hidden
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-medium">
-                      {locale === "fr"
-                        ? (NOTIFICATION_COPY_FR[item.kind]?.title ?? item.title)
-                        : item.title}
-                    </p>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    {locale === "fr"
-                      ? (NOTIFICATION_COPY_FR[item.kind]?.body ?? item.body)
-                      : item.body}
-                  </p>
-                  <p className="mt-1 text-[0.75rem] text-muted" title={formatDate(item.createdAt)}>
-                    {relativeTime(item.createdAt)}
-                  </p>
-                  {item.link ? (
-                    <Link
-                      to={item.link}
-                      className="mt-2 inline-block text-xs underline underline-offset-2"
-                    >
-                      {locale === "fr" ? "Ouvrir" : "Open"}
-                    </Link>
-                  ) : null}
-                </div>
+            <li key={item.id} data-unread={item.read ? undefined : "true"}>
+              <i aria-hidden />
+              <div>
+                <p>
+                  {fr ? (NOTIFICATION_COPY_FR[item.kind]?.title ?? item.title) : item.title}
+                  {item.read ? null : (
+                    <span className="sr-only">{fr ? " (non lue)" : " (unread)"}</span>
+                  )}
+                </p>
+                <small>
+                  {fr ? (NOTIFICATION_COPY_FR[item.kind]?.body ?? item.body) : item.body}
+                </small>
+              </div>
+              <time dateTime={item.createdAt} title={formatDate(item.createdAt)}>
+                {relativeTime(item.createdAt)}
+              </time>
+              <div className="scr-inbox-actions">
+                {item.link ? (
+                  <Link to={item.link} className="app-btn app-btn-sm">
+                    {fr ? "Ouvrir" : "Open"}
+                  </Link>
+                ) : null}
                 {!item.read ? (
                   <button
                     type="button"
-                    className="app-btn"
+                    className="ws-icon"
                     disabled={busy}
                     onClick={() => void markRead(item.id)}
-                    aria-label={locale === "fr" ? "Marquer comme lu" : "Mark as read"}
+                    aria-label={fr ? "Marquer comme lu" : "Mark as read"}
+                    title={fr ? "Marquer comme lu" : "Mark as read"}
                   >
-                    <Bell size={13} />
+                    <Check size={18} />
                   </button>
                 ) : null}
               </div>
@@ -262,6 +252,6 @@ export function NotificationsPage() {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

@@ -117,10 +117,9 @@ export function Funnel() {
   const wallHasData = paywall.shown > 0;
 
   return (
-    <div className="app-page">
+    <div className="app-page scr ws-enter">
       <PageHeader
-        eyebrow={fr ? "MESURE / LE TUNNEL" : "MEASUREMENT / THE FUNNEL"}
-        title={fr ? "OÙ LES GENS S'ARRÊTENT" : "WHERE PEOPLE STOP"}
+        title={fr ? "Où les visiteurs s'arrêtent" : "Where people stop"}
         description={
           fr
             ? `Les ${data.windowDays} derniers jours, comptés par visite et non par ligne : une personne qui recharge deux fois reste une personne. Chaque taux affiche son dénominateur.`

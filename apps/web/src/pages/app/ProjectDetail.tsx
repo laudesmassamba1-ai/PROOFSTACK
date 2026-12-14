@@ -169,20 +169,13 @@ export function ProjectDetail() {
   if (!project) return <Loading label={fr ? "Chargement du projet…" : "Loading project…"} />;
 
   return (
-    <>
-      <Link
-        to="/app/projects"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs text-muted hover:text-ink"
-      >
+    <div className="scr ws-enter">
+      <Link to="/app/projects" className="scr-back">
         <ArrowLeft size={13} /> {fr ? "Projets" : "Projects"}
       </Link>
       <PageHeader
-        eyebrow={`${fr ? "PROJET" : "PROJECT"} / ${environmentLabel(
-          project.environment,
-          fr
-        ).toUpperCase()}`}
         title={project.name}
-        description={`${project.baseUrl}${project.stack ? ` · ${project.stack}` : ""}`}
+        description={`${project.baseUrl} · ${environmentLabel(project.environment, fr)}${project.stack ? ` · ${project.stack}` : ""}`}
         actions={
           <>
             <button
@@ -216,8 +209,10 @@ export function ProjectDetail() {
               data-haptic="warning"
               onClick={() => setConfirmingDelete(true)}
               disabled={busy}
+              aria-label={fr ? "Supprimer le projet" : "Delete the project"}
+              title={fr ? "Supprimer le projet" : "Delete the project"}
             >
-              <Trash2 size={14} />
+              <Trash2 size={16} />
             </button>
           </>
         }
@@ -273,7 +268,7 @@ export function ProjectDetail() {
       {/* Three doors, not a wall. The AI view is the default because it is the one that
           turns a verdict into a file, a line and a correction. */}
       <div
-        className="project-tabs mb-4 flex flex-wrap gap-2"
+        className="project-tabs ws-segment"
         role="tablist"
         aria-label={fr ? "Vues du projet" : "Project views"}
       >
@@ -289,7 +284,6 @@ export function ProjectDetail() {
             type="button"
             role="tab"
             aria-selected={tab === id}
-            className={`app-btn ${tab === id ? "app-btn-primary" : ""}`}
             data-haptic="selection"
             onClick={() => chooseTab(id)}
           >
@@ -306,10 +300,7 @@ export function ProjectDetail() {
           <section className="app-workbench">
             <header className="app-workbench-head">
               <div>
-                <p className="app-eyebrow">01 / {fr ? "EXÉCUTIONS" : "RUNS"}</p>
-                <h2 className="app-workbench-title">
-                  {fr ? "Vérifications déterministes" : "Deterministic checks"}
-                </h2>
+                <h2 className="app-workbench-title">{fr ? "Exécutions" : "Runs"}</h2>
               </div>
               <button
                 type="button"
@@ -385,7 +376,6 @@ export function ProjectDetail() {
           <section className="app-workbench">
             <header className="app-workbench-head">
               <div>
-                <p className="app-eyebrow">02 / SCANS</p>
                 <h2 className="app-workbench-title">{fr ? "Scans du site" : "Site scans"}</h2>
               </div>
             </header>
@@ -458,6 +448,6 @@ export function ProjectDetail() {
           </details>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

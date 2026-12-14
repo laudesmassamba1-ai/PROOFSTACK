@@ -1,16 +1,7 @@
-import {
-  ArrowRight,
-  Check,
-  Copy,
-  ExternalLink,
-  KeyRound,
-  SquareTerminal,
-  Terminal,
-} from "lucide-react";
+import { ArrowRight, Check, Copy, SquareTerminal, Terminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Card, Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
-import { CliPreview } from "../../components/marketing/CliPreview.js";
+import { ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
@@ -26,29 +17,55 @@ interface Project {
   lastRunStatus?: string;
 }
 
-const STEPS = [
+type CopyText = { fr: string; en: string };
+
+const STEPS: { title: CopyText; body: CopyText; command: string }[] = [
   {
-    titleKey: "ws.cli.install",
-    bodyKey: "ws.cli.step.install.body",
+    title: { fr: "Installer", en: "Install" },
+    body: {
+      fr: "Il faut Node. Sans Node, la page de téléchargement propose un installateur.",
+      en: "You need Node. Without it, the download page has an installer.",
+    },
     command: "npm i -g proofcore\nproofcore --version",
   },
   {
-    titleKey: "ws.cli.configure",
-    bodyKey: "ws.cli.step.configure.body",
+    title: { fr: "Configurer", en: "Configure" },
+    body: {
+      fr: "Dans le dossier de votre application. Visez localhost ou la préproduction.",
+      en: "In your application's folder. Aim at localhost or staging.",
+    },
     command: "proofcore init\nproofcore doctor\nproofcore validate",
   },
   {
-    titleKey: "ws.cli.prove",
-    bodyKey: "ws.cli.step.prove.body",
+    title: { fr: "Vérifier, puis envoyer", en: "Check, then send" },
+    body: {
+      fr: "Les contrôles tournent chez vous. Seule la seconde commande envoie le résultat ici.",
+      en: "The checks run on your side. Only the second command sends the result here.",
+    },
     command: "proofcore test --module world,flow,exit\nproofcore sync",
   },
-] as const;
+];
 
-const CLI_FACTS = ["ws.cli.what.1", "ws.cli.what.2", "ws.cli.what.3", "ws.cli.what.4"] as const;
+const CLI_FACTS: CopyText[] = [
+  {
+    fr: "Il tourne sur votre machine ou dans votre CI, jamais dans ce navigateur.",
+    en: "It runs on your machine or in your CI, never in this browser.",
+  },
+  {
+    fr: "Rien n'est envoyé sans la commande sync.",
+    en: "Nothing is sent without the sync command.",
+  },
+  {
+    fr: "Chaque échec donne la commande qui le reproduit.",
+    en: "Each failure comes with the command that reproduces it.",
+  },
+];
 
 export function Cli() {
   const { workspaceId } = useSession();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const fr = locale === "fr";
+  const pick = (copy: CopyText) => (fr ? copy.fr : copy.en);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -89,147 +106,178 @@ export function Cli() {
     .at(-1);
 
   return (
-    <>
+    <div className="scr ws-enter">
       <PageHeader
-        eyebrow={t("ws.cli.eyebrow")}
-        title={t("ws.cli.title")}
-        description={t("ws.cli.description")}
+        title="CLI"
+        description={
+          fr
+            ? "Les mêmes contrôles, lancés depuis votre machine ou votre CI. Les résultats n'arrivent ici que si vous les envoyez."
+            : "The same checks, run from your machine or your CI. Results only reach this page when you send them."
+        }
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             {window.proofcoreDesktop ? (
-              <Link to="/app/ai/local" className="app-btn app-btn-primary">
-                <SquareTerminal size={14} /> {t("ws.cli.docs.agent")}
+              <Link to="/app/ai/local" className="app-btn">
+                <SquareTerminal size={16} /> {t("ws.cli.docs.agent")}
               </Link>
             ) : null}
             <Link to="/app/cli/docs" className="app-btn">
-              <Terminal size={14} /> {t("ws.cli.docs")}
+              <Terminal size={16} /> {t("ws.cli.docs")}
             </Link>
-          </div>
+          </>
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
-        <Card title={t("ws.cli.connection")} description={t("ws.cli.connection.body")}>
-          {projects.length === 0 ? (
-            <Empty
-              title={t("ws.cli.noProject")}
-              body={t("ws.cli.noProject.body")}
-              action={
-                <Link to="/app/projects" className="app-btn app-btn-primary">
-                  {t("ws.cli.create")} <ArrowRight size={14} />
-                </Link>
-              }
-            />
-          ) : (
-            <div className="px-5 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium">
-                    {latest ? t("ws.cli.lastUpload", { project: latest.name }) : t("ws.cli.noRun")}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    {latest?.lastRunAt
-                      ? t("ws.cli.lastUpload.body", { time: relativeTime(latest.lastRunAt) })
-                      : t("ws.cli.noRun.body")}
-                  </p>
-                </div>
-                {latest?.lastRunStatus ? <StatusBadge status={latest.lastRunStatus} /> : null}
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {projects.map((project) => (
-                  <Link
-                    key={project.id}
-                    to={`/app/projects/${project.id}`}
-                    className="app-badge hover:text-ink"
-                  >
-                    {project.name} <ExternalLink size={11} />
-                  </Link>
-                ))}
-              </div>
-              <div className="mt-4 rounded-[var(--radius)] border border-line bg-surface-alt px-3 py-3">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <KeyRound size={13} className="text-primary" /> {t("ws.cli.token")}
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted">{t("ws.cli.token.body")}</p>
-                <Link
-                  to={latest ? `/app/projects/${latest.id}` : "/app/projects"}
-                  className="app-btn mt-3"
-                >
-                  {t("ws.cli.token.open")} <ArrowRight size={13} />
-                </Link>
-              </div>
+      <section className="ws-panel scr-flush" aria-label={t("ws.cli.connection")}>
+        {projects.length === 0 ? (
+          <div className="scr-line">
+            <div>
+              <p>{t("ws.cli.noProject")}</p>
+              <small>{t("ws.cli.noProject.body")}</small>
             </div>
-          )}
-        </Card>
+            <Link to="/app/projects" className="app-btn app-btn-primary">
+              {t("ws.cli.create")} <ArrowRight size={16} />
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="scr-line">
+              <div>
+                <p>
+                  {latest ? t("ws.cli.lastUpload", { project: latest.name }) : t("ws.cli.noRun")}
+                </p>
+                <small>
+                  {latest?.lastRunAt
+                    ? t("ws.cli.lastUpload.body", { time: relativeTime(latest.lastRunAt) })
+                    : fr
+                      ? "Créez un jeton, lancez les contrôles, puis synchronisez."
+                      : "Create a token, run the checks, then sync."}
+                </small>
+              </div>
+              {latest?.lastRunStatus ? <StatusBadge status={latest.lastRunStatus} /> : null}
+            </div>
+            <div className="scr-line">
+              <div>
+                <p>{t("ws.cli.token")}</p>
+                <small>
+                  {fr
+                    ? "Un par projet, affiché une seule fois. Rangez-le dans les secrets de votre CI."
+                    : "One per project, shown once. Keep it in your CI secrets."}
+                </small>
+              </div>
+              <Link
+                to={latest ? `/app/projects/${latest.id}?tab=runs` : "/app/projects"}
+                className="app-btn"
+              >
+                {fr ? "Créer un jeton" : "Create a token"}
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
 
-        <Card title={t("ws.cli.what")} description={t("ws.cli.what.body")}>
-          <ul className="space-y-3 px-5 py-4">
-            {CLI_FACTS.map((key) => (
-              <li key={key} className="flex gap-2.5 text-xs leading-relaxed text-muted">
-                <Check size={14} className="mt-0.5 shrink-0 text-success" />
-                {t(key)}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        {STEPS.map((step, index) => (
-          <Card key={step.titleKey} title={`0${index + 1} · ${t(step.titleKey)}`}>
-            <div className="px-5 py-4">
-              <p className="text-xs leading-relaxed text-muted">{t(step.bodyKey)}</p>
-              <div className="mt-3 flex items-start gap-2">
-                <pre className="min-w-0 flex-1 overflow-x-auto rounded-[var(--radius)] bg-surface-alt px-3 py-2 app-mono whitespace-pre-wrap">
-                  {step.command}
-                </pre>
+      <section className="scr-section" aria-labelledby="cli-steps-title">
+        <header className="scr-head">
+          <h2 id="cli-steps-title">{fr ? "Trois étapes" : "Three steps"}</h2>
+        </header>
+        <ol className="scr-rail">
+          {STEPS.map((step, index) => (
+            <li key={step.command}>
+              <span className="flow-node" aria-hidden>
+                {index + 1}
+              </span>
+              <div>
+                <h3>{pick(step.title)}</h3>
+                <p>{pick(step.body)}</p>
+              </div>
+              <div className="scr-code">
+                <pre>{step.command}</pre>
                 <button
                   type="button"
-                  className="app-btn px-2"
+                  className="ws-icon"
                   onClick={() => void copy(step.command)}
-                  aria-label={t("ws.cli.copy", { title: t(step.titleKey) })}
+                  aria-label={t("ws.cli.copy", { title: pick(step.title) })}
                 >
-                  <Copy size={13} />
+                  {copied === step.command ? <Check size={18} /> : <Copy size={18} />}
                 </button>
               </div>
-              {copied === step.command ? (
-                <p className="mt-1 text-[0.75rem] text-success">{t("ws.cli.copied")}</p>
-              ) : null}
+            </li>
+          ))}
+        </ol>
+        <p className="sr-only" role="status">
+          {copied ? t("ws.cli.copied") : ""}
+        </p>
+      </section>
+
+      <div className="scr-pair">
+        <section className="scr-section" aria-labelledby="cli-what-title">
+          <header className="scr-head">
+            <h2 id="cli-what-title">{t("ws.cli.what")}</h2>
+          </header>
+          <ul className="scr-limits">
+            {CLI_FACTS.map((fact) => (
+              <li key={fact.en}>{pick(fact)}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="scr-section" aria-labelledby="cli-trouble-title">
+          <header className="scr-head">
+            <h2 id="cli-trouble-title">{fr ? "Si ça bloque" : "If it gets stuck"}</h2>
+          </header>
+          <dl className="scr-answers">
+            <div>
+              <dt>{t("ws.cli.trouble.command.title")}</dt>
+              <dd>
+                {fr
+                  ? "Le dossier des paquets globaux de npm manque dans votre PATH. Ajoutez celui que donne"
+                  : "npm's global folder is missing from your PATH. Add the one printed by"}{" "}
+                <code>npm config get prefix</code>.
+              </dd>
             </div>
-          </Card>
-        ))}
+            <div>
+              <dt>{t("ws.cli.trouble.sync.title")}</dt>
+              <dd>
+                {t("ws.cli.trouble.sync.body")} <code>PROOFCORE_PROJECT_TOKEN</code>.
+              </dd>
+            </div>
+            <div>
+              <dt>{t("ws.cli.trouble.api.title")}</dt>
+              <dd>
+                {t("ws.cli.trouble.api.body")} <code>VITE_API_URL</code>{" "}
+                {t("ws.cli.trouble.api.body2")} <code>PROOFCORE_API_URL</code>{" "}
+                {t("ws.cli.trouble.api.body3")}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("ws.cli.trouble.upload.title")}</dt>
+              <dd>
+                <code>test</code> {t("ws.cli.trouble.upload.body")} <code>sync</code>{" "}
+                {t("ws.cli.trouble.upload.body2")}
+              </dd>
+            </div>
+          </dl>
+        </section>
       </div>
 
-      <div className="mt-4">
-        <CliPreview />
-        <p className="mt-2 text-[0.75rem] text-muted">{t("ws.cli.static")}</p>
-      </div>
-
-      <Card title={t("ws.cli.trouble.title")} className="mt-4">
-        <div className="grid gap-3 px-5 py-4 text-xs leading-relaxed text-muted sm:grid-cols-2">
-          <p>
-            <span className="font-medium text-ink">{t("ws.cli.trouble.command.title")}</span>{" "}
-            {t("ws.cli.trouble.command.body")}{" "}
-            <code className="app-mono">proofcore &lt;command&gt;</code>
-          </p>
-          <p>
-            <span className="font-medium text-ink">{t("ws.cli.trouble.sync.title")}</span>{" "}
-            {t("ws.cli.trouble.sync.body")}{" "}
-            <code className="app-mono">PROOFCORE_PROJECT_TOKEN</code>.
-          </p>
-          <p>
-            <span className="font-medium text-ink">{t("ws.cli.trouble.api.title")}</span>{" "}
-            {t("ws.cli.trouble.api.body")} <code className="app-mono">VITE_API_URL</code>{" "}
-            {t("ws.cli.trouble.api.body2")} <code className="app-mono">PROOFCORE_API_URL</code>{" "}
-            {t("ws.cli.trouble.api.body3")}
-          </p>
-          <p>
-            <span className="font-medium text-ink">{t("ws.cli.trouble.upload.title")}</span>{" "}
-            <code className="app-mono">test</code> {t("ws.cli.trouble.upload.body")}{" "}
-            <code className="app-mono">sync</code> {t("ws.cli.trouble.upload.body2")}
-          </p>
-        </div>
-      </Card>
-    </>
+      {projects.length > 0 ? (
+        <section className="scr-section" aria-labelledby="cli-projects-title">
+          <header className="scr-head">
+            <h2 id="cli-projects-title">{fr ? "Projets" : "Projects"}</h2>
+          </header>
+          <div className="scr-actions">
+            {projects.map((project) => (
+              <Link
+                key={project.id}
+                to={`/app/projects/${project.id}`}
+                className="app-btn app-btn-sm"
+              >
+                {project.name}
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 }

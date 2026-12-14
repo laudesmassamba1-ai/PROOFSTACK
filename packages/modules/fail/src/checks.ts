@@ -80,10 +80,20 @@ const STRONG_REFERRER = new Set([
 ]);
 
 /** One cookie is a flag set, not a string to grep: SameSite=None is only safe with Secure. */
+/**
+ * Cookies a script is meant to read. An anti-forgery token is copied into a header by the
+ * page itself, and a language or consent choice is not a secret: `HttpOnly` would break them.
+ */
+export const READABLE_COOKIE =
+  /csrf|xsrf|consent|cookie.?(?:policy|notice|banner)|^_ga|^_gid|^_fbp|lang|locale|theme|currency|timezone|geoip/i;
+
 function cookieProblems(cookie: string): string[] {
   const problems: string[] = [];
+  const name = cookie.split("=")[0]?.trim() ?? "";
   if (!/;\s*secure(?:;|$)/i.test(cookie)) problems.push("Secure");
-  if (!/;\s*httponly(?:;|$)/i.test(cookie)) problems.push("HttpOnly");
+  if (!/;\s*httponly(?:;|$)/i.test(cookie) && !READABLE_COOKIE.test(name)) {
+    problems.push("HttpOnly");
+  }
   const sameSite = cookie
     .match(/;\s*samesite\s*=\s*([^;]+)/i)?.[1]
     ?.trim()
@@ -94,8 +104,40 @@ function cookieProblems(cookie: string): string[] {
 }
 
 function attrValue(tag: string, name: string): string | null {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:(["'])(.*?)\\1|([^\\s>]+))`, "i"));
+  const match = tag.match(
+    new RegExp(`\\s${name}\\s*=\\s*(?:(["'])([\\s\\S]*?)\\1|([^\\s>]+))`, "i")
+  );
   return match ? (match[2] ?? match[3] ?? "") : null;
+}
+
+/** What the browser itself fetches or posts to. A link is an address, not a resource. */
+const LOADING_TAGS =
+  /<(?:script|img|iframe|audio|video|source|track|embed|object|input|link|form)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+
+function insecureResources(html: string): string[] {
+  const seen = html.replace(/<!--[\s\S]*?-->/g, " ");
+  const found = new Set<string>();
+  const keep = (value: string | null) => {
+    if (value && /^http:\/\//i.test(value.trim())) found.add(value.trim());
+  };
+  for (const [tag] of seen.matchAll(LOADING_TAGS)) {
+    const name = tag
+      .slice(1)
+      .match(/^[a-z]+/i)?.[0]
+      .toLowerCase();
+    if (name === "link") {
+      // `canonical` and `alternate` name a page; the others are downloaded.
+      const rel = attrValue(tag, "rel") ?? "";
+      if (/stylesheet|icon|preload|manifest/i.test(rel)) keep(attrValue(tag, "href"));
+      continue;
+    }
+    keep(attrValue(tag, name === "form" ? "action" : name === "object" ? "data" : "src"));
+    for (const part of (attrValue(tag, "srcset") ?? "").split(",")) {
+      keep(part.trim().split(/\s+/)[0] ?? null);
+    }
+  }
+  for (const match of seen.matchAll(/url\(\s*["']?(http:\/\/[^"')\s]+)/gi)) keep(match[1] ?? null);
+  return [...found];
 }
 
 /** Cross-origin scripts and stylesheets that cannot be verified by an integrity digest. */
@@ -139,6 +181,13 @@ function passwordFormDestinations(html: string, url: URL): URL[] {
     })
     .filter((item): item is URL => item !== null);
 }
+
+/**
+ * The shape of an error a server prints, not the words an article uses: "stack trace" is a
+ * subject, `Warning: … on line 12` is a leak.
+ */
+const LEAKED_ERROR =
+  /Traceback \(most recent call last\)|\b(?:Warning|Notice|Deprecated|Fatal error|Parse error)\b:.{1,300}? on line \d+|\.php(?: on line |:)\d+|SQLSTATE|\bat [\w.$<> ]+\([^()\s]+:\d+(?::\d+)?\)|Exception in thread "/i;
 
 export function failFindings(input: FailInput): FailFinding[] {
   const { html, headers, url, text } = input;
@@ -188,8 +237,15 @@ export function failFindings(input: FailInput): FailFinding[] {
   // they are exactly where an injected script gets to run.
   const cspMap = csp ? cspDirectives(csp) : new Map<string, string[]>();
   const scriptPolicy = cspMap.get("script-src") ?? cspMap.get("default-src");
+  // With a nonce or a hash, every browser that reads CSP level 2 ignores 'unsafe-inline':
+  // it is kept for the older ones. 'strict-dynamic' does the same to the open sources.
+  const signed = (scriptPolicy ?? []).some((source) => /^'(?:nonce|sha\d+)-/i.test(source));
+  const strict =
+    signed && (scriptPolicy ?? []).some((source) => source.toLowerCase() === "'strict-dynamic'");
   const weakScripts = (scriptPolicy ?? []).filter((source) => {
     const value = source.toLowerCase();
+    if (signed && value === "'unsafe-inline'") return false;
+    if (strict && !value.startsWith("'")) return false;
     return (
       value === "'unsafe-inline'" ||
       value === "'unsafe-eval'" ||
@@ -354,24 +410,15 @@ export function failFindings(input: FailInput): FailFinding[] {
       )
     );
   }
-  const mixed = secure
-    ? [...html.matchAll(/["'(](http:\/\/[^"')\s>]+)/gi)].map((m) => m[1] ?? "")
-    : [];
-  const mixedExternal = mixed.filter((value) => {
-    try {
-      return new URL(value).host !== url.host;
-    } catch {
-      return false;
-    }
-  });
+  const mixed = secure ? insecureResources(html) : [];
   findings.push(
     finding(
       "mixed_content",
-      mixedExternal.length > 0 ? "FAIL" : "PASS",
+      mixed.length > 0 ? "FAIL" : "PASS",
       !secure
         ? "page is not https"
-        : mixedExternal.length > 0
-          ? `${mixedExternal.length} http:// resource(s)`
+        : mixed.length > 0
+          ? `${mixed.length} http:// resource(s)`
           : "none",
       "An http resource on an https page is blocked or downgrades the protection."
     )
@@ -394,25 +441,27 @@ export function failFindings(input: FailInput): FailFinding[] {
     /AKIA[0-9A-Z]{16}/,
     /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
     /\bsk_(?:live|test)_[0-9a-zA-Z]{16,}/,
-    /\bAIza[0-9A-Za-z_-]{35}\b/,
   ];
   const exposedSecret = secretPatterns.find((pattern) => pattern.test(html));
+  // Google's browser keys (Maps, Firebase) are published by design: the protection is the
+  // list of sites allowed to use them, which the page cannot show.
+  const googleKey = /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/.test(html);
   findings.push(
     finding(
       "secrets_in_html",
-      exposedSecret ? "FAIL" : "PASS",
-      exposedSecret ? "a key-like string appears in the document" : "none found",
+      exposedSecret ? "FAIL" : googleKey ? "WARN" : "PASS",
+      exposedSecret
+        ? "a key-like string appears in the document"
+        : googleKey
+          ? "a Google browser key appears in the document: restrict it to your own sites"
+          : "none found",
       "A key in the HTML is a key handed to everyone who visits."
     )
   );
   findings.push(
     finding(
       "error_disclosure",
-      /\b(?:stack trace|traceback|Warning: [A-Za-z_]+\(\)|on line \d+|SQLSTATE|at .*\.php:\d+)/i.test(
-        text
-      )
-        ? "WARN"
-        : "PASS",
+      LEAKED_ERROR.test(text) ? "WARN" : "PASS",
       "scanned the visible text",
       "Stack traces and SQL errors in a page reveal paths and schemas."
     )

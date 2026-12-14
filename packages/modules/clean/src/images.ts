@@ -12,6 +12,8 @@
  * never claims a measurement it did not make.
  */
 
+import { attr, attrTags, contentMarkup } from "./markup.js";
+
 export type ImageStatus = "PASS" | "WARN" | "FAIL" | "SKIPPED";
 
 export interface ImageFinding {
@@ -53,15 +55,6 @@ interface ImageTag {
   srcset: string | null;
   /** True when the tag is inside a link or button: its alt is the control's name. */
   decorativeHint: boolean;
-}
-
-function attrTags(html: string, tag: string): string[] {
-  return [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))].map((match) => match[0]);
-}
-
-function attr(tag: string, name: string): string | null {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
-  return match ? (match[2] ?? match[3] ?? match[4] ?? "") : null;
 }
 
 function finding(id: string, status: ImageStatus, observed: string, why: string): ImageFinding {
@@ -132,7 +125,7 @@ function absolute(src: string | null, base: string | undefined): string | null {
 
 /** Reads the `<img>` tags into the shape the checks need. */
 export function readImages(html: string): ImageTag[] {
-  return attrTags(html, "img").map((tag) => {
+  return attrTags(contentMarkup(html), "img").map((tag) => {
     const alt = attr(tag, "alt");
     return {
       src: attr(tag, "src"),
@@ -219,14 +212,15 @@ export function imageFindings(input: ImageAuditInput): ImageFinding[] {
   );
 
   // 4. Lazy loading. Below-the-fold images that all load eagerly are the usual reason a
-  //    page is slow on a mobile connection.
+  //    page is slow on a mobile connection. The first three are left alone: they are the
+  //    ones on screen, and delaying the main picture makes the page slower, not faster.
   const eager = images.filter((tag) => (tag.loading ?? "").toLowerCase() !== "lazy");
   findings.push(
     finding(
       "image_loading",
       images.length < 4
         ? "PASS"
-        : eager.length === 0
+        : eager.length <= 3
           ? "PASS"
           : eager.length <= images.length / 2
             ? "WARN"

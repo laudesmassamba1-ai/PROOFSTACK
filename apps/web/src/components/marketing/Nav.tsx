@@ -1,40 +1,21 @@
-import { ChevronDown, Languages, Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { useI18n } from "../../i18n/index.js";
+import { LEAD_MODULES, MODULE_COPY } from "../../lib/modules.js";
 import { Wordmark } from "../brand/Logo.js";
+import { ModuleShape } from "../brand/ModuleShape.js";
 
 /**
- * The header is deliberately short.
+ * The header is deliberately short: four destinations and two actions.
  *
- * It used to list all ten destinations inline, which pushed the primary call to action
- * past the right edge of a 1440px window — the one button the page exists for was
- * clipped. Ten equal links also said "here is a sitemap" instead of "here is a product".
- * The six modules now live under one labelled menu, which keeps the bar to six entries
- * and lets the two actions breathe at every width from 320px up.
+ * The five modules live under one entry, each with its shape and the question it asks.
+ * Nothing here is red: the red action belongs to the page under the bar.
  */
 const LINKS = [
   { to: "/product", key: "nav.product" as const },
   { to: "/pricing", key: "nav.pricing" as const },
   { to: "/docs", key: "nav.docs" as const },
-];
-
-const MODULES = [
-  {
-    to: "/world",
-    id: "world",
-    key: "modules.world.name" as const,
-    tag: "modules.world.tag" as const,
-  },
-  { to: "/flow", id: "flow", key: "modules.flow.name" as const, tag: "modules.flow.tag" as const },
-  { to: "/exit", id: "exit", key: "modules.exit.name" as const, tag: "modules.exit.tag" as const },
-  { to: "/fail", id: "fail", key: "modules.fail.name" as const, tag: "modules.fail.tag" as const },
-  {
-    to: "/clean",
-    id: "clean",
-    key: "modules.clean.name" as const,
-    tag: "modules.clean.tag" as const,
-  },
 ];
 
 export function Nav() {
@@ -76,169 +57,131 @@ export function Nav() {
     };
   }, [modulesOpen]);
 
+  // The phone menu covers the page: the page behind must not scroll, and Escape closes it.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onWide = (): void => setOpen(false);
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    wide.addEventListener("change", onWide);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", onWide);
+    };
+  }, [open]);
+
+  const modules = LEAD_MODULES.map((module) => (
+    <li key={module}>
+      <Link to={`/${module}`} className="st-nav-module">
+        <ModuleShape module={module} size={28} />
+        <span>
+          <strong>{module.toUpperCase()}</strong>
+          <span>{MODULE_COPY[module].name[locale]}</span>
+        </span>
+      </Link>
+    </li>
+  ));
+  const toggleLocale = () => setLocale(locale === "en" ? "fr" : "en");
+
   return (
     <header
       data-scrolled={scrolled || open || undefined}
-      className="nav-site fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300"
+      className="nav-site fixed inset-x-0 top-0 z-50 border-b"
     >
-      <nav className="mx-auto flex max-w-[1240px] items-center gap-3 px-5 py-3.5 lg:px-8">
-        <Link to="/" aria-label={t("mkt.homeLabel")} className="shrink-0">
-          <Wordmark size={15} />
+      <nav className="st-nav mx-auto">
+        <Link to="/" aria-label={t("mkt.homeLabel")} className="st-nav-home">
+          <Wordmark size={16} />
         </Link>
 
-        <ul className="ml-3 hidden items-center gap-0.5 lg:flex">
-          {LINKS.slice(0, 1).map((link) => (
-            <li key={link.to}>
-              <NavLink to={link.to} className={linkClass}>
-                {t(link.key)}
-              </NavLink>
-            </li>
-          ))}
-
+        <ul className="st-nav-links">
+          <li>
+            <NavLink to="/product" className="st-nav-link">
+              {t("nav.product")}
+            </NavLink>
+          </li>
           <li ref={modulesRef} className="relative">
             <button
               type="button"
               onClick={() => setModulesOpen((value) => !value)}
               aria-expanded={modulesOpen}
-              aria-haspopup="true"
-              className={`${linkClass({ isActive: false })} inline-flex items-center gap-1.5`}
+              aria-controls="nav-modules"
+              className="st-nav-link"
             >
               {t("nav.modules")}
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${modulesOpen ? "rotate-180" : ""}`}
-              />
+              <ChevronDown size={16} aria-hidden="true" />
             </button>
             {modulesOpen ? (
-              <div className="nav-flyout" role="menu">
-                <p className="nav-flyout-label">{t("nav.modules.lede")}</p>
-                {MODULES.map((module, index) => (
-                  <Link
-                    key={module.to}
-                    to={module.to}
-                    role="menuitem"
-                    className={`nav-flyout-item module-${module.id}`}
-                  >
-                    <span className="nav-flyout-index" aria-hidden="true">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="nav-flyout-name">{t(module.key)}</span>
-                      <span className="nav-flyout-tag">{t(module.tag)}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
+              <ul id="nav-modules" className="st-flyout">
+                {modules}
+              </ul>
             ) : null}
           </li>
-
           {LINKS.slice(1).map((link) => (
             <li key={link.to}>
-              <NavLink to={link.to} className={linkClass}>
+              <NavLink to={link.to} className="st-nav-link">
                 {t(link.key)}
               </NavLink>
             </li>
           ))}
         </ul>
 
-        <div className="ml-auto hidden items-center gap-2 lg:flex">
+        <div className="st-nav-end">
           <button
             type="button"
-            onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-            className="flex items-center gap-1.5 border border-line px-2.5 py-1.5 text-[0.75rem] text-muted transition-colors hover:border-ink hover:text-ink"
-            aria-label={`${t("nav.language")} — ${locale.toUpperCase()}`}
+            onClick={toggleLocale}
+            className="st-lang"
+            aria-label={`${t("nav.language")} ${locale.toUpperCase()}`}
           >
-            <Languages size={14} />
             {locale.toUpperCase()}
           </button>
-          <Link to="/signin" className="btn btn-ghost">
+          <Link to="/signin" className="st-nav-link">
             {t("nav.signin")}
           </Link>
-          <Link to="/signup" className="btn btn-primary nav-cta">
+          <Link to="/signup" className="st-nav-cta">
             {t("nav.cta")}
           </Link>
         </div>
 
         <button
           type="button"
-          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center border border-line text-ink lg:hidden"
+          className="st-nav-burger"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? t("mkt.menu.close") : t("mkt.menu.open")}
         >
-          {open ? <X size={18} /> : <Menu size={18} />}
+          {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
         </button>
       </nav>
 
       {open ? (
-        <div
-          id="mobile-nav"
-          className="max-h-[calc(100dvh-4.25rem)] overflow-y-auto border-y border-line bg-background px-5 py-4 lg:hidden"
-        >
-          <ul className="flex flex-col gap-1">
+        <div id="mobile-nav" className="st-sheet">
+          <ul className="st-sheet-links">
             {LINKS.map((link) => (
               <li key={link.to}>
-                <Link
-                  to={link.to}
-                  className="block px-3 py-2.5 text-[0.95rem] text-ink hover:bg-surface"
-                >
-                  {t(link.key)}
-                </Link>
+                <NavLink to={link.to}>{t(link.key)}</NavLink>
               </li>
             ))}
           </ul>
-
-          <p className="mt-4 px-3 font-mono text-[0.62rem] tracking-[0.2em] text-muted">
-            {t("nav.modules").toUpperCase()}
-          </p>
-          <ul className="mt-1 flex flex-col gap-0.5">
-            {MODULES.map((module, index) => (
-              <li key={module.to}>
-                <Link
-                  to={module.to}
-                  className={`nav-flyout-item module-${module.id} mx-0`}
-                  style={{ marginInline: 0 }}
-                >
-                  <span className="nav-flyout-index" aria-hidden="true">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="nav-flyout-name">{t(module.key)}</span>
-                    <span className="nav-flyout-tag">{t(module.tag)}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-4 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-              className="btn btn-ghost flex-1 justify-center"
-            >
-              <Languages size={15} /> {locale === "en" ? "Français" : "English"}
-            </button>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <Link to="/signin" className="btn btn-ghost flex-1 justify-center">
+          <ul className="st-sheet-modules">{modules}</ul>
+          <div className="st-sheet-end">
+            <Link to="/signup" className="st-nav-cta">
+              {t("nav.cta")}
+            </Link>
+            <Link to="/signin" className="v2-btn v2-btn-quiet">
               {t("nav.signin")}
             </Link>
-            <Link to="/signup" className="btn btn-primary flex-1 justify-center">
-              {t("nav.signup")}
-            </Link>
+            <button type="button" onClick={toggleLocale} className="st-lang">
+              {locale === "en" ? "Français" : "English"}
+            </button>
           </div>
         </div>
       ) : null}
     </header>
   );
-}
-
-function linkClass({ isActive }: { isActive: boolean }): string {
-  /* L'onglet actif est souligné par un filet, pas rempli d'une pilule : le
-     site n'a pas de coin arrondi, ni sur les liens. */
-  return `border-b-2 px-3 py-2 text-[0.85rem] transition-colors ${
-    isActive ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
-  }`;
 }

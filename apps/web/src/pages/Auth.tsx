@@ -1,7 +1,8 @@
 import { findPlan } from "@proofcore/billing";
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { CircleAlert, LoaderCircle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { Field } from "../components/marketing/Field.js";
 import { ModernLoginSignup } from "../components/ui/modern-login-signup.js";
 import { useI18n } from "../i18n/index.js";
 import { API_BASE, type Probe, postJson, probeApi } from "../lib/api.js";
@@ -32,6 +33,9 @@ export function Auth({ mode }: { mode: Mode }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   const [message, setMessage] = useState<string>("");
+  const [shown, setShown] = useState(false);
+  const form = useRef<HTMLFormElement | null>(null);
+  const fr = locale === "fr";
 
   const plan = useMemo(() => {
     const key = params.get("plan");
@@ -50,7 +54,9 @@ export function Auth({ mode }: { mode: Mode }) {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (state === "sending") return;
     setErrors({});
+    setMessage("");
     setState("sending");
     let next: Record<string, string> | null;
     try {
@@ -68,6 +74,9 @@ export function Auth({ mode }: { mode: Mode }) {
     if (next) {
       setState("idle");
       setErrors(next);
+      // The person is taken to the first field that needs them, in the order they see.
+      const first = ["name", "workspace", "email", "password"].find((field) => next?.[field]);
+      if (first) form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
       return;
     }
     // `probe` is a verdict from page load. A tab left open for an hour, or a probe
@@ -99,199 +108,186 @@ export function Auth({ mode }: { mode: Mode }) {
       const next = params.get("next");
       // A brand-new account is shown what the product does, then scans: four screens, each
       // one skippable. An explicit `next` (a visitor who already scanned a site on the home
-      // page) goes straight to that scan, and a sign-in goes straight to the workspace.
+      // page) goes straight to that scan. Someone who came from the prices with a plan in mind lands
+      // on that plan, and a sign-in goes straight to the workspace.
       const destination = next?.startsWith("/app")
         ? next
-        : mode === "up"
-          ? "/app/onboarding"
-          : "/app";
+        : plan
+          ? `/app/billing?plan=${plan.key}`
+          : mode === "up"
+            ? "/app/onboarding"
+            : "/app";
       navigate(destination, { replace: true });
     } catch (error) {
       setState("failed");
-      setMessage(errorText(error, locale === "fr"));
+      const code = (error as { code?: string }).code;
+      setMessage(
+        code === "email_taken"
+          ? fr
+            ? "Un compte existe déjà avec cette adresse. Connectez-vous, ou changez d'adresse."
+            : "An account already uses this address. Sign in, or use another address."
+          : code === "too_many_signups" && fr
+            ? "Trop de comptes créés depuis cette connexion. Réessayez plus tard."
+            : errorText(error, fr)
+      );
     }
   };
 
+  const set = (field: keyof typeof values) => (value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
+    // A corrected field stops complaining at once; the next submit judges it again.
+    if (errors[field]) setErrors(({ [field]: _gone, ...rest }) => rest);
+  };
+  const other = params.size > 0 ? `?${params}` : "";
+  const problem =
+    message || (probe.status === "unreachable" ? t(`auth.unreachable.${mode}` as const) : "");
+
   return (
     <ModernLoginSignup
+      pose={mode === "in" ? "flow" : "hero"}
+      scene={
+        mode === "in"
+          ? fr
+            ? ["Vos rapports", "sont là."]
+            : ["Your reports", "are here."]
+          : fr
+            ? ["On visite.", "Vous corrigez."]
+            : ["We visit.", "You fix."]
+      }
       title={mode === "in" ? t("auth.signin.title") : t("auth.signup.title")}
+      subtitle={
+        mode === "in"
+          ? undefined
+          : fr
+            ? "Ensuite, donnez l'adresse de votre site : un navigateur la visite et montre ce qui casse."
+            : "Then give your site's address: a browser visits it and shows what breaks."
+      }
       footer={
-        <div className="mt-5 w-full text-center text-[0.8rem] text-[var(--da-fond)]/62">
+        <p className="st-auth-switch">
           {mode === "in" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
-          <Link
-            className="font-medium text-[var(--da-fond)] underline-offset-2 hover:underline"
-            to={mode === "in" ? "/signup" : "/signin"}
-          >
-            {mode === "in" ? t("nav.signup") : t("nav.signin")}
+          <Link className="v2-link" to={`${mode === "in" ? "/signup" : "/signin"}${other}`}>
+            {mode === "in" ? t("nav.cta") : t("nav.signin")}
           </Link>
-        </div>
+        </p>
       }
     >
-      {mode === "up" ? (
-        <p className="mt-4 w-full max-w-[360px] text-left text-[0.82rem] leading-relaxed text-[var(--da-fond)]/62">
-          {t("auth.signup.subtitle")}
-        </p>
-      ) : null}
-
       {plan ? (
-        <p className="mt-4 w-full  border border-line/12 bg-surface px-3 py-2 text-[0.82rem] leading-normal text-ink/74">
-          {t("mkt.auth.selected")
-            .replace("{plan}", plan.name)
-            .replace("{period}", params.get("period") ? ` · ${params.get("period")}` : "")
-            .replace("{currency}", params.get("currency") ? ` · ${params.get("currency")}` : "")}
+        <p className="st-auth-plan">
+          {fr ? "Offre choisie : " : "Chosen plan: "}
+          <strong>{plan.name}</strong>.{" "}
+          {fr
+            ? "Vous la réglerez à l'étape suivante, dans Facturation."
+            : "You pay for it in the next step, under Billing."}
         </p>
       ) : null}
 
-      <form onSubmit={submit} className="mt-6 w-full max-w-[360px] space-y-4" noValidate>
+      <form ref={form} onSubmit={submit} className="st-form" noValidate>
         {mode === "up" ? (
           <>
-            <Field label={t("auth.name")} htmlFor="auth-name" error={errors.name}>
-              <input
-                id="auth-name"
-                className="field-dark"
-                name="name"
-                autoComplete="name"
-                value={values.name}
-                onChange={(event) => setValues({ ...values, name: event.target.value })}
-              />
-            </Field>
-            <Field label={t("auth.company")} htmlFor="auth-workspace" error={errors.workspace}>
-              <input
-                id="auth-workspace"
-                className="field-dark"
-                name="workspace"
-                autoComplete="organization"
-                value={values.workspace}
-                onChange={(event) => setValues({ ...values, workspace: event.target.value })}
-              />
-            </Field>
+            <Field
+              id="auth-name"
+              name="name"
+              label={t("auth.name")}
+              autoComplete="name"
+              value={values.name}
+              onChange={set("name")}
+              error={errors.name}
+            />
+            <Field
+              id="auth-workspace"
+              name="workspace"
+              label={t("auth.company")}
+              hint={fr ? "Entreprise ou projet" : "Company or project"}
+              autoComplete="organization"
+              value={values.workspace}
+              onChange={set("workspace")}
+              error={errors.workspace}
+            />
           </>
         ) : null}
 
-        <Field label={t("auth.email")} htmlFor="auth-email" error={errors.email}>
-          <input
-            id="auth-email"
-            className="field-dark"
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={values.email}
-            onChange={(event) => setValues({ ...values, email: event.target.value })}
-          />
-        </Field>
+        <Field
+          id="auth-email"
+          name="email"
+          type="email"
+          label={t("auth.email")}
+          required
+          autoComplete="email"
+          value={values.email}
+          onChange={set("email")}
+          error={errors.email}
+        />
 
-        <Field label={t("auth.password")} htmlFor="auth-password" error={errors.password}>
-          <input
-            id="auth-password"
-            className="field-dark"
-            type="password"
-            name="password"
-            autoComplete={mode === "in" ? "current-password" : "new-password"}
-            required
-            value={values.password}
-            onChange={(event) => setValues({ ...values, password: event.target.value })}
-          />
-        </Field>
-
-        {mode === "in" && (
-          <p className="-mt-1 text-right text-[0.8rem]">
-            <Link
-              to="/forgot-password"
-              className="inline-block py-1 text-[var(--da-fond)]/62 underline-offset-2 hover:text-[var(--da-fond)] hover:underline"
+        <Field
+          id="auth-password"
+          name="password"
+          type={shown ? "text" : "password"}
+          label={t("auth.password")}
+          required
+          hint={
+            mode === "up" ? (fr ? "10 caractères ou plus" : "10 characters or more") : undefined
+          }
+          autoComplete={mode === "in" ? "current-password" : "new-password"}
+          value={values.password}
+          onChange={set("password")}
+          error={errors.password}
+          end={
+            <button
+              type="button"
+              aria-pressed={shown}
+              aria-controls="auth-password"
+              onClick={() => setShown((value) => !value)}
             >
-              {t("auth.forgot")}
-            </Link>
-          </p>
-        )}
+              {shown ? (fr ? "Masquer" : "Hide") : fr ? "Afficher" : "Show"}
+            </button>
+          }
+        />
+
+        {mode === "in" ? (
+          <Link to="/forgot-password" className="v2-link st-forgot">
+            {t("auth.forgot")}
+          </Link>
+        ) : null}
+
+        {/* One live region: empty and invisible until there is something to say. */}
+        <div role="status" aria-live="polite">
+          {problem ? (
+            <p className="st-notice" data-kind="error">
+              <CircleAlert size={18} aria-hidden="true" />
+              <span>
+                {problem}
+                {import.meta.env.DEV && probe.status === "unreachable" ? (
+                  <code>
+                    {" "}
+                    {API_BASE}
+                    {probe.detail ? ` · ${probe.detail}` : ""}
+                  </code>
+                ) : null}
+              </span>
+            </p>
+          ) : null}
+        </div>
 
         <button
           type="submit"
-          className="w-full bg-[var(--da-fond)] py-2.5 text-[0.9rem] font-semibold text-[var(--da-encre)] transition-colors hover:bg-[var(--da-surface-alt)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={state === "sending"}
+          className="v2-btn v2-btn-primary st-submit"
+          aria-busy={state === "sending" || undefined}
+          aria-disabled={state === "sending" || undefined}
         >
           {state === "sending" ? (
-            <LoaderCircle size={16} className="mr-2 inline animate-spin" />
+            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
           ) : null}
           {mode === "in" ? t("auth.submit.in") : t("auth.submit.up")}
         </button>
       </form>
 
-      <div
-        className="mt-4 flex w-full max-w-[360px] items-start gap-2.5  border px-4 py-3 text-left text-[0.8rem] leading-relaxed"
-        role="status"
-        aria-live="polite"
-        style={{
-          borderColor:
-            probe.status === "reachable"
-              ? "rgba(115,214,139,0.35)"
-              : probe.status === "checking"
-                ? "rgba(255,255,255,0.12)"
-                : "rgba(233,180,90,0.35)",
-          background:
-            probe.status === "reachable"
-              ? "rgba(115,214,139,0.07)"
-              : probe.status === "checking"
-                ? "rgba(255,255,255,0.03)"
-                : "rgba(233,180,90,0.07)",
-        }}
-      >
-        {probe.status === "checking" ? (
-          <LoaderCircle size={15} className="mt-0.5 shrink-0 animate-spin" />
-        ) : null}
-        {probe.status === "reachable" ? (
-          <CircleCheck size={15} className="mt-0.5 shrink-0 text-success" />
-        ) : null}
-        {probe.status === "unreachable" ? (
-          <CircleAlert size={15} className="mt-0.5 shrink-0 text-warning" />
-        ) : null}
-        <span className="text-[var(--da-fond)]/72">
-          {probe.status === "checking"
-            ? t("auth.checking")
-            : probe.status === "reachable"
-              ? mode === "up"
-                ? t("auth.reachable.up")
-                : t("auth.reachable.in")
-              : mode === "up"
-                ? t("auth.unreachable.up")
-                : t("auth.unreachable.in")}
-          {import.meta.env.DEV && probe.status === "unreachable" ? (
-            <code className="mt-1 block text-[0.75rem] opacity-65">
-              {API_BASE}
-              {probe.detail ? ` · ${probe.detail}` : ""}
-            </code>
-          ) : null}
-          {message ? (
-            <strong className="mt-1 block text-[var(--da-fond)]/88">{message}</strong>
-          ) : null}
-        </span>
-      </div>
+      {mode === "up" ? (
+        <p className="st-auth-note">
+          {fr
+            ? "Deux analyses gratuites, avec un aperçu du rapport. Sans carte bancaire."
+            : "Two free analyses, with a preview of the report. No card."}
+        </p>
+      ) : null}
     </ModernLoginSignup>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  children,
-}: {
-  label: string;
-  /** Id of the control passed as children; an explicit association beats a wrapper. */
-  htmlFor: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="text-left">
-      <label
-        className="mb-1.5 block text-[0.78rem] font-medium text-[var(--da-fond)]/62"
-        htmlFor={htmlFor}
-      >
-        {label}
-      </label>
-      {children}
-      {error ? <span className="mt-1.5 block text-[0.8125rem] text-danger">{error}</span> : null}
-    </div>
   );
 }

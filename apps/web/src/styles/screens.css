@@ -1103,3 +1103,553 @@
     flex: 1 1 8rem;
   }
 }
+
+/* ---- guide, CLI: doors, checks, legends ---- */
+.scr-doors {
+  display: grid;
+}
+.scr-doors > a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1.1rem;
+  align-items: center;
+  padding: 1.1rem var(--scr-pad);
+  transition: background-color 140ms ease;
+}
+.scr-doors > a + a {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-doors > a > svg {
+  color: var(--ws-soft);
+  transition: transform 180ms var(--ws-out);
+}
+.scr-doors strong {
+  display: block;
+  font-size: 1.0313rem;
+  font-weight: 620;
+}
+.scr-doors small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+}
+.scr-doors > a:focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .scr-doors > a:hover {
+    background: var(--ws-2);
+  }
+  .scr-doors > a:hover > svg:last-child {
+    transform: translateX(3px);
+  }
+}
+.scr-checklist > li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+.scr-checklist > li + li {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-checklist > li > svg {
+  margin-top: 0.1rem;
+}
+.scr-checklist h3 {
+  font-size: 1.125rem;
+  font-weight: 660;
+  letter-spacing: -0.01em;
+}
+.scr-checklist h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.scr-checklist p {
+  font-size: 0.9688rem;
+  line-height: 1.55;
+}
+.scr-checklist h3 + p,
+.scr-checklist small {
+  color: var(--ws-soft);
+}
+.scr-checklist small {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.9063rem;
+  line-height: 1.5;
+}
+.scr-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 3.5rem;
+}
+.scr-legend > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  padding-block: 0.7rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.scr-legend > div + div,
+.scr-limits > li + li,
+.scr-answers > div + div {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-legend dd {
+  color: var(--ws-soft);
+}
+.scr-legend-words dt {
+  font-weight: 580;
+}
+.scr-limits > li {
+  padding-block: 0.8rem;
+  font-size: 0.9688rem;
+  line-height: 1.5;
+}
+.scr-limits > li:first-child,
+.scr-legend > div:first-child,
+.scr-answers > div:first-child {
+  padding-top: 0;
+}
+.scr-answers > div {
+  padding-block: 0.8rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.scr-answers dt {
+  font-weight: 600;
+}
+.scr-answers dd {
+  color: var(--ws-soft);
+}
+.scr-answers code {
+  color: var(--ws-text);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+.scr-rail > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 1.25rem;
+  align-items: start;
+  padding-bottom: 1.75rem;
+}
+.scr-rail > li:last-child {
+  padding-bottom: 0;
+}
+.scr-rail > li:not(:last-child)::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(1.25rem - 1px);
+  width: 2px;
+  background: var(--ws-line-strong);
+  content: "";
+}
+.scr-rail .flow-node {
+  margin-top: 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 660;
+}
+.scr-rail h3 {
+  font-size: 1.0625rem;
+  font-weight: 640;
+}
+.scr-rail p {
+  margin-top: 0.25rem;
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.scr-code {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.1rem;
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  background: var(--ws-1);
+}
+.scr-code pre {
+  min-width: 0;
+  padding-block: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.scr-commands > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 0.7rem 0.9rem 0.7rem var(--scr-pad);
+}
+.scr-commands > li + li {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-commands code {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.scr-commands p {
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.scr kbd {
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: var(--ws-3);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+/* ---- notifications ---- */
+.scr-inbox > li {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(0, 1fr) auto auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.95rem 1rem 0.95rem var(--scr-pad);
+}
+.scr-inbox > li + li {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-inbox i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+.scr-inbox [data-unread] i {
+  background: var(--ws-text);
+}
+.scr-inbox p {
+  color: var(--ws-soft);
+  font-size: 0.9688rem;
+  font-weight: 520;
+}
+.scr-inbox [data-unread] p {
+  color: var(--ws-text);
+  font-weight: 620;
+}
+.scr-inbox small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  line-height: 1.5;
+}
+.scr-inbox time {
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.scr-inbox-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 7.5rem;
+}
+
+/* ---- workspace ---- */
+.scr-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--ws-3);
+  font-size: 0.875rem;
+  font-weight: 640;
+}
+.scr-avatar[data-active] {
+  background: var(--ws-text);
+  color: var(--ws-bg);
+}
+.scr-avatar-pending {
+  border: 1px dashed var(--ws-line-strong);
+  background: none;
+  color: var(--ws-soft);
+}
+.scr-people > li + li {
+  border-top: 1px solid var(--ws-line);
+}
+.app-shell .scr .scr-select {
+  width: auto;
+  min-height: 2.5rem;
+}
+.scr-invite {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ws-line);
+}
+.scr-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: auto;
+  min-height: 2.25rem;
+  margin-bottom: 0.5rem;
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+}
+.scr-back:hover {
+  color: var(--ws-text);
+}
+
+/* ---- code files ---- */
+.app-shell .scr .files-drop {
+  display: grid;
+  gap: 0;
+  justify-items: center;
+  padding: clamp(2.5rem, 7vw, 5rem) 1.5rem;
+  border: 1.5px dashed var(--ws-line-strong);
+  border-radius: 24px;
+  background: none;
+  text-align: center;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.app-shell .scr .files-drop.is-over {
+  border-color: var(--ws-text);
+  background: var(--ws-1);
+}
+.app-shell .scr .files-drop-icon {
+  color: var(--ws-soft);
+}
+.app-shell .scr .files-drop-title {
+  margin-top: 1rem;
+  font-family: var(--v2-display);
+  font-size: 1.625rem;
+  font-stretch: 96%;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+.app-shell .scr .files-drop-note {
+  max-width: 48ch;
+  margin-top: 0.5rem;
+  color: var(--ws-soft);
+  font-size: 0.9688rem;
+}
+.app-shell .scr .files-drop-actions {
+  margin-top: 1.5rem;
+}
+.app-shell .scr .files-promise {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.75rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+}
+.app-shell .scr .files-error {
+  margin-top: 1rem;
+  color: var(--v2-fail);
+  font-size: 0.9375rem;
+}
+.app-shell .scr .files-summary {
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+  background: var(--ws-1);
+  box-shadow: inset 0 1px 0 var(--ws-top);
+  overflow: clip;
+}
+.app-shell .scr .files-summary > div {
+  border-color: var(--ws-line);
+  padding: 1.25rem var(--scr-pad);
+}
+.app-shell .scr .files-summary-value {
+  font-family: var(--v2-display);
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 760;
+}
+.app-shell .scr .files-verdict {
+  padding: 1rem var(--scr-pad);
+  border-color: var(--ws-line);
+  background: none;
+  color: var(--ws-text);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-shell .scr .files-verdict[data-blocked="true"] {
+  color: var(--v2-fail);
+}
+.app-shell .scr .files-group {
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+  background: var(--ws-1);
+  overflow: clip;
+}
+.app-shell .scr .files-group-path {
+  padding: 0.9rem var(--scr-pad);
+  border-color: var(--ws-line);
+  background: none;
+  color: var(--ws-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.app-shell .scr .files-finding {
+  padding: 1rem var(--scr-pad);
+  border-left: 0;
+  border-color: var(--ws-line);
+}
+.app-shell .scr .files-status {
+  padding: 0.1rem 0.55rem;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ws-2);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.app-shell .scr .files-finding[data-status="FAIL"] .files-status {
+  background: color-mix(in srgb, var(--v2-fail) 15%, var(--ws-1));
+  color: var(--v2-fail);
+}
+.app-shell .scr .files-finding[data-status="WARN"] .files-status {
+  background: color-mix(in srgb, var(--v2-warn) 15%, var(--ws-1));
+  color: var(--v2-warn);
+}
+.app-shell .scr .files-finding strong {
+  font-size: 0.9688rem;
+  font-weight: 600;
+}
+.app-shell .scr .files-rule {
+  color: var(--ws-soft);
+  font-size: 0.8438rem;
+}
+.app-shell .scr :is(.files-observed, .files-why) {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.app-shell .scr :is(.files-why, .files-clean, .files-count) {
+  color: var(--ws-soft);
+}
+.app-shell .scr :is(.files-clean, .files-count) {
+  max-width: 68ch;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---- terminal: ink, not blue ---- */
+.app-shell .scr .terminal-status {
+  min-height: 2.125rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ws-2);
+  color: var(--ws-text);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-shell .scr .terminal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.app-shell .scr .terminal-shell {
+  margin-top: 0;
+  border-color: var(--ws-line-strong);
+  border-radius: var(--ws-r);
+  background: #0b0b0b;
+}
+.app-shell .scr .terminal-error {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  background: var(--ws-1);
+  color: var(--ws-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .scr-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scr-checklist > li {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.75rem 1.1rem;
+  }
+  .scr-checklist > li > :last-child {
+    grid-column: 2;
+  }
+  .scr-rail > li {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: 0.85rem 1.1rem;
+  }
+  .scr-rail > li > .scr-code {
+    grid-column: 2;
+  }
+}
+@media (max-width: 640px) {
+  .scr-commands > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+  }
+  .scr-commands > li > p {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .scr-commands > li > button {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .scr-legend > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+  .scr-inbox > li {
+    grid-template-columns: 0.5rem minmax(0, 1fr) auto;
+  }
+  .scr-inbox-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+  .app-shell .scr :is(.ws-icon, .ws-segment > button) {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+/* ---- tables inside a panel line up with the panel ---- */
+.app-shell .scr .app-table:not(.scr-usage-table) :is(th, td):first-child {
+  padding-left: var(--scr-pad);
+}
+.app-shell .scr .app-table:not(.scr-usage-table) :is(th, td):last-child {
+  padding-right: var(--scr-pad);
+}
+@media (max-width: 767px) {
+  .app-shell .scr .app-table.app-table-stack td:is(td, :first-child, :last-child) {
+    padding-inline: 0;
+  }
+  .app-shell .scr .app-table.app-table-stack td > * {
+    justify-self: start;
+  }
+}

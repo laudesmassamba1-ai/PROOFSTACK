@@ -252,7 +252,7 @@ function matchElements(html: string, tag: string): string[] {
 }
 
 function fieldList(formHtml: string): LoginField[] {
-  const pattern = /<(input|textarea|select)\b([^>]*)>/gi;
+  const pattern = /<(input|textarea|select)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
   const fields: LoginField[] = [];
   for (const match of formHtml.matchAll(pattern)) {
     const attrs = match[2] ?? "";

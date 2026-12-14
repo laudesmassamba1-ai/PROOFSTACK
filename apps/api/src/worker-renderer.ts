@@ -7,14 +7,29 @@
  * local Node server. No new infrastructure, no new secret: the binding is the same one the
  * interactive browser and the assistant already use.
  *
- * `browsePage` returns visible text, links and form fields, not the full DOM, so the
- * scanner's markup checks still read the server HTML. The renderer's job here is to supply
- * the links the crawl needs and the forms the login detection needs; the report says what
- * was actually measured.
+ * With the binding, the scanner gets the document the browser drew. Without it, the REST
+ * endpoint answers through `browsePage`, which returns visible text, links and form fields,
+ * not the DOM: that summary supplies the links the crawl needs and the forms the login
+ * detection needs, and is marked `partial` so the markup checks keep reading the server HTML.
  */
 import { type PageRenderer, runVisit } from "@proofcore/core";
 import { browsePage, signInWithBinding } from "./browser-render.js";
+import { RENDERED_DOM_SCRIPT } from "./rendered-dom.js";
 import { type PuppeteerPage, puppeteerVisitPage } from "./worker-visit.js";
+
+/** Open one address in a tab and return the document the browser made of it. */
+export async function renderInTab(page: PuppeteerPage, url: string, allowPrivate = false) {
+  const tab = await puppeteerVisitPage(page, allowPrivate);
+  const { status } = await tab.goto(url, 20_000);
+  const raw = (await tab.evaluate(RENDERED_DOM_SCRIPT)) as { html?: string; url?: string };
+  if (!raw.html) return null;
+  return {
+    html: raw.html,
+    finalUrl: raw.url || url,
+    status: status ?? 200,
+    basis: "rendered_dom" as const,
+  };
+}
 
 export function workerRenderer(
   binding: unknown,
@@ -43,10 +58,21 @@ export function workerRenderer(
           },
         }),
     async render(input) {
+      if (binding !== undefined) {
+        const puppeteer = await import("@cloudflare/puppeteer");
+        const browser = await puppeteer.default.launch(binding as never);
+        try {
+          return await renderInTab(
+            (await browser.newPage()) as unknown as PuppeteerPage,
+            input.url
+          );
+        } finally {
+          await browser.close().catch(() => undefined);
+        }
+      }
       const page = await browsePage({
         url: new URL(input.url),
         env,
-        ...(binding === undefined ? {} : { browserBinding: binding }),
       });
       if (page.basis !== "rendered_dom") return null;
       // Rebuild a minimal DOM from what the browser actually observed. The scanner reads
@@ -80,6 +106,7 @@ export function workerRenderer(
         finalUrl: page.finalUrl,
         status: page.status ?? 200,
         basis: "rendered_dom",
+        partial: true,
       };
     },
   };

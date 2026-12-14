@@ -427,17 +427,16 @@ export function ProjectConfigPage(): React.ReactElement {
   };
 
   return (
-    <div className="app-page">
+    <div className="app-page scr ws-enter">
       <Link to={`/app/projects/${projectId}`} className="app-text-link mb-3 inline-flex">
         <ArrowLeft size={13} /> {fr ? "Retour au projet" : "Back to the project"}
       </Link>
       <PageHeader
-        eyebrow={fr ? "CONFIGURATION / SANS CODE" : "CONFIGURATION / NO CODE"}
-        title={fr ? "CONFIGURER LES MODULES" : "CONFIGURE THE MODULES"}
+        title={fr ? "Configurer les modules" : "Configure the modules"}
         description={
           fr
-            ? "Chaque champ ci-dessous est lu par le moteur. Enregistrez, téléchargez proofcore.config.json, puis lancez `proofcore test` — aucun fichier TypeScript à écrire."
-            : "Every field below is read by the engine. Save, download proofcore.config.json, then run `proofcore test` — no TypeScript file to write."
+            ? "Réglez ce que le CLI doit vérifier. Enregistrez, téléchargez proofcore.config.json, puis lancez proofcore test."
+            : "Set what the CLI should check. Save, download proofcore.config.json, then run proofcore test."
         }
       />
 

@@ -1,118 +1,291 @@
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router";
-import { NameStrip } from "../components/brand/GlyphArt.js";
+import { ModuleShape } from "../components/brand/ModuleShape.js";
+import { Band, ClosingBand, SiteHero, SitePage } from "../components/marketing/Site.js";
+import { GESTURES, SAMPLE_JOURNEYS, SAMPLE_VISIT } from "../components/marketing/visit.js";
+import { StatusIcon, StatusMark, verdictLabel } from "../components/v2/StatusMark.js";
 import { useI18n } from "../i18n/index.js";
-import { Section, SectionHeading } from "../layouts/BrandLayout.js";
+import { LEAD_MODULES, MODULE_COPY } from "../lib/modules.js";
 
-/**
- * La page produit : un registre, pas une grille de cartes.
- *
- * Six modules numérotés dans l'ordre réel de traversée d'un projet, puis
- * l'assistant en trois faits et le socle partagé en définitions. Les rangs
- * 01–06 sont une information (l'ordre du parcours), pas une décoration de
- * section. Aucun sceau en points, aucune pastille, aucun surtitre.
- */
-const ROWS = ["world", "flow", "exit", "fail", "clean", "offense"] as const;
+const COPY = {
+  fr: {
+    title: "Un navigateur visite votre page comme une personne",
+    lede: "Il défile, écrit, appuie, passe au téléphone. PROOFCORE note ce qui casse et vous dit comment le corriger.",
+    prices: "Voir les tarifs",
+    visitFoot: "Extrait d'une visite réelle de notre site, le 14 décembre 2026, en 24 secondes.",
+    modulesTitle: "Cinq contrôles, cinq questions",
+    modulesLede:
+      "Chaque module lit la page, puis envoie le navigateur faire ce que la lecture ne peut pas montrer.",
+    aiTitle: "L'IA propose, le navigateur mesure",
+    aiLede:
+      "L'IA choisit jusqu'à cinq parcours parmi les boutons que le navigateur a lus. Le navigateur appuie, et c'est ce qu'il voit qui décide du résultat.",
+    columns: ["Ce que veut le visiteur", "Bouton pressé", "Ce que le navigateur a vu"],
+    aiFoot:
+      "Même visite de notre site. Ici, les parcours ont été choisis d'après les libellés, sans IA : c'est ce qui se passe quand aucun modèle n'est disponible. La mesure est la même.",
+    rules: [
+      [
+        "Rien n'est envoyé",
+        "Dès le premier geste sur la page, le navigateur refuse toute requête qui écrirait quelque chose chez vous.",
+      ],
+      [
+        "Certains boutons restent intouchés",
+        "Déconnexion, suppression, annulation : jamais pressés, même si l'IA le demande.",
+      ],
+      ["Pas de vert par défaut", "Un geste impossible s'affiche « non testé », avec la raison."],
+    ],
+    reportTitle: "Un rapport que vous pouvez transmettre",
+    reportLede:
+      "Chaque problème dit ce qui a été vu, ce que cela coûte à vos visiteurs et comment le corriger.",
+    formats: [
+      ["PDF", "pour un client ou une direction"],
+      ["Markdown", "pour un dépôt ou un ticket"],
+      ["JSON", "pour vos propres outils"],
+    ],
+    finding: {
+      name: "Politique de sécurité du contenu",
+      rows: [
+        ["Observé", "absente"],
+        [
+          "Conséquence",
+          "Un script injecté par une dépendance ou un champ mal filtré s'exécute avec tous les droits de la page.",
+        ],
+        ["Correction", "Publier une politique qui n'autorise que vos propres origines."],
+      ],
+      foot: "Relevé sur example.com le 14 décembre 2026.",
+    },
+    machineTitle: "Les mêmes contrôles sur votre machine",
+    machineLede:
+      "L'application de bureau ajoute un navigateur, un terminal et un assistant qui montre chaque modification de fichier avant de l'écrire. La ligne de commande lance les contrôles dans votre intégration continue.",
+    machine: "Installer l'application ou la CLI",
+  },
+  en: {
+    title: "A browser visits your page the way a person would",
+    lede: "It scrolls, types, presses, switches to a phone. PROOFCORE records what breaks and tells you how to fix it.",
+    prices: "See the prices",
+    visitFoot: "Extract from a real visit to our own site, 14 December 2026, in 24 seconds.",
+    modulesTitle: "Five checks, five questions",
+    modulesLede:
+      "Each module reads the page, then sends the browser to do what reading cannot show.",
+    aiTitle: "The AI proposes, the browser measures",
+    aiLede:
+      "The AI picks up to five journeys from the buttons the browser has read. The browser presses them, and what it sees decides the result.",
+    columns: ["What the visitor wants", "Button pressed", "What the browser saw"],
+    aiFoot:
+      "Same visit to our site. Here the journeys were chosen from the labels, without AI: that is what happens when no model is available. The measurement is the same.",
+    rules: [
+      [
+        "Nothing is sent",
+        "From the first gesture on the page, the browser refuses any request that would write something on your side.",
+      ],
+      [
+        "Some buttons are left alone",
+        "Sign out, delete, cancel: never pressed, even when the AI asks.",
+      ],
+      ["No green by default", "A gesture that cannot be made reads “not tested”, with the reason."],
+    ],
+    reportTitle: "A report you can hand over",
+    reportLede: "Each problem says what was seen, what it costs your visitors and how to fix it.",
+    formats: [
+      ["PDF", "for a client or a manager"],
+      ["Markdown", "for a repository or a ticket"],
+      ["JSON", "for your own tools"],
+    ],
+    finding: {
+      name: "Content Security Policy",
+      rows: [
+        ["Observed", "absent"],
+        [
+          "Consequence",
+          "A script injected through a dependency or a poorly filtered field runs with every right the page has.",
+        ],
+        ["Fix", "Publish a policy that only allows your own origins."],
+      ],
+      foot: "Recorded on example.com on 14 December 2026.",
+    },
+    machineTitle: "The same checks on your machine",
+    machineLede:
+      "The desktop app adds a browser, a terminal and an assistant that shows every file change before writing it. The command line runs the checks in your continuous integration.",
+    machine: "Install the app or the CLI",
+  },
+} as const;
 
-const ASSISTANT = ["browser", "terminal", "tools"] as const;
-const SHARED = ["project", "engine", "report", "workspace"] as const;
-
+/** What the product does, told with pieces of the product. */
 export function Product() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const copy = COPY[locale];
   return (
-    <>
-      <Section>
-        <SectionHeading
-          as="h1"
-          title={t("product.title")}
-          lede={t("product.lede")}
-          tech={<NameStrip />}
-        />
-      </Section>
-
-      {/* ---------- les six modules : un registre numéroté ---------- */}
-      <Section>
-        <SectionHeading title={t("modules.title")} />
-        <div className="mt-9 border-t border-line/8">
-          {ROWS.map((key, index) => (
-            <Link
-              key={key}
-              to={`/${key}`}
-              className="group grid grid-cols-[2.4rem_minmax(0,1fr)] items-start gap-x-5 gap-y-2 border-b border-line/8 py-6 transition-colors hover:bg-surface sm:grid-cols-[3.2rem_minmax(0,1fr)_minmax(0,0.9fr)] sm:gap-x-8 sm:px-3"
-            >
-              <span className="pt-1 font-mono text-[0.72rem] tabular-nums text-accent">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <div>
-                <p className="font-mono text-[0.72rem] tracking-[0.14em] text-ink/40">
-                  {key.toUpperCase()}
-                </p>
-                <h3 className="mt-1 text-[1.02rem] font-semibold text-ink/92">
-                  {t(`product.rows.${key}.t` as const)}
-                </h3>
-                <p className="mt-1.5 max-w-[46ch] text-[0.86rem] leading-relaxed text-ink/52">
-                  {t(`product.rows.${key}.d` as const)}
-                </p>
-              </div>
-              {/* Les mots-clés du module nomment ce que la CLI inspecte
-                  (LOCALE · RTL · CURRENCY…), en monospace lisible. */}
-              <p className="col-start-2 font-mono text-[0.76rem] leading-loose text-ink/40 sm:col-start-3">
-                {t(`product.rows.${key}.k` as const)}
-              </p>
-            </Link>
-          ))}
+    <SitePage>
+      <SiteHero
+        pose="hero"
+        title={copy.title}
+        lede={copy.lede}
+        aside={
+          <figure className="st-visit">
+            <figcaption>
+              <strong>proofcore.online</strong>
+              <span>24 s</span>
+            </figcaption>
+            <ol>
+              {SAMPLE_VISIT.map((step) => (
+                <li key={step.label.en} data-verdict={step.verdict}>
+                  <StatusIcon verdict={step.verdict} size={16} />
+                  <div>
+                    <strong>{step.label[locale]}</strong>
+                    <span>
+                      <span className="sr-only">{verdictLabel(step.verdict, locale)} : </span>
+                      {step.detail[locale]}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p>{copy.visitFoot}</p>
+          </figure>
+        }
+      >
+        <div className="st-actions">
+          <Link to="/signup" className="v2-btn v2-btn-primary">
+            {t("nav.cta")}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <Link to="/pricing" className="v2-link">
+            {copy.prices}
+          </Link>
         </div>
-      </Section>
+      </SiteHero>
 
-      {/* ---------- l'assistant : trois faits, trois lignes ---------- */}
-      <Section tone="deeper">
-        <SectionHeading title={t("product.assistant.title")} lede={t("product.assistant.lede")} />
-        <div className="mt-9 border-t border-white/15">
-          {ASSISTANT.map((key, index) => (
-            <div
-              key={key}
-              className="grid gap-x-8 gap-y-2 border-b border-white/10 py-5 md:grid-cols-[10rem_minmax(0,0.8fr)_minmax(0,1.2fr)]"
-            >
-              <p className="font-mono text-[0.7rem] tracking-[0.12em] text-white/35">
-                {String(index + 1).padStart(2, "0")} / {key.toUpperCase()}
-              </p>
-              <h3 className="text-[1rem] font-semibold text-white/90">
-                {t(`product.assistant.${key}.t`)}
-              </h3>
-              <p className="text-[0.86rem] leading-relaxed text-white/55">
-                {t(`product.assistant.${key}.d`)}
-              </p>
-            </div>
-          ))}
+      <Band tone="paper" id="modules">
+        <div className="st-split">
+          <div className="st-pin">
+            <h2 className="v2-title" data-rise="0">
+              {copy.modulesTitle}
+            </h2>
+            <p className="st-lede" data-rise="1">
+              {copy.modulesLede}
+            </p>
+          </div>
+          <ul className="st-modules">
+            {LEAD_MODULES.map((module) => (
+              <li key={module}>
+                <Link to={`/${module}`}>
+                  <ModuleShape module={module} size={76} />
+                  <div>
+                    <p>{module.toUpperCase()}</p>
+                    <h3 className="v2-heading">{MODULE_COPY[module].question[locale]}</h3>
+                    <ul>
+                      {GESTURES[module][locale].map((gesture) => (
+                        <li key={gesture}>{gesture}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="mt-6 font-mono text-[0.72rem] leading-relaxed text-white/35">
-          CHROMIUM · TABS · COOKIES · ZOOM · FIND — SESSION SUIVIE À LA NAVIGATION
+      </Band>
+
+      <Band>
+        <h2 className="v2-title" data-rise="0">
+          {copy.aiTitle}
+        </h2>
+        <p className="st-lede st-wide" data-rise="1">
+          {copy.aiLede}
         </p>
-      </Section>
-
-      {/* ---------- le socle partagé : définitions à filets ---------- */}
-      <Section>
-        <SectionHeading title={t("product.shared.title")} />
-        <div className="mt-9 grid gap-x-14 border-t border-line/8 md:grid-cols-2">
-          {SHARED.map((key) => (
-            <div key={key} className="border-b border-line/8 py-6">
-              <h3 className="text-[0.98rem] font-semibold text-ink/90">
-                {t(`product.shared.${key}.t`)}
-              </h3>
-              <p className="mt-2 max-w-[56ch] text-[0.86rem] leading-relaxed text-ink/52">
-                {t(`product.shared.${key}.d`)}
-              </p>
+        <table className="st-journeys">
+          <thead>
+            <tr>
+              {copy.columns.map((column) => (
+                <th key={column} scope="col">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {SAMPLE_JOURNEYS.map((journey) => (
+              <tr key={journey.control}>
+                <td>{journey.goal[locale]}</td>
+                <td>
+                  <span className="st-pressed">{journey.control}</span>
+                </td>
+                <td data-verdict="pass">
+                  <StatusIcon verdict="pass" size={16} />
+                  {journey.seen[locale]}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="st-foot-note">{copy.aiFoot}</p>
+        <dl className="st-rules">
+          {copy.rules.map(([term, text], index) => (
+            <div key={term} data-rise={index}>
+              <dt>{term}</dt>
+              <dd>{text}</dd>
             </div>
           ))}
+        </dl>
+      </Band>
+
+      <Band tone="paper">
+        <div className="st-report">
+          <div>
+            <h2 className="v2-title" data-rise="0">
+              {copy.reportTitle}
+            </h2>
+            <p className="st-lede" data-rise="1">
+              {copy.reportLede}
+            </p>
+            <dl className="st-formats" data-rise="2">
+              {copy.formats.map(([name, use]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{use}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <article className="st-finding" data-rise="1">
+            <header>
+              <h3 className="v2-heading">{copy.finding.name}</h3>
+              <StatusMark verdict="fail" locale={locale} />
+            </header>
+            <dl>
+              {copy.finding.rows.map(([term, text]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+            <pre>
+              <code>
+                {
+                  "add_header Content-Security-Policy\n  \"default-src 'self'; img-src 'self' data:;\n   object-src 'none'; base-uri 'self'\" always;"
+                }
+              </code>
+            </pre>
+            <p>{copy.finding.foot}</p>
+          </article>
         </div>
-        <div className="mt-9 flex flex-wrap gap-3">
-          <Link to="/signup" className="btn btn-primary">
-            {t("home.cta.primary")}
-          </Link>
-          <Link to="/docs" className="btn btn-ghost">
-            {t("nav.docs")}
-          </Link>
+      </Band>
+
+      <Band>
+        <div className="st-machine">
+          <h2 className="v2-title" data-rise="0">
+            {copy.machineTitle}
+          </h2>
+          <div data-rise="1">
+            <p className="st-lede">{copy.machineLede}</p>
+            <Link to="/download" className="v2-link">
+              {copy.machine}
+            </Link>
+          </div>
         </div>
-      </Section>
-    </>
+      </Band>
+
+      <ClosingBand />
+    </SitePage>
   );
 }

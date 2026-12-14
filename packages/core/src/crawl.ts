@@ -18,6 +18,7 @@
  *     was skipped by a limit is reported as such, never counted as passing.
  */
 
+import { READABLE_COOKIE } from "@proofcore/module-fail";
 import { isClientShell, type PageRenderer } from "./page-scan.js";
 import { readHtmlTitle } from "./text.js";
 
@@ -580,7 +581,7 @@ export function readLinks(
   // Same-origin frames are part of the site: a shell that embeds its real navigation in
   // an <iframe> hides every route from an anchor-only crawl. A frame document is read as
   // a page of its own, with its own anchors and assets.
-  for (const match of html.matchAll(/<(a|iframe|frame)\b([^>]*)>/gi)) {
+  for (const match of html.matchAll(/<(a|iframe|frame)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
     const tag = (match[1] ?? "a").toLowerCase();
     const href = attributeOf(match[2] ?? "", tag === "a" ? "href" : "src");
     if (!href) continue;
@@ -596,7 +597,7 @@ export function readLinks(
       if (resolved && resolved.origin === origin) internal.add(resolved.toString());
       continue;
     }
-    const resolved = safeUrl(new URL(trimmed, pageUrl).toString());
+    const resolved = URL.canParse(trimmed, pageUrl) ? new URL(trimmed, pageUrl) : null;
     if (!resolved) continue;
     if (resolved.protocol !== "http:" && resolved.protocol !== "https:") continue;
     const target = `${resolved.origin}${resolved.pathname}${resolved.search}${resolved.hash}`;
@@ -621,9 +622,9 @@ function readAssets(
       // A malformed URL is a finding elsewhere, not a crash here.
     }
   };
-  for (const match of html.matchAll(/<script\b([^>]*)>/gi))
+  for (const match of html.matchAll(/<script\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi))
     push("script", attributeOf(match[1] ?? "", "src"));
-  for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
+  for (const match of html.matchAll(/<link\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
     const attrs = match[1] ?? "";
     const rel = (attributeOf(attrs, "rel") ?? "").toLowerCase();
     if (rel.includes("stylesheet")) push("style", attributeOf(attrs, "href"));
@@ -631,7 +632,7 @@ function readAssets(
       push("font", attributeOf(attrs, "href"));
     }
   }
-  for (const match of html.matchAll(/<img\b([^>]*)>/gi)) {
+  for (const match of html.matchAll(/<img\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
     const attrs = match[1] ?? "";
     push("image", attributeOf(attrs, "src") ?? attributeOf(attrs, "data-src"));
   }
@@ -661,13 +662,20 @@ function responseHeaders(headers: Headers): Record<string, string> {
   headers.forEach((value, key) => {
     if (key.toLowerCase() !== "set-cookie") kept[key] = value;
   });
-  const cookies = headers.get("set-cookie");
-  if (cookies) {
-    const flags = new Set<string>();
-    for (const match of cookies.matchAll(/;\s*(secure|httponly|samesite=[^;,\s]+)/gi)) {
-      if (match[1]) flags.add(match[1].toLowerCase());
-    }
-    kept["set-cookie"] = `cookie issued${[...flags].map((flag) => `; ${flag}`).join("")}`;
+  const cookies = headers.getSetCookie();
+  if (cookies.length > 0) {
+    // One line stands for all of them, so it carries a flag only when every cookie that needs
+    // it has it: one hardened cookie must not hide a bare one.
+    const secrets = cookies.filter((cookie) => !READABLE_COOKIE.test(cookie.split("=")[0] ?? ""));
+    const flags = [
+      ...(secrets.every((cookie) => /;\s*httponly/i.test(cookie)) ? ["httponly"] : []),
+      ...(cookies.every((cookie) => /;\s*secure/i.test(cookie)) ? ["secure"] : []),
+    ];
+    const sameSite = cookies.map(
+      (cookie) => /;\s*(samesite=[^;,\s]+)/i.exec(cookie)?.[1]?.toLowerCase() ?? null
+    );
+    if (sameSite[0] && !sameSite.includes(null)) flags.push(sameSite[0]);
+    kept["set-cookie"] = `cookie issued${flags.map((flag) => `; ${flag}`).join("")}`;
   }
   return kept;
 }

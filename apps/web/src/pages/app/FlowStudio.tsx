@@ -7,20 +7,27 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  CircleCheck,
   Download,
+  Globe,
+  Keyboard,
   MessageSquare,
+  MousePointerClick,
+  MoveVertical,
   Play,
   Plus,
   RefreshCw,
   Route as RouteIcon,
+  TextCursorInput,
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { Empty, ErrorState, Field, Loading } from "../../components/app/ui.js";
+import { ErrorState, Field, Loading } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch, clearApiCache } from "../../lib/api.js";
+import { errorText } from "../../lib/errorText.js";
 import { relativeTime } from "../../lib/format.js";
 import { downloadText } from "../../lib/report-export.js";
 import { useSession } from "../../lib/session.js";
@@ -76,37 +83,68 @@ interface Draft {
 
 const KIND_LABEL: Record<FlowStepKind, { fr: string; en: string }> = {
   navigate: { fr: "Ouvrir une adresse", en: "Open an address" },
-  click: { fr: "Cliquer un contrôle", en: "Click a control" },
+  click: { fr: "Cliquer", en: "Click" },
   type: { fr: "Remplir un champ", en: "Fill a field" },
   press: { fr: "Taper une touche", en: "Press a key" },
   scroll: { fr: "Défiler", en: "Scroll" },
-  assert: { fr: "Vérifier un résultat", en: "Assert a result" },
+  assert: { fr: "Vérifier un résultat", en: "Check a result" },
 };
 
-function blankStep(kind: FlowStepKind, index: number): FlowStep {
-  const id = `step-${index + 1}`;
+const KIND_ICON: Record<FlowStepKind, typeof Globe> = {
+  navigate: Globe,
+  click: MousePointerClick,
+  type: TextCursorInput,
+  press: Keyboard,
+  scroll: MoveVertical,
+  assert: CircleCheck,
+};
+
+/** The field a person fills first in each kind of step. */
+const FIRST_FIELD: Record<FlowStepKind, string> = {
+  navigate: "value",
+  click: "target",
+  type: "target",
+  press: "value",
+  scroll: "value",
+  assert: "text",
+};
+
+/** Ids stay unique after a deletion: counting the steps gave two of them the same id. */
+function nextStepId(steps: readonly FlowStep[]): string {
+  const used = new Set(steps.map((step) => step.id));
+  let number = steps.length + 1;
+  while (used.has(`step-${number}`)) number += 1;
+  return `step-${number}`;
+}
+
+function blankStep(kind: FlowStepKind, id: string, fr: boolean): FlowStep {
   switch (kind) {
     case "click":
-      return { id, kind, label: "Cliquer sur …", target: "" };
+      return { id, kind, label: fr ? "Cliquer sur …" : "Click …", target: "" };
     case "type":
-      return { id, kind, label: "Remplir …", target: "", value: "" };
+      return { id, kind, label: fr ? "Remplir …" : "Fill …", target: "", value: "" };
     case "press":
-      return { id, kind, label: "Taper Entrée", value: "Enter" };
+      return { id, kind, label: fr ? "Taper Entrée" : "Press Enter", value: "Enter" };
     case "scroll":
-      return { id, kind, label: "Défiler de 600 px", value: "600" };
+      return { id, kind, label: fr ? "Défiler de 600 px" : "Scroll by 600 px", value: "600" };
     case "assert":
-      return { id, kind, label: "La page contient …", expect: { textContains: "" } };
+      return {
+        id,
+        kind,
+        label: fr ? "La page contient …" : "The page contains …",
+        expect: { textContains: "" },
+      };
     default:
-      return { id, kind, label: "Ouvrir la page", value: "" };
+      return { id, kind, label: fr ? "Ouvrir la page" : "Open the page", value: "" };
   }
 }
 
-function emptyDraft(): Draft {
+function emptyDraft(fr: boolean): Draft {
   return {
     id: null,
     name: "",
     target: "",
-    steps: [blankStep("navigate", 0), blankStep("assert", 1)],
+    steps: [blankStep("navigate", "step-1", fr), blankStep("assert", "step-2", fr)],
   };
 }
 
@@ -117,8 +155,8 @@ function emptyDraft(): Draft {
 const ISSUE_TEXT: Record<string, { fr: string; en: string }> = {
   invalid_name: { fr: "Donnez un nom au scénario.", en: "Give the scenario a name." },
   invalid_target: {
-    fr: "L'adresse de départ doit être une adresse http(s) complète.",
-    en: "The starting address must be a full http(s) address.",
+    fr: "Indiquez l'adresse complète, avec https://.",
+    en: "Enter the full address, with https://.",
   },
   empty_steps: {
     fr: "Un scénario a besoin d'au moins une étape.",
@@ -129,12 +167,12 @@ const ISSUE_TEXT: Record<string, { fr: string; en: string }> = {
   missing_label: { fr: "Donnez un libellé à l'étape.", en: "Give the step a label." },
   duplicate_id: { fr: "Deux étapes partagent le même identifiant.", en: "Two steps share an id." },
   missing_target: {
-    fr: "Indiquez le texte visible du contrôle à cliquer.",
-    en: "Name the visible text of the control to click.",
+    fr: "Indiquez le texte exact affiché sur la page.",
+    en: "Enter the exact text shown on the page.",
   },
   missing_value: {
-    fr: "Une étape « ouvrir » a besoin d'une adresse complète.",
-    en: "A navigate step needs a full address.",
+    fr: "Indiquez l'adresse complète, avec https://.",
+    en: "Enter the full address, with https://.",
   },
   invalid_key: {
     fr: "Un nom de touche est court : Enter, Tab, Escape.",
@@ -145,8 +183,8 @@ const ISSUE_TEXT: Record<string, { fr: string; en: string }> = {
     en: "Scroll expects a number of pixels.",
   },
   empty_expectation: {
-    fr: "Une vérification sans attente ne peut pas échouer.",
-    en: "An assertion without an expectation cannot fail.",
+    fr: "Indiquez un texte ou une adresse à retrouver.",
+    en: "Enter a text or an address to look for.",
   },
 };
 
@@ -175,13 +213,16 @@ export function FlowStudioPage() {
   const workspaceId = session.workspaceId;
 
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft());
-  const [saved, setSaved] = useState<string>(JSON.stringify(emptyDraft()));
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft(fr));
+  const [saved, setSaved] = useState<string>(() => JSON.stringify(emptyDraft(fr)));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<ApiError | Error | null>(null);
+  /** Problems show after a first try to save, not on a form nobody has touched yet. */
+  const [attempted, setAttempted] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [report, setReport] = useState<{ report: ScenarioReport; analysisId: string } | null>(null);
   const [serverIssues, setServerIssues] = useState<
     { step?: number; code: string; message: string }[]
@@ -208,6 +249,11 @@ export function FlowStudioPage() {
   }, [load]);
 
   const validation = useMemo(() => validateFlowScenario(draft), [draft]);
+  const shown = attempted && !validation.ok ? validation.issues : [];
+  const fieldIssue = (code: string) => {
+    const issue = shown.find((item) => item.step === undefined && item.code === code);
+    return issue ? issueText(issue.code, issue.message, fr) : undefined;
+  };
   const dirty = JSON.stringify(draft) !== saved;
 
   // Only state setters are read here, so the callback is stable across renders.
@@ -227,6 +273,8 @@ export function FlowStudioPage() {
     );
     setRunError(null);
     setServerIssues([]);
+    setAttempted(false);
+    setConfirmingDelete(false);
   }, []);
 
   /**
@@ -243,12 +291,27 @@ export function FlowStudioPage() {
   }, [scenarios, draft.id, dirty, select]);
 
   function create() {
-    const next = emptyDraft();
+    const next = emptyDraft(fr);
     setDraft(next);
     setSaved(JSON.stringify(next));
     setReport(null);
     setRunError(null);
     setServerIssues([]);
+    setAttempted(false);
+    setConfirmingDelete(false);
+  }
+
+  /** The first "open" step follows the starting address until someone changes it by hand. */
+  function setTarget(value: string) {
+    setDraft((current) => ({
+      ...current,
+      target: value,
+      steps: current.steps.map((step, at) =>
+        at === 0 && step.kind === "navigate" && (step.value ?? "") === current.target
+          ? { ...step, value }
+          : step
+      ),
+    }));
   }
 
   function patchStep(index: number, change: Partial<FlowStep>) {
@@ -281,14 +344,28 @@ export function FlowStudioPage() {
   }
 
   function addStep(kind: FlowStepKind) {
+    const at = draft.steps.length;
     setDraft((current) => ({
       ...current,
-      steps: [...current.steps, blankStep(kind, current.steps.length)],
+      steps: [...current.steps, blankStep(kind, nextStepId(current.steps), fr)],
     }));
+    // The new step is ready to be filled in: no second click to reach its field.
+    requestAnimationFrame(() =>
+      document.getElementById(`flow-step-${at}-${FIRST_FIELD[kind]}`)?.focus()
+    );
   }
 
   async function save() {
     if (!workspaceId || saving) return;
+    setAttempted(true);
+    if (!validation.ok) {
+      requestAnimationFrame(() =>
+        document
+          .querySelector(".flow-studio [data-invalid]")
+          ?.scrollIntoView({ block: "center", behavior: "auto" })
+      );
+      return;
+    }
     setSaving(true);
     setServerIssues([]);
     try {
@@ -305,6 +382,7 @@ export function FlowStudioPage() {
       };
       setDraft(next);
       setSaved(JSON.stringify(next));
+      setAttempted(false);
       setScenarios((current) => {
         const others = current.filter((item) => item.id !== body.scenario.id);
         return [body.scenario, ...others];
@@ -362,14 +440,13 @@ export function FlowStudioPage() {
   if (!workspaceId) return <Loading label={fr ? "Espace de travail…" : "Workspace…"} />;
 
   return (
-    <div className="app-page flow-studio">
+    <div className="app-page flow-studio scr ws-enter">
       <PageHeader
-        eyebrow="FLOW / STUDIO"
-        title={fr ? "Un parcours se construit, puis s'exécute." : "A journey is built, then run."}
+        title={fr ? "Parcours" : "Journeys"}
         description={
           fr
-            ? "Chaque étape est une action réelle : ouvrir, cliquer, remplir, vérifier. Le serveur revalide ce que l'éditeur accepte, et un déploiement sans navigateur le dit au lieu de simuler un parcours."
-            : "Each step is a real action: open, click, fill, assert. The server re-validates what the editor accepts, and a deployment without a browser says so instead of simulating a journey."
+            ? "Décrivez ce que fait un visiteur, étape par étape. Un vrai navigateur rejoue le parcours et note ce qu'il voit."
+            : "Describe what a visitor does, step by step. A real browser replays the journey and records what it sees."
         }
         actions={
           <Link
@@ -380,33 +457,27 @@ export function FlowStudioPage() {
                 : "Propose a FLOW scenario from my goal, validate it with validate_scenario, then ask for my confirmation before saving it."
             )}`}
           >
-            <MessageSquare size={14} />
+            <MessageSquare size={16} />
             {fr ? "Créer avec l'assistant" : "Create with the assistant"}
           </Link>
         }
       />
 
-      <div className="flow-layout">
-        <aside className="flow-list" aria-label={fr ? "Scénarios enregistrés" : "Saved scenarios"}>
-          <div className="flow-list-head">
-            <span className="app-eyebrow">{fr ? "Scénarios" : "Scenarios"}</span>
-            <button type="button" className="app-btn app-btn-sm" onClick={create}>
-              <Plus size={14} /> {fr ? "Nouveau" : "New"}
-            </button>
-          </div>
-          {loading ? (
-            <Loading label={fr ? "Chargement…" : "Loading…"} />
-          ) : scenarios.length === 0 ? (
-            <Empty
-              title={fr ? "Aucun scénario enregistré" : "No saved scenario"}
-              body={
-                fr
-                  ? "Écris un parcours ici : il survivra au rechargement et pourra être rejoué."
-                  : "Write a journey here: it will survive a reload and can be re-run."
-              }
-              tester={false}
-            />
-          ) : (
+      <div className="flow-layout" data-saved={scenarios.length > 0 ? "true" : undefined}>
+        {scenarios.length > 0 ? (
+          <aside className="flow-list" aria-label={fr ? "Parcours enregistrés" : "Saved journeys"}>
+            <div className="flow-list-head">
+              <h2>{fr ? "Enregistrés" : "Saved"}</h2>
+              <button
+                type="button"
+                className="ws-icon"
+                onClick={create}
+                aria-label={fr ? "Nouveau parcours" : "New journey"}
+                title={fr ? "Nouveau parcours" : "New journey"}
+              >
+                <Plus size={18} aria-hidden />
+              </button>
+            </div>
             <ul className="flow-list-items">
               {scenarios.map((scenario) => (
                 <li key={scenario.id}>
@@ -418,9 +489,9 @@ export function FlowStudioPage() {
                   >
                     <span className="flow-list-name">{scenario.name}</span>
                     <span className="flow-list-meta">
-                      {scenario.steps.length} {fr ? "étapes" : "steps"} ·{" "}
+                      {scenario.steps.length} {fr ? "étapes" : "steps"},{" "}
                       {scenario.lastRunAt
-                        ? `${fr ? "dernière exécution" : "last run"} ${relativeTime(scenario.lastRunAt)}`
+                        ? `${fr ? "exécuté" : "run"} ${relativeTime(scenario.lastRunAt)}`
                         : fr
                           ? "jamais exécuté"
                           : "never run"}
@@ -429,62 +500,79 @@ export function FlowStudioPage() {
                 </li>
               ))}
             </ul>
-          )}
-        </aside>
+          </aside>
+        ) : null}
 
         <section className="flow-editor" aria-labelledby="flow-editor-title">
           <header className="flow-editor-head">
             <div>
-              <p className="app-eyebrow">
-                {draft.id
-                  ? fr
-                    ? "Scénario enregistré"
-                    : "Saved scenario"
-                  : fr
-                    ? "Nouveau scénario"
-                    : "New scenario"}
-              </p>
               <h2 id="flow-editor-title" className="flow-editor-title">
-                {draft.name || (fr ? "Sans titre" : "Untitled")}
+                {draft.name || (fr ? "Nouveau parcours" : "New journey")}
               </h2>
-              {dirty ? (
-                <p className="flow-dirty">
-                  {fr ? "Modifications non enregistrées" : "Unsaved changes"}
-                </p>
-              ) : null}
+              <p className="flow-dirty" aria-live="polite">
+                {loading
+                  ? fr
+                    ? "Chargement…"
+                    : "Loading…"
+                  : dirty
+                    ? fr
+                      ? "Modifications non enregistrées"
+                      : "Unsaved changes"
+                    : draft.id
+                      ? fr
+                        ? "Enregistré"
+                        : "Saved"
+                      : fr
+                        ? "Pas encore enregistré"
+                        : "Not saved yet"}
+              </p>
             </div>
             <div className="flow-editor-actions">
               {draft.id ? (
                 <button
                   type="button"
-                  className="app-btn app-btn-sm"
-                  onClick={run}
-                  disabled={running || dirty}
-                  title={
-                    dirty ? (fr ? "Enregistre avant d'exécuter" : "Save before running") : undefined
-                  }
+                  className="app-btn"
+                  onClick={() => (confirmingDelete ? void remove() : setConfirmingDelete(true))}
+                  onBlur={() => setConfirmingDelete(false)}
+                  disabled={saving}
                 >
-                  {running ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} />}
-                  {fr ? "Exécuter" : "Run"}
+                  <Trash2 size={16} />{" "}
+                  {confirmingDelete
+                    ? fr
+                      ? "Confirmer la suppression"
+                      : "Confirm deletion"
+                    : fr
+                      ? "Supprimer"
+                      : "Delete"}
                 </button>
               ) : null}
-              <button
-                type="button"
-                className="app-btn app-btn-primary app-btn-sm"
-                onClick={save}
-                disabled={saving || !dirty}
-              >
-                {saving ? <RefreshCw size={14} className="animate-spin" /> : null}
-                {fr ? "Enregistrer" : "Save"}
-              </button>
               {draft.id ? (
                 <button
                   type="button"
-                  className="app-btn app-btn-sm"
-                  onClick={remove}
-                  disabled={saving}
+                  className={`app-btn ${dirty ? "" : "app-btn-primary"}`}
+                  onClick={run}
+                  disabled={running || dirty}
+                  title={
+                    dirty
+                      ? fr
+                        ? "Enregistrez avant d'exécuter"
+                        : "Save before running"
+                      : undefined
+                  }
                 >
-                  <Trash2 size={14} /> {fr ? "Supprimer" : "Delete"}
+                  {running ? <RefreshCw size={16} className="animate-spin" /> : <Play size={16} />}
+                  {running ? (fr ? "Exécution…" : "Running…") : fr ? "Exécuter" : "Run"}
+                </button>
+              ) : null}
+              {dirty || !draft.id ? (
+                <button
+                  type="button"
+                  className="app-btn app-btn-primary"
+                  onClick={save}
+                  disabled={saving || !dirty}
+                >
+                  {saving ? <RefreshCw size={16} className="animate-spin" /> : null}
+                  {fr ? "Enregistrer" : "Save"}
                 </button>
               ) : null}
             </div>
@@ -493,10 +581,16 @@ export function FlowStudioPage() {
           {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
 
           <div className="flow-fields">
-            <Field label={fr ? "Nom du scénario" : "Scenario name"} htmlFor="flow-name">
+            <Field
+              label={fr ? "Nom du parcours" : "Journey name"}
+              htmlFor="flow-name"
+              error={fieldIssue("invalid_name")}
+            >
               <input
                 id="flow-name"
                 className="app-input"
+                aria-invalid={fieldIssue("invalid_name") ? true : undefined}
+                data-invalid={fieldIssue("invalid_name") ? "" : undefined}
                 value={draft.name}
                 maxLength={80}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -506,14 +600,16 @@ export function FlowStudioPage() {
             <Field
               label={fr ? "Adresse de départ" : "Starting address"}
               htmlFor="flow-target"
-              hint={fr ? "http(s) uniquement." : "http(s) only."}
+              error={fieldIssue("invalid_target")}
             >
               <input
                 id="flow-target"
                 className="app-input"
                 inputMode="url"
+                aria-invalid={fieldIssue("invalid_target") ? true : undefined}
+                data-invalid={fieldIssue("invalid_target") ? "" : undefined}
                 value={draft.target}
-                onChange={(event) => setDraft({ ...draft, target: event.target.value })}
+                onChange={(event) => setTarget(event.target.value)}
                 placeholder="https://exemple.com"
               />
             </Field>
@@ -522,7 +618,7 @@ export function FlowStudioPage() {
           {serverIssues.length > 0 ? (
             <div className="flow-issues" role="alert">
               <p className="flow-issues-title">
-                {fr ? "Le serveur a refusé ce scénario :" : "The server refused this scenario:"}
+                {fr ? "Le serveur a refusé ce parcours :" : "The server refused this journey:"}
               </p>
               <ul>
                 {serverIssues.map((issue, index) => (
@@ -540,19 +636,24 @@ export function FlowStudioPage() {
 
           <ol className="flow-steps">
             {draft.steps.map((step, index) => {
-              const issues = validation.ok
-                ? []
-                : validation.issues.filter((issue) => issue.step === index);
+              const issues = shown.filter((issue) => issue.step === index);
+              const Icon = KIND_ICON[step.kind];
               return (
-                <li key={step.id} className="flow-step">
+                <li
+                  key={step.id}
+                  className="flow-step"
+                  data-invalid={issues.length > 0 ? "" : undefined}
+                >
+                  <span className="flow-node" aria-hidden>
+                    <Icon size={18} />
+                  </span>
                   <fieldset>
                     <legend className="sr-only">
                       {fr ? "Étape" : "Step"} {index + 1}
                     </legend>
                     <header className="flow-step-head">
-                      <span className="flow-step-index">{String(index + 1).padStart(2, "0")}</span>
                       <select
-                        className="app-input flow-step-kind"
+                        className="app-select flow-step-kind"
                         aria-label={fr ? `Type de l'étape ${index + 1}` : `Step ${index + 1} kind`}
                         value={step.kind}
                         onChange={(event) =>
@@ -568,52 +669,50 @@ export function FlowStudioPage() {
                       <div className="flow-step-tools">
                         <button
                           type="button"
-                          className="app-btn app-btn-sm flow-icon"
+                          className="ws-icon"
                           aria-label={fr ? "Monter l'étape" : "Move step up"}
                           onClick={() => move(index, -1)}
                           disabled={index === 0}
                         >
-                          <ArrowUp size={14} />
+                          <ArrowUp size={16} />
                         </button>
                         <button
                           type="button"
-                          className="app-btn app-btn-sm flow-icon"
+                          className="ws-icon"
                           aria-label={fr ? "Descendre l'étape" : "Move step down"}
                           onClick={() => move(index, 1)}
                           disabled={index === draft.steps.length - 1}
                         >
-                          <ArrowDown size={14} />
+                          <ArrowDown size={16} />
                         </button>
                         <button
                           type="button"
-                          className="app-btn app-btn-sm flow-icon"
+                          className="ws-icon"
                           aria-label={fr ? "Supprimer l'étape" : "Delete step"}
                           onClick={() => removeStep(index)}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     </header>
 
                     <div className="flow-step-grid">
-                      <Field label={fr ? "Libellé" : "Label"} htmlFor={`flow-step-${index}-label`}>
-                        <input
-                          id={`flow-step-${index}-label`}
-                          className="app-input"
-                          value={step.label}
-                          maxLength={160}
-                          onChange={(event) => patchStep(index, { label: event.target.value })}
-                        />
-                      </Field>
-
                       {step.kind === "click" || step.kind === "type" ? (
                         <Field
-                          label={fr ? "Contrôle (texte visible)" : "Control (visible text)"}
+                          label={
+                            fr
+                              ? step.kind === "click"
+                                ? "Bouton ou lien"
+                                : "Champ"
+                              : step.kind === "click"
+                                ? "Button or link"
+                                : "Field"
+                          }
                           htmlFor={`flow-step-${index}-target`}
                           hint={
                             fr
-                              ? "Le runner clique sur le texte qu'il voit."
-                              : "The runner clicks the text it sees."
+                              ? "Le texte exact affiché sur la page."
+                              : "The exact text shown on the page."
                           }
                         >
                           <input
@@ -685,7 +784,7 @@ export function FlowStudioPage() {
                       {step.kind === "assert" ? (
                         <>
                           <Field
-                            label={fr ? "L'URL contient" : "URL contains"}
+                            label={fr ? "L'adresse contient" : "Address contains"}
                             htmlFor={`flow-step-${index}-url`}
                           >
                             <input
@@ -712,6 +811,19 @@ export function FlowStudioPage() {
                           </Field>
                         </>
                       ) : null}
+
+                      <Field
+                        label={fr ? "Nom de l'étape" : "Step name"}
+                        htmlFor={`flow-step-${index}-label`}
+                      >
+                        <input
+                          id={`flow-step-${index}-label`}
+                          className="app-input"
+                          value={step.label}
+                          maxLength={160}
+                          onChange={(event) => patchStep(index, { label: event.target.value })}
+                        />
+                      </Field>
                     </div>
 
                     {step.kind === "click" || step.kind === "press" ? (
@@ -728,8 +840,8 @@ export function FlowStudioPage() {
                           }
                         />
                         {fr
-                          ? "Cette action peut modifier l'état (paiement, envoi) : elle n'est exécutée que sur autorisation explicite."
-                          : "This action can change state (payment, submit): it only runs with explicit authorization."}
+                          ? "Cette action paie, envoie ou supprime quelque chose. Elle ne s'exécute qu'avec votre autorisation."
+                          : "This action pays, sends or deletes something. It only runs with your authorization."}
                       </label>
                     ) : null}
 
@@ -749,25 +861,41 @@ export function FlowStudioPage() {
                 </li>
               );
             })}
+            <li className="flow-step flow-step-new">
+              <span className="flow-node" aria-hidden>
+                <Plus size={18} />
+              </span>
+              <fieldset className="flow-add">
+                <legend>{fr ? "Ajouter une étape" : "Add a step"}</legend>
+                {FLOW_STEP_KINDS.map((kind) => {
+                  const Icon = KIND_ICON[kind];
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      className="app-btn"
+                      onClick={() => addStep(kind)}
+                    >
+                      <Icon size={16} aria-hidden /> {KIND_LABEL[kind][fr ? "fr" : "en"]}
+                    </button>
+                  );
+                })}
+              </fieldset>
+            </li>
           </ol>
 
-          <div className="flow-add">
-            <span className="app-eyebrow">{fr ? "Ajouter" : "Add"}</span>
-            {FLOW_STEP_KINDS.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                className="app-btn app-btn-sm"
-                onClick={() => addStep(kind)}
-              >
-                <Plus size={13} /> {KIND_LABEL[kind][fr ? "fr" : "en"]}
-              </button>
-            ))}
-          </div>
+          {shown.some(
+            (issue) => issue.code === "empty_steps" || issue.code === "too_many_steps"
+          ) ? (
+            <p className="flow-issues" role="alert" data-invalid="">
+              {fieldIssue("empty_steps") ?? fieldIssue("too_many_steps")}
+            </p>
+          ) : null}
 
           {runError ? (
             <div className="flow-run-unavailable" role="alert">
-              <p>{runError.message}</p>
+              <p>{errorText(runError, fr)}</p>
+              <p className="ws-muted">{fr ? "Depuis votre terminal :" : "From your terminal:"}</p>
               <pre>
                 <code>proofcore audit interact --url {draft.target || "https://exemple.com"}</code>
               </pre>
@@ -778,12 +906,12 @@ export function FlowStudioPage() {
             <section className="flow-report" aria-labelledby="flow-report-title">
               <header>
                 <div>
-                  <p className="app-eyebrow">{fr ? "Dernière exécution" : "Last run"}</p>
-                  <h2 id="flow-report-title">
+                  <h2 id="flow-report-title">{fr ? "Dernière exécution" : "Last run"}</h2>
+                  <p className="ws-muted">
                     {report.report.stepsRun} {fr ? "étapes exécutées" : "steps run"} ·{" "}
                     {report.report.stepsSkipped} {fr ? "ignorées" : "skipped"} ·{" "}
                     {Math.round(report.report.durationMs / 100) / 10} s
-                  </h2>
+                  </p>
                 </div>
                 {report.analysisId ? (
                   <Link

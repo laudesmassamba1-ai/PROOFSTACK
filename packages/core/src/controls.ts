@@ -3171,6 +3171,145 @@ const controls: Control[] = [
     result: "Part du texte sélectionnable",
     fixes: [{ stack: "CSS", code: "main { user-select: text; }" }],
   },
+  {
+    id: "visit_contrast",
+    module: "clean",
+    fr: {
+      title: "Contraste du texte",
+      objective:
+        "Établit, pour chaque texte posé sur un fond uni, l'écart de luminosité entre la couleur du texte et celle du fond.",
+      consequence:
+        "Un texte trop pâle disparaît au soleil, sur un vieil écran ou pour des yeux fatigués.",
+      fix: "Foncer la couleur du texte, ou éclaircir le fond, jusqu'à 4,5:1 (3:1 pour les grands titres).",
+      verify: "L'inspecteur du navigateur affiche au moins 4,5:1 sur le texte cité.",
+    },
+    en: {
+      title: "Text contrast",
+      objective:
+        "Establishes, for each text on a plain background, the difference in lightness between the text and that background.",
+      consequence: "Pale text disappears in sunlight, on an old screen or for tired eyes.",
+      fix: "Darken the text, or lighten the background, until the ratio reaches 4.5:1 (3:1 for large headings).",
+      verify: "The browser inspector shows at least 4.5:1 on the quoted text.",
+    },
+    complexity: "low",
+    risk: "medium",
+    method:
+      "Couleurs calculées par le navigateur, sur chaque texte visible. Les textes posés sur une image ne sont pas jugés.",
+    result: "Textes trop pâles et leur rapport de contraste",
+    fixes: [{ stack: "CSS", code: "p { color: #3d3a40; } /* et non #9a9a9a */" }],
+  },
+  {
+    id: "visit_zoom",
+    module: "clean",
+    fr: {
+      title: "Page agrandie à 200 %",
+      objective:
+        "Établit si la page agrandie deux fois tient encore dans la fenêtre, sans texte coupé.",
+      consequence:
+        "Beaucoup de personnes lisent en agrandissant ; ce qui glisse sur le côté ou se coupe est perdu pour elles.",
+      fix: "Remplacer les largeurs et hauteurs fixes par des tailles souples (`max-width`, `min-height`).",
+      verify: "Dans le navigateur, Ctrl et + jusqu'à 200 % : tout se lit sans défiler sur le côté.",
+    },
+    en: {
+      title: "Page enlarged to 200%",
+      objective:
+        "Establishes whether the page, enlarged twice, still fits its window without cutting any text.",
+      consequence:
+        "Many people read with the page enlarged; what slides away or is cut is lost to them.",
+      fix: "Replace fixed widths and heights with flexible ones (`max-width`, `min-height`).",
+      verify:
+        "In the browser, press Ctrl and + up to 200%: everything reads without scrolling sideways.",
+    },
+    complexity: "medium",
+    risk: "medium",
+    method:
+      "Affichage réel dans une fenêtre deux fois plus petite, ce que produit un zoom de 200 %.",
+    result: "Largeur de la page et textes coupés",
+    fixes: [{ stack: "CSS", code: ".card { min-height: 12rem; height: auto; max-width: 100%; }" }],
+  },
+  {
+    id: "visit_required",
+    module: "flow",
+    fr: {
+      title: "Champ obligatoire oublié",
+      objective:
+        "Établit si un champ obligatoire laissé vide est signalé par le navigateur avant tout envoi.",
+      consequence:
+        "Un oubli découvert après l'envoi fait recommencer la saisie, et beaucoup ne recommencent pas.",
+      fix: "Mettre l'attribut `required` sur chaque champ obligatoire visible, et le retirer des champs cachés.",
+      verify: "Laisser le champ vide et valider : le navigateur désigne le champ, rien ne part.",
+    },
+    en: {
+      title: "Forgotten mandatory field",
+      objective:
+        "Establishes whether a mandatory field left empty is pointed out by the browser before anything is sent.",
+      consequence: "A mistake discovered after sending means typing again, and many people do not.",
+      fix: "Put the `required` attribute on each visible mandatory field, and remove it from hidden ones.",
+      verify: "Leave the field empty and submit: the browser points to the field, nothing leaves.",
+    },
+    complexity: "low",
+    risk: "medium",
+    method: "Vérification native du formulaire (`reportValidity`) : aucun envoi n'a lieu.",
+    result: "Nom du champ sur lequel le navigateur s'arrête",
+    fixes: [{ stack: "HTML", code: '<input name="email" type="email" required>' }],
+  },
+  {
+    id: "visit_back",
+    module: "flow",
+    fr: {
+      title: "Bouton retour du navigateur",
+      objective: "Établit si le bouton retour ramène à la page de départ, avec son contenu.",
+      consequence:
+        "Les visiteurs reviennent sans cesse en arrière ; une page qui les retient ou revient vide les perd.",
+      fix: "Ne pas rediriger ni réécrire l'historique au chargement ; employer de vrais liens.",
+      verify: "Suivre un lien de la page, puis appuyer sur Retour : la page est là, complète.",
+    },
+    en: {
+      title: "Browser back button",
+      objective:
+        "Establishes whether the back button returns to the starting page, with its content.",
+      consequence:
+        "Visitors go back constantly; a page that traps them or comes back empty loses them.",
+      fix: "Do not redirect or rewrite history on load; use real links.",
+      verify: "Follow a link from the page, then press Back: the page is there, complete.",
+    },
+    complexity: "medium",
+    risk: "high",
+    method: "Retour en arrière réel après le premier parcours qui quitte la page.",
+    result: "Page retrouvée, retrouvée vide, ou perdue",
+    fixes: [
+      {
+        stack: "JavaScript",
+        code: "history.replaceState(null, '', url); // et non pushState au chargement",
+      },
+    ],
+  },
+  {
+    id: "visit_rtl",
+    module: "world",
+    fr: {
+      title: "Lecture de droite à gauche",
+      objective:
+        "Établit si la page tient encore dans la fenêtre quand son sens de lecture est inversé.",
+      consequence: "En arabe ou en hébreu, une mise en page pensée à gauche sort de l'écran.",
+      fix: "Remplacer `left`, `margin-left` et `padding-left` par `inset-inline-start`, `margin-inline-start`, `padding-inline-start`.",
+      verify: 'Ajouter `dir="rtl"` à la balise html : la page ne glisse pas sur le côté.',
+    },
+    en: {
+      title: "Right-to-left reading",
+      objective:
+        "Establishes whether the page still fits its window once its reading direction is reversed.",
+      consequence: "In Arabic or Hebrew, a layout designed from the left falls off the screen.",
+      fix: "Replace `left`, `margin-left` and `padding-left` with `inset-inline-start`, `margin-inline-start`, `padding-inline-start`.",
+      verify: 'Add `dir="rtl"` to the html tag: the page does not slide sideways.',
+    },
+    complexity: "medium",
+    risk: "low",
+    method:
+      "Sens de lecture inversé dans le navigateur, largeur de la page mesurée avant et après.",
+    result: "Largeur de la page et éléments qui dépassent",
+    fixes: [{ stack: "CSS", code: ".badge { inset-inline-start: 1rem; } /* et non left: 1rem */" }],
+  },
 ];
 
 /** Grouped lookup, built once. */

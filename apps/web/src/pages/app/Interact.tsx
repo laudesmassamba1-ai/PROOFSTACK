@@ -73,7 +73,7 @@ export function InteractPage() {
   const fr = locale === "fr";
 
   return (
-    <>
+    <div className="scr ws-enter">
       <PageHeader
         title={fr ? "Interaction navigateur" : "Browser interaction"}
         description={
@@ -267,6 +267,6 @@ export function InteractPage() {
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

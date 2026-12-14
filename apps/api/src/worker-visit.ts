@@ -27,6 +27,7 @@ interface PuppeteerRequest {
   url(): string;
   method(): string;
   resourceType(): string;
+  failure?(): { errorText: string } | null;
   continue(): Promise<void>;
   abort(reason?: string): Promise<void>;
 }
@@ -47,7 +48,7 @@ export async function puppeteerVisitPage(
   allowPrivate = false
 ): Promise<VisitPage> {
   let readOnly = false;
-  const errors: { message: string }[] = [];
+  const errors: { message: string; source?: string }[] = [];
   const refused: { method: string; url: string }[] = [];
   let requests: VisitRequest[] = [];
 
@@ -69,6 +70,9 @@ export async function puppeteerVisitPage(
       type: request.resourceType(),
       status,
       ...(failed ? { failed: true } : {}),
+      ...(failed && /ERR_ABORTED/.test(request.failure?.()?.errorText ?? "")
+        ? { canceled: true }
+        : {}),
     });
   };
   page.on("response", (response: { status(): number; request(): PuppeteerRequest }) =>
@@ -77,7 +81,13 @@ export async function puppeteerVisitPage(
   page.on("requestfailed", (request: PuppeteerRequest) => record(request, 0, true));
   page.on("pageerror", (error: unknown) => {
     if (errors.length < 50) {
+      // The first address in the stack is the script that raised the error.
+      const source =
+        error instanceof Error
+          ? error.stack?.match(/https?:\/\/[^\s):]+(?::\d+)?\/[^\s):]*/)?.[0]
+          : undefined;
       errors.push({
+        ...(source ? { source } : {}),
         message: (error instanceof Error ? error.message : String(error)).slice(0, 500),
       });
     }
