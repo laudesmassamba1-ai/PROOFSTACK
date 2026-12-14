@@ -64,8 +64,18 @@ export function cleanFindings(input: CleanInput): CleanFinding[] {
   const { html, text, bytes, rendered = false } = input;
   const findings: CleanFinding[] = [];
 
+  // A short page can be finished: example.com is one sentence and a script tag. Written
+  // prose in the response means there is an interface to judge, so it is not a shell.
+  const prose = [
+    ...html
+      .replace(/<(noscript|script|style|template)\b[\s\S]*?<\/\1>/gi, " ")
+      .matchAll(/<(p|h[1-6]|li|blockquote|td)\b[^>]*>([\s\S]*?)<\/\1>/gi),
+  ]
+    .map((match) => (match[2] ?? "").replace(/<[^>]+>/g, " ").trim())
+    .join(" ");
   const shellOnly =
     text.length < 300 &&
+    prose.length < 40 &&
     /<script\b[^>]*\bsrc=/i.test(html) &&
     !/<main\b/i.test(html) &&
     // A login screen can be short and script-driven while still holding a real form:

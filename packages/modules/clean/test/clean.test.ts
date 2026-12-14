@@ -74,6 +74,24 @@ describe("CLEAN", () => {
     expect(login.find((item) => item.id === "field_labels")?.observed).toBe("2 of 2 unlabelled");
   });
 
+  it("judges a short finished page that loads a script, instead of calling it a shell", () => {
+    // The document example.com really serves: one paragraph, one script.
+    const page = `<!doctype html><html lang=en><head><title>Example Domain</title></head><body>
+      <p>This domain is for use in documentation examples without needing permission.</p>
+      <script src=/s.js></script></body></html>`;
+    const findings = run(page, "This domain is for use in documentation examples.");
+    expect(findings.filter((item) => item.observed.includes("client-rendered shell"))).toEqual([]);
+    expect(findings.find((item) => item.id === "headings")?.status).toBe("FAIL");
+  });
+
+  it("still calls a loading message a shell", () => {
+    const page = `<html lang="en"><head><title>app</title></head><body><div id="root"><p>Loading…</p>
+      </div><noscript><p>You need to enable JavaScript to run this application here.</p></noscript>
+      <script src="/app.js"></script></body></html>`;
+    const findings = run(page, "Loading…");
+    expect(findings.find((item) => item.id === "rendered_dom")?.observed).toMatch(/shell/);
+  });
+
   it("does not count a bare id as an accessible label", () => {
     const html = `<html lang="en"><head><title>Form</title></head><body><main><h1>Form</h1>
       <input id="email" name="email"><label for="phone">Phone</label><input id="phone" name="phone">
