@@ -2198,6 +2198,9 @@ export function AiChatPage(): React.ReactElement {
                 {fr ? "Clé personnelle : " : "Personal key: "}
                 {usageInfo.personal.calls} {fr ? "questions ce mois-ci" : "questions this month"}
               </span>
+              <span className="chat-usage-pricing">
+                {fr ? "Coût : non tarifé" : "Cost: not priced"}
+              </span>
             </p>
           ) : null}
         </div>

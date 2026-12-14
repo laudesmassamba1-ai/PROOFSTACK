@@ -195,11 +195,6 @@ export function AnalysisWindow({
                 </a>
               </div>
             ) : null}
-            {frameState === "loaded" ? (
-              <span className="analysis-frame-note">
-                {fr ? "Le site tel qu'il s'ouvre" : "The site as it opens"}
-              </span>
-            ) : null}
           </div>
 
           <div className="analysis-steps">
@@ -311,6 +306,26 @@ export function AnalysisWindow({
             {error ? <p className="analysis-error">{error}</p> : null}
           </div>
         </div>
+        {done && !error && facts ? (
+          <footer className="analysis-foot">
+            <p>
+              {fr
+                ? "Scan terminé. Cet aperçu reste ouvert tant que vous ne le fermez pas."
+                : "Scan finished. This preview stays open until you close it."}
+            </p>
+            <button
+              type="button"
+              className="app-btn app-btn-primary"
+              onClick={() => {
+                const title = document.getElementById("report-title");
+                title?.scrollIntoView({ block: "center" });
+                title?.focus({ preventScroll: true });
+              }}
+            >
+              {fr ? "Voir le rapport" : "See the report"}
+            </button>
+          </footer>
+        ) : null}
       </section>
     </div>
   );

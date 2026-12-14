@@ -2923,3 +2923,30 @@
     margin-inline: 3px;
   }
 }
+
+/* The live view is part of the page: nothing on top of it, nothing cut inside it. */
+.app-shell .analysis-body,
+.app-shell .analysis-steps {
+  overflow: visible;
+}
+.app-shell .analysis-preview {
+  min-height: 26rem;
+}
+.analysis-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.35rem;
+  border-top: 1px solid var(--ws-line);
+  color: var(--ws-soft);
+}
+.ws-report-head h2:focus {
+  outline: none;
+}
+@media (max-width: 760px) {
+  .app-shell .analysis-preview {
+    min-height: 18rem;
+  }
+}

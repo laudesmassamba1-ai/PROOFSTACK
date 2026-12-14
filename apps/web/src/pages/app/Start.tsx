@@ -431,7 +431,7 @@ export function StartPage(): React.ReactElement {
         <ErrorState error={error} onRetry={() => void run()} />
       ) : null}
 
-      {scan ? null : analysis}
+      {analysis}
 
       {scan ? (
         <ScanReport
@@ -578,8 +578,6 @@ export function StartPage(): React.ReactElement {
           </div>
         </ScanReport>
       ) : null}
-
-      {scan ? analysis : null}
     </div>
   );
 }

@@ -86,7 +86,7 @@ export function ScanReport({
       <header className="ws-report-head">
         <div>
           <p className="ws-report-host">{host}</p>
-          <h2 id="report-title">
+          <h2 id="report-title" tabIndex={-1}>
             {total.fail > 0
               ? fr
                 ? `${total.fail} point${s(total.fail)} à corriger en premier`
