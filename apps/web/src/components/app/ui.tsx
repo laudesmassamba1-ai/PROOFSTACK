@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/index.js";
 import type { ApiError } from "../../lib/api.js";
 import { errorText } from "../../lib/errorText.js";
 import { AsciiEmpty } from "./AsciiEmpty.js";
-import type { TesterVariant } from "./TesterScene.js";
+import type { TesterVariant } from "./Testers.js";
 
 /**
  * Small dashboard primitives.
