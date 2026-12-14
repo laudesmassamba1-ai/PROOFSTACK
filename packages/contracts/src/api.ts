@@ -362,6 +362,8 @@ export const overviewResponseSchema = z
         })
         .strict()
     ),
+    /** Every control whose latest measurement failed; `recentFailures` is a short list. */
+    openFailures: z.number().int().nonnegative().optional(),
     usage: usageSummarySchema,
     subscription: subscriptionSummarySchema,
   })

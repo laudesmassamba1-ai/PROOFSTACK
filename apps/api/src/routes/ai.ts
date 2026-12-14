@@ -356,7 +356,7 @@ async function loadAiConnection(
       400,
       "ai_not_configured",
       "Aucun fournisseur IA n'est configuré. Les contrôles déterministes restent " +
-        "disponibles sans IA ; connecte ta clé dans Réglages, ou demande à " +
+        "disponibles sans IA ; connectez votre clé dans Réglages, ou demandez à " +
         "l'administrateur d'activer le fournisseur géré.",
       { managed: false, personal: false, deterministic: true }
     );
@@ -378,7 +378,7 @@ async function loadAiConnection(
     throw new HttpError(
       500,
       "ai_managed_unavailable",
-      "Le fournisseur géré a disparu pendant la requête. Réessaie."
+      "Le fournisseur géré a disparu pendant la requête. Réessayez."
     );
   }
   return {
@@ -433,7 +433,7 @@ async function checkManagedAiQuota(
       429,
       "managed_ai_quota",
       "Le quota mensuel de l'assistant géré est atteint. Les contrôles restent " +
-        "disponibles ; connecte ta propre clé pour continuer maintenant.",
+        "disponibles ; connectez votre propre clé pour continuer maintenant.",
       { retryAfterSeconds: quota.retryAfterSeconds, callsPerMonth: managedConfig.callsPerMonth }
     );
   }
@@ -642,7 +642,7 @@ async function callUpstream(input: {
       throw new HttpError(
         400,
         "ai_model_not_found",
-        `Le fournisseur ne propose pas « ${input.model} » sur cette clé. Reconnecte le fournisseur pour laisser PROOFCORE choisir un modèle disponible.`,
+        `Le fournisseur ne propose pas « ${input.model} » sur cette clé. Reconnectez le fournisseur pour laisser PROOFCORE choisir un modèle disponible.`,
         { detail: text.slice(0, 300), model: input.model }
       );
     }
@@ -658,7 +658,7 @@ async function callUpstream(input: {
       throw new HttpError(
         429,
         "provider_rate_limited",
-        "Le fournisseur limite le débit de cette clé. Réessaie dans un instant ou change de modèle.",
+        "Le fournisseur limite le débit de cette clé. Réessayez dans un instant ou changez de modèle.",
         { detail: text.slice(0, 200) }
       );
     }
@@ -1954,7 +1954,7 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         429,
         "ai_rate_limited",
-        `Trop de demandes sur cette heure. Réessaie dans ${minutes} min.`,
+        `Trop de demandes sur cette heure. Réessayez dans ${minutes} min.`,
         { retryAfterSeconds: limited.retryAfterSeconds }
       );
     }
@@ -2157,8 +2157,8 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
         timedOut ? 504 : 502,
         timedOut ? "ai_timeout" : "ai_turn_budget",
         timedOut
-          ? `Le modèle n'a pas conclu en ${Math.round(services.config.aiTurnDeadlineMs / 1000)} secondes (${trace.length} outil(s) appelé(s)). Baisse le niveau d'effort ou précise la question.`
-          : `Le modèle a enchaîné plus de ${tuning.maxTurns} tours d'outils. Précise la question.`
+          ? `Le modèle n'a pas conclu en ${Math.round(services.config.aiTurnDeadlineMs / 1000)} secondes (${trace.length} outil(s) appelé(s)). Baissez le niveau d'effort ou précisez la question.`
+          : `Le modèle a enchaîné plus de ${tuning.maxTurns} tours d'outils. Précisez la question.`
       );
     }
 
@@ -2508,7 +2508,7 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         429,
         "ai_rate_limited",
-        `Trop de demandes sur cette heure. Réessaie dans ${minutes} min.`,
+        `Trop de demandes sur cette heure. Réessayez dans ${minutes} min.`,
         { retryAfterSeconds: limited.retryAfterSeconds }
       );
     }
@@ -3559,7 +3559,10 @@ async function executeTool(
       case "workspace_overview": {
         const projects = await services.store.listProjects(workspaceId);
         const runs = await services.store.recentRuns(workspaceId, 5);
-        const findings = await services.store.recentFindings(workspaceId, 5);
+        const findings = await services.store.openFindings(workspaceId, {
+          failedOnly: true,
+          limit: 5,
+        });
         return {
           content: stableStringify(
             {
@@ -3802,7 +3805,10 @@ async function executeTool(
       case "recent_findings": {
         const limit =
           typeof args.limit === "number" ? Math.min(20, Math.max(1, Math.floor(args.limit))) : 10;
-        const findings = await services.store.recentFindings(workspaceId, limit);
+        const findings = await services.store.openFindings(workspaceId, {
+          failedOnly: true,
+          limit,
+        });
         return {
           content: stableStringify(
             findings.map((f) => ({

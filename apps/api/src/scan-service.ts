@@ -1,4 +1,4 @@
-import { assertScannableUrl, auditSite, scanPage } from "@proofcore/core";
+import { assertScannableUrl, auditSite, type ScanModule, scanPage } from "@proofcore/core";
 import { buildPreview } from "./free-preview.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "./http/entitlement-http.js";
 import { HttpError } from "./http/errors.js";
@@ -15,6 +15,8 @@ export interface ScanBody {
   ownershipToken?: string;
   projectId?: string;
   crawl?: CrawlInput;
+  /** Run only these modules. Absent means all of them. */
+  modules?: ScanModule[];
 }
 
 export interface LoginInput {
@@ -70,6 +72,7 @@ export async function runScan(
   if (body.crawl === undefined && body.login === undefined) {
     const result = await scanPage(target.toString(), {
       headers: body.headers,
+      ...(body.modules === undefined ? {} : { modules: body.modules }),
       allowPrivate: ALLOW_PRIVATE_SCANS,
       maxBytes: 1_500_000,
       timeoutMs: 15_000,
@@ -84,6 +87,7 @@ export async function runScan(
   const site = await auditSite({
     url: target.toString(),
     allowPrivate: ALLOW_PRIVATE_SCANS,
+    ...(body.modules === undefined ? {} : { modules: body.modules }),
     timeoutMs: 15_000,
     ...(renderer === undefined ? {} : { renderer }),
     // A pasted session cookie must follow the crawl too, not just the first page.
@@ -167,9 +171,12 @@ export function findingKey(item: Pick<PageFinding, "module" | "id">): string {
 /**
  * What changed between two scans of the same project.
  *
- * The comparison is by `module:id`, the identity the scanner itself uses. Nothing is
- * inferred: a finding is "resolved" only when the later scan no longer reports it, and
- * "persisting" only when it still does. A caller cannot turn this into a green verdict.
+ * The comparison is by `module:id`, the identity the scanner itself uses, and it only
+ * speaks of open points, FAIL or WARN. A control that passed twice is not "still present",
+ * and one that went from FAIL to PASS is exactly what "resolved" means.
+ *
+ * A module the later scan did not run says nothing: its open points are neither resolved
+ * nor persisting. The same holds for a control that was skipped this time.
  */
 export function compareScans(
   beforeId: string,
@@ -186,14 +193,22 @@ export function compareScans(
     status: item.status,
     observed: item.observed,
   });
+  const open = (item: PageFinding | undefined) =>
+    item?.status === "FAIL" || item?.status === "WARN";
+  const covered = new Set([...after.values()].map((item) => item.module));
   const resolved = [...before.entries()]
-    .filter(([key]) => !after.has(key))
+    .filter(
+      ([key, item]) =>
+        open(item) &&
+        covered.has(item.module) &&
+        (!after.has(key) || after.get(key)?.status === "PASS")
+    )
     .map(([, item]) => brief(item));
   const persisting = [...after.entries()]
-    .filter(([key]) => before.has(key))
+    .filter(([key, item]) => open(item) && open(before.get(key)))
     .map(([, item]) => brief(item));
   const appeared = [...after.entries()]
-    .filter(([key]) => !before.has(key))
+    .filter(([key, item]) => open(item) && !open(before.get(key)))
     .map(([, item]) => brief(item));
   return {
     before: beforeId,

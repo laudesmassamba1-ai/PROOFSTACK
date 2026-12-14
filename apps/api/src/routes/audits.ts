@@ -65,7 +65,7 @@ async function freeAnalysisGate(
     throw new HttpError(
       403,
       "free_analysis_used",
-      `Tu as utilisé tes ${FREE_PREVIEW_LIMIT} analyses gratuites. Un abonnement donne accès à l'analyse complète.`,
+      `Vous avez utilisé vos ${FREE_PREVIEW_LIMIT} analyses gratuites. Un abonnement donne accès à l'analyse complète.`,
       {
         limit: FREE_PREVIEW_LIMIT,
         used: reservation.used,
@@ -105,7 +105,7 @@ async function enforceHourlyLimit(
   );
   c.header("Retry-After", String(retryAfterSeconds));
   const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
-  throw new HttpError(429, input.code, `${input.message} Réessaie dans ${minutes} min.`, {
+  throw new HttpError(429, input.code, `${input.message} Réessayez dans ${minutes} min.`, {
     retryAfterSeconds,
   });
 }
@@ -209,8 +209,18 @@ const scanSchema = z
      * because it costs the target several dozen requests.
      */
     crawl: crawlSchema.optional(),
+    /** Run one module, or a few. Absent means every module. */
+    modules: z
+      .array(z.enum(["fail", "clean", "flow", "world", "exit", "offense"]))
+      .min(1)
+      .max(6)
+      .transform((modules) => [...new Set(modules)])
+      .optional(),
   })
   .strict();
+
+/** French number agreement: zero and one take the singular. */
+const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
 
 /**
  * The engine's progress, in French.
@@ -543,8 +553,12 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       let stored = false;
       try {
         const scanStartedAt = services.clock().toISOString();
-        await step("request", "Demande validée et quota réservé", "done");
-        const fetchLabel = `Lecture de ${target.hostname} et analyse des six familles`;
+        await step("request", "Adresse acceptée", "done");
+        const fetchLabel = `Lecture de ${target.hostname} et contrôles ${(
+          body.modules ?? ["tous les modules"]
+        )
+          .join(", ")
+          .toUpperCase()}`;
         await step("fetch", fetchLabel, "running");
         // Each phase below is emitted when the engine actually reaches it: a crawl that takes
         // four seconds shows four seconds of real work, not a timer filling the gap.
@@ -582,18 +596,18 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
               : ` · ${run.site.site.pages.filter((page) => page.measured).length} page(s) mesurée(s)`)
         );
 
-        await step("verdict", "Calcul du verdict et des scores", "running");
+        await step("verdict", "Tri des résultats", "running");
         const failed = result.findings.filter((item) => item.status === "FAIL").length;
         const warnings = result.findings.filter((item) => item.status === "WARN").length;
         const worstVerdict = failed > 0 ? "fail" : warnings > 0 ? "warnings" : "pass";
         await step(
           "verdict",
-          "Calcul du verdict et des scores",
+          "Tri des résultats",
           "done",
-          `${failed} échec(s) · ${warnings} avertissement(s)`
+          `${plural(failed, "échec", "échecs")}, ${plural(warnings, "alerte", "alertes")}`
         );
 
-        await step("save", "Enregistrement du scan et comparaison", "running");
+        await step("save", "Enregistrement du rapport", "running");
         const metered = isFree
           ? { reason: "recorded" as const }
           : await services.meter.meter({
@@ -732,11 +746,11 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         }
         await step(
           "save",
-          "Enregistrement du scan et comparaison",
+          "Enregistrement du rapport",
           "done",
           comparison
-            ? `${comparison.counts.resolved} corrigé(s) · ${comparison.counts.persisting} toujours présent(s) · ${comparison.counts.appeared} nouveau(x)`
-            : "Premier scan de ce projet : aucune baseline à comparer"
+            ? `${plural(comparison.counts.resolved, "point corrigé", "points corrigés")}, ${comparison.counts.persisting} toujours ouverts, ${plural(comparison.counts.appeared, "nouveau", "nouveaux")}`
+            : "Premier rapport pour ce site"
         );
         await emit({
           type: "result",
@@ -795,7 +809,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       metaTag: `<meta name="${VERIFICATION_META_NAME}" content="${token}">`,
       wellKnownContent: token,
       wellKnownPath: VERIFICATION_WELL_KNOWN,
-      instructions: `Publie l'un des deux sur le site, puis relance le scan : la balise ci-dessus dans le <head>, ou exactement ce jeton comme contenu de ${VERIFICATION_WELL_KNOWN}. Le jeton est propre à cet espace de travail et ne change pas : tant qu'il est publié, les scans de ce site montrent les emplacements exacts. Sans lui, le rapport reste flouté.`,
+      instructions: `Publiez l'un des deux sur le site, puis relancez le scan : la balise ci-dessus dans le <head>, ou exactement ce jeton comme contenu de ${VERIFICATION_WELL_KNOWN}. Le jeton est propre à cet espace de travail et ne change pas : tant qu'il est publié, les scans de ce site montrent les emplacements exacts. Sans lui, le rapport reste flouté.`,
     });
   });
 
@@ -846,7 +860,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         503,
         "scan_queue_unavailable",
-        "Cette instance ne traite pas de file de scans. Utilise le serveur qui possède la base."
+        "Cette instance ne traite pas de file de scans. Utilisez le serveur qui possède la base."
       );
     }
     const body = await readBody(c, scanJobsBody);
@@ -892,7 +906,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         503,
         "scan_queue_full",
-        "La file de scans est pleine. Réessaie dans une minute.",
+        "La file de scans est pleine. Réessayez dans une minute.",
         { limit: services.config.scanQueueLimit, active }
       );
     }

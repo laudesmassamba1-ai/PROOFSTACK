@@ -233,6 +233,14 @@ export interface ScanOptions {
   renderer?: PageRenderer;
   /** Skip the extra probes (exposed files, checkout entry) — one request, no more. */
   light?: boolean;
+  /**
+   * Run only these modules. Absent or empty means all of them.
+   *
+   * A module that was not asked for is absent from the report, never listed as passed, and
+   * its extra requests (the checkout entry for FLOW, the bundles and probes for OFFENSE)
+   * are not sent.
+   */
+  modules?: readonly ScanModule[];
   /** Credentials for a product behind a login. Used for this scan only. */
   login?: ScanLogin;
   /** The token the site owner published; its presence upgrades the report to `verified`. */
@@ -1206,9 +1214,25 @@ async function performLogin(
  * Never throws for a page that answers badly — a 500 is a result, not an exception. It
  * throws only when the request itself cannot be made (bad URL, refused address, network).
  */
+/** Every module a page scan can run, in report order. */
+export const SCAN_MODULES: readonly ScanModule[] = [
+  "fail",
+  "clean",
+  "flow",
+  "world",
+  "exit",
+  "offense",
+];
+
+/** The modules a scan covers: all of them unless the caller named some. */
+export function scanScope(modules?: readonly ScanModule[]): ReadonlySet<ScanModule> {
+  return new Set(modules && modules.length > 0 ? modules : SCAN_MODULES);
+}
+
 export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promise<ScanResult> {
   const url = assertScannableUrl(rawUrl, { allowPrivate: options.allowPrivate });
   const started = Date.now();
+  const scope = scanScope(options.modules);
 
   let loginAttempt: Awaited<ReturnType<typeof performLogin>> | null = null;
   let finalUrl: URL;
@@ -1369,7 +1393,9 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
   // One extra request, and only when the page actually advertises a journey entry point:
   // "the checkout link exists" and "the checkout link answers" are different facts, and
   // the second one is the one a customer feels.
-  if (analysis.checkoutUrl && !options.light) {
+  if (!scope.has("flow")) {
+    // FLOW was not asked for: its entry point is not requested, and nothing is claimed.
+  } else if (analysis.checkoutUrl && !options.light) {
     const target = analysis.checkoutUrl;
     try {
       const checked = assertScannableUrl(target.toString(), { allowPrivate: options.allowPrivate });
@@ -1441,7 +1467,9 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
   // The active part of the audit. It runs only when the caller has proven control of the
   // site: a stranger must not be able to point this at someone else's server and get a map
   // of what is exposed. Every probe is a GET, bounded, and none of them writes anything.
-  if (!options.light) {
+  if (!scope.has("offense")) {
+    // OFFENSE was not asked for: no bundle is read and no path is probed.
+  } else if (!options.light) {
     const bundleUrls = [...new Set(attrTags(html, "script").map((tag) => attr(tag, "src")))]
       .filter((src): src is string => typeof src === "string" && src.length > 0)
       .map((src) => {
@@ -1541,7 +1569,10 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     );
   }
 
-  const visibleFindings = redactFindings(findings, ownership);
+  const visibleFindings = redactFindings(
+    findings.filter((item) => scope.has(item.module)),
+    ownership
+  );
   const visibleProbes = redactProbes(probes, ownership);
 
   return {
@@ -1554,7 +1585,7 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
     title: readHtmlTitle(html),
     scannedAt: new Date().toISOString(),
     findings: visibleFindings,
-    modules: (["fail", "clean", "flow", "world", "exit", "offense"] as ScanModule[]).map((module) =>
+    modules: SCAN_MODULES.filter((module) => scope.has(module)).map((module) =>
       summarise(visibleFindings, module)
     ),
     probes: visibleProbes,

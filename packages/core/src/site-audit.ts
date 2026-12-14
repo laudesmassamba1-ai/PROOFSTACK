@@ -27,6 +27,7 @@ import {
   type ScanOptions,
   type ScanResult,
   scanPage,
+  scanScope,
 } from "./page-scan.js";
 import { type SignInOptions, type SignInReport, signIn } from "./session.js";
 import {
@@ -66,6 +67,8 @@ export interface SiteAuditOptions {
    * gets the exact observations, not the redacted shapes.
    */
   ownershipToken?: string;
+  /** Run only these modules, on every page. Absent means all of them. */
+  modules?: ScanOptions["modules"];
   /**
    * Progress, in order, for a streamed UI. Never contains a secret.
    *
@@ -271,9 +274,11 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
     ownershipHint: options.allowPrivate ? "local" : "remote",
     ...(options.ownershipToken === undefined ? {} : { ownershipToken: options.ownershipToken }),
     headers: headersFor(start.toString()),
+    ...(options.modules === undefined ? {} : { modules: options.modules }),
     ...(options.renderer === undefined ? {} : { renderer: options.renderer }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   };
+  const scope = scanScope(options.modules);
   const scan = await scanPage(start.toString(), scanOptions);
 
   // --------------------------------------------------------------------- crawl
@@ -377,6 +382,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           ...(options.renderer === undefined ? {} : { renderer: options.renderer }),
           // One request per page: the crawl already read this document and its headers.
           light: true,
+          ...(options.modules === undefined ? {} : { modules: options.modules }),
           document: {
             html: page.html,
             headers: new Headers(page.headers ?? {}),
@@ -457,6 +463,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           allowPrivate: options.allowPrivate,
           ownershipHint: options.allowPrivate ? "local" : "remote",
           light: true,
+          ...(options.modules === undefined ? {} : { modules: options.modules }),
           document: {
             html: screen.html,
             headers: screenHeaders,
@@ -533,7 +540,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           .map((entry) => [normalize(entry.finalUrl), { url: entry.url, findings: entry.findings }])
       ).values(),
     ],
-  });
+  }).filter((finding) => scope.has(finding.module));
 
   // -------------------------------------------------------------------- score
   options.onProgress?.({ step: "score", message: "scoring" });
@@ -549,7 +556,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       risk: riskOf(finding.module, finding.id),
     })),
   ];
-  const scores = scoreFindings(weighted);
+  const scores = scoreFindings(weighted).filter((score) => scope.has(score.module));
 
   // One truth for the score: the module cards in the UI read `scan.modules`, so they are
   // rebuilt from the site-aware scores instead of the page-only summary, which would show

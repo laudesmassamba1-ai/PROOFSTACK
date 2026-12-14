@@ -271,8 +271,8 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     // either way, and the reply says whether a message was actually accepted by a provider.
     const delivered = await services.email.send({
       to: user.email,
-      subject: `${inviter.name} ${"t'invite"} à rejoindre ${workspace.name}`,
-      text: `${inviter.name} (${inviter.email}) t'invite à rejoindre l'espace de travail "${workspace.name}" sur PROOFCORE, avec le rôle ${body.role}. Ouvre /app pour accepter ou refuser : rien ne t'est accordé tant que tu n'as pas répondu.`,
+      subject: `${inviter.name} ${"vous invite"} à rejoindre ${workspace.name}`,
+      text: `${inviter.name} (${inviter.email}) vous invite à rejoindre l'espace de travail "${workspace.name}" sur PROOFCORE, avec le rôle ${body.role}. Ouvrez /app pour accepter ou refuser : rien ne vous est accordé tant que vous n'avez pas répondu.`,
       kind: "workspace_invitation",
       userId: user.id,
     });
@@ -629,8 +629,23 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
   app.get("/findings", async (c) => {
     const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     const raw = c.req.query("module");
-    const module = raw === "world" || raw === "flow" || raw === "exit" ? raw : undefined;
+    const parsed = raw ? moduleIdSchema.safeParse(raw) : null;
+    if (parsed && !parsed.success) {
+      throw new HttpError(422, "unknown_module", "This module does not exist.");
+    }
+    const module = parsed?.data;
     const page = readPage(c);
+    if (c.req.query("open") === "1") {
+      const [open, count] = await Promise.all([
+        services.store.openFindings(workspace.id, {
+          module,
+          limit: page.limit,
+          offset: page.offset,
+        }),
+        services.store.countOpenFindings(workspace.id, { module }),
+      ]);
+      return c.json(pageBody(open, count, page));
+    }
     const [findings, total] = await Promise.all([
       services.store.workspaceFindings(workspace.id, module, page.limit, page.offset),
       services.store.countWorkspaceFindings(workspace.id, module),
@@ -788,7 +803,10 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     const { workspace, role } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     const projects = await services.store.listProjects(workspace.id);
     const recentRuns = await services.store.recentRuns(workspace.id, 10);
-    const recentFailures = await services.store.recentFindings(workspace.id, 6);
+    const [recentFailures, openFailures] = await Promise.all([
+      services.store.openFindings(workspace.id, { failedOnly: true, limit: 6 }),
+      services.store.countOpenFindings(workspace.id, { failedOnly: true }),
+    ]);
     const snapshot = await services.meter.snapshot(workspace.id, services.clock());
     const subscription = await subscriptionView(services, workspace.id, snapshot.entitlements);
 
@@ -839,6 +857,7 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
       })),
       modules,
       recentFailures,
+      openFailures,
       usage: {
         counters: usageCounters(subscription.effective, snapshot.usage),
         entitlements: entitlementMap(subscription.effective),

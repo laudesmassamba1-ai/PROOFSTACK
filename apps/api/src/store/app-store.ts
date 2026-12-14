@@ -486,6 +486,17 @@ function scanJobFromRow(row: Row): ScanJobRecord {
   };
 }
 
+/** Shared by the list and its count: binds workspace, floor status, module, module. */
+const OPEN_FINDINGS = `FROM findings f
+  WHERE f.workspace_id = ? AND f.status IN ('FAILED', ?) AND (? IS NULL OR f.module = ?)
+    AND NOT EXISTS (
+      SELECT 1 FROM findings later
+      WHERE later.project_id = f.project_id AND later.fingerprint = f.fingerprint
+        AND later.status IN ('PASSED', 'FAILED', 'WARNING')
+        AND (later.detected_at > f.detected_at
+             OR (later.detected_at = f.detected_at AND later.id > f.id))
+    )`;
+
 export class AppStore {
   constructor(
     readonly db: Database,
@@ -3642,16 +3653,50 @@ export class AppStore {
     return Number(row?.count ?? 0);
   }
 
-  async recentFindings(workspaceId: string, limit = 8): Promise<FindingRecord[]> {
+  /**
+   * What is still open: the latest measurement of a control on a site says FAILED (or
+   * WARNING). A control that passed since is closed; one that was skipped since is not,
+   * because a check that did not run proves nothing. Every screen that counts "points to
+   * fix" reads this, so two screens cannot disagree.
+   */
+  async openFindings(
+    workspaceId: string,
+    options: { module?: ModuleId; failedOnly?: boolean; limit?: number; offset?: number } = {}
+  ): Promise<FindingRecord[]> {
     const rows = await this.db
       .prepare(
-        `SELECT * FROM findings WHERE workspace_id = ? AND status = 'FAILED'
-         ORDER BY detected_at DESC LIMIT ?`
+        `SELECT f.* ${OPEN_FINDINGS}
+         ORDER BY f.status = 'FAILED' DESC, f.detected_at DESC, f.id LIMIT ? OFFSET ?`
       )
-      .bind(workspaceId, limit)
+      .bind(
+        workspaceId,
+        options.failedOnly ? "FAILED" : "WARNING",
+        options.module ?? null,
+        options.module ?? null,
+        options.limit ?? 100,
+        options.offset ?? 0
+      )
       .all<Row>();
     return rows.map(mapFinding);
-  } /** Findings across every project of a workspace, optionally for one module. */
+  }
+
+  async countOpenFindings(
+    workspaceId: string,
+    options: { module?: ModuleId; failedOnly?: boolean } = {}
+  ): Promise<number> {
+    const row = await this.db
+      .prepare(`SELECT COUNT(*) AS count ${OPEN_FINDINGS}`)
+      .bind(
+        workspaceId,
+        options.failedOnly ? "FAILED" : "WARNING",
+        options.module ?? null,
+        options.module ?? null
+      )
+      .first<Row>();
+    return row ? num(row, "count") : 0;
+  }
+
+  /** Findings across every project of a workspace, optionally for one module. */
   async workspaceFindings(
     workspaceId: string,
     module?: ModuleId,
