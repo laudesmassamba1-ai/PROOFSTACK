@@ -281,7 +281,7 @@ export function analysisRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         429,
         "scan_rate_limited",
-        `Trop de vérifications sur cette heure. Réessaie dans ${minutes} min.`,
+        `Trop de vérifications sur cette heure. Réessayez dans ${minutes} min.`,
         { retryAfterSeconds: limited.retryAfterSeconds }
       );
     }
@@ -885,7 +885,7 @@ export function analysisRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         501,
         "pdf_renderer_unavailable",
-        "Télécharge le rapport HTML puis utilise Imprimer → Enregistrer en PDF."
+        "Téléchargez le rapport HTML puis utilisez Imprimer → Enregistrer en PDF."
       );
     }
     if (format !== "html") {

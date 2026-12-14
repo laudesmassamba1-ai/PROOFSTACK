@@ -212,7 +212,7 @@ export function DownloadPage() {
       {release !== null && state === "ready" && release.assets.length === 0 ? (
         <p className="mt-4 text-[0.82rem] leading-relaxed text-ink/46">
           {fr
-            ? `Les fichiers de ${release.tag} n'ont pas pu être lus à l'instant — l'hôte de publication limite les appels anonymes. Réessaie dans une minute, ou choisis la dernière version.`
+            ? `Les fichiers de ${release.tag} n'ont pas pu être lus à l'instant — l'hôte de publication limite les appels anonymes. Réessayez dans une minute, ou choisissez la dernière version.`
             : `The files for ${release.tag} could not be read just now — the release host throttles anonymous calls. Try again in a minute, or choose the latest version.`}
         </p>
       ) : null}
@@ -292,7 +292,7 @@ export function DownloadPage() {
             </code>
             <code className="block font-mono text-[0.75rem] text-ink/48">
               {fr
-                ? "# ou l'installateur autonome de la colonne de ton système, sans Node installé"
+                ? "# ou l'installateur autonome de la colonne de votre système, sans Node installé"
                 : "# or the standalone installer in your system's column, with no Node installed"}
             </code>
           </div>
@@ -303,7 +303,7 @@ export function DownloadPage() {
         <p className="mt-6 text-[0.82rem] text-ink/46">
           {state === "error"
             ? fr
-              ? "Les versions sont momentanément indisponibles. Rien n'est inventé : réessaie dans une minute, ou installe par npm (commande ci-dessus)."
+              ? "Les versions sont momentanément indisponibles. Rien n'est inventé : réessayez dans une minute, ou installez par npm (commande ci-dessus)."
               : "Releases are temporarily unavailable. Nothing is invented: try again in a minute, or install through npm (command above)."
             : t("download.fallback")}
         </p>
@@ -348,7 +348,7 @@ function DownloadCard({
           {title}
           {highlighted ? (
             <span className="text-[0.74rem] font-normal text-accent">
-              {fr ? "ton système" : "your system"}
+              {fr ? "votre système" : "your system"}
             </span>
           ) : null}
         </h3>
@@ -408,7 +408,7 @@ function DownloadCard({
             className="tech-pill-host w-full"
             errorHint={
               fr
-                ? "Le téléchargement n'a pas pu démarrer. Réessaie dans une minute, ou prends l'installateur du CLI ci-dessous."
+                ? "Le téléchargement n'a pas pu démarrer. Réessayez dans une minute, ou prenez l'installateur du CLI ci-dessous."
                 : "The download could not start. Try again in a minute, or take the CLI installer below."
             }
             onInstall={async () => {

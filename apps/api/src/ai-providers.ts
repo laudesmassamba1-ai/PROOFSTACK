@@ -329,7 +329,7 @@ export async function fetchCatalogue(
 export function explainStatus(status: number, body: string): string {
   const detail = body.replace(/\s+/g, " ").slice(0, 220);
   if (status === 401 || status === 403) {
-    return `La clé a été refusée (HTTP ${status}). Vérifie qu'elle est complète, active et autorisée. ${detail}`;
+    return `La clé a été refusée (HTTP ${status}). Vérifiez qu'elle est complète, active et autorisée. ${detail}`;
   }
   if (status === 404) {
     return `HTTP 404 : l'URL de base est incorrecte. ${detail}`;

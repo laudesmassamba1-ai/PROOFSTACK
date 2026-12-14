@@ -155,7 +155,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         429,
         "too_many_attempts",
-        "Trop de demandes. Réessaie dans quelques minutes."
+        "Trop de demandes. Réessayez dans quelques minutes."
       );
     }
 
@@ -170,7 +170,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         429,
         "too_many_attempts",
-        "Trop de demandes. Réessaie dans quelques minutes."
+        "Trop de demandes. Réessayez dans quelques minutes."
       );
     }
     await Promise.all([
@@ -192,15 +192,15 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
         requestedIp: address === "local" ? null : address,
       });
       const rendered = renderEmail({
-        heading: "Réinitialise ton mot de passe",
-        body: "Quelqu'un (normalement toi) a demandé à réinitialiser le mot de passe de ce compte PROOFCORE. Le lien est valable une heure et ne fonctionne qu'une fois.",
+        heading: "Réinitialisez votre mot de passe",
+        body: "Quelqu'un (normalement vous) a demandé à réinitialiser le mot de passe de ce compte PROOFCORE. Le lien est valable une heure et ne fonctionne qu'une fois.",
         action: { label: "Choisir un nouveau mot de passe", url: resetUrl(webOrigin, token) },
         footer:
-          "Si tu n'es pas à l'origine de cette demande, ignore cet e-mail : ton mot de passe reste inchangé.",
+          "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.",
       });
       await services.email.send({
         to: user.email,
-        subject: "Réinitialisation de ton mot de passe PROOFCORE",
+        subject: "Réinitialisation de votre mot de passe PROOFCORE",
         text: rendered.text,
         html: rendered.html,
         kind: "password_reset",
@@ -238,7 +238,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         400,
         "invalid_token",
-        "Ce lien est invalide, expiré, ou déjà utilisé. Demande-en un nouveau."
+        "Ce lien est invalide, expiré, ou déjà utilisé. Demandez-en un nouveau."
       );
     }
     const user = await services.store.findUserById(consumed.userId);
@@ -303,13 +303,13 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       expiresAt: new Date(services.clock().getTime() + VERIFY_TTL_MS).toISOString(),
     });
     const rendered = renderEmail({
-      heading: "Confirme ton adresse e-mail",
+      heading: "Confirmez votre adresse e-mail",
       body: "Ce lien confirme que cette adresse t'appartient. Il est valable 24 heures.",
       action: { label: "Confirmer mon adresse", url: verifyUrl(webOrigin, raw) },
     });
     const result = await services.email.send({
       to: found.user.email,
-      subject: "Confirme ton adresse e-mail PROOFCORE",
+      subject: "Confirmez votre adresse e-mail PROOFCORE",
       text: rendered.text,
       html: rendered.html,
       kind: "email_verify",
@@ -354,7 +354,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
           "Retry-After",
           String(Math.max(1, Math.ceil((Date.parse(resetAt) - now.getTime()) / 1000)))
         );
-        throw new HttpError(429, "too_many_attempts", "Trop de messages. Réessaie plus tard.");
+        throw new HttpError(429, "too_many_attempts", "Trop de messages. Réessayez plus tard.");
       }
     }
     const body = await readBody(c, supportSchema);
@@ -408,7 +408,11 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     const since = new Date(services.clock().getTime() - 60 * 60_000);
     if ((await services.store.countAuthAttempts(scope, since)) >= 30) {
       c.header("Retry-After", "3600");
-      throw new HttpError(429, "too_many_attempts", "Trop de recherches. Réessaie dans une heure.");
+      throw new HttpError(
+        429,
+        "too_many_attempts",
+        "Trop de recherches. Réessayez dans une heure."
+      );
     }
     await services.store.recordAuthAttempt(scope);
     const address = c.req.query("email") ?? "";

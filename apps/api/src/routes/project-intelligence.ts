@@ -449,7 +449,7 @@ export function projectIntelligenceRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         400,
         "ai_not_configured",
-        "Connecte un fournisseur IA dans /app/ai avant de lancer un audit de code."
+        "Connectez un fournisseur IA dans /app/ai avant de lancer un audit de code."
       );
     }
     const apiKey = await decryptApiKey(services.config, profile.apiKeyEncrypted);

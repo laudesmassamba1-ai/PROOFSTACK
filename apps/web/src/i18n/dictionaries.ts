@@ -363,10 +363,10 @@ export const en = {
   "pricing.calc.custom": "Let's talk",
   "pricing.calc.contact": "Above the catalogue: tell us the volume and we size it with you.",
   "pricing.calc.talk": "Talk to us",
-  "cookie.title": "We use cookies.",
-  "cookie.body": "We use cookies to ensure that we give you the best experience on our website.",
+  "cookie.title": "Cookies, kept to a minimum",
+  "cookie.body": "One cookie keeps you signed in. Your preferences stay in this browser.",
   "cookie.policy": "Read the cookies policy",
-  "cookie.allow": "Allow",
+  "cookie.allow": "Accept",
   "cookie.decline": "Decline",
   "app.workspace": "Workspace",
 } as const;
@@ -742,11 +742,11 @@ export const fr: Messages = {
   "pricing.calc.contact":
     "Au-delà du catalogue : dites-nous le volume, nous le dimensionnons avec vous.",
   "pricing.calc.talk": "Nous écrire",
-  "cookie.title": "Nous utilisons des cookies.",
+  "cookie.title": "Des cookies, au minimum",
   "cookie.body":
-    "Nous utilisons des cookies pour vous garantir la meilleure expérience sur notre site.",
+    "Un cookie garde votre session ouverte. Vos préférences restent dans ce navigateur.",
   "cookie.policy": "Lire la politique cookies",
-  "cookie.allow": "Autoriser",
+  "cookie.allow": "Accepter",
   "cookie.decline": "Refuser",
   "app.workspace": "Espace de travail",
 };

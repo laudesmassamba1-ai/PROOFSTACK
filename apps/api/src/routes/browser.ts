@@ -297,7 +297,7 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(
         429,
         "browser_rate_limited",
-        "Trop d'actions navigateur. Réessaie dans un instant."
+        "Trop d'actions navigateur. Réessayez dans un instant."
       );
     }
     await next();
@@ -440,7 +440,7 @@ export function browserRoutes(services: Services): Hono<AppEnv> {
           throw new HttpError(
             429,
             "browser_quota",
-            "Trop de navigateurs ouverts récemment (limite Cloudflare). Réessaie dans une minute."
+            "Trop de navigateurs ouverts récemment (limite Cloudflare). Réessayez dans une minute."
           );
         }
         throw new HttpError(

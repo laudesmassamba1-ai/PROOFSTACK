@@ -41,19 +41,19 @@ export function errorText(error: unknown, fr: boolean): string {
       return "Le nouveau mot de passe doit être différent de l'actuel.";
     case "too_many_attempts":
       return minutes
-        ? `Trop de tentatives. Réessaie dans ${minutes} min.`
-        : "Trop de tentatives. Réessaie dans quelques minutes.";
+        ? `Trop de tentatives. Réessayez dans ${minutes} min.`
+        : "Trop de tentatives. Réessayez dans quelques minutes.";
     case "account_locked":
       return minutes
-        ? `Compte temporairement verrouillé après plusieurs échecs. Réessaie dans ${minutes} min.`
+        ? `Compte temporairement verrouillé après plusieurs échecs. Réessayez dans ${minutes} min.`
         : "Compte temporairement verrouillé après plusieurs échecs.";
     case "not_authenticated":
-      return "Connecte-toi pour continuer.";
+      return "Connectez-vous pour continuer.";
     case "invalid_session":
     case "session_expired":
       return "Ta session n'est plus valide. Reconnecte-toi.";
     case "insufficient_role":
-      return "Ton rôle dans cet espace ne permet pas cette action.";
+      return "Votre rôle dans cet espace ne permet pas cette action.";
     case "forbidden":
       return "Action réservée au propriétaire ou aux administrateurs.";
     case "user_not_found":
@@ -69,16 +69,16 @@ export function errorText(error: unknown, fr: boolean): string {
       const name = typeof detail?.workspaceName === "string" ? detail.workspaceName : null;
       const members = typeof detail?.members === "number" ? detail.members : null;
       if (name && members) {
-        return `Tu es encore propriétaire de « ${name} » avec ${members} autre(s) membre(s). Transfère la propriété ou retire-les d'abord.`;
+        return `Vous êtes encore propriétaire de « ${name} » avec ${members} autre(s) membre(s). Transférez la propriété ou retirez-les d'abord.`;
       }
-      return "Tu es encore propriétaire d'un espace partagé. Transfère la propriété ou retire les membres d'abord.";
+      return "Vous êtes encore propriétaire d'un espace partagé. Transférez la propriété ou retirez les membres d'abord.";
     }
     case "workspace_not_found":
-      return "Cet espace n'existe pas ou tu n'y as pas accès.";
+      return "Cet espace n'existe pas ou vous n'y avez pas accès.";
     case "project_not_found":
-      return "Ce projet n'existe pas ou tu n'y as pas accès.";
+      return "Ce projet n'existe pas ou vous n'y avez pas accès.";
     case "workspace_limit_reached":
-      return "Limite d'espaces atteinte pour ton offre.";
+      return "Limite d'espaces atteinte pour votre offre.";
     case "already_subscribed":
       return "Cet espace est déjà sur cette offre.";
     case "plan_not_purchasable":
@@ -96,9 +96,9 @@ export function errorText(error: unknown, fr: boolean): string {
           ? (details as { managed?: unknown }).managed
           : undefined;
       if (managed === false) {
-        return "L'assistant IA n'est pas activé sur ce déploiement. Les contrôles et les rapports fonctionnent sans IA ; tu peux connecter ta propre clé dans les réglages.";
+        return "L'assistant IA n'est pas activé sur ce déploiement. Les contrôles et les rapports fonctionnent sans IA ; vous pouvez connecter votre propre clé dans les réglages.";
       }
-      return "Connecte d'abord un fournisseur d'IA (clé enregistrée et chiffrée).";
+      return "Connectez d'abord un fournisseur d'IA (clé enregistrée et chiffrée).";
     }
     case "managed_ai_quota": {
       const details = candidate?.details;
@@ -106,24 +106,24 @@ export function errorText(error: unknown, fr: boolean): string {
         typeof details === "object" && details !== null
           ? (details as { callsPerMonth?: unknown }).callsPerMonth
           : undefined;
-      const horizon = minutes ? `Réessaie dans ${minutes} min` : "Réessaie plus tard";
+      const horizon = minutes ? `Réessayez dans ${minutes} min` : "Réessayez plus tard";
       return typeof limit === "number"
-        ? `Quota mensuel de l'assistant géré atteint (${limit} demandes). ${horizon}, ou connecte ta propre clé.`
-        : `Quota mensuel de l'assistant géré atteint. ${horizon}, ou connecte ta propre clé.`;
+        ? `Quota mensuel de l'assistant géré atteint (${limit} demandes). ${horizon}, ou connectez votre propre clé.`
+        : `Quota mensuel de l'assistant géré atteint. ${horizon}, ou connectez votre propre clé.`;
     }
     case "ai_rate_limited":
     case "provider_rate_limited":
       return minutes
-        ? `Trop de requêtes vers le modèle. Réessaie dans ${minutes} min.`
-        : "Trop de requêtes vers le modèle. Réessaie dans quelques minutes.";
+        ? `Trop de requêtes vers le modèle. Réessayez dans ${minutes} min.`
+        : "Trop de requêtes vers le modèle. Réessayez dans quelques minutes.";
     case "cross_origin_denied":
-      return "Cette adresse n'est pas autorisée à appeler l'API. Ajoute-la à WEB_ORIGIN côté API.";
+      return "Cette adresse n'est pas autorisée à appeler l'API. Ajoutez-la à WEB_ORIGIN côté API.";
     case "payload_too_large":
       return "La requête est trop volumineuse.";
     case "invalid_body":
       return "Certains champs sont invalides.";
     case "network_error":
-      return "API injoignable. Vérifie la connexion puis réessaie.";
+      return "API injoignable. Vérifiez la connexion puis réessayez.";
     default:
       return fallback;
   }

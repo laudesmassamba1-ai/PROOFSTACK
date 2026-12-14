@@ -32,7 +32,7 @@ describe("errorText: assistant availability", () => {
     );
     expect(text).toContain("(300 demandes)");
     expect(text).toContain("12 min");
-    expect(text).toContain("ta propre clé");
+    expect(text).toContain("votre propre clé");
   });
 
   it("falls back to the API message in English", () => {

@@ -88,7 +88,7 @@ export function ForgotPassword() {
       >
         <div className="space-y-3">
           {delivery?.emailConfigured ? (
-            <Notice kind="ok">Vérifie ta boîte de réception, puis les indésirables.</Notice>
+            <Notice kind="ok">Vérifiez votre boîte de réception, puis les indésirables.</Notice>
           ) : (
             <Notice kind="warn">
               <strong>Aucun e-mail n'a pu être envoyé automatiquement.</strong> Aucun fournisseur
@@ -113,7 +113,7 @@ export function ForgotPassword() {
   return (
     <Panel
       title="Mot de passe oublié"
-      lede="Indique l'adresse de ton compte : un lien valable une heure te permettra d'en choisir un nouveau."
+      lede="Indiquez l'adresse de votre compte : un lien valable une heure vous permettra d'en choisir un nouveau."
     >
       <form onSubmit={submit} className="space-y-3">
         <label className="block text-xs font-medium">
@@ -185,7 +185,7 @@ export function ResetPassword() {
         <Notice kind="error">
           Le lien a peut-être été tronqué par ta messagerie.{" "}
           <Link to="/forgot-password" className="underline">
-            Demande-en un nouveau
+            Demandez-en un nouveau
           </Link>
           .
         </Notice>
@@ -195,9 +195,10 @@ export function ResetPassword() {
 
   if (state === "done") {
     return (
-      <Panel title="Mot de passe modifié" lede="Tu es connecté. Redirection vers ton espace…">
+      <Panel title="Mot de passe modifié" lede="Vous êtes connecté. Redirection vers votre espace…">
         <Notice kind="ok">
-          Toutes les autres sessions ont été fermées : change de mot de passe ferme l'accès partout.
+          Toutes les autres sessions ont été fermées : changer de mot de passe ferme l'accès
+          partout.
         </Notice>
       </Panel>
     );
@@ -206,7 +207,7 @@ export function ResetPassword() {
   return (
     <Panel
       title="Nouveau mot de passe"
-      lede="Choisis un mot de passe d'au moins 10 caractères. Il remplacera l'ancien immédiatement."
+      lede="Choisissez un mot de passe d'au moins 10 caractères. Il remplacera l'ancien immédiatement."
     >
       <form onSubmit={submit} className="space-y-3">
         <label className="block text-xs font-medium">
@@ -283,7 +284,7 @@ export function VerifyEmail() {
           <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> Vérification…
         </p>
       )}
-      {state === "done" && <Notice kind="ok">Adresse confirmée. Tu peux continuer.</Notice>}
+      {state === "done" && <Notice kind="ok">Adresse confirmée. Vous pouvez continuer.</Notice>}
       {state === "failed" && error && <Notice kind="error">{error}</Notice>}
       {state === "done" && (
         <Link
@@ -428,7 +429,7 @@ export function Support() {
             value={form.body}
             onChange={(event) => setForm({ ...form, body: event.target.value })}
             className="mt-1 w-full resize-y  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            placeholder="Ce que tu faisais, ce que tu attendais, ce qui s'est passé."
+            placeholder="Ce que vous faisiez, ce que vous attendiez, ce qui s'est passé."
           />
         </label>
         {error && <Notice kind="error">{error}</Notice>}
