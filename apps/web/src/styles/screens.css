@@ -1,0 +1,1105 @@
+/*
+ * Secondary workspace screens: billing, settings, notifications, guide, CLI, files, journeys.
+ * Everything is scoped under `.scr`, the class each of these pages puts on its root, so no
+ * other screen moves. Tokens come from studio.css, tabs and entrance from premium.css.
+ */
+
+/* ---- settling the older utilities these pages still carry ---- */
+.app-shell .scr {
+  --scr-pad: 1.5rem;
+  min-width: 0;
+}
+.app-shell .scr :is(.uppercase, .tracking-wide) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-shell
+  .scr
+  :is(
+    .text-xs,
+    .text-\[0\.75rem\],
+    .text-\[0\.72rem\],
+    .text-\[0\.7rem\],
+    .text-\[11px\],
+    .text-\[10px\]
+  ) {
+  font-size: 0.875rem;
+}
+.app-shell .scr :is(.text-muted, .app-support) {
+  color: var(--ws-soft);
+}
+.app-shell .scr .text-sm {
+  font-size: 0.9375rem;
+}
+.app-shell .scr .px-5 {
+  padding-inline: var(--scr-pad);
+}
+.app-shell .scr .app-mono {
+  font-size: 0.8438rem;
+}
+.app-shell .scr .app-card > header {
+  padding: 1.25rem var(--scr-pad) 1rem;
+  border-color: transparent;
+}
+.app-shell .scr .app-card > header p {
+  margin-top: 0.3rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  line-height: 1.5;
+}
+.app-shell .scr .app-card > header:not(:last-child) + :is(div, dl, ul, .ws-panel-empty) {
+  padding-top: 0;
+}
+.app-shell .scr .app-btn-danger {
+  border-color: var(--ws-line-strong);
+  color: var(--ws-hot);
+}
+
+/* ---- section: a heading, one calm sentence, then the content ---- */
+.scr-section {
+  margin-top: 3rem;
+  scroll-margin-top: 5.5rem;
+}
+.scr-head {
+  margin-bottom: 1.1rem;
+}
+.scr-head h2 {
+  font-family: var(--v2-display);
+  font-size: 1.4375rem;
+  font-stretch: 96%;
+  font-weight: 720;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+}
+.scr-head p {
+  max-width: 68ch;
+  margin-top: 0.4rem;
+  color: var(--ws-soft);
+  font-size: 0.9688rem;
+  line-height: 1.55;
+}
+.scr-mono {
+  font-family: var(--font-mono);
+  font-size: 0.8438rem;
+  overflow-wrap: anywhere;
+}
+.scr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.scr-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  border-radius: var(--ws-r-control);
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  font-weight: 540;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--ws-line-strong);
+  text-underline-offset: 0.3em;
+  transition: color 140ms ease;
+}
+.scr-quiet:hover:not(:disabled) {
+  color: var(--ws-text);
+}
+.scr-quiet:disabled {
+  opacity: 0.5;
+}
+
+/* ---- notices ---- */
+.scr-note {
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  background: var(--ws-1);
+  color: var(--ws-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.scr-note[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--v2-pass) 40%, transparent);
+}
+.scr-note[data-tone="bad"] {
+  border-color: color-mix(in srgb, var(--v2-fail) 50%, transparent);
+  color: var(--v2-fail);
+}
+
+/* ---- label and value, separated by a hairline ---- */
+.scr-facts {
+  display: grid;
+  font-size: 0.9375rem;
+}
+.scr-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 1.5rem;
+  padding-block: 0.65rem;
+}
+.scr-facts > div + div {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-facts dt {
+  color: var(--ws-soft);
+}
+.scr-facts dd {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+
+/* ---- one line: what it is on the left, the control on the right ---- */
+.scr-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 2rem;
+  padding: 1.1rem var(--scr-pad);
+}
+.scr-line + .scr-line,
+.scr-more + .scr-line {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-line > div:first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.scr-line p {
+  font-size: 0.9688rem;
+  font-weight: 580;
+}
+.scr-line small {
+  display: block;
+  max-width: 62ch;
+  margin-top: 0.2rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  font-weight: 420;
+  line-height: 1.5;
+}
+
+/* ---- disclosure ---- */
+.scr-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding-inline: var(--scr-pad);
+  font-size: 0.9688rem;
+  font-weight: 580;
+  cursor: pointer;
+  list-style: none;
+}
+.scr-more > summary::-webkit-details-marker {
+  display: none;
+}
+.scr-more > summary > svg {
+  flex: none;
+  color: var(--ws-soft);
+  transition: transform 200ms var(--ws-out);
+}
+.scr-more[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.scr-more > :not(summary) {
+  margin-inline: var(--scr-pad);
+}
+.scr-more > :last-child {
+  margin-bottom: 1.25rem;
+}
+.scr-notes {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 76ch;
+  margin-top: 0.75rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  line-height: 1.55;
+}
+
+/* ---- billing: the plan and what is left of it ---- */
+.scr-account {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  padding: 0;
+}
+.scr-current,
+.scr-usage {
+  padding: 1.75rem;
+}
+.scr-usage {
+  border-left: 1px solid var(--ws-line);
+}
+.scr-current-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.35rem 0.6rem;
+  font-family: var(--v2-display);
+  font-size: clamp(2.25rem, 3.4vw, 3rem);
+  font-stretch: 94%;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.scr-current .scr-facts {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--ws-line);
+}
+.app-shell .scr .scr-usage-table {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+.scr-usage-table tbody {
+  display: grid;
+}
+.app-shell .scr-usage-table tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  padding-block: 0.9rem;
+}
+.app-shell .scr-usage-table tbody tr:hover {
+  background: none;
+}
+.scr-usage-table tbody tr + tr {
+  border-top: 1px solid var(--ws-line);
+}
+.app-shell .scr-usage-table td {
+  padding: 0;
+  border: 0;
+  font-weight: 560;
+}
+.scr-usage-table small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  font-weight: 420;
+}
+.scr-usage-count {
+  display: block;
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 460;
+  text-align: right;
+}
+.scr-usage-count strong {
+  color: var(--ws-text);
+  font-size: 1.125rem;
+  font-weight: 680;
+}
+.scr-meter {
+  display: block;
+  height: 8px;
+  margin-top: 0.45rem;
+  border-radius: 4px;
+}
+.scr-meter > span {
+  border-radius: 4px;
+}
+[data-full="true"] .scr-meter > span {
+  background: var(--v2-fail);
+}
+[data-full="true"] .scr-usage-count strong {
+  color: var(--v2-fail);
+}
+
+/* ---- billing: offers share their rows, so prices, buttons and limits line up ---- */
+.scr-plans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  padding: 0;
+}
+.scr-plans[data-count="1"] {
+  grid-template-columns: minmax(0, 26rem);
+}
+.scr-plans[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.scr-plans[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.scr-plans[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.scr-plan {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  gap: 0;
+  padding: 1.5rem;
+}
+.scr-plan + .scr-plan {
+  border-left: 1px solid var(--ws-line);
+}
+.scr-plan[data-advised="true"] {
+  background: var(--ws-2);
+}
+.scr-plan:first-child {
+  border-radius: var(--ws-r) 0 0 var(--ws-r);
+}
+.scr-plan:last-child {
+  border-radius: 0 var(--ws-r) var(--ws-r) 0;
+}
+.scr-plan-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  font-size: 1.0625rem;
+  font-weight: 640;
+}
+.scr-plan .ws-tag {
+  background: var(--ws-text);
+  color: var(--ws-bg);
+}
+.scr-plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  margin-top: 0.9rem;
+  font-family: var(--v2-display);
+  font-size: 2rem;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.scr-plan-price small {
+  color: var(--ws-soft);
+  font-family: var(--font-sans);
+  font-size: 0.9063rem;
+  font-stretch: 100%;
+  font-weight: 440;
+  letter-spacing: 0;
+}
+.scr-plan-body {
+  margin-top: 0.6rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  line-height: 1.5;
+}
+.scr-plan-actions {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  margin-top: 1.25rem;
+}
+.scr-plan-facts {
+  margin-top: 1.1rem;
+  border-top: 1px solid var(--ws-line);
+  padding-top: 0.5rem;
+  font-size: 0.9063rem;
+}
+.scr-plan-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.35rem;
+}
+.scr-plan-facts dt {
+  color: var(--ws-soft);
+}
+.scr-plan-facts dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.scr-plan-facts [data-off="true"] dd {
+  color: var(--ws-soft);
+  font-weight: 460;
+}
+
+.scr-checkout {
+  margin-bottom: 1.25rem;
+}
+.scr-checkout strong {
+  color: var(--ws-text);
+}
+.scr-checkout .ws-muted {
+  max-width: 72ch;
+  margin-top: 0.4rem;
+}
+.scr-ref {
+  margin-block: 0.5rem 1.1rem;
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.scr-ref code {
+  font-family: var(--font-mono);
+  font-size: 0.8438rem;
+}
+.scr-foot {
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+}
+.scr-celebrate {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  padding: 1.35rem 1.5rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--v2-pass) 40%, transparent);
+  border-radius: var(--ws-r);
+  background: color-mix(in srgb, var(--v2-pass) 8%, var(--ws-1));
+  color: var(--ws-soft);
+}
+.scr-celebrate > svg {
+  color: var(--v2-pass);
+}
+.scr-celebrate-title {
+  color: var(--ws-text);
+  font-size: 1.125rem;
+  font-weight: 660;
+}
+
+@media (max-width: 1180px) {
+  .scr-plans:is([data-count="4"], [data-count="5"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+  .scr-plans .scr-plan {
+    border-radius: 0;
+  }
+  .scr-plans .scr-plan:nth-child(odd) {
+    border-left: 0;
+  }
+  .scr-plans .scr-plan:nth-child(n + 3) {
+    border-top: 1px solid var(--ws-line);
+  }
+  .scr-plans .scr-plan:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 900px) {
+  .scr-account {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scr-usage {
+    border-top: 1px solid var(--ws-line);
+    border-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .app-shell .scr {
+    --scr-pad: 1.125rem;
+  }
+  .scr-section {
+    margin-top: 2.5rem;
+  }
+  .scr-current,
+  .scr-usage {
+    padding: 1.25rem;
+  }
+  .app-shell .scr-usage-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scr-usage-count {
+    text-align: left;
+  }
+  .app-shell .scr-plans[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scr-plans .scr-plan + .scr-plan {
+    border-top: 1px solid var(--ws-line);
+    border-left: 0;
+  }
+  .scr-plan {
+    padding: 1.35rem 1.25rem;
+  }
+  .app-shell .scr :is(.app-btn, .app-select, .app-input) {
+    min-height: 2.75rem;
+  }
+  .app-shell .scr .app-table-stack td::before {
+    color: var(--ws-soft);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+/* ---- settings: a fixed index on the left, one panel per subject ---- */
+.scr-split {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+  gap: 3.5rem;
+  align-items: start;
+}
+.scr-nav {
+  position: sticky;
+  top: 5.5rem;
+  display: grid;
+  gap: 2px;
+}
+.scr-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  margin-left: -0.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--ws-r-control);
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+  font-weight: 540;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.scr-nav a[aria-current] {
+  background: var(--ws-2);
+  color: var(--ws-text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .scr-nav a:hover {
+    color: var(--ws-text);
+  }
+}
+[data-theme="light"] .scr-nav a[aria-current] {
+  background: var(--ws-3);
+}
+.scr-sections > .scr-section:first-child {
+  margin-top: 0;
+}
+.scr-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.ws-panel.scr-flush {
+  padding: 0;
+  overflow: clip;
+}
+.scr-pad {
+  padding: 0.75rem var(--scr-pad);
+}
+.app-shell .scr .scr-line-top {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-foot-note {
+  margin-top: 0.75rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+}
+.scr-bad {
+  color: var(--v2-fail);
+}
+.scr-line small.scr-bad {
+  color: var(--v2-fail);
+}
+.app-shell .scr .ws-segment {
+  flex: none;
+  margin: 0;
+}
+.app-shell .scr .ws-segment > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.scr-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.5rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.scr-switch i {
+  position: relative;
+  width: 2.75rem;
+  height: 1.625rem;
+  border-radius: 0.8125rem;
+  background: var(--ws-3);
+  box-shadow: inset 0 0 0 1px var(--ws-line-strong);
+  transition: background-color 180ms ease;
+}
+.scr-switch i::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--ws-soft);
+  content: "";
+  transition:
+    transform 180ms var(--ws-out),
+    background-color 180ms ease;
+}
+.scr-switch[aria-pressed="true"] {
+  color: var(--ws-text);
+}
+.scr-switch[aria-pressed="true"] i {
+  background: var(--ws-text);
+}
+.scr-switch[aria-pressed="true"] i::after {
+  background: var(--ws-bg);
+  transform: translateX(1.125rem);
+}
+.scr-switch:disabled {
+  opacity: 0.6;
+}
+
+/* ---- forms ---- */
+.scr-form {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.35rem var(--scr-pad);
+}
+.scr-more > .scr-form {
+  margin-inline: 0;
+  margin-bottom: 0;
+  padding-top: 0.25rem;
+}
+.scr-form > label {
+  display: grid;
+  gap: 0.45rem;
+  max-width: 30rem;
+  font-size: 0.9375rem;
+  font-weight: 560;
+}
+.scr-checks {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+.scr-checks legend {
+  margin-bottom: 0.45rem;
+  font-weight: 560;
+}
+.scr-checks label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2rem;
+  color: var(--ws-soft);
+  cursor: pointer;
+}
+.scr input[type="checkbox"] {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--ws-text);
+}
+.scr-block {
+  padding: 1.35rem var(--scr-pad);
+  border-top: 1px solid var(--ws-line);
+}
+.scr-block h3 {
+  font-size: 0.9688rem;
+  font-weight: 620;
+}
+.scr-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.8rem;
+}
+.scr-list > li + li {
+  border-top: 1px solid var(--ws-line);
+}
+.scr-list > li:last-child {
+  padding-bottom: 0;
+}
+.scr-list p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.scr-list small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+}
+.scr-secret {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin: 0 var(--scr-pad) 1.25rem;
+  padding: 1.1rem;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: 12px;
+  background: var(--ws-2);
+  font-size: 0.9375rem;
+}
+.scr-secret code {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---- what just happened, visible wherever the page is scrolled ---- */
+.scr-flash {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.5rem;
+  left: 1rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: fit-content;
+  max-width: min(36rem, calc(100vw - 2rem));
+  margin-inline: auto;
+  padding: 0.5rem 0.5rem 0.5rem 1.1rem;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: 12px;
+  background: var(--ws-2);
+  box-shadow: var(--ws-float);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+[data-theme="light"] .scr-flash {
+  background: var(--ws-1);
+}
+.scr-flash[data-tone="bad"] p {
+  color: var(--v2-fail);
+}
+
+@media (max-width: 1080px) {
+  .scr-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+  .scr-nav {
+    position: static;
+    display: flex;
+    margin-inline: -1rem;
+    padding: 2px 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .scr-nav a {
+    min-height: 2.5rem;
+    margin-left: 0;
+  }
+}
+@media (max-width: 767px) {
+  .scr-flash {
+    bottom: 5.25rem;
+  }
+}
+@media (max-width: 640px) {
+  .app-shell .scr .scr-line > .ws-segment {
+    display: flex;
+    width: 100%;
+  }
+  .app-shell .scr .scr-line > .ws-segment > button {
+    flex: 1;
+    min-height: 2.5rem;
+  }
+}
+
+/* ---- journeys: steps hang on one line, in the order the browser plays them ---- */
+.app-shell .scr .flow-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+}
+.app-shell .scr .flow-layout[data-saved] {
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+.app-shell .scr :is(.flow-list, .flow-editor) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.app-shell .scr .flow-list {
+  top: 5.5rem;
+}
+.app-shell .scr .flow-list-head h2 {
+  font-size: 0.9688rem;
+  font-weight: 620;
+}
+.app-shell .scr .flow-list-items {
+  gap: 2px;
+}
+.app-shell .scr .flow-list-item {
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: var(--ws-r-control);
+  transition: background-color 140ms ease;
+}
+.app-shell .scr .flow-list-item.is-active {
+  background: var(--ws-2);
+}
+[data-theme="light"] .app-shell .scr .flow-list-item.is-active {
+  background: var(--ws-3);
+}
+.app-shell .scr .flow-list-name {
+  font-size: 0.9375rem;
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.app-shell .scr .flow-list-meta {
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+}
+.app-shell .scr .flow-editor {
+  gap: 1.5rem;
+  min-width: 0;
+}
+.app-shell .scr .flow-editor-title {
+  font-family: var(--v2-display);
+  font-size: 1.4375rem;
+  font-weight: 720;
+  letter-spacing: -0.018em;
+  overflow-wrap: anywhere;
+}
+.app-shell .scr .flow-dirty {
+  margin-top: 0.2rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+}
+.app-shell .scr .flow-editor-actions {
+  gap: 0.5rem;
+}
+.app-shell .scr .flow-fields {
+  gap: 1rem;
+}
+.app-shell .scr :is(.flow-fields, .flow-step-grid) label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--ws-text);
+  font-size: 0.9063rem;
+  font-weight: 560;
+}
+.app-shell .scr [aria-invalid="true"],
+.app-shell .scr .flow-step[data-invalid] .flow-node {
+  border-color: var(--v2-fail);
+}
+.app-shell .scr .flow-steps {
+  gap: 0;
+  margin-top: 0.5rem;
+}
+.app-shell .scr .flow-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 1.1rem;
+  padding: 0 0 1rem;
+  border: 0;
+  background: none;
+}
+.app-shell .scr .flow-step::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(1.25rem - 1px);
+  width: 2px;
+  background: var(--ws-line-strong);
+  content: "";
+}
+.app-shell .scr .flow-step:first-child::before {
+  top: 1.5rem;
+}
+.app-shell .scr .flow-step-new::before {
+  bottom: auto;
+  height: 1.5rem;
+}
+.flow-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: 0.85rem;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: 50%;
+  background: var(--ws-3);
+  color: var(--ws-text);
+}
+.flow-step-new > .flow-node {
+  margin-top: 0.5rem;
+  border-style: dashed;
+  background: var(--ws-bg);
+  color: var(--ws-soft);
+}
+.app-shell .scr .flow-step:not(.flow-step-new) > fieldset {
+  min-width: 0;
+  padding: 0.9rem 1.25rem 1.25rem;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+  background: var(--ws-1);
+  box-shadow: inset 0 1px 0 var(--ws-top);
+}
+.app-shell .scr .flow-step[data-invalid] > fieldset {
+  border-color: color-mix(in srgb, var(--v2-fail) 55%, transparent);
+}
+.app-shell .scr .flow-step-head {
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.app-shell .scr .flow-step-kind {
+  width: auto;
+  max-width: 16rem;
+  min-height: 2.5rem;
+  margin-left: -0.75rem;
+  padding-inline: 0.75rem 2rem;
+  border-color: transparent;
+  background-color: transparent;
+  font-size: 1rem;
+  font-weight: 620;
+}
+.app-shell .scr .flow-step-kind:hover {
+  background-color: var(--ws-2);
+}
+.app-shell .scr .flow-step-kind option {
+  background: var(--ws-1);
+}
+.app-shell .scr .flow-step-tools {
+  gap: 0;
+  margin-right: -0.5rem;
+}
+.app-shell .scr .flow-step-tools .ws-icon:disabled {
+  opacity: 0.35;
+}
+.app-shell .scr .flow-step-grid {
+  gap: 0.85rem 1rem;
+}
+.app-shell .scr .flow-destructive {
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  line-height: 1.45;
+}
+.app-shell .scr .flow-step-issues {
+  margin-top: 0.85rem;
+  padding: 0;
+  color: var(--v2-fail);
+  font-size: 0.9063rem;
+  list-style: none;
+}
+.app-shell .scr .flow-add {
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border: 0;
+}
+.app-shell .scr .flow-add legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.25rem;
+  padding-top: 0.5rem;
+  font-size: 0.9688rem;
+  font-weight: 600;
+}
+.app-shell .scr .flow-issues {
+  padding: 0.9rem 1.1rem;
+  border-color: color-mix(in srgb, var(--v2-fail) 50%, transparent);
+  border-radius: 12px;
+  color: var(--v2-fail);
+  font-size: 0.9375rem;
+}
+.app-shell .scr .flow-run-unavailable {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+  background: var(--ws-1);
+  font-size: 0.9375rem;
+}
+.app-shell .scr .flow-run-unavailable pre {
+  padding: 0.75rem 1rem;
+  border-radius: var(--ws-r-control);
+  background: var(--ws-bg);
+  font-size: 0.875rem;
+}
+.app-shell .scr .flow-report {
+  gap: 1rem;
+  padding: 1.35rem 1.25rem;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+  background: var(--ws-1);
+}
+.app-shell .scr .flow-report header > div {
+  margin-right: auto;
+}
+.app-shell .scr .flow-report h2 {
+  font-size: 1.0625rem;
+}
+.app-shell .scr .flow-report-final {
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+}
+.app-shell .scr .flow-findings {
+  gap: 0;
+}
+.app-shell .scr .flow-findings li {
+  gap: 1rem;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--ws-line);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.app-shell .scr .flow-findings p + p {
+  font-size: 0.9063rem;
+}
+@media (max-width: 1080px) {
+  .app-shell .scr .flow-layout[data-saved] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+}
+@media (max-width: 640px) {
+  .app-shell .scr .flow-step {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .app-shell .scr .flow-step::before {
+    left: calc(1rem - 1px);
+  }
+  .flow-node {
+    width: 2rem;
+    height: 2rem;
+  }
+  .app-shell .scr .flow-step:not(.flow-step-new) > fieldset {
+    padding: 0.75rem 1rem 1.1rem;
+  }
+  .app-shell .scr .flow-step-tools .ws-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .app-shell .scr .flow-add > button {
+    flex: 1 1 8rem;
+  }
+}

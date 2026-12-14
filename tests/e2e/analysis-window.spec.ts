@@ -91,6 +91,54 @@ test.describe("la fenêtre d'analyse", () => {
     await expect(page.locator(".ws-report-head h2")).toContainText(/à corriger|to fix/i);
   });
 
+  test("montre ce que le navigateur voit, garde chaque image, et refuse une image étrangère", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await signUp(page, `images.${Date.now()}@example.test`);
+
+    // Deux vrais JPEG, pris par le navigateur du test : celui de la suite n'en a pas côté
+    // serveur. Le reste du flux est celui du serveur, sans modification.
+    const shot = async () =>
+      `data:image/jpeg;base64,${(await page.screenshot({ type: "jpeg", quality: 30 })).toString("base64")}`;
+    const desktop = await shot();
+    await page.goto("/app/start");
+    const phone = await shot();
+    const view = (message: object) => `data: ${JSON.stringify({ type: "view", ...message })}\n\n`;
+    await page.route("**/api/v1/audits/stream", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace('"browser":false', '"browser":true');
+      const at = body.lastIndexOf("data: ", body.indexOf('"type":"result"'));
+      const pictures =
+        view({ picture: desktop, url: FIXTURE, device: "desktop" }) +
+        view({ picture: phone, url: FIXTURE, device: "phone" }) +
+        view({ picture: "https://elsewhere.example/spy.png", url: FIXTURE, device: "desktop" });
+      await route.fulfill({ response, body: body.slice(0, at) + pictures + body.slice(at) });
+    });
+
+    await page.locator("#start-url").fill(FIXTURE);
+    await page.getByRole("button", { name: /^(run the scan|lancer le scan)$/i }).click();
+
+    const window = page.locator(".analysis-window");
+    const picture = window.locator("img.analysis-shot");
+    await expect(picture).toHaveAttribute("src", phone, { timeout: 60_000 });
+    await expect(window.locator(".analysis-device")).toHaveAttribute("data-device", "phone");
+    expect(await picture.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(
+      0
+    );
+    await expect(window.locator("iframe")).toHaveCount(0);
+
+    // Deux images, pas trois : une adresse distante n'entre jamais dans la fenêtre.
+    const film = window.locator(".analysis-film button");
+    await expect(film).toHaveCount(2);
+    await expect(page.locator(".ws-report-head h2")).toBeVisible();
+    await film.first().click();
+    await expect(picture).toHaveAttribute("src", desktop);
+
+    // Le scan est fini et la fenêtre est toujours là.
+    await expect(window).toBeVisible();
+  });
+
   test("un refus du serveur s'affiche dans la fenêtre, pas seulement dans la page", async ({
     page,
   }) => {

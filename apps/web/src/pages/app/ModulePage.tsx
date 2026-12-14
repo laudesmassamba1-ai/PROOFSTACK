@@ -2,7 +2,7 @@ import { ArrowRight, Check, Copy, MessageSquareText } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
-import { ModuleShape } from "../../components/brand/ModuleShape.js";
+import { PaintedShape } from "../../components/brand/PaintedShape.js";
 import { ScanField } from "../../components/v2/ScanField.js";
 import { StatusMark, type Verdict } from "../../components/v2/StatusMark.js";
 import { useI18n } from "../../i18n/index.js";
@@ -128,7 +128,7 @@ function ModuleView({ module }: { module: AnyModule }) {
           : "pass";
 
   return (
-    <div className="app-page ws-module" data-verdict={verdict}>
+    <div className="app-page ws-module ws-enter" data-verdict={verdict}>
       <section className="ws-module-hero">
         <div>
           <h1 className="app-page-title">
@@ -147,7 +147,14 @@ function ModuleView({ module }: { module: AnyModule }) {
           />
         </div>
         <div className="ws-module-stage" aria-hidden="true">
-          <ModuleShape module={module} size={220} outline={verdict === "untested"} />
+          <PaintedShape
+            key={`${module}-${verdict}`}
+            module={module}
+            size={320}
+            share={verdict === "untested" ? 0 : 1}
+            pigment={verdict === "fail" || verdict === "untested" ? "red" : "paper"}
+            className="paint-in"
+          />
         </div>
       </section>
 

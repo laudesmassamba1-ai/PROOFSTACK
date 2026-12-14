@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { InlineCode } from "../../components/app/InlineCode.js";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
+import { PaintedShape } from "../../components/brand/PaintedShape.js";
 import { StatusIcon, StatusMark } from "../../components/v2/StatusMark.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch } from "../../lib/api.js";
 import { openAssistant } from "../../lib/assistant.js";
 import { formatDate, relativeTime } from "../../lib/format.js";
-import { isModule, MODULE_COPY, scanPath } from "../../lib/modules.js";
+import { ALL_MODULES, isModule, MODULE_COPY, scanPath } from "../../lib/modules.js";
 import { useAutoRefresh } from "../../lib/refresh.js";
 import {
   REMEDIATION_OUTCOME_LABEL,
@@ -101,6 +102,10 @@ function label(map: Record<string, { fr: string; en: string }>, key: string | nu
   return map[key]?.[fr ? "fr" : "en"] ?? key;
 }
 
+type Severity = "all" | "fail" | "warn";
+const matches = (point: OpenPoint, severity: Severity) =>
+  severity === "all" || (severity === "fail") === (point.status === "FAILED");
+
 export function RemediationsPage() {
   const session = useSession();
   const { locale } = useI18n();
@@ -141,6 +146,8 @@ export function RemediationsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const [severity, setSeverity] = useState<Severity>("all");
 
   const counts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -204,81 +211,121 @@ export function RemediationsPage() {
       ) : (
         <>
           {points.total > 0 ? (
-            <section className="ws-panel" aria-label={fr ? "Points ouverts" : "Open points"}>
-              <ul className="ws-findings">
-                {points.items.map((point) => {
-                  const copy = point.fingerprint ? controls[point.fingerprint] : undefined;
-                  const site = sites[point.projectId];
-                  const verdict = point.status === "FAILED" ? "fail" : "warn";
-                  const name = controlName(controls, point);
-                  return (
-                    <li key={point.id}>
-                      <details>
-                        <summary>
-                          <StatusIcon verdict={verdict} size={18} />
-                          <span className="ws-finding-name">
-                            {name}
-                            <small>
-                              {site?.name ?? ""}
-                              {site ? ", " : ""}
-                              {relativeTime(point.detectedAt)}
-                            </small>
-                          </span>
-                          <span className="ws-finding-module">
-                            {isModule(point.module) ? MODULE_COPY[point.module].name[locale] : null}
-                          </span>
-                          <StatusMark verdict={verdict} locale={locale} />
-                        </summary>
-                        <div className="ws-finding-detail">
-                          {copy ? (
-                            <dl>
-                              <div>
-                                <dt>{fr ? "Pourquoi c'est important" : "Why it matters"}</dt>
-                                <dd>
-                                  <InlineCode text={copy.consequence} />
-                                </dd>
+            <section aria-label={fr ? "Points ouverts" : "Open points"}>
+              <div className="ws-fixbar">
+                <fieldset className="ws-segment">
+                  <legend className="sr-only">{fr ? "Afficher" : "Show"}</legend>
+                  {(
+                    [
+                      ["all", fr ? "Tout" : "All"],
+                      ["fail", fr ? "Échecs" : "Failures"],
+                      ["warn", fr ? "Alertes" : "Warnings"],
+                    ] as const
+                  ).map(([key, name]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={severity === key}
+                      onClick={() => setSeverity(key)}
+                    >
+                      {name}
+                      <b>{points.items.filter((point) => matches(point, key)).length}</b>
+                    </button>
+                  ))}
+                </fieldset>
+              </div>
+              {ALL_MODULES.map((module) => {
+                const group = points.items.filter(
+                  (point) => point.module === module && matches(point, severity)
+                );
+                if (group.length === 0) return null;
+                return (
+                  <section key={module} className="ws-fixgroup" aria-labelledby={`fix-${module}`}>
+                    <header>
+                      <PaintedShape
+                        module={module}
+                        size={64}
+                        pigment={group.some((point) => point.status === "FAILED") ? "red" : "paper"}
+                      />
+                      <h2 id={`fix-${module}`}>{MODULE_COPY[module].name[locale]}</h2>
+                      <p>
+                        {group.length} {group.length > 1 ? "points" : "point"}
+                      </p>
+                    </header>
+                    <ul className="ws-findings">
+                      {group.map((point) => {
+                        const copy = point.fingerprint ? controls[point.fingerprint] : undefined;
+                        const site = sites[point.projectId];
+                        const verdict = point.status === "FAILED" ? "fail" : "warn";
+                        const name = controlName(controls, point);
+                        return (
+                          <li key={point.id}>
+                            <details>
+                              <summary>
+                                <StatusIcon verdict={verdict} size={18} />
+                                <span className="ws-finding-name">
+                                  {name}
+                                  <small>
+                                    {site?.name ?? ""}
+                                    {site ? ", " : ""}
+                                    {relativeTime(point.detectedAt)}
+                                  </small>
+                                </span>
+                                <StatusMark verdict={verdict} locale={locale} />
+                              </summary>
+                              <div className="ws-finding-detail">
+                                {copy ? (
+                                  <dl>
+                                    <div>
+                                      <dt>{fr ? "Pourquoi c'est important" : "Why it matters"}</dt>
+                                      <dd>
+                                        <InlineCode text={copy.consequence} />
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt>{fr ? "Ce qu'il faut faire" : "What to do"}</dt>
+                                      <dd>
+                                        <InlineCode text={copy.fix} />
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                ) : null}
+                                <div className="ws-report-actions">
+                                  {site && isModule(point.module) ? (
+                                    <Link
+                                      to={scanPath(site.baseUrl, [point.module])}
+                                      state={{ run: true }}
+                                      className="app-btn app-btn-sm"
+                                    >
+                                      <RotateCw size={15} aria-hidden="true" />
+                                      {fr ? "J'ai corrigé, vérifier" : "I fixed it, check"}
+                                    </Link>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    className="app-btn app-btn-sm"
+                                    onClick={() =>
+                                      openAssistant({
+                                        message: fr
+                                          ? `Comment corriger « ${name} »${site ? ` sur ${site.name}` : ""} ?`
+                                          : `How do I fix “${name}”${site ? ` on ${site.name}` : ""}?`,
+                                        label: name,
+                                      })
+                                    }
+                                  >
+                                    <MessageSquareText size={15} aria-hidden="true" />
+                                    {fr ? "Demander comment corriger" : "Ask how to fix it"}
+                                  </button>
+                                </div>
                               </div>
-                              <div>
-                                <dt>{fr ? "Ce qu'il faut faire" : "What to do"}</dt>
-                                <dd>
-                                  <InlineCode text={copy.fix} />
-                                </dd>
-                              </div>
-                            </dl>
-                          ) : null}
-                          <div className="ws-report-actions">
-                            {site && isModule(point.module) ? (
-                              <Link
-                                to={scanPath(site.baseUrl, [point.module])}
-                                state={{ run: true }}
-                                className="app-btn app-btn-sm"
-                              >
-                                <RotateCw size={15} aria-hidden="true" />
-                                {fr ? "J'ai corrigé, vérifier" : "I fixed it, check"}
-                              </Link>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="app-btn app-btn-sm"
-                              onClick={() =>
-                                openAssistant({
-                                  message: fr
-                                    ? `Comment corriger « ${name} »${site ? ` sur ${site.name}` : ""} ?`
-                                    : `How do I fix “${name}”${site ? ` on ${site.name}` : ""}?`,
-                                  label: name,
-                                })
-                              }
-                            >
-                              <MessageSquareText size={15} aria-hidden="true" />
-                              {fr ? "Demander comment corriger" : "Ask how to fix it"}
-                            </button>
-                          </div>
-                        </div>
-                      </details>
-                    </li>
-                  );
-                })}
-              </ul>
+                            </details>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })}
               {points.total > points.items.length ? (
                 <p className="ws-muted">
                   {fr

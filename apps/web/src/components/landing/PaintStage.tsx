@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { prefersReducedMotion } from "../../motion/tokens.js";
+import { EDGE, POINTS, type Point, paintTexture, SHAPES, type ShapeName } from "../brand/paint.js";
 
 /**
  * The painted object of the home page.
@@ -11,10 +12,6 @@ import { prefersReducedMotion } from "../../motion/tokens.js";
  *
  * It draws only when the pose changes, so a page at rest costs nothing.
  */
-const POINTS = 180;
-type Point = [number, number];
-type ShapeName = "disc" | "arch" | "quarter" | "triangle" | "bar";
-
 interface Pose {
   shape: ShapeName;
   x: number;
@@ -50,117 +47,6 @@ const MOBILE: Record<string, Pose> = {
   limits: { shape: "disc", x: 0.84, y: 0.16, scale: 0.3, turn: 1.4, fill: 0 },
   final: { shape: "disc", x: 0.5, y: 0.5, scale: 0.72, turn: 2, fill: 1 },
 };
-
-/** Walk an outline and place POINTS points at equal distances along it. */
-function resample(outline: Point[]): Point[] {
-  const closed = [...outline, outline[0] as Point];
-  const lengths = [0];
-  for (let i = 1; i < closed.length; i += 1) {
-    const [ax, ay] = closed[i - 1] as Point;
-    const [bx, by] = closed[i] as Point;
-    lengths.push((lengths[i - 1] as number) + Math.hypot(bx - ax, by - ay));
-  }
-  const total = lengths.at(-1) as number;
-  const points: Point[] = [];
-  let segment = 1;
-  for (let i = 0; i < POINTS; i += 1) {
-    const at = (i / POINTS) * total;
-    while ((lengths[segment] as number) < at) segment += 1;
-    const from = lengths[segment - 1] as number;
-    const ratio = (at - from) / ((lengths[segment] as number) - from || 1);
-    const [ax, ay] = closed[segment - 1] as Point;
-    const [bx, by] = closed[segment] as Point;
-    points.push([ax + (bx - ax) * ratio, ay + (by - ay) * ratio]);
-  }
-  return points;
-}
-
-const arc = (cx: number, cy: number, r: number, from: number, to: number, steps = 60): Point[] =>
-  Array.from({ length: steps + 1 }, (_, i) => {
-    const angle = from + ((to - from) * i) / steps;
-    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
-  });
-
-/** Every outline starts at the top and runs clockwise, so a morph never turns inside out. */
-const SHAPES: Record<ShapeName, Point[]> = {
-  disc: resample(arc(0, 0, 1, -Math.PI / 2, Math.PI * 1.5, 180)),
-  arch: resample([
-    ...arc(0, 0, 0.92, -Math.PI / 2, 0, 30),
-    [0.92, 1],
-    [0.36, 1],
-    ...arc(0, 0, 0.36, 0, -Math.PI, 40),
-    [-0.36, 1],
-    [-0.92, 1],
-    ...arc(0, 0, 0.92, Math.PI, Math.PI * 1.5, 30),
-  ]),
-  quarter: resample([...arc(-0.85, 0.85, 1.7, -Math.PI / 2, 0, 60), [-0.85, 0.85]]),
-  triangle: resample([
-    [0, -0.95],
-    [1.05, 0.85],
-    [-1.05, 0.85],
-  ]),
-  bar: resample([
-    [0, -0.32],
-    [1.2, -0.32],
-    [1.2, 0.32],
-    [-1.2, 0.32],
-    [-1.2, -0.32],
-  ]),
-};
-
-/** A small seeded generator: the paint is the same on every visit and in every capture. */
-function random(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
-
-/** The bristle marks, painted once. White text must stay readable on the lightest of them. */
-function paintTexture(size: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) return canvas;
-  const next = random(7);
-  context.fillStyle = "#b3120f";
-  context.fillRect(0, 0, size, size);
-  const tones = ["#8f0e09", "#a3100c", "#c01813", "#c81e17", "#7d0b07"];
-  context.lineCap = "round";
-  for (let i = 0; i < 620; i += 1) {
-    const y = next() * size;
-    const x = next() * size * 1.1 - size * 0.1;
-    const length = size * (0.15 + next() * 0.7);
-    const sag = (next() - 0.5) * size * 0.05;
-    context.globalAlpha = 0.08 + next() * 0.3;
-    context.strokeStyle = tones[Math.floor(next() * tones.length)] as string;
-    context.lineWidth = 0.6 + next() ** 3 * 12;
-    context.beginPath();
-    context.moveTo(x, y);
-    context.quadraticCurveTo(x + length / 2, y + sag, x + length, y + sag * 0.4);
-    context.stroke();
-  }
-  return canvas;
-}
-
-/** A hand-cut edge: slow irregularities, with none of the teeth of raw noise. */
-const EDGE = (() => {
-  const next = random(23);
-  let values = Array.from({ length: POINTS }, () => next() - 0.5);
-  for (let pass = 0; pass < 4; pass += 1) {
-    const previous = values;
-    values = previous.map(
-      (value, i) =>
-        (value * 2 +
-          (previous[(i + 1) % POINTS] as number) +
-          (previous[(i + POINTS - 1) % POINTS] as number)) /
-        4
-    );
-  }
-  return values;
-})();
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 

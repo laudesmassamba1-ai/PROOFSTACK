@@ -1,5 +1,5 @@
 import { ArrowRight, Lock, MessageSquareText } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { openAssistant } from "../../lib/assistant.js";
@@ -11,7 +11,7 @@ import {
   sortFindings,
   verdictOf,
 } from "../../lib/publicScan.js";
-import { ModuleShape } from "../brand/ModuleShape.js";
+import { PaintedShape } from "../brand/PaintedShape.js";
 import { StatusIcon, StatusMark, type Verdict, verdictLabel } from "../v2/StatusMark.js";
 import { InlineCode } from "./InlineCode.js";
 
@@ -127,7 +127,7 @@ export function ScanReport({
       </header>
 
       {ran.length > 1 ? (
-        <div className="ws-report-modules">
+        <div className="ws-report-modules" style={{ "--n": ran.length } as CSSProperties}>
           {ran.map((entry) => {
             const state: Verdict =
               entry.counts.fail > 0
@@ -147,7 +147,12 @@ export function ScanReport({
                 aria-pressed={module === entry.name}
                 onClick={() => setModule(module === entry.name ? null : entry.name)}
               >
-                <ModuleShape module={entry.name} size={26} outline={shown === 0} />
+                <PaintedShape
+                  module={entry.name}
+                  size={44}
+                  share={shown === 0 ? 0 : 1}
+                  pigment={state === "fail" ? "red" : "paper"}
+                />
                 <span>
                   <strong>{MODULE_COPY[entry.name].name[locale]}</strong>
                   <small>
@@ -171,6 +176,8 @@ export function ScanReport({
           })}
         </div>
       ) : null}
+
+      <VisitLog visit={scan.visit} locale={locale} />
 
       <div className="ws-report-body">
         <div className="ws-panel ws-report-list">
@@ -280,7 +287,6 @@ export function ScanReport({
               </Link>
             </div>
           ) : null}
-          <VisitLog visit={scan.visit} locale={locale} />
         </div>
         {children}
       </div>

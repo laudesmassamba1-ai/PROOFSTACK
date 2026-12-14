@@ -5,7 +5,7 @@ import { StackedBars } from "../../components/app/charts.js";
 import { ModulePassRates } from "../../components/app/Insights.js";
 import { KpiCard } from "../../components/app/KpiCards.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
-import { ModuleShape } from "../../components/brand/ModuleShape.js";
+import { PaintedShape } from "../../components/brand/PaintedShape.js";
 import { ScanField } from "../../components/v2/ScanField.js";
 import { ScoreDisc } from "../../components/v2/ScoreDisc.js";
 import { StatusIcon, StatusMark, type Verdict } from "../../components/v2/StatusMark.js";
@@ -296,7 +296,7 @@ export function Overview() {
   ];
 
   return (
-    <div className="app-page app-overview">
+    <div className="app-page app-overview ws-enter">
       <section className="situation">
         <div className="situation-copy">
           <h1 className="app-situation-headline v2-title">{headline}</h1>
@@ -371,7 +371,12 @@ export function Overview() {
                 className="app-object-card module-card"
                 data-verdict={verdict}
               >
-                <ModuleShape module={module} size={48} outline={verdict === "untested"} />
+                <PaintedShape
+                  module={module}
+                  size={84}
+                  share={verdict === "untested" ? 0 : 1}
+                  pigment={verdict === "fail" ? "red" : "paper"}
+                />
                 <h3>
                   {MODULE_COPY[module].name[locale]}
                   <span className="sr-only"> {module.toUpperCase()}</span>
@@ -428,7 +433,7 @@ export function Overview() {
         </section>
       ) : null}
 
-      <div className="app-overview-body">
+      <div className="app-overview-body" hidden={!hasRuns}>
         <section className="app-workbench" aria-labelledby="recent-runs-title">
           <header className="app-workbench-head">
             <div>
