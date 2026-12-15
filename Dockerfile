@@ -39,23 +39,25 @@ ENV NODE_ENV=production \
     DATA_PATH=/data/proofcore.db \
     WEB_DIST=/app/apps/web/dist
 
-COPY --from=build /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
 # pnpm lie les dépendances par paquet : sans ce dossier, dist/server.js ne
 # résout ni @hono/node-server ni les paquets workspace (@proofcore/*).
 # Les liens symboliques sont relatifs — le store racine et packages/ sont
 # copiés au même endroit, donc ils restent valides.
-COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
-COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
 # Les migrations SQL sont lues au démarrage depuis dist/db/../../migrations :
 # sans ce dossier, le serveur plante avant d'écouter.
-COPY --from=build /app/apps/api/migrations ./apps/api/migrations
-COPY --from=build /app/apps/api/package.json ./apps/api/package.json
-COPY --from=build /app/apps/web/dist ./apps/web/dist
-COPY --from=build /app/packages ./packages
+COPY --from=build --chown=node:node /app/apps/api/migrations ./apps/api/migrations
+COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+COPY --from=build --chown=node:node /app/apps/web/dist ./apps/web/dist
+COPY --from=build --chown=node:node /app/packages ./packages
 
 # SQLite + uploads vivent dans un volume : le conteneur peut être recréé
 # sans perdre une seule donnée.
-RUN mkdir -p /data && chown -R node:node /data /app
+# Les fichiers arrivent déjà au bon propriétaire : un `chown -R /app` ici recopiait toute
+# l'application dans une couche de plus et doublait l'image.
+RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
 EXPOSE 3000
