@@ -2,18 +2,17 @@ import {
   ANALYSIS_PROFILES,
   ANALYSIS_TARGET_TYPES,
   type AnalysisTargetType,
-  auditSite,
+  type auditSite,
   CAPABILITIES,
   CAPABILITY_VERSION,
   controlFor,
   ProofCoreError,
-  scanPage,
+  type scanPage,
   seedRemediation,
   shortId,
   stableStringify,
   summarizeFindings,
   validateFlowScenario,
-  withRendererSession,
 } from "@proofcore/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -66,6 +65,7 @@ import {
 } from "../module-copilot.js";
 import { generateRemediationPlan } from "../remediation-plan.js";
 import { verifyRemediationWithAnalysis } from "../remediation-verify.js";
+import { runScan, scannable } from "../scan-service.js";
 import type { Role } from "../store/app-store.js";
 
 /**
@@ -4633,7 +4633,14 @@ async function moduleScan(
 
   let scan: Awaited<ReturnType<typeof scanPage>>;
   try {
-    scan = await scanPage(url, { allowPrivate: false, timeoutMs: 15_000, ownershipHint: "remote" });
+    // The same engine as a scan the person starts: a real browser when there is one.
+    const run = await (services.scanEngine ?? runScan)(
+      { url, modules: [module] },
+      scannable(url),
+      undefined,
+      services.renderer
+    );
+    scan = run.result;
   } catch (error) {
     return {
       content: stableStringify({
@@ -4705,7 +4712,7 @@ async function siteAudit(args: Record<string, unknown>, workspaceId: string, ser
     typeof args.email === "string" &&
     typeof args.password === "string"
       ? {
-          loginPageUrl: args.loginPage,
+          url: args.loginPage,
           email: args.email,
           password: args.password,
           ...(typeof args.verifyUrl === "string" ? { verifyUrl: args.verifyUrl } : {}),
@@ -4718,16 +4725,14 @@ async function siteAudit(args: Record<string, unknown>, workspaceId: string, ser
 
   let result: Awaited<ReturnType<typeof auditSite>>;
   try {
-    result = await withRendererSession(services.renderer, (renderer) =>
-      auditSite({
-        url,
-        allowPrivate: false,
-        timeoutMs: 15_000,
-        ...(renderer === undefined ? {} : { renderer }),
-        crawl: { maxPages },
-        ...(login === undefined ? {} : { login }),
-      })
+    const run = await (services.scanEngine ?? runScan)(
+      { url, crawl: { maxPages }, ...(login === undefined ? {} : { login }) },
+      scannable(url),
+      undefined,
+      services.renderer
     );
+    if (run.site === null) throw new Error("the site was not read");
+    result = run.site;
   } catch (error) {
     return {
       content: stableStringify({

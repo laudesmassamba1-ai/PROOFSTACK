@@ -21,7 +21,7 @@ import type { ScenarioReport } from "./scenario.js";
  * fields the scenario report does not expose are dropped, not summarised away.
  */
 export async function runLocalScenario(input: LocalScenarioInput): Promise<ScenarioReport> {
-  const opened = await browsers.open({ url: input.url });
+  const opened = await browsers.open({ url: input.url, isolated: true });
   try {
     const steps: InteractionStep[] = input.steps.map((step) => ({
       id: step.id,

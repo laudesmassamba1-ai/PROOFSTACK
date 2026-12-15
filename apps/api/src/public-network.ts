@@ -1,7 +1,7 @@
 import { lookup as systemLookup } from "node:dns";
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import { BlockList, connect, isIP, type LookupFunction, type Socket } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
+import { Agent, buildConnector, fetch as undiciFetch } from "undici";
 
 /**
  * The public internet, and nothing else.
@@ -72,14 +72,26 @@ export function publicLookup(resolve: Resolve = systemLookup): LookupFunction {
 
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
 
+/** Connections to the public internet only, whether the host is a name or a number. */
+export function publicAgent(resolve?: Resolve): Agent {
+  const connector = buildConnector({ lookup: publicLookup(resolve) });
+  return new Agent({
+    headersTimeout: 0,
+    bodyTimeout: 0,
+    connect(options, callback) {
+      const host = bare(options.hostname);
+      // An address written as numbers is never looked up, so it is checked here.
+      if (isIP(host) && !isPublicAddress(host)) callback(new PrivateAddressError(host), null);
+      else connector(options, callback);
+    },
+  });
+}
+
 /** `fetch`, for addresses of the public internet only. */
 export function createPublicFetch(resolve?: Resolve): typeof fetch {
-  const dispatcher = new Agent({ connect: { lookup: publicLookup(resolve) } });
+  const dispatcher = publicAgent(resolve);
   return async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    const host = bare(url.hostname);
-    // An address written as numbers is never looked up, so it is checked here.
-    if (isIP(host) && !isPublicAddress(host)) throw new PrivateAddressError(host);
+    const url = input instanceof Request ? input.url : String(input);
     // The agent and the fetch of the same library: Node's own fetch may be another version.
     const response = await undiciFetch(url, { ...init, dispatcher } as never);
     return response as unknown as Response;

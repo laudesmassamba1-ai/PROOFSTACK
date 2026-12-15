@@ -41,13 +41,17 @@ async function visitPage(page: LocalPage, allowPrivate: boolean): Promise<VisitP
       reachable(request.url, allowPrivate) && (!readOnly || /^(GET|HEAD)$/i.test(request.method))
   );
   return {
-    async goto(url, timeoutMs) {
+    async goto(url, timeoutMs, options) {
       // The scan has just read this page in the same session: without this, the first
       // visit would be timed on files that are already here.
       await page.setCache(!first);
-      const state = await page.navigate(url, { timeoutMs, settle: false });
+      const state = await page.navigate(url, {
+        timeoutMs,
+        settle: false,
+        readyMs: options?.glance ? 3_500 : 8_000,
+      });
       // A page that polls or keeps a connection open never goes quiet: stop waiting early.
-      await page.settle(350, first ? 4_000 : 1_800);
+      await page.settle(350, options?.glance ? 1_200 : first ? 4_000 : 1_800);
       first = false;
       // `status` is the last response of any kind; the document's own is the one that counts.
       const document = page.network.filter((entry) => entry.type === "Document").at(-1);
@@ -86,18 +90,17 @@ async function visitPage(page: LocalPage, allowPrivate: boolean): Promise<VisitP
   };
 }
 
-const chromium = (proxy?: string) => ({
+const chromium = {
   open: (sessionOf?: string) =>
     browsers.open({
       url: "about:blank",
       headless: true,
       timeoutMs: 25_000,
-      ...(proxy === undefined ? {} : { proxy }),
       ...(sessionOf === undefined ? { isolated: true } : { sessionOf }),
     }),
   close: (id: string) => browsers.close(id),
   visitPage,
-});
+};
 
 /**
  * The renderer injected into the scanner by the local Node server.
@@ -105,11 +108,11 @@ const chromium = (proxy?: string) => ({
  * Used directly it shares one anonymous tab. An audit takes a `session()`: its own cookies and
  * storage, so a sign-in made for one customer is never there for the next.
  */
-export const createLocalRenderer = (options: { proxy?: string } = {}): PageRenderer => ({
-  ...createSessionRenderer(chromium(options.proxy)),
+export const localRenderer: PageRenderer = {
+  ...createSessionRenderer(chromium),
   async session() {
     let release: (() => void) | null = await takeSlot();
-    const own = createSessionRenderer(chromium(options.proxy));
+    const own = createSessionRenderer(chromium);
     return {
       ...own,
       async pause() {
@@ -130,6 +133,4 @@ export const createLocalRenderer = (options: { proxy?: string } = {}): PageRende
       },
     };
   },
-});
-
-export const localRenderer = createLocalRenderer();
+};

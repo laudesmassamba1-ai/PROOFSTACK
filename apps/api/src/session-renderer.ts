@@ -13,10 +13,12 @@ import { RENDERED_DOM_SCRIPT } from "./rendered-dom.js";
 /** What a tab must be able to do. Both browsers provide it. */
 export interface SessionPage {
   readonly url: string;
+  /** Requests not answered yet, where the browser can tell. */
+  readonly pending?: number;
   readonly network: readonly { url: string; method: string; status?: number; type?: string }[];
   navigate(
     url: string,
-    options: { timeoutMs?: number; settle?: boolean }
+    options: { timeoutMs?: number; settle?: boolean; readyMs?: number }
   ): Promise<{ status?: number | null; url?: string | null }>;
   evaluateScript(expression: string): Promise<unknown>;
   screenshot(options: {
@@ -80,16 +82,25 @@ function delay(ms: number): Promise<void> {
  * exists before its document is parsed, and reading it early yields an empty shell. We poll
  * for the iframe's body instead, with a hard ceiling so a slow site cannot stall a crawl.
  */
-async function settle(page: {
-  evaluateScript(expression: string): Promise<unknown>;
-}): Promise<void> {
-  await delay(SETTLE_MS);
+async function settle(
+  page: {
+    evaluateScript(expression: string): Promise<unknown>;
+  },
+  firstMs = SETTLE_MS
+): Promise<void> {
+  await delay(firstMs);
   const deadline = Date.now() + MAX_SETTLE_MS;
   while (Date.now() < deadline) {
     const state = (await page
       .evaluateScript(
         `(() => {
-          const frames = Array.from(document.querySelectorAll('iframe'));
+          // Another site's frame never shows its content to this page: waiting for it to
+          // fill is waiting for nothing, twelve seconds on every page with an advert.
+          const frames = Array.from(document.querySelectorAll('iframe')).filter((f) => {
+            if (f.hasAttribute('srcdoc')) return true;
+            try { return /^http/.test(f.src) && new URL(f.src).origin === location.origin; }
+            catch { return false; }
+          });
           const filled = frames.filter((f) => {
             try { const d = f.contentDocument; return !!d && !!d.body && d.body.children.length > 0; }
             catch { return false; }
@@ -100,6 +111,43 @@ async function settle(page: {
       .catch(() => null)) as { frames?: number; filled?: number } | null;
     if (!state || state.frames === 0 || state.filled === state.frames) return;
     await delay(POLL_MS);
+  }
+}
+
+/** A page that has not moved for this long, with nothing still loading, is there. */
+const STILL_MS = 600;
+/** Some pages never stop loading (a video site, a live counter): judge them on sight. */
+const STILL_ANYWAY_MS = 1_500;
+const STILL_CEILING_MS = 8_000;
+
+/**
+ * Wait until the page stops changing.
+ *
+ * "No request for half a second" never comes on a large site, and the wait then always costs
+ * its ceiling. What matters is whether the document still moves: its state, its elements and
+ * its text.
+ */
+async function still(page: Pick<SessionPage, "evaluateScript" | "pending">): Promise<void> {
+  const deadline = Date.now() + STILL_CEILING_MS;
+  let seen = "";
+  let since = Date.now();
+  while (Date.now() < deadline) {
+    const now = String(
+      await page
+        .evaluateScript(
+          `[document.readyState, document.getElementsByTagName('*').length >> 3,
+            (document.body ? document.body.textContent.length : 0) >> 6].join()`
+        )
+        .catch(() => "")
+    );
+    if (now !== seen) {
+      seen = now;
+      since = Date.now();
+    } else {
+      const quiet = now.startsWith("complete") && (page.pending ?? 0) === 0;
+      if (Date.now() - since >= (quiet ? STILL_MS : STILL_ANYWAY_MS)) return;
+    }
+    await delay(150);
   }
 }
 
@@ -133,7 +181,7 @@ async function settleForContent(
             'input:not([type=hidden]), textarea, select, [contenteditable="true"]'
           ).length;
           const text = (document.body ? document.body.innerText : '').trim();
-          const loading = /^(chargement|loading|please wait|patientez|initialisation)\b/i.test(text);
+          const loading = /^(chargement|loading|please wait|patientez|initialisation)\\b/i.test(text);
           return { fields, textLength: text.length, loading };
         })()`
       )
@@ -459,20 +507,22 @@ export function createSessionRenderer<P extends SessionPage>(
       });
     },
     look(input) {
-      return serialize(async () => {
+      const taken = async () => {
         const owner = await tab();
         // The picture goes back to whoever asked: a tab of its own, behind the same network
         // rule as the visit, so a page cannot have an internal address photographed.
         const opened = await host.open(owner.id);
         try {
           const page = await host.visitPage(opened.page, input.allowPrivate === true);
-          await page.goto(input.url, input.timeoutMs ?? 12_000);
+          await page.goto(input.url, input.timeoutMs ?? 12_000, { glance: true });
           const picture = await page.picture();
           return picture === null ? null : { picture, url: opened.page.url || input.url };
         } finally {
           await host.close(opened.id).catch(() => undefined);
         }
-      });
+      };
+      // Each picture has its own tab: only the first one has to wait, for the session's tab.
+      return shared ? taken() : serialize(tab).then(taken);
     },
 
     render(input) {
@@ -480,9 +530,11 @@ export function createSessionRenderer<P extends SessionPage>(
         const current = await tab();
         const state = await current.page.navigate(input.url, {
           timeoutMs: input.timeoutMs ?? 20_000,
-          settle: true,
+          settle: false,
+          readyMs: 5_000,
         });
-        await settle(current.page);
+        await still(current.page);
+        await settle(current.page, 0);
         // A single-page app answers before its first screen exists. Without this wait the
         // rendered HTML is the empty shell, and the login detection sees no field on a
         // page that has one.

@@ -31,7 +31,12 @@ export interface VisitRequest {
 
 /** The gestures a visit needs. Implemented over CDP locally and over Puppeteer on the Worker. */
 export interface VisitPage {
-  goto(url: string, timeoutMs: number): Promise<{ status: number | null }>;
+  /** `glance`: only a picture is wanted, so what loads late is not waited for. */
+  goto(
+    url: string,
+    timeoutMs: number,
+    options?: { glance?: boolean }
+  ): Promise<{ status: number | null }>;
   evaluate(expression: string): Promise<unknown>;
   click(x: number, y: number): Promise<void>;
   press(key: string): Promise<void>;

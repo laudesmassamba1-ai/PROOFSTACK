@@ -406,7 +406,12 @@ export class BrowserPage {
 
   async navigate(
     url: string,
-    options: { timeoutMs?: number; settle?: boolean } = {}
+    options: {
+      timeoutMs?: number;
+      settle?: boolean;
+      /** How long to wait for `complete`, when that is shorter than the navigation's limit. */
+      readyMs?: number;
+    } = {}
   ): Promise<PageState> {
     const target = normalizeBrowserUrl(url);
     const timeoutMs = options.timeoutMs ?? NAVIGATION_TIMEOUT_MS;
@@ -434,9 +439,14 @@ export class BrowserPage {
         code: "navigation_failed",
       });
     }
-    await this.waitForReady(timeoutMs);
+    await this.waitForReady(Math.min(timeoutMs, options.readyMs ?? timeoutMs));
     if (options.settle !== false) await this.settle();
     return this.state();
+  }
+
+  /** Requests sent and not answered yet. */
+  get pending(): number {
+    return this.inflight;
   }
 
   /** Waits until `document.readyState` is complete, then lets late requests finish. */

@@ -3,12 +3,14 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Agent, setGlobalDispatcher } from "undici";
+import { Agent, setGlobalDispatcher, fetch as undiciFetch } from "undici";
 import { createApp } from "./app.js";
 import { migrate } from "./db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "./db/node-sqlite.js";
 import { localRenderer } from "./local-renderer.js";
+import { publicAgent } from "./public-network.js";
 import { startRetentionSweep } from "./retention-sweep.js";
+import { remoteBrowser, remoteScan } from "./scan-engine.js";
 import { startScanWorker } from "./scan-worker.js";
 
 /**
@@ -28,7 +30,10 @@ import { startScanWorker } from "./scan-worker.js";
 
 // Same rule as `node.ts`: the turn deadline is the single time authority
 // for a model call; the transport must not impose a second one.
-setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0 }));
+//
+// People type the addresses this process opens (a page to read, a repository, their own AI
+// endpoint), and it shares a machine with other services: it only connects to the internet.
+setGlobalDispatcher(publicAgent());
 
 const STATIC_ROOT = resolve(process.env.WEB_DIST ?? "apps/web/dist");
 
@@ -52,7 +57,7 @@ const WEB_CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://proofcore-api.laudesmassamba1.workers.dev",
+  "connect-src 'self'",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -80,6 +85,23 @@ async function main(): Promise<void> {
   // The queue scans on this machine, so it uses the same Chromium the interactive
   // browser does. Without it a JavaScript shell would be measured as an empty page.
   services.renderer = localRenderer;
+  const engineUrl = process.env.SCAN_ENGINE_URL;
+  const secret = process.env.SCAN_ENGINE_SECRET;
+  if (engineUrl && secret) {
+    // Pages are opened by the engine, in a container with nothing to steal. It is on the
+    // private network, which every other request here is refused.
+    const inside = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
+    const engine = {
+      url: engineUrl,
+      secret,
+      fetchImpl: ((input: string, init: object) =>
+        undiciFetch(input, { ...init, dispatcher: inside })) as unknown as typeof fetch,
+    };
+    const browser = remoteBrowser(engine);
+    services.scanEngine = remoteScan(engine);
+    services.browserAgent = browser.agent;
+    services.localScenario = browser.scenario;
+  }
 
   // Static SPA. `serveStatic` resolves `root` relative to the working
   // directory — the container runs from the repo root, so pass the same

@@ -1,8 +1,12 @@
 import type { LoginQuestion, PageRenderer, ScanModule, VisitInput } from "@proofcore/core";
+import { type ErrorCategory, ProofCoreError } from "@proofcore/core";
 import { Hono } from "hono";
 import { stream } from "hono/streaming";
+import type { BrowserAgent } from "./browser-agent.js";
+import type { LocalScenarioInput } from "./http/services.js";
 import type { AskLogin, RunScan, ScanBody } from "./scan-service.js";
 import { runScan, scannable } from "./scan-service.js";
+import type { ScenarioReport } from "./scenario.js";
 
 /**
  * The scan, on a machine of its own.
@@ -58,6 +62,9 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
 export interface EngineOptions {
   secret: string;
   renderer?: PageRenderer;
+  /** The browser an assistant or a person drives, and the one FLOW replays a journey in. */
+  agent?: BrowserAgent;
+  scenario?: (input: LocalScenarioInput) => Promise<ScenarioReport>;
   /** Reaches the public internet only: see `public-network.ts`. */
   network: typeof fetch;
 }
@@ -84,6 +91,44 @@ export function scanEngine(options: EngineOptions): Hono {
     const { value } = await c.req.json<{ value: unknown }>();
     settle(value);
     return c.body(null, 204);
+  });
+
+  /** One call of the driven browser: the method's own arguments in, its own answer out. */
+  app.post("/engine/browser/:method", async (c) => {
+    const method = c.req.param("method");
+    const input = await c.req.json();
+    const { agent, scenario } = options;
+    const calls: Record<string, (() => Promise<unknown>) | undefined> = {
+      ...(agent
+        ? {
+            open: () => agent.open(input),
+            act: () => agent.act(input),
+            read: () => agent.read(input),
+            control: () => agent.control(input),
+            close: () => agent.close(input),
+          }
+        : {}),
+      ...(scenario ? { scenario: () => scenario(input) } : {}),
+    };
+    const call = Object.hasOwn(calls, method) ? calls[method] : undefined;
+    if (!call) return c.json({ error: "not_found" }, 404);
+    try {
+      const address = input.action?.kind === "navigate" ? input.action.url : input.url;
+      if (address !== undefined) scannable(String(address));
+      return c.json({ value: (await call()) ?? null });
+    } catch (error) {
+      const known = error instanceof ProofCoreError ? error : null;
+      return c.json(
+        {
+          error: {
+            message: error instanceof Error ? error.message : "the browser failed",
+            category: known?.category ?? "NETWORK",
+            code: known?.code ?? "browser_failed",
+          },
+        },
+        422
+      );
+    }
   });
 
   app.post("/engine/scan", async (c) => {
@@ -177,27 +222,63 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<Line> {
   }
 }
 
+interface Engine {
+  url: string;
+  secret: string;
+  fetchImpl?: typeof fetch;
+}
+
+const caller = (engine: Engine) => (path: string, body: unknown) =>
+  (engine.fetchImpl ?? fetch)(new URL(path, engine.url).toString(), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${engine.secret}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+/** The driven browser, on the engine's machine. Same interface as a local one. */
+export function remoteBrowser(engine: Engine): {
+  agent: BrowserAgent;
+  scenario: (input: LocalScenarioInput) => Promise<ScenarioReport>;
+} {
+  const post = caller(engine);
+  const call =
+    <I, O>(method: string) =>
+    async (input: I): Promise<O> => {
+      const response = await post(`/engine/browser/${method}`, input);
+      const answer = (await response.json().catch(() => ({}))) as {
+        value?: O;
+        error?: { message?: string; category?: ErrorCategory; code?: string };
+      };
+      if (response.ok) return answer.value as O;
+      throw new ProofCoreError({
+        message: answer.error?.message ?? "The browser is not available right now.",
+        category: answer.error?.category ?? "NETWORK",
+        code: answer.error?.code ?? "browser_unavailable",
+      });
+    };
+  return {
+    agent: {
+      open: call("open"),
+      act: call("act"),
+      read: call("read"),
+      control: call("control"),
+      close: call("close"),
+    },
+    scenario: call("scenario"),
+  };
+}
+
 /**
  * The API's side: the same call as `runScan`, made by the engine.
  *
  * An engine that cannot be reached costs nothing: the scan runs here, as before. One that
  * stops half-way is an error, because starting again would ask the person twice.
  */
-export function remoteScan(engine: {
-  url: string;
-  secret: string;
-  fetchImpl?: typeof fetch;
-}): RunScan {
-  const doFetch = engine.fetchImpl ?? fetch;
-  const post = (path: string, body: unknown) =>
-    doFetch(new URL(path, engine.url).toString(), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${engine.secret}`,
-      },
-      body: JSON.stringify(body),
-    });
+export function remoteScan(engine: Engine): RunScan {
+  const post = caller(engine);
 
   return async (body, target, onProgress, shared, visit = {}, askLogin) => {
     const request: EngineRequest = {

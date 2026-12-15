@@ -159,11 +159,17 @@ describe("the trail of a site audit", () => {
       expect(order.indexOf(`crawl ${key}`)).toBeLessThan(order.indexOf(`look ${key}`));
       expect(order.indexOf(`look ${key}`)).toBeLessThan(order.indexOf(`view ${key}`));
     }
-    // One page at a time: its picture is there before the next page is opened.
-    const walk = order.filter((line) => /^(look|view page:)/.test(line));
-    expect(walk.map((line) => line.split(" ")[0])).toEqual(
-      walk.map((_, index) => (index % 2 === 0 ? "look" : "view"))
-    );
+    // Three pages at most are opened together, and their pictures come in the same order.
+    const walk = order.filter((line) => /^(look|view) page:/.test(line));
+    const keys = (kind: string) =>
+      walk.filter((line) => line.startsWith(kind)).map((line) => line.slice(5));
+    expect(keys("view")).toEqual(keys("look"));
+    let open = 0;
+    for (const line of walk) {
+      open += line.startsWith("look") ? 1 : -1;
+      expect(open).toBeLessThanOrEqual(3);
+    }
+    expect(open).toBe(0);
     expect(JSON.stringify(events)).not.toContain(PASSWORD);
   });
 

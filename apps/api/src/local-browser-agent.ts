@@ -151,6 +151,9 @@ export function createLocalBrowserAgent(): BrowserAgent {
       }
       const opened = await browsers.open({
         url,
+        // Cookies and storage of their own: one server serves many people, and what one of
+        // them signs in to must never be open for the next.
+        isolated: true,
         width: AGENT_VIEWPORT.width,
         height: AGENT_VIEWPORT.height,
       });

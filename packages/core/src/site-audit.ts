@@ -538,7 +538,10 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   let lookLimit = lookBudget;
   const lookedAt = new Set<string>();
   let looksQueued = 0;
-  let lookQueue: Promise<void> = Promise.resolve();
+  /** Pictures taken at once: a few tabs, so a large site is shown while it is being read. */
+  const LOOK_LANES = 3;
+  const lanes: Promise<void>[] = Array.from({ length: LOOK_LANES }, () => Promise.resolve());
+  let lookQueue: Promise<unknown> = Promise.resolve();
   const queueLook = (page: CrawlPage): void => {
     if (!look || !onView || !canLook() || looksQueued >= lookLimit) return;
     if (page.status === 0 || page.status >= 400) return;
@@ -548,22 +551,31 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
     lookedAt.add(normalize(page.finalUrl));
     looksQueued += 1;
     const index = looksQueued;
+    const lane = index % LOOK_LANES;
+    const taken = (lanes[lane] as Promise<void>).then(async () => {
+      options.onProgress?.({
+        step: "look",
+        message: `looking at ${new URL(page.finalUrl).pathname}`,
+        page: page.finalUrl,
+        done: index,
+        key: pageKey(page.url),
+        title: page.title,
+      });
+      // The picture illustrates the measurement; losing one never costs the page.
+      return look({
+        url: page.finalUrl,
+        timeoutMs: 12_000,
+        ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
+      }).catch(() => null);
+    });
+    lanes[lane] = taken.then(
+      () => undefined,
+      () => undefined
+    );
+    // Taken together, shown one after the other: the site is walked in its own order.
     lookQueue = lookQueue
-      .then(async () => {
-        options.onProgress?.({
-          step: "look",
-          message: `looking at ${new URL(page.finalUrl).pathname}`,
-          page: page.finalUrl,
-          done: index,
-          key: pageKey(page.url),
-          title: page.title,
-        });
-        // The picture illustrates the measurement; losing one never costs the page.
-        const view = await look({
-          url: page.finalUrl,
-          timeoutMs: 12_000,
-          ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
-        }).catch(() => null);
+      .then(() => taken)
+      .then((view) => {
         // A redirect elsewhere (to the sign-in page, typically) is not a picture of this page.
         if (view && sameDocument(view.url, page.finalUrl)) {
           onView({ ...view, device: "desktop", key: pageKey(page.url) });

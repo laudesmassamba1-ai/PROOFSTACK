@@ -32,6 +32,15 @@ services:
       AI_KEYS_SECRET: ${AI_KEYS_SECRET:-}
       SASPAY_API_KEY: ${SASPAY_API_KEY:-}
       SASPAY_WEBHOOK_SECRET: ${SASPAY_WEBHOOK_SECRET:-}
+      # Opérations et analyse de fichiers. Vides : la console d'administration reste fermée,
+      # l'analyse de fichiers répond 503 au lieu de faire semblant.
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      NEON_DATABASE_URL: ${NEON_DATABASE_URL:-}
+      OAUTH_CALLBACK_ORIGIN: ${WEB_ORIGIN:-https://proofcore.online}
+      AI_RATE_LIMIT_PER_HOUR: ${AI_RATE_LIMIT_PER_HOUR:-5000}
+      # Les pages des autres s'ouvrent dans le conteneur `scan`, jamais ici.
+      SCAN_ENGINE_URL: http://scan:3001
+      SCAN_ENGINE_SECRET: ${SCAN_ENGINE_SECRET:?SCAN_ENGINE_SECRET manque}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
       # Outbound mail through the operator's own mailbox. The API speaks SMTP directly,
@@ -46,6 +55,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_HELO: ${SMTP_HELO:-}
       MAIL_FROM: ${MAIL_FROM:-}
+    networks: [default, scan]
     volumes:
       - proofcore-data:/data
     # Garde-fou mémoire. Relevé de 2g à 4g : la mémoire est la contrainte
@@ -71,8 +81,6 @@ services:
     depends_on: [app]
     command:
       ["node", "--disable-warning=ExperimentalWarning", "apps/api/dist/scan-engine-server.js"]
-    ports:
-      - "127.0.0.1:3001:3001"
     environment:
       NODE_ENV: production
       PORT: "3001"
