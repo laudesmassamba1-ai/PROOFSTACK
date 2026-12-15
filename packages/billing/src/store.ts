@@ -36,8 +36,15 @@ export interface BillingStore {
   findIntentByProviderReference(reference: string): Promise<PaymentIntent | null>;
   listIntents(workspaceId: string): Promise<PaymentIntent[]>;
 
-  /** Resolves false when the (provider, providerEventId) pair already exists. */
-  insertWebhook(record: StoredWebhookRecord): Promise<boolean>;
+  /**
+   * Claims one delivery of an event for processing.
+   *
+   * Resolves `false` for a duplicate, which must produce zero side effects. The one
+   * exception is an event whose previous attempt ended `FAILED_RETRYABLE`: the claim
+   * moves it back to `RECEIVED` in a single conditional statement, so a redelivery can
+   * finish a half-done credit while a `PROCESSED` or `REJECTED` row stays a duplicate.
+   */
+  claimWebhook(record: StoredWebhookRecord): Promise<boolean>;
   saveWebhook(record: StoredWebhookRecord): Promise<void>;
   listWebhooks(limit: number): Promise<StoredWebhookRecord[]>;
 
@@ -158,10 +165,26 @@ export class MemoryBillingStore implements BillingStore {
       .map((i) => structuredClone(i));
   }
 
-  async insertWebhook(record: StoredWebhookRecord): Promise<boolean> {
+  async claimWebhook(record: StoredWebhookRecord): Promise<boolean> {
     const key = `${record.provider}|${record.providerEventId}`;
-    if (this.webhooks.has(key)) return false;
-    this.webhooks.set(key, structuredClone(record));
+    const existing = this.webhooks.get(key);
+    // No `await` between the read and the write: the claim is one step against the map,
+    // which is what makes two concurrent deliveries resolve to a single processing run.
+    if (!existing) {
+      this.webhooks.set(key, structuredClone({ ...record, processingState: "RECEIVED" }));
+      return true;
+    }
+    if (existing.processingState !== "FAILED_RETRYABLE") return false;
+    this.webhooks.set(
+      key,
+      structuredClone({
+        ...record,
+        id: existing.id,
+        processingState: "RECEIVED",
+        processedAt: undefined,
+        error: undefined,
+      })
+    );
     return true;
   }
 

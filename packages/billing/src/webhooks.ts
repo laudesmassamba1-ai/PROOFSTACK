@@ -65,8 +65,10 @@ export class WebhookProcessor {
     };
 
     // Replay wall. The store's uniqueness on (provider, providerEventId) is what
-    // makes this correct under concurrent delivery, not the read below.
-    const isNew = await this.store.insertWebhook(record);
+    // makes this correct under concurrent delivery, not the read below. A failed
+    // attempt is reclaimed here: the provider retries with the same event id, and
+    // refusing it as a duplicate would leave the credit half-done forever.
+    const isNew = await this.store.claimWebhook(record);
     if (!isNew) {
       return {
         status: 200,

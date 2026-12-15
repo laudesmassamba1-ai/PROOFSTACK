@@ -218,7 +218,19 @@ export class SqlBillingStore implements BillingStore {
 
   // --------------------------------------------------------------- webhooks
 
-  async insertWebhook(record: StoredWebhookRecord): Promise<boolean> {
+  async claimWebhook(record: StoredWebhookRecord): Promise<boolean> {
+    // One conditional statement, not a read-then-write: two simultaneous redeliveries
+    // both run it, and only the one that actually changed the row may process.
+    const reclaimed = await this.db
+      .prepare(
+        `UPDATE webhook_events
+            SET processing_state = 'RECEIVED', processed_at = NULL, error = NULL
+          WHERE provider = ? AND provider_event_id = ? AND processing_state = 'FAILED_RETRYABLE'`
+      )
+      .bind(record.provider, record.providerEventId)
+      .run();
+    if (reclaimed.changes > 0) return true;
+
     const result = await this.db
       .prepare(
         `INSERT OR IGNORE INTO webhook_events (id, provider, provider_event_id, type, received_at,
