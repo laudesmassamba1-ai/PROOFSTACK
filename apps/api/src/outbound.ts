@@ -1,4 +1,5 @@
-import { hmacSha256Hex } from "@proofcore/core";
+import { hmacSha256Hex, uuid } from "@proofcore/core";
+import { nullableStr, num, type Row, str } from "./db/types.js";
 import type { Services } from "./http/services.js";
 
 /**
@@ -180,70 +181,257 @@ export function isValidWebhookUrl(value: string, environment: string): boolean {
   return true;
 }
 
+/** Minutes before each new try: six tries over about a day and a half. */
+export const WEBHOOK_RETRY_MINUTES = [1, 5, 30, 240, 1440] as const;
+const ATTEMPT_TIMEOUT_MS = 8_000;
+const LOCK_MS = 60_000;
+
+type Delivering = Pick<Services, "db" | "store" | "config" | "clock">;
+
+export interface WebhookDelivery {
+  id: string;
+  event: string;
+  status: string;
+  attempts: number;
+  httpStatus: number | null;
+  error: string | null;
+  createdAt: string;
+  deliveredAt: string | null;
+  nextAttemptAt: string | null;
+}
+
+/**
+ * Write the event down for every endpoint that asked for it, then try each one at once.
+ *
+ * The row comes first: a receiver that is down, or a process that stops, loses nothing. The
+ * delivery id is inside the signed body, so a receiver can ignore one it already handled.
+ */
 export async function deliverWorkspaceEvent(
-  services: Services,
+  services: Delivering,
   payload: WebhookPayload
 ): Promise<void> {
   const webhooks = await services.store.listWorkspaceWebhooks(payload.workspaceId);
   const matching = webhooks.filter((webhook) => webhook.events.includes(payload.event));
-  if (matching.length === 0) return;
+  const ids = await Promise.all(matching.map((webhook) => enqueue(services, webhook.id, payload)));
+  await Promise.all(ids.map((id) => attemptDelivery(services, id)));
+}
 
-  const body = JSON.stringify(payload);
-  const timestamp = Math.floor(new Date(services.clock()).getTime() / 1000).toString();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+/** A signed test event to one endpoint, whatever it subscribed to. */
+export async function sendTestDelivery(
+  services: Delivering,
+  webhook: { id: string; workspaceId: string }
+): Promise<WebhookDelivery | null> {
+  const id = await enqueue(services, webhook.id, {
+    event: "webhook.test",
+    workspaceId: webhook.workspaceId,
+    occurredAt: services.clock().toISOString(),
+    data: {},
+  });
+  await attemptDelivery(services, id);
+  return findDelivery(services, webhook.id, id);
+}
 
-  try {
-    await Promise.all(
-      matching.map(async (webhook) => {
-        // Re-validate at delivery time, not only at registration: a stored row can
-        // predate a policy change, or the deployment's environment can differ from the
-        // one that accepted it. A URL that is no longer acceptable fails visibly.
-        if (!isValidWebhookUrl(webhook.url, services.config.environment)) {
-          await services.store.markWebhookDelivery(
-            webhook.id,
-            null,
-            "blocked: the target is not a public webhook endpoint"
-          );
-          return;
-        }
-        const signature = await hmacSha256Hex(webhook.secret, `${timestamp}.${body}`);
-        try {
-          const response = await fetch(webhook.url, {
-            method: "POST",
-            // A redirect is a second request to a host nobody validated. Receivers
-            // that answer 3xx get a visible delivery failure instead.
-            redirect: "manual",
-            headers: {
-              "content-type": "application/json",
-              "x-proofcore-timestamp": timestamp,
-              "x-proofcore-signature": `sha256=${signature}`,
-              "x-proofcore-event": payload.event,
-            },
-            body,
-            signal: controller.signal,
-          });
-          const redirected = response.status >= 300 && response.status < 400;
-          await response.body?.cancel().catch(() => undefined);
-          await services.store.markWebhookDelivery(
-            webhook.id,
-            response.status,
-            response.ok
-              ? null
-              : redirected
-                ? `HTTP ${response.status} (redirects are not followed)`
-                : `HTTP ${response.status}`
-          );
-        } catch (error) {
-          await services.store.markWebhookDelivery(
-            webhook.id,
-            null,
-            error instanceof Error ? error.message.slice(0, 200) : "delivery failed"
-          );
-        }
-      })
-    );
-  } finally {
-    clearTimeout(timer);
+async function enqueue(
+  services: Delivering,
+  webhookId: string,
+  payload: Omit<WebhookPayload, "event"> & { event: WebhookEvent | "webhook.test" }
+): Promise<string> {
+  const id = `whd_${uuid().replaceAll("-", "").slice(0, 20)}`;
+  const now = services.clock().toISOString();
+  await services.db
+    .prepare(
+      `INSERT INTO webhook_deliveries
+         (id, webhook_id, workspace_id, event, body, status, next_attempt_at, created_at)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`
+    )
+    .bind(
+      id,
+      webhookId,
+      payload.workspaceId,
+      payload.event,
+      JSON.stringify({ id, ...payload }),
+      now,
+      now
+    )
+    .run();
+  return id;
+}
+
+async function attemptDelivery(services: Delivering, id: string): Promise<boolean> {
+  const { db, store, config, clock } = services;
+  const now = clock();
+  const row = await db
+    .prepare(
+      `UPDATE webhook_deliveries
+          SET status = 'sending', attempts = attempts + 1, next_attempt_at = NULL, locked_until = ?
+        WHERE id = ? AND status IN ('pending', 'failed') AND next_attempt_at <= ?
+        RETURNING *`
+    )
+    .bind(new Date(now.getTime() + LOCK_MS).toISOString(), id, now.toISOString())
+    .first<Row>();
+  if (!row) return false;
+
+  const webhookId = str(row, "webhook_id");
+  const webhook = (await store.listWorkspaceWebhooks(str(row, "workspace_id"))).find(
+    (entry) => entry.id === webhookId
+  );
+  const done = async (httpStatus: number | null, error: string | null, retry: boolean) => {
+    const minutes = retry ? WEBHOOK_RETRY_MINUTES[num(row, "attempts") - 1] : undefined;
+    const next =
+      minutes === undefined ? null : new Date(clock().getTime() + minutes * 60_000).toISOString();
+    await db
+      .prepare(
+        `UPDATE webhook_deliveries
+            SET status = ?, http_status = ?, error = ?, next_attempt_at = ?, locked_until = NULL,
+                delivered_at = ?
+          WHERE id = ?`
+      )
+      .bind(
+        error === null ? "delivered" : "failed",
+        httpStatus,
+        error,
+        next,
+        error === null ? clock().toISOString() : null,
+        id
+      )
+      .run();
+    await store.markWebhookDelivery(webhookId, httpStatus, error);
+    return error === null;
+  };
+
+  if (!webhook) return done(null, "the endpoint no longer exists", false);
+  // Re-validate at delivery time, not only at registration: a stored row can
+  // predate a policy change, or the deployment's environment can differ from the
+  // one that accepted it. A URL that is no longer acceptable fails visibly. A name that
+  // resolves to a private address is refused by the process's own connector (server.ts).
+  if (!isValidWebhookUrl(webhook.url, config.environment)) {
+    return done(null, "blocked: the target is not a public webhook endpoint", false);
   }
+
+  const body = str(row, "body");
+  // Signed again at each try: receivers refuse a timestamp older than 300 seconds.
+  const timestamp = Math.floor(now.getTime() / 1000).toString();
+  const signature = await hmacSha256Hex(webhook.secret, `${timestamp}.${body}`);
+  try {
+    const response = await fetch(webhook.url, {
+      method: "POST",
+      // A redirect is a second request to a host nobody validated. Receivers
+      // that answer 3xx get a visible delivery failure instead.
+      redirect: "manual",
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "PROOFCORE-Webhooks/1",
+        "x-proofcore-timestamp": timestamp,
+        "x-proofcore-signature": `sha256=${signature}`,
+        "x-proofcore-event": str(row, "event"),
+        "x-proofcore-delivery": id,
+      },
+      body,
+      signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    if (response.ok) return done(response.status, null, false);
+    const redirected = response.status >= 300 && response.status < 400;
+    return done(
+      response.status,
+      `HTTP ${response.status}${redirected ? " (redirects are not followed)" : ""}`,
+      // 410 means "stop". A redirect will not fix itself either.
+      !redirected && response.status !== 410
+    );
+  } catch (error) {
+    return done(
+      null,
+      error instanceof Error ? error.message.slice(0, 200) : "delivery failed",
+      true
+    );
+  }
+}
+
+/** Try every delivery whose time has come. Returns how many were accepted. */
+export async function drainWebhooks(services: Delivering, limit = 50): Promise<number> {
+  const now = services.clock().toISOString();
+  // A process that stopped in the middle: the receiver can tell a repeat by its id.
+  await services.db
+    .prepare(
+      `UPDATE webhook_deliveries SET status = 'failed', locked_until = NULL, next_attempt_at = ?
+        WHERE status = 'sending' AND locked_until <= ?`
+    )
+    .bind(now, now)
+    .run();
+  const due = await services.db
+    .prepare(
+      `SELECT id FROM webhook_deliveries
+        WHERE next_attempt_at <= ? AND status IN ('pending', 'failed')
+        ORDER BY next_attempt_at LIMIT ?`
+    )
+    .bind(now, limit)
+    .all<{ id: string }>();
+  let delivered = 0;
+  // Eight at a time: one slow receiver must not hold the others back for minutes.
+  for (let index = 0; index < due.length; index += 8) {
+    const results = await Promise.all(
+      due.slice(index, index + 8).map(({ id }) => attemptDelivery(services, id))
+    );
+    delivered += results.filter(Boolean).length;
+  }
+  return delivered;
+}
+
+export async function listDeliveries(
+  services: Pick<Services, "db">,
+  webhookId: string,
+  limit = 50
+): Promise<WebhookDelivery[]> {
+  const rows = await services.db
+    .prepare(
+      "SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?"
+    )
+    .bind(webhookId, limit)
+    .all<Row>();
+  return rows.map(mapDelivery);
+}
+
+async function findDelivery(
+  services: Pick<Services, "db">,
+  webhookId: string,
+  id: string
+): Promise<WebhookDelivery | null> {
+  const row = await services.db
+    .prepare("SELECT * FROM webhook_deliveries WHERE id = ? AND webhook_id = ?")
+    .bind(id, webhookId)
+    .first<Row>();
+  return row ? mapDelivery(row) : null;
+}
+
+/** Send a failed delivery again, now. Null when there is no such failure. */
+export async function retryDelivery(
+  services: Delivering,
+  webhookId: string,
+  id: string
+): Promise<WebhookDelivery | null> {
+  const row = await services.db
+    .prepare(
+      `UPDATE webhook_deliveries SET status = 'pending', attempts = 0, next_attempt_at = ?
+        WHERE id = ? AND webhook_id = ? AND status = 'failed' RETURNING id`
+    )
+    .bind(services.clock().toISOString(), id, webhookId)
+    .first<{ id: string }>();
+  if (!row) return null;
+  await attemptDelivery(services, id);
+  return findDelivery(services, webhookId, id);
+}
+
+function mapDelivery(row: Row): WebhookDelivery {
+  const httpStatus = row.http_status;
+  return {
+    id: str(row, "id"),
+    event: str(row, "event"),
+    status: str(row, "status"),
+    attempts: num(row, "attempts"),
+    httpStatus: typeof httpStatus === "number" ? httpStatus : null,
+    error: nullableStr(row, "error"),
+    createdAt: str(row, "created_at"),
+    deliveredAt: nullableStr(row, "delivered_at"),
+    nextAttemptAt: nullableStr(row, "next_attempt_at"),
+  };
 }

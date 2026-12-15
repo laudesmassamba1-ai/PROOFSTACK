@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Database } from "../db/types.js";
 import { nullableStr, num, parseJson, type Row, str } from "../db/types.js";
-import { renderEmail } from "../email.js";
+import { ERASED_BODY } from "../email.js";
+import { emailMessages, headerLocale, mailLocale } from "../email-messages.js";
 import { isAdminEmail } from "../env.js";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireUser } from "../http/guards.js";
@@ -11,8 +12,8 @@ import type { AppEnv, Services } from "../http/services.js";
 /**
  * Internal operations console.
  *
- * Read-only on purpose: the creator needs to see users, workspaces, payments, runs and
- * webhook failures, not another write surface with production authority. Every request
+ * Read-only but for three actions: answer a support message, send a failed e-mail again and
+ * send oneself a test. Every request
  * re-resolves the session and re-checks the `ADMIN_EMAILS` allowlist; the `isAdmin`
  * flag in the browser session is only a navigation hint.
  *
@@ -20,6 +21,14 @@ import type { AppEnv, Services } from "../http/services.js";
  * Revenue is reported from verified/credited payment intents, never from a browser
  * redirect or a plan row.
  */
+
+/** Fixed SQL conditions, chosen by name: nothing from the request reaches the query. */
+const EMAIL_FILTERS: Record<string, string> = {
+  all: "1 = 1",
+  sent: "status = 'sent'",
+  waiting: "(next_attempt_at IS NOT NULL OR status = 'sending')",
+  failed: "(status IN ('failed', 'unconfigured') AND next_attempt_at IS NULL)",
+};
 
 interface RunTotalsShape {
   total?: number;
@@ -329,22 +338,136 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
     if (!message) throw new HttpError(404, "support_not_found", "No message with this reference.");
     await services.store.replyToSupportMessage(message.id, body.reply, body.status);
     // The form promises an answer by e-mail: saving it here alone left the person waiting.
-    const rendered = renderEmail({
-      heading: "Réponse à votre message",
-      body: `${body.reply}\n\nVotre message : « ${message.subject} »`,
-      footer: `Référence ${message.id}. Pour continuer, écrivez à ${services.config.supportEmail}.`,
-    });
     const delivery = await services.email.send({
       to: message.fromAddress,
-      subject: `Re : ${message.subject}`,
-      ...rendered,
-      kind: "support_reply",
+      ...emailMessages(services.config, mailLocale(message.locale)).supportReply({
+        reference: message.id,
+        subject: message.subject,
+        reply: body.reply,
+      }),
     });
     return c.json({
       ok: true,
       reference: message.id,
       status: body.status,
       delivered: delivery.delivered,
+    });
+  });
+
+  // ---------------------------------------------------------------- e-mails
+
+  /**
+   * The journal of every message: what left, what failed and why, what will be tried again.
+   * The list never carries a body, because some bodies carry a link to an account.
+   */
+  app.get("/emails", async (c) => {
+    const asked = c.req.query("status") ?? "all";
+    const filter = Object.hasOwn(EMAIL_FILTERS, asked) ? EMAIL_FILTERS[asked] : undefined;
+    if (!filter) throw new HttpError(400, "invalid_status", "Unknown status filter.");
+    const limit = Math.min(100, Math.max(1, Number(c.req.query("limit") ?? 25) || 25));
+    const offset = Math.max(0, Math.floor(Number(c.req.query("offset") ?? 0)) || 0);
+    const [rows, total, counts] = await Promise.all([
+      services.db
+        .prepare(
+          `SELECT id, to_address, subject, kind, status, attempts, next_attempt_at, expires_at,
+                  error, provider, created_at, sent_at
+             FROM email_outbox WHERE ${filter}
+            ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?`
+        )
+        .bind(limit, offset)
+        .all<Row>(),
+      count(services.db, `SELECT COUNT(*) AS count FROM email_outbox WHERE ${filter}`),
+      services.db
+        .prepare(
+          `SELECT SUM(status = 'sent') AS sent,
+                  SUM(${EMAIL_FILTERS.waiting}) AS waiting,
+                  SUM(${EMAIL_FILTERS.failed}) AS failed
+             FROM email_outbox`
+        )
+        .first<Row>(),
+    ]);
+    const now = services.clock().toISOString();
+    return c.json({
+      configured: services.email.configured,
+      provider: services.email.provider,
+      sendsTo: c.get("user").email,
+      total,
+      counts: {
+        sent: Number(counts?.sent ?? 0),
+        waiting: Number(counts?.waiting ?? 0),
+        failed: Number(counts?.failed ?? 0),
+      },
+      items: rows.map((row) => {
+        const status = str(row, "status");
+        const nextAttemptAt = nullableStr(row, "next_attempt_at");
+        const expiresAt = nullableStr(row, "expires_at");
+        const expired = expiresAt !== null && expiresAt <= now;
+        return {
+          id: str(row, "id"),
+          to: str(row, "to_address"),
+          subject: str(row, "subject"),
+          kind: str(row, "kind"),
+          status,
+          attempts: num(row, "attempts"),
+          nextAttemptAt,
+          expired,
+          error: nullableStr(row, "error"),
+          createdAt: str(row, "created_at"),
+          sentAt: nullableStr(row, "sent_at"),
+          canResend:
+            services.email.configured &&
+            !expired &&
+            (status === "failed" || status === "unconfigured"),
+        };
+      }),
+    });
+  });
+
+  app.get("/emails/:id", async (c) => {
+    const entry = await services.store.getEmailOutboxEntry(c.req.param("id"));
+    if (!entry) throw new HttpError(404, "email_not_found", "No message with this id.");
+    return c.json({ id: entry.id, body: entry.body, erased: entry.body === ERASED_BODY });
+  });
+
+  app.post("/emails/:id/resend", async (c) => {
+    if (!services.email.configured) {
+      throw new HttpError(409, "email_not_configured", "No e-mail provider is configured.");
+    }
+    const delivery = await services.email.resend(c.req.param("id"));
+    if (!delivery) {
+      throw new HttpError(
+        409,
+        "email_not_resendable",
+        "Only a failed message whose link still works can be sent again."
+      );
+    }
+    return c.json({ delivered: delivery.delivered, willRetry: delivery.willRetry });
+  });
+
+  /** A test goes to the administrator who asks, never to an address typed in the page. */
+  app.post("/emails/test", async (c) => {
+    const user = c.get("user");
+    const { count: used } = await services.store.hitRateLimit({
+      scope: "mail:test",
+      key: user.id,
+      windowMs: 10 * 60_000,
+      now: services.clock(),
+    });
+    if (used > 5) {
+      throw new HttpError(429, "too_many_attempts", "Five tests in ten minutes is the limit.");
+    }
+    const locale = headerLocale(c.req.header("accept-language")) ?? mailLocale(user.locale);
+    const delivery = await services.email.send({
+      to: user.email,
+      ...emailMessages(services.config, locale).test(services.clock()),
+      userId: user.id,
+    });
+    return c.json({
+      to: user.email,
+      delivered: delivery.delivered,
+      status: delivery.status,
+      willRetry: delivery.willRetry,
+      message: delivery.message,
     });
   });
 

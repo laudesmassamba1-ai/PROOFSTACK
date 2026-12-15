@@ -130,6 +130,8 @@ export interface OAuthFlowState {
   /** Validated same-origin relative path, or "" for the default destination. */
   next: string;
   expiresAt: number;
+  /** Language of the page that started the flow: the welcome message speaks it. */
+  locale?: "fr" | "en";
 }
 
 export function encodeFlow(flow: OAuthFlowState): string {

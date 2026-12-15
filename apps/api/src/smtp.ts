@@ -43,6 +43,8 @@ export interface SmtpMessage {
   text: string;
   html?: string;
   replyTo?: string;
+  /** Stable across retries: a mailbox that gets the message twice can show it once. */
+  id?: string;
 }
 
 export interface SmtpResult {
@@ -51,6 +53,17 @@ export interface SmtpResult {
   code?: number;
   /** The server's own words, trimmed. Never contains the password. */
   detail: string;
+  /** The whole message was handed over and no answer came: it may have been delivered. */
+  uncertain?: boolean;
+}
+
+/** The address inside `Name <address>`. */
+function bareAddress(value: string): string {
+  return value.replace(/^.*<|>.*$/g, "").trim();
+}
+
+function senderDomain(config: SmtpConfig): string {
+  return config.helo ?? (bareAddress(config.from).split("@")[1] || "proofcore.online");
 }
 
 /** RFC 5322 date, in the form every mail client parses. */
@@ -79,11 +92,18 @@ function encodeSubject(raw: string): string {
   const safe = injected > 0 ? subject.slice(0, injected).trim() : subject;
   // eslint-disable-next-line no-control-regex
   if (/^[\x20-\x7E]*$/.test(safe)) return safe;
-  const bytes = new TextEncoder().encode(safe);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  const base64 = typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64");
-  return `=?UTF-8?B?${base64}?=`;
+  // RFC 2047 caps an encoded word at 75 characters, and a character must not be cut in two.
+  const words: string[] = [];
+  let word = "";
+  for (const character of safe) {
+    if (new TextEncoder().encode(word + character).length > 45) {
+      words.push(word);
+      word = "";
+    }
+    word += character;
+  }
+  words.push(word);
+  return words.map((part) => `=?UTF-8?B?${base64(part)}?=`).join("\r\n ");
 }
 
 function base64(value: string): string {
@@ -91,6 +111,35 @@ function base64(value: string): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64");
+}
+
+/**
+ * RFC 2045 quoted-printable.
+ *
+ * A server may refuse a bare line feed or a line over 998 characters, and an HTML message has
+ * both. Encoding the parts settles it, with no need for the 8BITMIME extension either.
+ */
+function quotedPrintable(value: string): string {
+  const out: string[] = [];
+  for (const line of value.replace(/\r\n?/g, "\n").split("\n")) {
+    const bytes = new TextEncoder().encode(line);
+    let current = "";
+    bytes.forEach((byte, index) => {
+      const last = index === bytes.length - 1;
+      const plain =
+        (byte >= 33 && byte <= 126 && byte !== 61) || ((byte === 32 || byte === 9) && !last);
+      const token = plain
+        ? String.fromCharCode(byte)
+        : `=${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+      if (current.length + token.length > 75) {
+        out.push(`${current}=`);
+        current = "";
+      }
+      current += token;
+    });
+    out.push(current);
+  }
+  return out.join("\r\n");
 }
 
 /** Builds the DATA payload: headers, a plain-text part, and an HTML alternative. */
@@ -103,18 +152,18 @@ export function buildMime(config: SmtpConfig, message: SmtpMessage): string {
     `Date: ${rfcDate()}`,
     "MIME-Version: 1.0",
     ...(message.replyTo ? [`Reply-To: ${headerValue(message.replyTo)}`] : []),
-    "Message-ID: <" +
-      `${Date.now()}.${Math.random().toString(36).slice(2)}@${config.helo ?? "proofcore"}` +
-      ">",
+    `Message-ID: <${message.id ?? `${Date.now()}.${Math.random().toString(36).slice(2)}`}@${senderDomain(config)}>`,
+    // An automatic message: an absence responder must not answer it.
+    "Auto-Submitted: auto-generated",
   ];
 
   if (!message.html) {
     return [
       ...headers,
       'Content-Type: text/plain; charset="utf-8"',
-      "Content-Transfer-Encoding: 8bit",
+      "Content-Transfer-Encoding: quoted-printable",
       "",
-      message.text,
+      quotedPrintable(message.text),
     ].join("\r\n");
   }
 
@@ -124,15 +173,15 @@ export function buildMime(config: SmtpConfig, message: SmtpMessage): string {
     "",
     `--${boundary}`,
     'Content-Type: text/plain; charset="utf-8"',
-    "Content-Transfer-Encoding: 8bit",
+    "Content-Transfer-Encoding: quoted-printable",
     "",
-    message.text,
+    quotedPrintable(message.text),
     "",
     `--${boundary}`,
     'Content-Type: text/html; charset="utf-8"',
-    "Content-Transfer-Encoding: 8bit",
+    "Content-Transfer-Encoding: quoted-printable",
     "",
-    message.html,
+    quotedPrintable(message.html),
     "",
     `--${boundary}--`,
     "",
@@ -231,7 +280,11 @@ class Conversation {
 /** Sends one message. Returns the server's verdict; never throws for a refusal. */
 export async function sendSmtp(config: SmtpConfig, message: SmtpMessage): Promise<SmtpResult> {
   const timeoutMs = config.timeoutMs ?? 15_000;
-  const helo = config.helo ?? config.host;
+  // Our own name, never the server's: several providers refuse a client that borrows theirs.
+  const helo = senderDomain(config);
+  if (/[\s<>]/.test(message.to)) {
+    return { ok: false, code: 553, detail: "the recipient is not a plain e-mail address" };
+  }
   const remote = !/^(127\.|localhost$|::1$|\[::1\])/.test(config.host);
   if (!config.secure && config.starttls === false && remote && !config.allowInsecure) {
     return {
@@ -311,6 +364,7 @@ export async function sendSmtp(config: SmtpConfig, message: SmtpMessage): Promis
     };
   };
 
+  let handedOver = false;
   try {
     const greeting = await conversation.next(timeoutMs);
     const greetingError = expect(greeting, [220], "the server refused the connection");
@@ -366,7 +420,7 @@ export async function sendSmtp(config: SmtpConfig, message: SmtpMessage): Promis
       }
     }
 
-    const from = await say(`MAIL FROM:<${config.from.replace(/^.*<|>.*$/g, "")}>`);
+    const from = await say(`MAIL FROM:<${bareAddress(config.from)}>`);
     const fromError = expect(from, [250], "the sender was refused");
     if (fromError) return fromError;
 
@@ -387,10 +441,11 @@ export async function sendSmtp(config: SmtpConfig, message: SmtpMessage): Promis
       .split("\r\n")
       .map((line) => (line.startsWith(".") ? `.${line}` : line))
       .join("\r\n");
+    handedOver = true;
     socket.write(`${stuffed}\r\n.\r\n`);
     const accepted = await conversation.next(timeoutMs);
     const acceptedError = expect(accepted, [250], "the server rejected the message");
-    if (acceptedError) return acceptedError;
+    if (acceptedError) return { ...acceptedError, uncertain: accepted.code === 0 };
 
     await say("QUIT").catch(() => undefined);
     return { ok: true, code: accepted.code, detail: accepted.lines.join(" ").slice(0, 300) };
@@ -398,6 +453,7 @@ export async function sendSmtp(config: SmtpConfig, message: SmtpMessage): Promis
     return {
       ok: false,
       detail: error instanceof Error ? error.message : "unknown SMTP failure",
+      uncertain: handedOver,
     };
   } finally {
     try {

@@ -179,6 +179,7 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
       const csrfScoped =
         path === "/api/auth/sign-out" ||
         path === "/api/account" ||
+        path.startsWith("/api/v1/admin/") ||
         path.startsWith("/api/account/");
       if (csrfScoped) {
         const cookieHeader = c.req.header("cookie");

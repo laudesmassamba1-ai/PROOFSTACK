@@ -221,6 +221,8 @@ export interface UserRecord {
   emailVerifiedAt: string | null;
   /** Account-scoped so the choice follows the person across devices. */
   hapticsEnabled: boolean;
+  /** Last interface language seen, "fr" or "en". Null: never seen. E-mails follow it. */
+  locale: string | null;
 }
 
 export interface InvitationRecord {
@@ -513,6 +515,7 @@ export class AppStore {
     emailNormalized: string;
     name: string;
     passwordHash: string;
+    locale?: "fr" | "en" | null;
   }): Promise<UserRecord> {
     const user: UserRecord = {
       id: `usr_${uuid().replaceAll("-", "").slice(0, 20)}`,
@@ -523,12 +526,13 @@ export class AppStore {
       createdAt: iso(this.clock()),
       emailVerifiedAt: null,
       hapticsEnabled: true,
+      locale: input.locale ?? null,
     };
     try {
       await this.db
         .prepare(
-          `INSERT INTO users (id, email, email_normalized, name, password_hash, created_at, email_verified_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO users (id, email, email_normalized, name, password_hash, created_at, email_verified_at, locale)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           user.id,
@@ -537,7 +541,8 @@ export class AppStore {
           user.name,
           user.passwordHash,
           user.createdAt,
-          null
+          null,
+          user.locale
         )
         .run();
     } catch (error) {
@@ -583,6 +588,10 @@ export class AppStore {
       .bind(id)
       .first<Row>();
     return row ? Number(row.haptics_enabled) === 1 : enabled;
+  }
+
+  async updateUserLocale(id: string, locale: "fr" | "en"): Promise<void> {
+    await this.db.prepare("UPDATE users SET locale = ? WHERE id = ?").bind(locale, id).run();
   }
 
   // ---------------------------------------------------- account lifecycle
@@ -718,12 +727,15 @@ export class AppStore {
     provider?: string | null;
     providerId?: string | null;
     error?: string | null;
+    nextAttemptAt?: string | null;
+    expiresAt?: string | null;
   }): Promise<void> {
     await this.db
       .prepare(
         `INSERT INTO email_outbox (id, user_id, to_address, subject, body_text, body_html,
-                                   kind, status, provider, provider_id, error, created_at, sent_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                   kind, status, provider, provider_id, error, created_at, sent_at,
+                                   next_attempt_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         input.id,
@@ -738,7 +750,9 @@ export class AppStore {
         input.providerId ?? null,
         input.error ?? null,
         iso(this.clock()),
-        input.status === "sent" ? iso(this.clock()) : null
+        input.status === "sent" ? iso(this.clock()) : null,
+        input.nextAttemptAt ?? null,
+        input.expiresAt ?? null
       )
       .run();
   }
@@ -803,11 +817,12 @@ export class AppStore {
     workspaceId?: string | null;
     subject: string;
     body: string;
+    locale?: "fr" | "en" | null;
   }): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO support_messages (id, user_id, from_address, workspace_id, subject, body, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO support_messages (id, user_id, from_address, workspace_id, subject, body, created_at, locale)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         input.id,
@@ -816,7 +831,8 @@ export class AppStore {
         input.workspaceId ?? null,
         input.subject,
         input.body,
-        iso(this.clock())
+        iso(this.clock()),
+        input.locale ?? null
       )
       .run();
   }
@@ -832,6 +848,7 @@ export class AppStore {
     repliedAt: string | null;
     createdAt: string;
     updatedAt: string | null;
+    locale: string | null;
   } | null> {
     const row = await this.db
       .prepare("SELECT * FROM support_messages WHERE id = ?")
@@ -848,6 +865,7 @@ export class AppStore {
       repliedAt: nullableStr(row, "replied_at"),
       createdAt: str(row, "created_at"),
       updatedAt: nullableStr(row, "updated_at"),
+      locale: nullableStr(row, "locale"),
     };
   }
 
@@ -924,7 +942,7 @@ export class AppStore {
         `SELECT s.id AS session_id, s.user_id, s.token_hash, s.created_at AS session_created_at,
                 s.expires_at, s.last_seen_at,
                 u.id AS user_id_ref, u.email, u.email_normalized, u.name, u.password_hash,
-                u.created_at AS user_created_at, u.email_verified_at, u.haptics_enabled
+                u.created_at AS user_created_at, u.email_verified_at, u.haptics_enabled, u.locale
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ?`
       )
@@ -949,6 +967,7 @@ export class AppStore {
         createdAt: str(row, "user_created_at"),
         emailVerifiedAt: nullableStr(row, "email_verified_at"),
         hapticsEnabled: Number(row.haptics_enabled) === 1,
+        locale: nullableStr(row, "locale"),
       },
     };
   }
@@ -1060,6 +1079,10 @@ export class AppStore {
     for (const table of userScoped) {
       await this.db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId).run();
     }
+    await this.db
+      .prepare("DELETE FROM email_claims WHERE claim_key LIKE ?")
+      .bind(`device:${userId}:%`)
+      .run();
     // Support messages keep their reference for the operator's queue, but they lose the
     // identity link: the message is a support artefact, the person is gone.
     await this.db
@@ -1677,6 +1700,9 @@ export class AppStore {
       .prepare("DELETE FROM workspace_webhooks WHERE workspace_id = ? AND id = ?")
       .bind(workspaceId, id)
       .run();
+    if (result.changes > 0) {
+      await this.db.prepare("DELETE FROM webhook_deliveries WHERE webhook_id = ?").bind(id).run();
+    }
     return result.changes > 0;
   }
 
@@ -1980,12 +2006,19 @@ export class AppStore {
     return row ? num(row, "count") : 0;
   }
 
-  async listMembers(
-    workspaceId: string
-  ): Promise<{ userId: string; name: string; email: string; role: Role; joinedAt: string }[]> {
+  async listMembers(workspaceId: string): Promise<
+    {
+      userId: string;
+      name: string;
+      email: string;
+      role: Role;
+      joinedAt: string;
+      locale: string | null;
+    }[]
+  > {
     const rows = await this.db
       .prepare(
-        `SELECT m.user_id, m.role, m.created_at, u.name, u.email
+        `SELECT m.user_id, m.role, m.created_at, u.name, u.email, u.locale
          FROM workspace_members m JOIN users u ON u.id = m.user_id
          WHERE m.workspace_id = ? ORDER BY m.created_at ASC`
       )
@@ -1997,6 +2030,7 @@ export class AppStore {
       email: str(row, "email"),
       role: str(row, "role") as Role,
       joinedAt: str(row, "created_at"),
+      locale: nullableStr(row, "locale"),
     }));
   }
 
@@ -2232,6 +2266,7 @@ export class AppStore {
       "audit_logs",
       "idempotency_keys",
       "workspace_webhooks",
+      "webhook_deliveries",
       "projects",
       "workspace_members",
       // Workspace-scoped content that is not part of the billing walk: leaving it
@@ -3401,6 +3436,15 @@ export class AppStore {
     return result.changes;
   }
 
+  async purgeOldWebhookDeliveries(now: string, keepDays = 30): Promise<number> {
+    const cutoff = new Date(new Date(now).getTime() - keepDays * 86_400_000).toISOString();
+    const result = await this.db
+      .prepare("DELETE FROM webhook_deliveries WHERE created_at <= ?")
+      .bind(cutoff)
+      .run();
+    return result.changes;
+  }
+
   async listReports(workspaceId: string, projectId: string, limit = 25) {
     const rows = await this.db
       .prepare(
@@ -4332,6 +4376,7 @@ function mapUser(row: Row): UserRecord {
     createdAt: str(row, "created_at"),
     emailVerifiedAt: nullableStr(row, "email_verified_at"),
     hapticsEnabled: Number(row.haptics_enabled) === 1,
+    locale: nullableStr(row, "locale"),
   };
 }
 

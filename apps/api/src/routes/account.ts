@@ -16,7 +16,8 @@ import {
   sessionExpiry,
   verifyPassword,
 } from "../auth.js";
-import { renderEmail, resetUrl, verifyUrl } from "../email.js";
+import { claimOnce, resetUrl, verifyUrl } from "../email.js";
+import { deviceLabel, emailMessages, headerLocale, mailLocale } from "../email-messages.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireUser } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -66,10 +67,17 @@ const supportSchema = z
     workspaceId: z.string().max(80).optional(),
   })
   .strict();
-const preferencesSchema = z.object({ haptics: z.boolean() }).strict();
+const preferencesSchema = z
+  .object({ haptics: z.boolean().optional(), locale: z.enum(["fr", "en"]).optional() })
+  .strict()
+  .refine((value) => value.haptics !== undefined || value.locale !== undefined, {
+    message: "Nothing to change",
+  });
 
 const RESET_TTL_MS = 60 * 60_000;
 const VERIFY_TTL_MS = 24 * 60 * 60_000;
+/** How long "forgot password" takes to answer, whether or not the account exists. */
+const FORGOT_ANSWER_MS = 400;
 
 /** Token bytes: 32 random bytes, base64url. Only its SHA-256 is ever stored. */
 function newToken(): string {
@@ -133,42 +141,55 @@ async function clearPasswordBudget(
  */
 export async function sendWelcomeEmail(
   services: Pick<Services, "store" | "email" | "config" | "clock">,
-  user: { id: string; email: string; name: string },
+  user: { id: string; email: string; name: string; locale: string | null },
   options: { confirm: boolean }
 ): Promise<void> {
-  let action = {
-    label: "Ouvrir mon espace",
-    url: `${services.config.webOrigin.replace(/\/+$/, "")}/app`,
-  };
-  if (options.confirm) {
-    const token = newToken();
-    await services.store.createAuthToken({
-      id: `tok_${uuid().replaceAll("-", "").slice(0, 20)}`,
-      userId: user.id,
-      kind: "email_verify",
-      tokenHash: await hashToken(token),
-      expiresAt: new Date(services.clock().getTime() + VERIFY_TTL_MS).toISOString(),
-    });
-    action = {
-      label: "Confirmer mon adresse",
-      url: verifyUrl(services.config.webOrigin, token),
-    };
+  const messages = emailMessages(services.config, mailLocale(user.locale));
+  if (!options.confirm) {
+    await services.email.send({ to: user.email, ...messages.welcome(user.name), userId: user.id });
+    return;
   }
-  const rendered = renderEmail({
-    heading: `Bienvenue, ${user.name}`,
-    body: options.confirm
-      ? "Votre espace PROOFCORE est prêt. Confirmez votre adresse : vous pourrez récupérer votre compte et recevoir vos reçus. Le lien est valable 24 heures."
-      : "Votre espace PROOFCORE est prêt. Donnez l'adresse de votre site : la première analyse part aussitôt.",
-    action,
-    footer: `Vous n'avez pas créé ce compte ? Écrivez à ${services.config.supportEmail}.`,
+  const token = newToken();
+  const expiresAt = new Date(services.clock().getTime() + VERIFY_TTL_MS);
+  await services.store.createAuthToken({
+    id: `tok_${uuid().replaceAll("-", "").slice(0, 20)}`,
+    userId: user.id,
+    kind: "email_verify",
+    tokenHash: await hashToken(token),
+    expiresAt: expiresAt.toISOString(),
   });
   await services.email.send({
     to: user.email,
-    subject: options.confirm
-      ? "Confirmez votre adresse PROOFCORE"
-      : "Votre espace PROOFCORE est prêt",
-    ...rendered,
-    kind: options.confirm ? "email_verify" : "welcome",
+    ...messages.welcomeConfirm(user.name, verifyUrl(services.config.webOrigin, token)),
+    userId: user.id,
+    expiresAt,
+  });
+}
+
+/**
+ * Tell the owner when their account is opened from a kind of device it never used.
+ *
+ * The device comes from the user agent the session already records, without its version. The
+ * first one ever seen is learned in silence, and each one is announced once.
+ */
+export async function noticeDevice(
+  services: Pick<Services, "db" | "email" | "config" | "clock">,
+  user: { id: string; email: string; locale: string | null },
+  userAgent: string | undefined,
+  options: { announce: boolean }
+): Promise<void> {
+  const device = deviceLabel(userAgent);
+  if (!device) return;
+  const known = await services.db
+    .prepare("SELECT 1 AS found FROM email_claims WHERE claim_key LIKE ? LIMIT 1")
+    .bind(`device:${user.id}:%`)
+    .first<{ found: number }>();
+  const now = services.clock();
+  const isNew = await claimOnce(services.db, `device:${user.id}:${device}`, now);
+  if (!isNew || !known || !options.announce) return;
+  await services.email.send({
+    to: user.email,
+    ...emailMessages(services.config, mailLocale(user.locale)).newDevice(device, now),
     userId: user.id,
   });
 }
@@ -240,35 +261,36 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       services.store.recordAuthAttempt(`forgot:email:${email}`),
     ]);
 
+    const sameDelay = new Promise((resolve) => setTimeout(resolve, FORGOT_ANSWER_MS));
     const user = await services.store.findUserByNormalizedEmail(email);
 
     if (user) {
       const token = newToken();
+      const expiresAt = new Date(services.clock().getTime() + RESET_TTL_MS);
       await services.store.invalidateAuthTokens(user.id, "password_reset");
       await services.store.createAuthToken({
         id: `tok_${uuid().replaceAll("-", "").slice(0, 20)}`,
         userId: user.id,
         kind: "password_reset",
         tokenHash: await hashToken(token),
-        expiresAt: new Date(services.clock().getTime() + RESET_TTL_MS).toISOString(),
+        expiresAt: expiresAt.toISOString(),
         requestedIp: address === "local" ? null : address,
       });
-      const rendered = renderEmail({
-        heading: "Réinitialisez votre mot de passe",
-        body: "Quelqu'un (normalement vous) a demandé à réinitialiser le mot de passe de ce compte PROOFCORE. Le lien est valable une heure et ne fonctionne qu'une fois.",
-        action: { label: "Choisir un nouveau mot de passe", url: resetUrl(webOrigin, token) },
-        footer:
-          "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.",
-      });
-      await services.email.send({
-        to: user.email,
-        subject: "Réinitialisation de votre mot de passe PROOFCORE",
-        text: rendered.text,
-        html: rendered.html,
-        kind: "password_reset",
-        userId: user.id,
-      });
+      // The page the person is looking at is in this language, whatever they used before.
+      const locale = headerLocale(c.req.header("accept-language")) ?? mailLocale(user.locale);
+      afterResponse(
+        c,
+        services.email.send({
+          to: user.email,
+          ...emailMessages(services.config, locale).passwordReset(resetUrl(webOrigin, token)),
+          userId: user.id,
+          expiresAt,
+        })
+      );
     }
+    // Both answers take the same time: waiting for the mail server only when the account
+    // exists would tell, by the clock, what the text refuses to say.
+    await sameDelay;
 
     // The response is byte-identical whether or not the account exists. Reporting
     // "delivered: true" here would have handed anyone a free account checker, which is
@@ -334,6 +356,17 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       { append: true }
     );
 
+    afterResponse(
+      c,
+      services.email.send({
+        to: user.email,
+        ...emailMessages(services.config, mailLocale(user.locale)).passwordChanged(
+          services.clock()
+        ),
+        userId: user.id,
+      })
+    );
+
     const workspaces = await services.store.listWorkspaces(user.id);
     return c.json({
       ok: true,
@@ -355,27 +388,39 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       return c.json({ ok: true, alreadyVerified: true, delivered: null });
     }
 
+    // An account can be opened with somebody else's address: without a limit, this button
+    // would fill their mailbox.
+    const { count, resetAt } = await services.store.hitRateLimit({
+      scope: "verify:user",
+      key: found.user.id,
+      windowMs: 60 * 60_000,
+      now: services.clock(),
+    });
+    if (count > 5) {
+      c.header(
+        "Retry-After",
+        String(Math.max(1, Math.ceil((Date.parse(resetAt) - services.clock().getTime()) / 1000)))
+      );
+      throw new HttpError(429, "too_many_attempts", "Trop de demandes. Réessayez dans une heure.");
+    }
+
     const raw = newToken();
+    const expiresAt = new Date(services.clock().getTime() + VERIFY_TTL_MS);
     await services.store.invalidateAuthTokens(found.user.id, "email_verify");
     await services.store.createAuthToken({
       id: `tok_${uuid().replaceAll("-", "").slice(0, 20)}`,
       userId: found.user.id,
       kind: "email_verify",
       tokenHash: await hashToken(raw),
-      expiresAt: new Date(services.clock().getTime() + VERIFY_TTL_MS).toISOString(),
-    });
-    const rendered = renderEmail({
-      heading: "Confirmez votre adresse e-mail",
-      body: "Ce lien confirme que cette adresse vous appartient. Il est valable 24 heures.",
-      action: { label: "Confirmer mon adresse", url: verifyUrl(webOrigin, raw) },
+      expiresAt: expiresAt.toISOString(),
     });
     const result = await services.email.send({
       to: found.user.email,
-      subject: "Confirmez votre adresse e-mail PROOFCORE",
-      text: rendered.text,
-      html: rendered.html,
-      kind: "email_verify",
+      ...emailMessages(services.config, mailLocale(found.user.locale)).confirmAddress(
+        verifyUrl(webOrigin, raw)
+      ),
       userId: found.user.id,
+      expiresAt,
     });
     return c.json({
       ok: true,
@@ -427,15 +472,41 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       workspaceId: body.workspaceId ?? null,
       subject: body.subject,
       body: body.body,
+      locale: headerLocale(c.req.header("accept-language")),
     });
     // Notify the operator if mail is wired; the message itself is already persisted.
     if (services.email.configured) {
-      await services.email.send({
-        to: services.config.supportEmail,
-        subject: `[support] ${body.subject}`,
-        text: `De : ${body.email}\n\n${body.body}\n\n— référence ${id}`,
-        kind: "support",
+      const { subject, body: text, email: from } = body;
+      afterResponse(
+        c,
+        services.email.send({
+          to: services.config.supportEmail,
+          ...emailMessages(services.config, "fr").supportNotice({
+            reference: id,
+            from,
+            subject,
+            body: text,
+          }),
+        })
+      );
+      // Anyone can type any address here. The acknowledgement repeats nothing they wrote, and
+      // one mailbox gets three a day at most.
+      const { count } = await services.store.hitRateLimit({
+        scope: "support:ack",
+        key: normalizeEmail(from),
+        windowMs: 24 * 60 * 60_000,
+        now: services.clock(),
       });
+      if (count <= 3) {
+        const locale = headerLocale(c.req.header("accept-language")) ?? "fr";
+        afterResponse(
+          c,
+          services.email.send({
+            to: from,
+            ...emailMessages(services.config, locale).supportReceived(id),
+          })
+        );
+      }
     }
     return c.json({
       ok: true,
@@ -579,8 +650,13 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
   app.patch("/preferences", async (c) => {
     const user = await requireUser(c, services);
     const body = await readBody(c, preferencesSchema);
-    const haptics = await services.store.updateUserHaptics(user.id, body.haptics);
-    return c.json({ haptics });
+    if (body.locale) await services.store.updateUserLocale(user.id, body.locale);
+    return c.json({
+      ...(body.haptics === undefined
+        ? {}
+        : { haptics: await services.store.updateUserHaptics(user.id, body.haptics) }),
+      ...(body.locale ? { locale: body.locale } : {}),
+    });
   });
 
   // ------------------------------------------------------------- sessions
@@ -669,6 +745,16 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       serializeCsrfCookie(createCsrfToken(), { secure: services.config.secureCookies }),
       { append: true }
     );
+    afterResponse(
+      c,
+      services.email.send({
+        to: user.email,
+        ...emailMessages(services.config, mailLocale(user.locale)).passwordChanged(
+          services.clock()
+        ),
+        userId: user.id,
+      })
+    );
     return c.json({ ok: true, revokedSessions: revoked, rotatedSession: true });
   });
 
@@ -712,6 +798,15 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     // person's own data. Memberships elsewhere are dropped by deleteUserAccount.
     for (const workspace of owned) await services.store.deleteWorkspace(workspace.id);
     await services.store.deleteUserAccount(user.id);
+    // No user id on this one: the account no longer exists, and the row leaves with the
+    // thirty-day purge.
+    afterResponse(
+      c,
+      services.email.send({
+        to: user.email,
+        ...emailMessages(services.config, mailLocale(user.locale)).accountDeleted(),
+      })
+    );
 
     c.header("Set-Cookie", clearSessionCookie(services.config.secureCookies));
     c.header("Set-Cookie", clearCsrfCookie(services.config.secureCookies), { append: true });

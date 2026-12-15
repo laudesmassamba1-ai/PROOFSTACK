@@ -8,6 +8,7 @@ import { createApp } from "./app.js";
 import { migrate } from "./db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "./db/node-sqlite.js";
 import { localRenderer } from "./local-renderer.js";
+import { startOutboxWorker } from "./outbox-worker.js";
 import { publicAgent } from "./public-network.js";
 import { startRetentionSweep } from "./retention-sweep.js";
 import { remoteBrowser, remoteScan } from "./scan-engine.js";
@@ -176,6 +177,10 @@ async function main(): Promise<void> {
     );
   });
 
+  const outbox = startOutboxWorker(services, (error) => {
+    console.error("[server] outbox pass failed:", error instanceof Error ? error.message : error);
+  });
+
   const server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
     console.log(`[server] listening on ${host}:${info.port}`);
     console.log(`[server] static: ${STATIC_ROOT}`);
@@ -186,7 +191,7 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: string) => {
     console.log(`[server] ${signal} received, draining the scan worker`);
-    void (worker ? worker.stop() : Promise.resolve()).finally(() => {
+    void Promise.allSettled([worker?.stop(), outbox.stop()]).finally(() => {
       server.close(() => process.exit(0));
     });
   };

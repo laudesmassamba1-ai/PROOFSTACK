@@ -1,6 +1,7 @@
 import { runUploadRequestSchema } from "@proofcore/contracts";
 import { type Context, Hono } from "hono";
 import { hashToken } from "../auth.js";
+import { emailMessages, mailLocale } from "../email-messages.js";
 import { clientAddress, HttpError } from "../http/errors.js";
 import { readBody } from "../http/guards.js";
 import { checkDistributedRateLimit } from "../http/rate-limit.js";
@@ -8,6 +9,7 @@ import type { AppEnv, Services } from "../http/services.js";
 import { notifyAudit } from "../notifications.js";
 import { deliverWorkspaceEvent } from "../outbound.js";
 import type { ApiKeyRecord, RunTotals } from "../store/app-store.js";
+import { afterResponse } from "./account.js";
 
 /**
  * Machine API for the CLI and CI.
@@ -215,14 +217,8 @@ export function machineRoutes(services: Services): Hono<AppEnv> {
           endedAt: run.endedAt,
         })
       : Promise.resolve();
-    try {
-      c.executionCtx.waitUntil(webhookTask);
-      c.executionCtx.waitUntil(emailTask);
-    } catch {
-      // Hono's Node adapter has no executionCtx; local dev may await it.
-      await webhookTask;
-      await emailTask;
-    }
+    afterResponse(c, webhookTask);
+    afterResponse(c, emailTask);
 
     const snapshot = await services.meter.snapshot(key.workspaceId, services.clock());
     const limit = snapshot.entitlements.entitlements.monthly_test_runs;
@@ -326,17 +322,11 @@ async function notifyRunFailure(
     const members = await services.store.listMembers(workspaceId);
     const recipients = members.filter((member) => member.role !== "viewer");
     if (recipients.length === 0) return;
-    const when = new Date(run.endedAt).toLocaleString("fr-FR");
     for (const member of recipients) {
       await services.email.send({
         userId: member.userId,
         to: member.email,
-        kind: "run.failed",
-        subject: `Échec de run · ${run.projectName} · ${run.failed} anomalie(s)`,
-        text:
-          `Le run ${run.runId} du projet ${run.projectName} s'est terminé en échec` +
-          ` (${run.failed} anomalie(s), statut ${run.status}, ${when}).\n\n` +
-          "Ouvrez PROOFCORE pour examiner les constats et relancer : https://proofstack-iota.vercel.app/app",
+        ...emailMessages(services.config, mailLocale(member.locale)).runFailed(run),
       });
     }
   } catch (error) {
