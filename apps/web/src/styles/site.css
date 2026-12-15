@@ -335,7 +335,8 @@
 }
 .st-foot-modules {
   display: flex;
-  gap: clamp(0.75rem, 2.2vw, 2rem);
+  flex-wrap: wrap;
+  gap: 1.25rem clamp(0.75rem, 2.2vw, 2rem);
 }
 .st-foot-modules a {
   display: grid;

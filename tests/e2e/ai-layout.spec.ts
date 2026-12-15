@@ -91,17 +91,15 @@ test("after a first message the docked composer stays inside the viewport", asyn
   await signUp(page, `ai-docked.${Date.now()}@example.test`);
   await page.goto("/app/ai");
 
-  // Sending without a connected model keeps the question and opens the model
-  // dialog — the exact path the complaint describes. Close it and look at the
-  // conversation state: the composer is now docked at the bottom of the column.
+  // The e2e server has the included model (MANAGED_AI_*, since 3cd3019): the first
+  // question is answered, no model dialog opens. The conversation state is what this
+  // test measures: the composer is now docked at the bottom of the column.
   await page.locator(".chat-composer textarea").first().fill("Quel est l'état du projet ?");
   await page.locator(".chat-send").click();
-  const dialog = page.locator(".chat-dialog");
-  await expect(dialog).toBeVisible();
-  await page.locator(".chat-dialog .chat-icon-btn").first().click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".chat-dialog")).toHaveCount(0);
 
   await expect(page.locator(".chat-msg-user").first()).toBeVisible();
+  await expect(page.locator(".chat-msg-user").first()).toContainText("Quel est l'état du projet ?");
   await expect(page.locator(".chat-composer-zone.is-docked")).toBeVisible();
   await inViewport(page, ".chat-composer-zone.is-docked", "docked composer");
   await page.locator(".chat-composer-zone.is-docked textarea").fill("Encore");
