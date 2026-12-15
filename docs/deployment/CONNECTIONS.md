@@ -190,9 +190,9 @@ Vérification : `/legal/privacy` ne contient plus aucun `[…]`.
 
 ### 6. Nom de domaine (décision + DNS)
 
-Aujourd'hui : `https://proofstack-01z.pages.dev` (Cloudflare) et
-`https://proofstack-iota.vercel.app`. Fonctionnels, mais un client sérieux clique sur un
-domaine à toi.
+Aujourd'hui : `https://proofcore.online` est le domaine canonique. Les anciens hôtes
+`proofstack-01z.pages.dev` et `proofstack-iota.vercel.app` répondent encore ; ils doivent
+rediriger ou être retirés pour ne pas laisser deux origines indexables.
 
 | Ce que je dois recevoir | Où le trouver                                                                           |
 | ----------------------- | --------------------------------------------------------------------------------------- |
@@ -274,7 +274,7 @@ d'opérateur quand elle existe.
 | Commande `proofcore` sur npm            | registre à 0.6.0, `npm i -g` installe du vieux    | 0.6.3, connexion navigateur | **P0**   |
 | Flux des versions sur `/download`       | instantané, parfois périmé                        | direct, 5 000 appels/h      | P1       |
 | Pages légales                           | publiées, 5 emplacements visibles                 | prêtes à publier            | P1       |
-| Domaine                                 | `.pages.dev` + `.vercel.app`                      | domaine à toi               | P1       |
+| Domaine                                 | `proofcore.online` (anciens hôtes encore actifs)  | redirections + retrait      | P1       |
 | Installeurs Windows/macOS               | fonctionnent, avertissement de l'OS               | signés, silencieux          | P2       |
 | Audits CLEAN sur SPA (CLI)              | note HTML, aucune lettre                          | note de l'interface rendue  | P2       |
 
