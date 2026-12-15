@@ -1,4 +1,3 @@
-import type { ScanResult } from "@proofcore/core";
 import { scanPage } from "@proofcore/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
@@ -967,24 +966,14 @@ describe("page audit quota (monthly_ai_audits)", () => {
 describe("durable scan limit", () => {
   it("shares the hourly counter between two app instances", async () => {
     const { cookie, workspaceId } = await signUp("durable-limit@example.com");
-    const result: ScanResult = {
-      url: "https://example.com/",
-      finalUrl: "https://example.com/",
-      status: 200,
-      contentType: "text/html; charset=utf-8",
-      bytes: 512,
-      durationMs: 12,
-      scannedAt: "2026-12-13T10:00:00.000Z",
-      findings: [],
-      modules: [],
-      probes: [],
-      clientRendered: false,
-      ownership: "unverified",
-      redacted: false,
-      login: null,
-      verification: { tokenProvided: false, found: false, where: null },
-    };
-    harness.services.scan = (async () => result) as typeof harness.services.scan;
+    // The scans are real; the site they read is not on the internet, whose mood is not tested.
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response("<!doctype html><html lang=en><title>Home</title><main>Hello</main></html>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        })
+    );
 
     for (let index = 0; index < 20; index += 1) {
       const response = await harness.request("/api/v1/audits", {
@@ -1004,5 +993,6 @@ describe("durable scan limit", () => {
     expect(refused.status).toBe(429);
     const body = (await refused.json()) as { error: { code: string } };
     expect(body.error.code).toBe("scan_rate_limited");
+    vi.unstubAllGlobals();
   });
 });
