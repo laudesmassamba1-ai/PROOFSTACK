@@ -98,7 +98,8 @@ for (const path of INDEXED) {
     expect(head.canonical).toBe(expected);
     expect(head.ogUrl).toBe(expected);
     expect(head.ogTitle).toBe(head.title);
-    expect(head.ogImage).toBe("https://proofcore.online/og.png");
+    const picture = path === "/product" || path === "/pricing" ? path.slice(1) : "default";
+    expect(head.ogImage).toBe(`https://proofcore.online/og/${picture}-${head.lang}.jpg`);
 
     // The terms the page answers, on the page: a search for one of them must land here.
     expect(head.keywords?.split(", ")).toContain("PROOFCORE");

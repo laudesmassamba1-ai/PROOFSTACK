@@ -224,6 +224,22 @@ function keywordsMeta(keywords: readonly string[]) {
   );
 }
 
+/** The picture a shared link shows. Two pages have their own; every other one shares the claim. */
+export function shareImage(url: string, locale: UiLocale): { url: string; alt: string } {
+  const lang = locale === "fr" ? "fr" : "en";
+  const path = url.replace(SITE, "").replace(/\/$/, "");
+  const name = path === "/product" ? "product" : path === "/pricing" ? "pricing" : "default";
+  const alt = {
+    default: { fr: "Il marche. Prouvez-le.", en: "It works. Prove it." },
+    product: {
+      fr: "Il visite votre site, vous voyez ce qui casse.",
+      en: "It visits your site, you see what breaks.",
+    },
+    pricing: { fr: "Gratuit d’abord.", en: "Start free." },
+  }[name][lang];
+  return { url: `${SITE}/og/${name}-${lang}.jpg`, alt: `${BRAND}. ${alt}` };
+}
+
 /** Apply one page's metadata to the document. Idempotent, so a re-render is harmless. */
 export function applyMeta(meta: PageMeta, locale: UiLocale, nav: NavEntry[] = []): void {
   if (typeof document === "undefined") return;
@@ -252,6 +268,11 @@ export function applyMeta(meta: PageMeta, locale: UiLocale, nav: NavEntry[] = []
   propertyTag("og:site_name", BRAND);
   propertyTag("og:locale", htmlLang === "fr" ? "fr_FR" : "en_US");
   propertyTag("og:locale:alternate", htmlLang === "fr" ? "en_US" : "fr_FR");
+  const image = shareImage(resolved.url, locale);
+  propertyTag("og:image", image.url);
+  propertyTag("og:image:type", "image/jpeg");
+  propertyTag("og:image:alt", image.alt);
+  metaTag("twitter:image", image.url);
   propertyTag("og:image:width", "1200");
   propertyTag("og:image:height", "630");
   metaTag("twitter:title", resolved.title);

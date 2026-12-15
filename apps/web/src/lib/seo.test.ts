@@ -42,7 +42,7 @@ describe("canonical origin", () => {
       }
     }
     expect(shell).toContain(`<link rel="canonical" href="${SITE}/" />`);
-    expect(shell).toContain(`content="${SITE}/og.png"`);
+    expect(shell).toContain(`content="${SITE}/og/default-en.jpg"`);
   });
 });
 
@@ -212,7 +212,10 @@ describe("the shell a crawler receives", () => {
       "apple-touch-icon.png",
       "site.webmanifest",
       "browserconfig.xml",
-      "og.png",
+      "og.png", // links shared before the new pictures still point here
+      ...["default", "product", "pricing"].flatMap((name) =>
+        ["en", "fr"].map((lang) => `og/${name}-${lang}.jpg`)
+      ),
       "robots.txt",
       "sitemap.xml",
     ]) {

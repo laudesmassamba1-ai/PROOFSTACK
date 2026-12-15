@@ -23,7 +23,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { en } from "../src/i18n/dictionaries.js";
-import { BRAND, SITE, structuredData } from "../src/lib/page-meta.js";
+import { BRAND, SITE, shareImage, structuredData } from "../src/lib/page-meta.js";
 import { INDEXABLE, PAGES } from "../src/lib/pages.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -142,6 +142,22 @@ function render(template, meta) {
     html,
     /<meta name="twitter:description"[^>]*>/,
     `<meta name="twitter:description" content="${escapeHtml(resolved.description)}" />`
+  );
+  const image = shareImage(resolved.url, "en");
+  html = setTag(
+    html,
+    /<meta property="og:image"[^>]*>/,
+    `<meta property="og:image" content="${image.url}" />`
+  );
+  html = setTag(
+    html,
+    /<meta property="og:image:alt"[^>]*>/,
+    `<meta property="og:image:alt" content="${escapeHtml(image.alt)}" />`
+  );
+  html = setTag(
+    html,
+    /<meta name="twitter:image"[^>]*>/,
+    `<meta name="twitter:image" content="${image.url}" />`
   );
   // A previous run (or a template that already carries a page graph) must not leave two
   // blocks behind: the first one would describe another route on this page.
