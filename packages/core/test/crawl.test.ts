@@ -402,3 +402,32 @@ describe("crawling a real site", () => {
     expect(result.requests).toBeGreaterThan(result.pages.length);
   });
 });
+
+describe("a page that never finishes", () => {
+  it("is reported as such, and the rest of the site is read", async () => {
+    const html = (body: string) =>
+      new Response(`<!doctype html><title>Page</title>${body}`, {
+        headers: { "content-type": "text/html" },
+      });
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (pathname === "/") return html('<a href="/stuck">Stuck</a> <a href="/after">After</a>');
+      if (pathname === "/after") return html("Done");
+      if (pathname !== "/stuck") return new Response(null, { status: 404 });
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("<!doctype html><title>Half"));
+            init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason));
+          },
+        }),
+        { headers: { "content-type": "text/html" } }
+      );
+    };
+    const result = await crawlSite("https://example.com/", { fetchImpl, timeoutMs: 200 });
+    const page = (path: string) => result.pages.find((entry) => entry.url.endsWith(path));
+    expect(page("/after")).toMatchObject({ status: 200, error: null });
+    expect(page("/stuck")).toMatchObject({ html: "" });
+    expect(page("/stuck")?.error).toMatch(/never finished loading/);
+  });
+});

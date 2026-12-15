@@ -322,8 +322,14 @@ export async function crawlSite(
     }
 
     const contentType = response.headers.get("content-type") ?? "";
-    const { text, bytes } = await readCapped(response, maxBytes);
-    const isHtml = /text\/html|application\/xhtml/i.test(contentType);
+    // A page can answer, then never finish. That is a fact about this page: half a document
+    // is not measured, and the rest of the site is still read.
+    let unfinished: string | null = null;
+    const { text, bytes } = await readCapped(response, maxBytes).catch((error: unknown) => {
+      unfinished = `the page never finished loading: ${error instanceof Error ? error.message : "connection lost"}`;
+      return { text: "", bytes: 0 };
+    });
+    const isHtml = unfinished === null && /text\/html|application\/xhtml/i.test(contentType);
     const page: CrawlPage = {
       url,
       finalUrl: response.url || url,
@@ -338,7 +344,7 @@ export async function crawlSite(
       links: [],
       externalLinks: [],
       assets: isHtml ? readAssets(text, response.url || url) : [],
-      error: response.status >= 400 ? `HTTP ${response.status}` : null,
+      error: unfinished ?? (response.status >= 400 ? `HTTP ${response.status}` : null),
     };
     if (isHtml) {
       let documentHtml = text;

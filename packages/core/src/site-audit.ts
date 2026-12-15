@@ -678,7 +678,11 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
     ...(options.visit === undefined ? {} : { visit: options.visit }),
   };
   const scope = scanScope(options.modules);
-  const scan = await scanPage(start.toString(), scanOptions);
+  // The crawl has just read this page: one slow answer now is not a reason to lose it all.
+  const scan = await scanPage(start.toString(), scanOptions).catch((error: unknown) => {
+    if (publicCrawl === null) throw error;
+    return scanPage(start.toString(), scanOptions);
+  });
   namedPages.add(normalize(scan.finalUrl));
 
   // ---------------------------------------------- 2. what the account opens
