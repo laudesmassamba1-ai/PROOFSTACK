@@ -25,6 +25,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { compareAnalysisPair, findingsForAnalysis } from "../findings.js";
+import { maskScanPayload } from "../free-preview.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "../http/entitlement-http.js";
 import { HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
@@ -800,6 +801,9 @@ export function analysisRoutes(services: Services): Hono<AppEnv> {
       if (row) {
         evidence = typeof row.payload === "string" ? safeParseReport(row.payload) : row.payload;
         evidenceSource = "page_audit";
+        // The evidence is printed next to the findings: for a free analysis it must not
+        // carry the withheld tests, or the mask above would be undone by the proof below.
+        if (analysis.metadata?.freePreview === true) evidence = maskScanPayload(evidence);
       }
     }
     if (evidence === null && analysis.runId) {
@@ -1055,7 +1059,25 @@ export function analysisRoutes(services: Services): Hono<AppEnv> {
     const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     const analysis = await services.store.getAnalysis(workspace.id, c.req.param("analysisId"));
     if (!analysis) throw new HttpError(404, "analysis_not_found", "Analysis not found.");
-    return c.json({ analysis: analysisDto(analysis) });
+    const dto = analysisDto(analysis);
+    if (analysis.metadata?.freePreview !== true) return c.json({ analysis: dto });
+    // The counters must describe the findings this person can see. A stored count covers
+    // every test, including the withheld share, so it is recomputed from the visible list.
+    const loaded = await findingsForAnalysis(services, analysis);
+    const counts = (status: string) =>
+      loaded.findings.filter((item) => item.status === status).length;
+    const stored = typeof dto.result === "object" && dto.result !== null ? dto.result : {};
+    return c.json({
+      analysis: {
+        ...dto,
+        result: {
+          ...stored,
+          failed: counts("FAILED"),
+          warnings: counts("WARNING"),
+          passed: counts("PASSED"),
+        },
+      },
+    });
   });
 
   /**

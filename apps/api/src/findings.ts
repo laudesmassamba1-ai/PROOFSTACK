@@ -1,3 +1,4 @@
+import { maskForPreview } from "./free-preview.js";
 import {
   buildFinding,
   compareFindings,
@@ -192,8 +193,40 @@ function modulesMeasured(findings: readonly Finding[], analysis: AnalysisRecord)
   return analysis.coverage.measuredModules;
 }
 
-function pack(findings: Finding[], analysis: AnalysisRecord) {
-  return { findings, measuredModules: modulesMeasured(findings, analysis), loaded: true };
+/**
+ * A free analysis shows 60 % of its findings, and the rest is never sent.
+ *
+ * The scan already stores the preview, but a row written before that rule — or the
+ * streaming route, which stored the full report — would hand the withheld tests back
+ * through this reader. The mask is applied here as well, so every caller (findings,
+ * report, compare, the assistant's tools) gets the same visible list.
+ */
+function visibleFindings(findings: Finding[], analysis: AnalysisRecord): Finding[] {
+  if (analysis.metadata?.freePreview !== true) return findings;
+  return maskForPreview(findings, (finding) => ({
+    module: finding.module,
+    status: finding.status,
+    id: finding.controlId,
+  }));
+}
+
+/**
+ * True when the stored payload is already the preview.
+ *
+ * The scan writes `preview.shownCount` next to the findings it kept. Masking that payload
+ * again would cut 60 % of 60 % and hide tests the person is allowed to see, so the marker
+ * is what makes the mask safe to apply twice.
+ */
+function alreadyPreviewed(payload: unknown): boolean {
+  if (typeof payload !== "object" || payload === null) return false;
+  const preview = (payload as Record<string, unknown>).preview;
+  if (typeof preview !== "object" || preview === null) return false;
+  return typeof (preview as Record<string, unknown>).shownCount === "number";
+}
+
+function pack(findings: Finding[], analysis: AnalysisRecord, mask = true) {
+  const visible = mask ? visibleFindings(findings, analysis) : findings;
+  return { findings: visible, measuredModules: modulesMeasured(visible, analysis), loaded: true };
 }
 
 /**
@@ -211,7 +244,11 @@ export async function findingsForAnalysis(
     const row = await services.store.getPageAudit(analysis.workspaceId, analysis.pageAuditId);
     if (!row) return { findings: [], measuredModules: [], loaded: false };
     const payload = typeof row.payload === "string" ? safeParse(row.payload) : row.payload;
-    return pack(findingsFromPayload(payload, analysis, targetUrl(analysis)), analysis);
+    return pack(
+      findingsFromPayload(payload, analysis, targetUrl(analysis)),
+      analysis,
+      !alreadyPreviewed(payload)
+    );
   }
   // An analysis created through the API or the CLI carries its result on the row itself.
   // Prefer it when it holds findings: a FLOW re-run writes canonical findings to the row
@@ -220,7 +257,8 @@ export async function findingsForAnalysis(
   if (analysis.result) {
     const packed = pack(
       findingsFromPayload(analysis.result, analysis, targetUrl(analysis)),
-      analysis
+      analysis,
+      !alreadyPreviewed(analysis.result)
     );
     if (packed.findings.length > 0) return packed;
   }
