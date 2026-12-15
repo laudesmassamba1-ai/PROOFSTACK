@@ -134,7 +134,7 @@ function RouteFallback() {
     >
       <div className="pc-wait">
         <LogoMotion state="loading" on="ink" size={64} />
-        <span className="eyebrow">{locale === "fr" ? "Chargement" : "Loading"}</span>
+        <span className="eyebrow pc-wait-word">{locale === "fr" ? "Chargement" : "Loading"}</span>
       </div>
     </div>
   );

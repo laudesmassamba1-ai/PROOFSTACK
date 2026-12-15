@@ -306,6 +306,11 @@
   }
 }
 
+/* L'attente est toujours sur encre, même dans le thème clair. */
+.pc-wait .pc-wait-word {
+  color: #c9cdc6;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .st-foot-word:not([data-seen]) .pc-word {
     opacity: 1;

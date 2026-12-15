@@ -297,8 +297,9 @@ test.describe("dashboard", () => {
     await page.goto("/app/billing");
 
     await page.getByRole("button", { name: /Upgrade to Developer/i }).click();
+    await page.getByRole("checkbox", { name: /terms of sale/i }).check();
     await page.getByRole("button", { name: "Pay by card on the secure page" }).click();
-    await expect(page.getByText("Outcome to simulate")).toBeVisible();
+    await expect(page.getByText("Outcome to simulate", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /^success$/i }).click();
 
     // The subscription comes from the provider verification, not from the button click.

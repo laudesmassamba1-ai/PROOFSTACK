@@ -5,7 +5,7 @@
   "description": "PROOFCORE desktop: the native window around the local engine",
   "main": "main.cjs",
   "buildOrder": false,
-  "author": "PROOFCORE <support@proofcore.dev>",
+  "author": "PROOFCORE <support@proofcore.online>",
   "license": "UNLICENSED",
   "scripts": {
     "build": "node scripts/check-syntax.mjs",
