@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { HUB_COMMANDS, hubWebPath, parseHubLine, runHub, splitArgs } from "../src/hub.js";
+import {
+  HUB_COMMANDS,
+  hubWebPath,
+  looksLikeUrl,
+  normalizeUrl,
+  parseHubLine,
+  runHub,
+  splitArgs,
+} from "../src/hub.js";
 
 /**
  * The hub's parser and loop.
@@ -115,12 +123,39 @@ describe("command list", () => {
       const action = parseHubLine(name);
       const routable =
         action.kind === "dispatch" ||
+        action.kind === "view" ||
         action.kind === "help" ||
         action.kind === "history" ||
         action.kind === "exit" ||
         hubWebPath(name);
       expect(Boolean(routable)).toBe(true);
     }
+  });
+});
+
+describe("looksLikeUrl", () => {
+  it("accepts an address, with or without a scheme", () => {
+    expect(looksLikeUrl("https://shop.example/")).toBe(true);
+    expect(looksLikeUrl("shop.example")).toBe(true);
+    expect(looksLikeUrl("shop.example/chemin?x=1")).toBe(true);
+    expect(looksLikeUrl("localhost:3000")).toBe(true);
+    expect(looksLikeUrl("127.0.0.1:5173")).toBe(true);
+  });
+
+  it("refuses a sentence, so it still goes to the agent", () => {
+    expect(looksLikeUrl("explique ce module")).toBe(false);
+    expect(looksLikeUrl("corrige le bug du panier")).toBe(false);
+    expect(looksLikeUrl("")).toBe(false);
+  });
+});
+
+describe("normalizeUrl", () => {
+  it("adds the scheme the address needs", () => {
+    expect(normalizeUrl("exemple.fr")).toBe("https://exemple.fr");
+    expect(normalizeUrl("localhost:3000")).toBe("http://localhost:3000");
+    expect(normalizeUrl("127.0.0.1:5173/app")).toBe("http://127.0.0.1:5173/app");
+    expect(normalizeUrl("https://exemple.fr/a")).toBe("https://exemple.fr/a");
+    expect(normalizeUrl("pas une adresse")).toBeNull();
   });
 });
 

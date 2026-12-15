@@ -64,6 +64,9 @@ import { mapArchitecture } from "./code-tools.js";
 import { evaluate, findInstalls, inspectMachine, summarize } from "./doctor-env.js";
 import { effortProfile, parseEffort, subagentPrompt } from "./effort.js";
 import { HUB_COMMANDS, hubWebPath, runHub } from "./hub.js";
+import { manualPlainText } from "./hub-manual.js";
+import type { HubTheme } from "./hub-render.js";
+import { buildHubSnapshot, type HubCloud } from "./hub-state.js";
 import { HubTui } from "./hub-tui.js";
 import {
   appModeCommand,
@@ -403,6 +406,9 @@ async function main(argv: string[]): Promise<number> {
       return commandAi(flags, args);
     case "mcp":
       return commandMcp(flags, args);
+    case "manual":
+      out(flags, manualPlainText());
+      return 0;
     case "scan":
       return commandScan(flags, args, []);
     case "check":
@@ -3802,7 +3808,7 @@ function openExternal(flags: GlobalFlags, url: string): void {
 
 /** The site's app page for a hub command that is a page rather than a CLI verb. */
 function appUrl(path: string): string {
-  const base = process.env.PROOFCORE_WEB_URL ?? "https://proofstack-iota.vercel.app";
+  const base = process.env.PROOFCORE_WEB_URL ?? "https://proofcore.online";
   return `${base.replace(/\/+$/, "")}${path}`;
 }
 
@@ -3846,11 +3852,6 @@ async function startHub(flags: GlobalFlags): Promise<number> {
       : "no model · /agent --configure";
   };
   await refreshIdentity();
-
-  const header = () => [
-    `${bold(flags, "PROOFCORE")} ${dim(flags, `hub ${CLI_VERSION}`)} ${dim(flags, "·")} ${where} ${dim(flags, `· ${identity.model}`)}${identity.update}`,
-    `${dim(flags, identity.account)}`,
-  ];
 
   // Cached answer first, network afterwards: the hub must open instantly and still learn
   // about a release by the time anyone looks at the header.
@@ -3933,18 +3934,98 @@ async function startHub(flags: GlobalFlags): Promise<number> {
     // Let the banner show once, then take the screen; the alternate buffer keeps the
     // scrollback above it untouched for when the hub exits.
     await new Promise((resolve) => setTimeout(resolve, 220));
-    const tui = new HubTui({
-      header,
+    // A 256-colour palette when the terminal admits it, the plain ANSI colours otherwise:
+    // the same frame reads well on a Linux console and in a truecolor terminal.
+    const rich =
+      flags.color &&
+      (process.env.COLORTERM === "truecolor" || /256color/i.test(process.env.TERM ?? ""));
+    const c256 = (code: number, text: string): string =>
+      !flags.color ? text : rich ? `\u001B[38;5;${code}m${text}\u001B[0m` : cyan(flags, text);
+    const theme: HubTheme = {
       dim: (text) => dim(flags, text),
       bold: (text) => bold(flags, text),
-      accent: (text) => cyan(flags, text),
+      accent: (text) => c256(79, text),
       ok: (text) => green(flags, text),
       warn: (text) => yellow(flags, text),
-      help: helpLines,
-      onUnknown: unknown,
+      error: (text) => red(flags, text),
+      info: (text) => c256(117, text),
+      shade: (text, level) =>
+        flags.color
+          ? c256([110, 116, 122, 86, 79][Math.max(0, Math.min(4, level))] ?? 79, text)
+          : text,
+    };
+
+    // The cloud panel must never hold the hub hostage: a slow API answers "loading" after
+    // 2.5 s and the next refresh tries again.
+    const timed = <T>(promise: Promise<T>): Promise<T | "timeout"> =>
+      Promise.race([
+        promise,
+        new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 2_500)),
+      ]);
+    const loadCloud = async (): Promise<HubCloud> => {
+      const session = await loadStoredSession().catch(() => null);
+      if (!session) return { state: "signed-out" };
+      try {
+        const auth = await timed(apiGet<SessionPayload>(session, "/api/auth/session"));
+        if (auth === "timeout") return { state: "loading", email: session.email };
+        if (!auth.user) return { state: "signed-out" };
+        const workspaceId = auth.workspaces?.[0]?.id;
+        if (!workspaceId) return { state: "ready", email: auth.user.email, projects: 0, runs: 0 };
+        const overview = await timed(
+          apiGet<Overview>(
+            session,
+            `/api/v1/overview?workspaceId=${encodeURIComponent(workspaceId)}`
+          )
+        );
+        if (overview === "timeout") return { state: "loading", email: auth.user.email };
+        return {
+          state: "ready",
+          email: auth.user.email,
+          planName: overview.subscription.planName,
+          entitled: overview.subscription.entitled,
+          projects: overview.projects.length,
+          runs: overview.recentRuns.length,
+        };
+      } catch (error) {
+        return {
+          state: "error",
+          email: session.email,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    };
+
+    // The hub opens first with the cloud marked "checking": waiting for a slow API here
+    // left the screen blank for seconds. The answer lands in the background and the next
+    // frame shows it.
+    let cloud: HubCloud = { state: "loading", email: identity.account };
+    const build = () =>
+      buildHubSnapshot({
+        cwd: flags.cwd,
+        version: CLI_VERSION,
+        account: identity.account,
+        model: identity.model,
+        cloud,
+      });
+    let snapshot = await build();
+    const tui = new HubTui({
+      snapshot: () => snapshot,
+      theme,
       dispatch,
       agent,
+      onUnknown: unknown,
+      refresh: async () => {
+        await refreshIdentity();
+        cloud = await loadCloud();
+        snapshot = await build();
+      },
     });
+    void loadCloud()
+      .then(async (loaded) => {
+        cloud = loaded;
+        snapshot = await build();
+      })
+      .catch(() => undefined);
     return tui.run();
   }
 
@@ -4631,6 +4712,7 @@ function printHelp(flags: GlobalFlags): void {
   w("");
   w(bold(flags, "Start here"));
   w("  init                     Create proofcore.config.ts, guided in a terminal");
+  w("  manual                   Complete guided manual: chapters, mouse, keys, examples");
   w("  doctor                   Check the runtime, config and module wiring");
   w("  validate                 Validate the configuration and exit");
   w("  test                     Run the enabled modules");

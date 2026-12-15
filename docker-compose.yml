@@ -48,10 +48,13 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
     volumes:
       - proofcore-data:/data
-    # Garde-fou mémoire : sans swap possible sur ce VPS (LXC), la limite
-    # protège l'hôte d'une fuite qui s'étalerait sur les autres services.
-    mem_limit: 2g
-    memswap_limit: 2g
+    # Garde-fou mémoire. Relevé de 2g à 4g : la mémoire est la contrainte
+    # réelle avant le CPU (mesuré : 127 Mo au repos, une connexion coûte de
+    # l'état). L'hôte en autorise 6 Go et n8n en occupe ~270 Mo : 4 Go laisse
+    # de la marge sans exposer l'hôte. Sans swap possible (LXC), cette limite
+    # EST le garde-fou — la dépasser tue le conteneur, pas la machine.
+    mem_limit: 4g
+    memswap_limit: 4g
     logging:
       driver: json-file
       options:

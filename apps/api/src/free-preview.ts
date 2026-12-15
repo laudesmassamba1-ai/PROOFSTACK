@@ -59,6 +59,63 @@ export function orderForPreview(findings: ScanFinding[]): ScanFinding[] {
 }
 
 /**
+ * The same cut, for any list of finding-shaped objects.
+ *
+ * `keyOf` says where the module, the status and the id live: the API's `Finding` carries
+ * `controlId`, a raw measurement carries `id`. One order, one share, so a report and the
+ * findings endpoint can never disagree about what a free analysis shows.
+ */
+export function maskForPreview<T>(
+  items: T[],
+  keyOf: (item: T) => { module: string; status: string; id: string }
+): T[] {
+  const ordered = [...items].sort((left, right) => {
+    const a = keyOf(left);
+    const b = keyOf(right);
+    const moduleDelta =
+      MODULE_ORDER.indexOf(a.module as ScanModule) - MODULE_ORDER.indexOf(b.module as ScanModule);
+    if (moduleDelta !== 0) return moduleDelta;
+    const statusDelta =
+      (STATUS_ORDER[a.status as ScanFinding["status"]] ?? 9) -
+      (STATUS_ORDER[b.status as ScanFinding["status"]] ?? 9);
+    if (statusDelta !== 0) return statusDelta;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+  return ordered.slice(0, previewShownCount(ordered.length));
+}
+
+/**
+ * A stored scan payload with its findings cut to the preview.
+ *
+ * The stored payload is the evidence a report quotes. For a free analysis it must not
+ * carry the withheld tests, or the mask on the report would be undone by the evidence
+ * printed next to it. Module scores go too: they are computed from every test.
+ */
+export function maskScanPayload(payload: unknown): unknown {
+  if (typeof payload !== "object" || payload === null) return payload;
+  const record = payload as Record<string, unknown>;
+  if (!Array.isArray(record.findings)) return payload;
+  const findings = record.findings.filter((item): item is ScanFinding => {
+    if (typeof item !== "object" || item === null) return false;
+    const entry = item as Record<string, unknown>;
+    return (
+      typeof entry.module === "string" &&
+      typeof entry.status === "string" &&
+      typeof entry.id === "string"
+    );
+  });
+  const { modules: _modules, ...rest } = record;
+  return {
+    ...rest,
+    findings: maskForPreview(findings, (finding) => ({
+      module: finding.module,
+      status: finding.status,
+      id: finding.id,
+    })),
+  };
+}
+
+/**
  * Cut a full single-page report down to the preview.
  *
  * Module summaries and scores are dropped: they are computed from every test, so they would

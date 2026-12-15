@@ -31,11 +31,14 @@ The creator's read-only operations console lives at `/app/admin`: users, workspa
 subscriptions, payments, runs and webhook delivery. It is gated by the API's
 `ADMIN_EMAILS` allowlist, which is empty by default and disables the page.
 
-Live: [proofstack-iota.vercel.app](https://proofstack-iota.vercel.app) for the web app
-(the host keeps the repository's historical slug; the product is PROOFCORE),
-with `/api/*`, `/v1/*` and `/health` proxied to the
+Live: [proofcore.online](https://proofcore.online) for the web app, with `/api/*`,
+`/v1/*` and `/health` proxied to the
 [Cloudflare Worker](https://proofcore-api.laudesmassamba1.workers.dev) so session
 cookies stay same-origin. The Worker uses D1 (`proofcore`), migrations applied.
+
+The historical Vercel host (`proofstack-iota.vercel.app`) still answers for now. It is
+not the canonical origin and is being retired; every canonical, sitemap entry and API
+link points at `proofcore.online`.
 
 The marketing shell, home page, pricing and account forms are bilingual. The workspace
 shell, Overview, Projects, the six control families (WORLD, FLOW, EXIT, FAIL, CLEAN, OFFENSE),

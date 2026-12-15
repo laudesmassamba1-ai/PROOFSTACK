@@ -18,7 +18,7 @@ delivery. It never selects password hashes or session tokens.
 
 ## Current deployment
 
-- Web: `https://proofstack-iota.vercel.app`; `vercel.json` proxies `/api/*`, `/v1/*`
+- Web: `https://proofcore.online`; `vercel.json` proxies `/api/*`, `/v1/*`
   and `/health` to the API, so `VITE_API_URL` is built as `/` (empty base URL) and the
   session cookie remains same-origin.
 - API: `https://proofcore-api.laudesmassamba1.workers.dev`; `WEB_ORIGIN` and

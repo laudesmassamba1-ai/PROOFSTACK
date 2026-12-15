@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { AppConfig } from "../env.js";
-import { buildPreview, FREE_PREVIEW_LIMIT } from "../free-preview.js";
+import { buildPreview, FREE_PREVIEW_LIMIT, maskScanPayload } from "../free-preview.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "../http/entitlement-http.js";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
@@ -807,9 +807,11 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         const fullResult = run.result;
         const report = isFree ? buildPreview(fullResult) : fullResult;
         const preview = isFree ? (report as ReturnType<typeof buildPreview>).preview : null;
-        // Le rapport enregistré est le rapport complet : la part masquée à l'affichage ne
-        // doit pas devenir une part absente de l'historique et des compteurs.
+        // Ce que cette analyse a le droit de montrer. Une analyse gratuite n'enregistre que
+        // sa part visible : garder le rapport complet la rendait lisible par l'historique,
+        // le rapport et les constats, et le masque de l'écran ne servait plus à rien.
         const result = fullResult;
+        const visible = isFree ? (report as typeof fullResult) : fullResult;
         await step(
           "fetch",
           fetchLabel,
@@ -827,8 +829,8 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         );
 
         await step("verdict", "Tri des résultats", "running");
-        const failed = result.findings.filter((item) => item.status === "FAIL").length;
-        const warnings = result.findings.filter((item) => item.status === "WARN").length;
+        const failed = visible.findings.filter((item) => item.status === "FAIL").length;
+        const warnings = visible.findings.filter((item) => item.status === "WARN").length;
         const worstVerdict = failed > 0 ? "fail" : warnings > 0 ? "warnings" : "pass";
         await step(
           "verdict",
@@ -864,7 +866,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           failed,
           warnings,
           payload: JSON.stringify({
-            ...result,
+            ...visible,
             ...(run.site === null
               ? {}
               : {
@@ -892,7 +894,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           url: result.url,
           startedAt: scanStartedAt,
           endedAt: services.clock().toISOString(),
-          result: { ...result, durationMs: result.totalDurationMs },
+          result: { ...visible, durationMs: result.totalDurationMs },
           freePreview: isFree,
         });
         const runMeter = await services.meter.meter({
@@ -924,7 +926,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           startedAt: scanStartedAt,
           endedAt: services.clock().toISOString(),
           runId: execution.runId,
-          modules: result.findings.map((item) => String(item.module)),
+          modules: visible.findings.map((item) => String(item.module)),
           ...(run.site === null
             ? {}
             : {
@@ -937,7 +939,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           result: {
             failed,
             warnings,
-            passed: result.findings.filter((item) => item.status === "PASS").length,
+            passed: visible.findings.filter((item) => item.status === "PASS").length,
             httpStatus: result.status,
           },
           freePreview: isFree,
@@ -947,9 +949,11 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         if (body.projectId && previous) {
           comparison = compareScans(
             String(previous.id),
-            JSON.parse(String(previous.payload)),
+            Number(previous.free_preview ?? 0)
+              ? maskScanPayload(JSON.parse(String(previous.payload)))
+              : JSON.parse(String(previous.payload)),
             id,
-            result
+            visible
           );
           const tracked = new Map(
             (await services.store.listAuditFindingStates(workspace.id, body.projectId)).map(
@@ -1194,7 +1198,9 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
               ownership: String(audit.ownership ?? "unverified"),
               redacted: Boolean(Number(audit.redacted ?? 1)),
               projectId: audit.project_id ? String(audit.project_id) : null,
-              result: JSON.parse(String(audit.payload)),
+              result: Number(audit.free_preview ?? 0)
+                ? maskScanPayload(JSON.parse(String(audit.payload)))
+                : JSON.parse(String(audit.payload)),
             },
           }
         : {}),
@@ -1229,6 +1235,10 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
     const row = await services.store.getPageAudit(workspace.id, c.req.param("auditId"));
     if (!row) throw new HttpError(404, "audit_not_found", "No scan with this id.");
+    const stored = JSON.parse(String(row.payload));
+    // A free scan keeps only the part it shows. A row written before that rule still holds
+    // the full report, so the mask is applied on read as well.
+    const result = Number(row.free_preview ?? 0) ? maskScanPayload(stored) : stored;
     return c.json({
       id: String(row.id),
       createdAt: String(row.created_at),
@@ -1238,7 +1248,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       redacted: Boolean(Number(row.redacted ?? 1)),
       freePreview: Boolean(Number(row.free_preview ?? 0)),
       projectId: row.project_id ? String(row.project_id) : null,
-      result: JSON.parse(String(row.payload)),
+      result,
     });
   });
 
@@ -1259,7 +1269,10 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       return c.json({ auditId: null, items: [], comparison: null });
     }
 
-    const latestPayload = JSON.parse(String(latest.payload));
+    const latestStored = JSON.parse(String(latest.payload));
+    const latestPayload = Number(latest.free_preview ?? 0)
+      ? maskScanPayload(latestStored)
+      : latestStored;
     const latestFindings = scanFindings(latestPayload);
     const latestKeys = new Set(latestFindings.map(findingKey));
     const items = latestFindings.map((item) => {
@@ -1280,7 +1293,11 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     // it. Showing it is what lets them confirm "fixed" instead of guessing.
     const previous = audits[1];
     if (previous) {
-      for (const item of scanFindings(JSON.parse(String(previous.payload)))) {
+      const previousStored = JSON.parse(String(previous.payload));
+      const previousPayload = Number(previous.free_preview ?? 0)
+        ? maskScanPayload(previousStored)
+        : previousStored;
+      for (const item of scanFindings(previousPayload)) {
         const key = findingKey(item);
         if (latestKeys.has(key)) continue;
         const state = states.get(key);
@@ -1304,7 +1321,9 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       comparison: previous
         ? compareScans(
             String(previous.id),
-            JSON.parse(String(previous.payload)),
+            Number(previous.free_preview ?? 0)
+              ? maskScanPayload(JSON.parse(String(previous.payload)))
+              : JSON.parse(String(previous.payload)),
             String(latest.id),
             latestPayload
           )

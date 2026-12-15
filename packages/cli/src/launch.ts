@@ -14,7 +14,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-export const DEFAULT_SITE = "https://proofstack-iota.vercel.app";
+export const DEFAULT_SITE = "https://proofcore.online";
 
 /**
  * Where the application lives. A configured base URL wins, because a self-hosted or local

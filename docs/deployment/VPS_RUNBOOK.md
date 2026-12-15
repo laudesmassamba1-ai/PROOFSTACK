@@ -232,6 +232,32 @@ SQL se rejouent au démarrage ; sauvegarder la base avant tout déploiement qui 
 une (voir 3.10). Pour l'API, `wrangler rollback` revient à la version précédente du
 Worker.
 
+#### 3.9.2 Débit de la file de scans et durabilité SQLite
+
+La file de scans ne tourne que dans le conteneur Node : tant que `/api/` pointe vers le
+Worker, `POST /audits/jobs` répond `503 scan_queue_unavailable`. Une fois les scans
+basculés sur Node, mesurer avant d'ouvrir :
+
+```bash
+cd /opt/proofcore/app/apps/api
+NODE_ENV=test ALLOW_PRIVATE_SCANS=true SCAN_BENCH_JOBS=240 SCAN_BENCH_CONCURRENCY=8 \
+  node --experimental-sqlite --import tsx scripts/scan-queue-throughput.ts
+```
+
+Mesures du 2026-12-14 (4 vCPU, disque 98 % plein, rapports compressés) :
+
+- `synchronous=NORMAL` : ~17–20 scans/s, soit ~1,5–1,7 M/jour ;
+- `SQLITE_SYNCHRONOUS=OFF` : ~47–59 scans/s, soit ~4–5 M/jour ;
+- stockage durable : ~87 Ko/scan (contre ~146 Ko avant compression des rapports).
+
+`SQLITE_SYNCHRONOUS=OFF` supprime les fsync de commit et de checkpoint : une coupure de
+courant peut corrompre la base. Ne l'activer qu'avec des sauvegardes `VACUUM INTO`
+testées (3.10) et une restauration déjà répétée.
+
+Mur physique : 2 M scans/jour × 87 Ko ≈ **174 Go/jour**. Le VPS a ~6,5 Go libres. Aucune
+compression ne rend 2 M scans/jour durables sur ce disque : il faut une rétention courte
+ou un stockage objet externe, et le décider avant d'annoncer la capacité.
+
 ### 3.10 Sauvegarde quotidienne de la base
 
 `/opt/proofcore/backup-db.sh` prend un instantané cohérent avec `VACUUM INTO` (un `cp`

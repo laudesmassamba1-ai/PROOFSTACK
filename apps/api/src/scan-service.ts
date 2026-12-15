@@ -6,7 +6,7 @@ import {
   scanPage,
   withRendererSession,
 } from "@proofcore/core";
-import { buildPreview } from "./free-preview.js";
+import { buildPreview, maskScanPayload } from "./free-preview.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "./http/entitlement-http.js";
 import { HttpError } from "./http/errors.js";
 import type { Services } from "./http/services.js";
@@ -339,6 +339,9 @@ export async function executeScan(
 
   const report = isFree ? buildPreview(result) : result;
   const preview = isFree ? (report as ReturnType<typeof buildPreview>).preview : null;
+  // Ce que cette analyse a le droit de montrer : une analyse gratuite n'enregistre que sa
+  // part visible, et ses compteurs, son exécution et sa comparaison partent d'elle.
+  const visible = isFree ? (report as typeof result) : result;
 
   const metered = isFree
     ? {
@@ -360,8 +363,8 @@ export async function executeScan(
     throw quotaErrorFromMeter(metered, "AI-audit");
   }
 
-  const failed = result.findings.filter((item) => item.status === "FAIL").length;
-  const warnings = result.findings.filter((item) => item.status === "WARN").length;
+  const failed = visible.findings.filter((item) => item.status === "FAIL").length;
+  const warnings = visible.findings.filter((item) => item.status === "WARN").length;
   const worstVerdict = failed > 0 ? "fail" : warnings > 0 ? "warnings" : "pass";
   const id = auditId;
   await services.store.createPageAudit({
@@ -401,7 +404,7 @@ export async function executeScan(
     url: result.url,
     startedAt: scanStartedAt,
     endedAt: services.clock().toISOString(),
-    result: { ...result, durationMs: result.totalDurationMs },
+    result: { ...visible, durationMs: result.totalDurationMs },
     freePreview: isFree,
   });
 
@@ -432,7 +435,7 @@ export async function executeScan(
     source: input.source,
     startedAt: scanStartedAt,
     endedAt: services.clock().toISOString(),
-    modules: result.findings.map((item) => String(item.module)),
+    modules: visible.findings.map((item) => String(item.module)),
     ...(site === null
       ? {}
       : {
@@ -445,7 +448,7 @@ export async function executeScan(
     result: {
       failed,
       warnings,
-      passed: result.findings.filter((item) => item.status === "PASS").length,
+      passed: visible.findings.filter((item) => item.status === "PASS").length,
       httpStatus: result.status,
     },
     runId: execution.runId,
@@ -456,9 +459,11 @@ export async function executeScan(
   if (body.projectId && previous) {
     comparison = compareScans(
       String(previous.id),
-      JSON.parse(String(previous.payload)),
+      Number(previous.free_preview ?? 0)
+        ? maskScanPayload(JSON.parse(String(previous.payload)))
+        : JSON.parse(String(previous.payload)),
       id,
-      result
+      visible
     );
     const tracked = new Map(
       (await services.store.listAuditFindingStates(workspace.id, body.projectId)).map((row) => [
