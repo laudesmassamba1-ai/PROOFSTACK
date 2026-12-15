@@ -78,6 +78,11 @@ export interface Services {
    */
   renderer?: import("@proofcore/core").PageRenderer;
   /**
+   * The scan engine on a machine of its own, when the deployment has one. Absent means the
+   * scan runs in this process.
+   */
+  scanEngine?: import("../scan-service.js").RunScan;
+  /**
    * Re-run the project's FLOW module for a verification analysis.
    *
    * Injected because the real one runs the engine and spends a test run; a route test

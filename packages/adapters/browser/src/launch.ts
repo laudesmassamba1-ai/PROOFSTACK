@@ -42,6 +42,8 @@ export interface LaunchOptions {
   env?: Record<string, string | undefined>;
   extraPaths?: string[];
   timeoutMs?: number;
+  /** Every request of every page goes through this proxy, this machine's own names included. */
+  proxy?: string;
 }
 
 const DEFAULT_WIDTH = 1280;
@@ -71,6 +73,16 @@ function chromeArgs(options: LaunchOptions, profile: string): string[] {
   // This is a deliberate, visible exception: it is the caller's own process, not a page.
   if (typeof process.getuid === "function" && process.getuid() === 0) args.push("--no-sandbox");
   if (process.platform === "linux") args.push("--disable-dev-shm-usage");
+  if (options.proxy) {
+    args.push(
+      `--proxy-server=${options.proxy}`,
+      // Chromium keeps local names out of a proxy unless told otherwise.
+      "--proxy-bypass-list=<-loopback>",
+      // The two roads that do not use a proxy.
+      "--disable-quic",
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+    );
+  }
   if (process.env.PROOFCORE_BROWSER_ARGS) {
     args.push(...process.env.PROOFCORE_BROWSER_ARGS.split(/\s+/).filter(Boolean));
   }

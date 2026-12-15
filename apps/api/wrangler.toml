@@ -26,7 +26,7 @@ enabled = true
 # the worker's `scheduled` handler; reads also purge lazily, so a
 # workspace stays honest between sweeps.
 [triggers]
-crons = ["17 3 * * *", "*/15 * * * *"]
+crons = ["*/15 * * * *"]
 
 # Secrets are never placed in this file. Set them with:
 #   wrangler secret put SASPAY_API_KEY
@@ -60,11 +60,11 @@ OAUTH_CALLBACK_ORIGIN = "https://proofcore.online"
 # "first user is admin" fallback:
 #   wrangler secret put ADMIN_EMAILS
 
-# This production deployment runs the deterministic sandbox provider (no SasPay
-# credentials are configured). The owner explicitly opted in to fictitious payments so
-# plans can be tested end to end. Without this flag production refuses to credit a
-# sandbox checkout, because a missing provider key would otherwise be a free upgrade.
-ALLOW_SANDBOX_BILLING = "true"
+# A test payment never opens a paid plan here: the service is public. "true" would let
+# anyone credit themselves until the SasPay keys are set.
+ALLOW_SANDBOX_BILLING = "false"
+# The machine that reads whole sites (deploy/scan-engine). Its secret is SCAN_ENGINE_SECRET.
+SCAN_ENGINE_URL = "https://proofcore.online"
 
 # Assistant requests per hour, per account and address. High on purpose: a person working
 # with their own assistant must never meet it; it stops a runaway loop, not a conversation.

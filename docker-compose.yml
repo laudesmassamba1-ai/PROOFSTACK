@@ -61,5 +61,54 @@ services:
         max-size: "20m"
         max-file: "3"
 
+  # Le moteur de scan. Il ouvre des pages choisies par des inconnus : il vit donc à part,
+  # sans volume, sans base, sans aucun autre secret que le sien. Le profil seccomp est celui
+  # de Docker, plus les appels dont Chromium a besoin pour son propre bac à sable.
+  scan:
+    image: proofcore/app:latest
+    container_name: proofcore-scan
+    restart: unless-stopped
+    depends_on: [app]
+    command:
+      ["node", "--disable-warning=ExperimentalWarning", "apps/api/dist/scan-engine-server.js"]
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      SCAN_ENGINE_SECRET: ${SCAN_ENGINE_SECRET:?SCAN_ENGINE_SECRET manque}
+    networks: [scan]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:deploy/scan-engine/seccomp.json
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /home/node:size=64m,uid=1000,gid=1000
+    pids_limit: 600
+    mem_limit: 3g
+    memswap_limit: 3g
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/engine/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  scan:
+
 volumes:
   proofcore-data:

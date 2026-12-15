@@ -81,15 +81,19 @@ export async function runScan(
   /** How the browser visit reports and plans. The visit itself always takes place. */
   visit: NonNullable<ScanOptions["visit"]> = {},
   /** Asks the person for an account once the public pages are read. */
-  askLogin?: AskLogin
+  askLogin?: AskLogin,
+  /** Where the addresses are opened from. Absent means this process's own `fetch`. */
+  network?: typeof fetch
 ): Promise<{
   result: Awaited<ReturnType<typeof scanPage>>;
   site: Awaited<ReturnType<typeof auditSite>> | null;
 }> {
   return withRendererSession(shared, (renderer) =>
-    scanWith(body, target, onProgress, renderer, visit, askLogin)
+    scanWith(body, target, onProgress, renderer, visit, askLogin, network)
   );
 }
+
+export type RunScan = typeof runScan;
 
 export type AskLogin = (question: LoginQuestion) => Promise<NonNullable<ScanBody["login"]> | null>;
 
@@ -115,12 +119,14 @@ async function scanWith(
   onProgress: Parameters<typeof runScan>[2],
   renderer: Services["renderer"],
   visit: NonNullable<ScanOptions["visit"]>,
-  askLogin: AskLogin | undefined
+  askLogin: AskLogin | undefined,
+  network: typeof fetch | undefined
 ): ReturnType<typeof runScan> {
   refuseBlockedHost(target.toString());
   if (body.crawl === undefined && body.login === undefined) {
     const result = await scanPage(target.toString(), {
       headers: body.headers,
+      ...(network === undefined ? {} : { fetchImpl: network }),
       ...(body.modules === undefined ? {} : { modules: body.modules }),
       allowPrivate: ALLOW_PRIVATE_SCANS,
       maxBytes: 1_500_000,
@@ -136,6 +142,7 @@ async function scanWith(
   }
   const site = await auditSite({
     url: target.toString(),
+    ...(network === undefined ? {} : { fetchImpl: network }),
     allowPrivate: ALLOW_PRIVATE_SCANS,
     ...(body.modules === undefined ? {} : { modules: body.modules }),
     timeoutMs: 15_000,
@@ -339,7 +346,7 @@ export async function executeScan(
   let site: Awaited<ReturnType<typeof auditSite>> | null = null;
   try {
     const plan = await visitPlanner(services, { workspaceId: workspace.id, userId: user.id });
-    const run = await runScan(
+    const run = await (services.scanEngine ?? runScan)(
       body,
       target,
       undefined,

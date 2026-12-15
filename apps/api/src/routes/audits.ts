@@ -850,7 +850,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           }
           phases.clear();
         };
-        const run = await runScan(
+        const run = await (services.scanEngine ?? runScan)(
           body,
           target,
           (event) => {

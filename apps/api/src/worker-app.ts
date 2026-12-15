@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { d1Database } from "./db/d1.js";
 import type { Env } from "./env.js";
 import { createPaymentProvider } from "./providers.js";
+import { remoteScan } from "./scan-engine.js";
 import { workerRenderer } from "./worker-renderer.js";
 
 export type WorkerEnv = {
@@ -40,6 +41,12 @@ export function workerApp(env: WorkerEnv): BuiltApp {
   // The Worker's Browser Rendering binding lets a site audit read the DOM of a SPA;
   // without it the scan would see one empty shell and call it a one-page site.
   built.services.renderer = workerRenderer(env.BROWSER, env as Record<string, string | undefined>);
+  if (bindings.SCAN_ENGINE_URL && bindings.SCAN_ENGINE_SECRET) {
+    built.services.scanEngine = remoteScan({
+      url: bindings.SCAN_ENGINE_URL,
+      secret: bindings.SCAN_ENGINE_SECRET,
+    });
+  }
   apps.set(env, built);
   return built;
 }

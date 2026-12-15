@@ -86,17 +86,18 @@ async function visitPage(page: LocalPage, allowPrivate: boolean): Promise<VisitP
   };
 }
 
-const chromium = {
+const chromium = (proxy?: string) => ({
   open: (sessionOf?: string) =>
     browsers.open({
       url: "about:blank",
       headless: true,
       timeoutMs: 25_000,
+      ...(proxy === undefined ? {} : { proxy }),
       ...(sessionOf === undefined ? { isolated: true } : { sessionOf }),
     }),
   close: (id: string) => browsers.close(id),
   visitPage,
-};
+});
 
 /**
  * The renderer injected into the scanner by the local Node server.
@@ -104,11 +105,11 @@ const chromium = {
  * Used directly it shares one anonymous tab. An audit takes a `session()`: its own cookies and
  * storage, so a sign-in made for one customer is never there for the next.
  */
-export const localRenderer: PageRenderer = {
-  ...createSessionRenderer(chromium),
+export const createLocalRenderer = (options: { proxy?: string } = {}): PageRenderer => ({
+  ...createSessionRenderer(chromium(options.proxy)),
   async session() {
     let release: (() => void) | null = await takeSlot();
-    const own = createSessionRenderer(chromium);
+    const own = createSessionRenderer(chromium(options.proxy));
     return {
       ...own,
       async pause() {
@@ -129,4 +130,6 @@ export const localRenderer: PageRenderer = {
       },
     };
   },
-};
+});
+
+export const localRenderer = createLocalRenderer();

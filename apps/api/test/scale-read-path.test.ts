@@ -117,14 +117,19 @@ describe("the daily sweep", () => {
         return statement;
       },
     };
-    await worker.scheduled(null, { NODE_ENV: "test", DB } as unknown as WorkerEnv);
-    const swept = ["reports", "idempotency_keys", "rate_limits"];
-    for (const table of swept) {
-      expect(
-        statements.some((sql) => sql.startsWith(`DELETE FROM ${table} `)),
-        table
-      ).toBe(true);
+    const env = { NODE_ENV: "test", DB } as unknown as WorkerEnv;
+    const swept = (table: string) =>
+      statements.some((sql) => sql.startsWith(`DELETE FROM ${table} `));
+    const tables = ["reports", "idempotency_keys", "rate_limits"];
+
+    // One trigger every quarter of an hour; a single one of them cleans up.
+    for (const time of ["02:45", "03:15", "15:00"]) {
+      await worker.scheduled({ scheduledTime: Date.parse(`2026-12-15T${time}:00Z`) }, env);
     }
+    for (const table of tables) expect(swept(table), `${table} by day`).toBe(false);
+
+    await worker.scheduled({ scheduledTime: Date.parse("2026-12-15T03:00:20Z") }, env);
+    for (const table of tables) expect(swept(table), table).toBe(true);
   });
 });
 
