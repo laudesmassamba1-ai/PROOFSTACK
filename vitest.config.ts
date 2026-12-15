@@ -20,6 +20,7 @@ export default defineConfig({
       "@proofcore/module-fail": src("packages/modules/fail/src/index.ts"),
       "@proofcore/module-clean": src("packages/modules/clean/src/index.ts"),
       "@proofcore/adapter-payments": src("packages/adapters/payments/src/index.ts"),
+      "@proofcore/adapter-browser/page-script": src("packages/adapters/browser/src/page-script.ts"),
       "@proofcore/adapter-browser": src("packages/adapters/browser/src/index.ts"),
       "@proofcore/adapter-exports": src("packages/adapters/exports/src/index.ts"),
       "@proofcore/adapter-reporting": src("packages/adapters/reporting/src/index.ts"),

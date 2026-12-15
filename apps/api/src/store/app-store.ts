@@ -757,7 +757,7 @@ export class AppStore {
     const rows = await this.db
       .prepare(
         `SELECT id, to_address, subject, kind, status, error, created_at FROM email_outbox
-         ORDER BY created_at DESC LIMIT ?`
+         ORDER BY created_at DESC, rowid DESC LIMIT ?`
       )
       .bind(limit)
       .all<Row>();
@@ -3659,6 +3659,45 @@ export class AppStore {
       .first<Row>();
     if (!row) throw new Error("rate limit counter did not return a row");
     return { count: Number(row.count), resetAt: str(row, "expires_at") };
+  }
+
+  async openScanQuestion(id: string, userId: string, expiresAt: string): Promise<void> {
+    await this.db
+      .prepare(
+        "INSERT INTO scan_questions (id, user_id, answer, expires_at) VALUES (?, ?, NULL, ?)"
+      )
+      .bind(id, userId, expiresAt)
+      .run();
+  }
+
+  /** Only the person who was asked may answer, once, in time. False when that is not so. */
+  async answerScanQuestion(id: string, userId: string, answer: string, now: string) {
+    const row = await this.db
+      .prepare(
+        `UPDATE scan_questions SET answer = ?
+         WHERE id = ? AND user_id = ? AND answer IS NULL AND expires_at > ? RETURNING id`
+      )
+      .bind(answer, id, userId, now)
+      .first<Row>();
+    return row !== null && row !== undefined;
+  }
+
+  /** `null` while nobody answered, `undefined` when the question is gone. */
+  async readScanAnswer(id: string): Promise<string | null | undefined> {
+    const row = await this.db
+      .prepare("SELECT answer FROM scan_questions WHERE id = ?")
+      .bind(id)
+      .first<{ answer: string | null }>();
+    return row ? row.answer : undefined;
+  }
+
+  async closeScanQuestion(id: string): Promise<void> {
+    await this.db.prepare("DELETE FROM scan_questions WHERE id = ?").bind(id).run();
+  }
+
+  /** Questions whose scan died before the answer came. */
+  async purgeScanQuestions(now: string): Promise<void> {
+    await this.db.prepare("DELETE FROM scan_questions WHERE expires_at <= ?").bind(now).run();
   }
 
   async openRemediationCount(workspaceId: string): Promise<number> {

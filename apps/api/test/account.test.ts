@@ -109,7 +109,10 @@ describe("password recovery", () => {
 
     // The message is not lost: it is in the outbox with an explicit status.
     const outbox = await harness.outbox();
-    expect(outbox[0]).toMatchObject({ status: "unconfigured", kind: "password_reset" });
+    // Signing up also queues a message, in its own time: find this one, not the latest.
+    const reset = outbox.filter((message) => message.kind === "password_reset");
+    expect(reset).toHaveLength(1);
+    expect(reset[0]).toMatchObject({ status: "unconfigured" });
   });
 
   it("resets the password once, signs the user in, and closes the old sessions", async () => {

@@ -17,8 +17,10 @@ import { readBody, requireWorkspace } from "../http/guards.js";
 import { pageBody, readPage } from "../http/pagination.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { recordScanExecution } from "../scan-execution.js";
+import { askPerson } from "../scan-question.js";
 import {
   ALLOW_PRIVATE_SCANS,
+  type AskLogin,
   compareScans,
   executeScan,
   findingKey,
@@ -176,6 +178,18 @@ const loginSchema = z
   })
   .strict();
 
+/** An answer to a question of the running scan: sealed in the browser, or declined. */
+const answerSchema = z.union([
+  z.object({ skip: z.literal(true) }).strict(),
+  z
+    .object({
+      publicKey: z.string().min(1).max(200),
+      iv: z.string().min(1).max(40),
+      data: z.string().min(1).max(12_000),
+    })
+    .strict(),
+]);
+
 const crawlSchema = z
   .object({
     maxPages: z.number().int().min(1).max(2000).optional(),
@@ -211,6 +225,8 @@ const scanSchema = z
      * because it costs the target several dozen requests.
      */
     crawl: crawlSchema.optional(),
+    /** The caller can be asked for an account mid-scan. Only the stream can ask. */
+    askLogin: z.boolean().optional(),
     /** Run one module, or a few. Absent means every module. */
     modules: z
       .array(z.enum(["fail", "clean", "flow", "world", "exit", "offense"]))
@@ -258,8 +274,8 @@ export function sitePhase(event: {
         : event.ok
           ? { detail: "Session ouverte", detailEn: "Session open" }
           : {
-              detail: "Connexion refusée : seules les pages publiques seront lues",
-              detailEn: "Sign-in refused: only the public pages will be read",
+              detail: "Connexion refusée : pour l'instant, seules les pages publiques sont lues",
+              detailEn: "Sign-in refused: for now, only the public pages are read",
             }),
     };
   }
@@ -353,6 +369,10 @@ export function trailEntry(event: {
         "Fills in the username and password (masked)",
       ],
       submit: ["Envoie le formulaire", "Submits the form"],
+      again: [
+        "Le site a fermé la session : se reconnecte",
+        "The site closed the session: signs in again",
+      ],
       landed: [
         path ? `Connecté : arrive sur ${path}` : "Connecté",
         path ? `Signed in: lands on ${path}` : "Signed in",
@@ -374,8 +394,8 @@ export function trailEntry(event: {
       key: "login:result",
       kind: "login",
       status: "failed",
-      label: "Connexion refusée : seules les pages publiques seront lues",
-      labelEn: "Sign-in refused: only the public pages will be read",
+      label: "Connexion refusée : pour l'instant, seules les pages publiques sont lues",
+      labelEn: "Sign-in refused: for now, only the public pages are read",
     };
   }
   if (event.step === "scan" && event.key !== undefined) {
@@ -611,6 +631,25 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     }
   });
 
+  app.post("/audits/questions/:id", async (c) => {
+    const user = c.get("user");
+    const body = await readBody(c, answerSchema);
+    const accepted = await services.store.answerScanQuestion(
+      c.req.param("id"),
+      user.id,
+      JSON.stringify(body),
+      services.clock().toISOString()
+    );
+    if (!accepted) {
+      throw new HttpError(
+        404,
+        "question_closed",
+        "Ce scan n'attend plus de réponse. Relancez-le pour vous connecter au site."
+      );
+    }
+    return c.json({ ok: true });
+  });
+
   app.post("/audits", async (c) => {
     const user = c.get("user");
     await enforceHourlyLimit(services, c, {
@@ -727,7 +766,18 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       );
     }
 
+    // A proxy that buffers would deliver the live view all at once, at the end.
+    c.header("X-Accel-Buffering", "no");
     return streamSSE(c, async (stream) => {
+      let gone = false;
+      stream.onAbort(() => {
+        gone = true;
+      });
+      // A quiet minute (a slow page, a person looking for a password) must not look like a
+      // dead connection to the proxies in between.
+      const pulse = setInterval(() => {
+        void stream.writeSSE({ data: '{"type":"pulse"}' }).catch(() => undefined);
+      }, 15_000);
       const emit = async (payload: unknown) => {
         await stream.writeSSE({ data: JSON.stringify(payload) });
       };
@@ -737,6 +787,36 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         status: "running" | "done" | "failed",
         detail?: string
       ) => emit({ type: "step", id, label, status, ...(detail ? { detail } : {}) });
+
+      /** Ask for an account once the public pages are read; `null` keeps to those. */
+      const askLogin: AskLogin = async (question) => {
+        const asked = await askPerson(services.store, user.id, services.clock);
+        await emit({
+          type: "question",
+          id: asked.id,
+          publicKey: asked.publicKey,
+          login: {
+            detected: true,
+            loginUrl: question.loginUrl,
+            emailField: question.emailField,
+            passwordField: question.passwordField,
+          },
+          refused: question.refused,
+          publicPages: question.publicPages,
+        });
+        const answer = loginSchema.safeParse(await asked.answer(() => gone));
+        await emit({ type: "question_closed", id: asked.id });
+        if (!answer.success) return null;
+        try {
+          for (const address of [answer.data.url, answer.data.endpoint, answer.data.verifyUrl]) {
+            if (address) scannable(address);
+          }
+        } catch {
+          // An address our network must not reach: the scan stays on the public pages.
+          return null;
+        }
+        return answer.data;
+      };
 
       let stored = false;
       let closePhases = async (_status: "done" | "failed") => {};
@@ -803,7 +883,8 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
             onView: (view) => {
               void emit({ type: "view", ...view }).catch(() => undefined);
             },
-          }
+          },
+          body.askLogin && body.crawl && !isFree ? askLogin : undefined
         );
         await closePhases("done");
         const fullResult = run.result;
@@ -876,6 +957,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
                   scores: run.site.scores,
                   score: run.site.score,
                   login: loginOutcome(run.site.login),
+                  ...(run.site.session === undefined ? {} : { session: run.site.session }),
                 }),
           }),
           ownership: result.ownership,
@@ -1004,6 +1086,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
                   scores: run.site.scores,
                   score: run.site.score,
                   login: loginOutcome(run.site.login),
+                  ...(run.site.session === undefined ? {} : { session: run.site.session }),
                 }),
           },
           ...(preview ? { preview } : {}),
@@ -1020,6 +1103,8 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           code,
           message: error instanceof Error ? error.message : "The scan could not run.",
         });
+      } finally {
+        clearInterval(pulse);
       }
     });
   });

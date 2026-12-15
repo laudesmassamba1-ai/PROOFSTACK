@@ -112,11 +112,13 @@ function caretInTextarea(element: HTMLTextAreaElement): CaretPoint {
     (marker.offsetTop as number) +
     parseFloat(getComputedStyle(element).borderTopWidth || "0");
   const lineHeight = parseFloat(getComputedStyle(element).lineHeight || "20") || 20;
+  const caretLeft = marker.offsetLeft as number;
+  mirrorEl.textContent = "";
   return {
     top: caretTop,
     bottom: caretTop + lineHeight,
-    left: box.left + (marker.offsetLeft as number),
-    right: box.left + (marker.offsetLeft as number) + 2,
+    left: box.left + caretLeft,
+    right: box.left + caretLeft + 2,
   };
 }
 
@@ -127,8 +129,11 @@ function caretInInput(element: HTMLInputElement): CaretPoint {
   cloneTextStyles(element, mirrorEl);
   mirrorEl.style.width = "auto";
   mirrorEl.style.whiteSpace = "pre";
-  mirrorEl.textContent = element.value.slice(0, position);
+  // A password is drawn as dots, and measured as dots: its letters never leave the field.
+  mirrorEl.textContent =
+    element.type === "password" ? "•".repeat(position) : element.value.slice(0, position);
   const caretX = (mirrorEl.getBoundingClientRect().width as number) - element.scrollLeft;
+  mirrorEl.textContent = "";
   const safeX = Math.max(0, Math.min(caretX, box.width));
   return {
     top: box.top,

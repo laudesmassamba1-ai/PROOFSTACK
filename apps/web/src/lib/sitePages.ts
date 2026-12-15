@@ -4,6 +4,8 @@ export interface SitePage {
   url: string;
   status: number;
   measured: boolean;
+  /** Absent when the site was read in one pass: then nobody knows who a page is open to. */
+  access?: "public" | "member";
   error?: string | null;
   title?: string | null;
   findings?: PublicFinding[];

@@ -73,7 +73,14 @@ export interface PageRenderer {
      * the viewport, and judging it would invent defects.
      */
     partial?: boolean;
+    /** The cookies of a signed-in session after this page: a site may renew them at any time. */
+    cookie?: string;
   } | null>;
+  /** Hand the browser the cookies an HTTP answer renewed, so both keep the same session. */
+  renewCookies?(input: { url: string; cookies: { name: string; value: string }[] }): Promise<void>;
+  /** Give the browser back while a person is asked something, then take it again. */
+  pause?(): Promise<void>;
+  resume?(): Promise<void>;
   /**
    * Sign in through the page itself, in the browser.
    *
@@ -106,6 +113,8 @@ export interface PageRenderer {
     landedOn: string | null;
     cookie: string | null;
     reason: string | null;
+    /** What the browser calls itself: a site may tie the session to it. */
+    userAgent?: string;
   }>;
   /**
    * Screens that exist only behind an in-app control.

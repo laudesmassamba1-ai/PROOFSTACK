@@ -20,16 +20,19 @@ async function subscriber(page: Page): Promise<void> {
   await dismissConsent(page);
   await page.goto("/app/billing");
   await page.getByRole("button", { name: /Upgrade to Developer/i }).click();
+  await page.getByRole("checkbox", { name: /terms of sale/i }).check();
+  await page.getByRole("button", { name: "Pay by card on the secure page" }).click();
   await page.getByRole("button", { name: /^success$/i }).click();
+  await page.getByRole("link", { name: "View billing" }).click({ timeout: 15_000 });
   await expect(page.getByText(/Paid access is active/i)).toBeVisible({ timeout: 15_000 });
 }
 
 async function signInAndScan(page: Page, password: string): Promise<void> {
   const dialog = page.getByRole("dialog", { name: "This site asks you to sign in" });
-  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toBeVisible({ timeout: 90_000 });
   await dialog.getByLabel("Email or username").fill("member@example.test");
   await dialog.getByLabel("Password", { exact: true }).fill(password);
-  await dialog.getByRole("button", { name: "Sign in and scan" }).click();
+  await dialog.getByRole("button", { name: "Sign in and continue" }).click();
 }
 
 test("the window shows the sign-in, then each page, and stays", async ({ page }) => {
@@ -44,16 +47,19 @@ test("the window shows the sign-in, then each page, and stays", async ({ page })
   const trail = window.getByRole("list", { name: "Path taken" });
   await expect(trail.getByText("Report ready")).toBeVisible({ timeout: 90_000 });
 
-  // In the order it happened: the form, the page reached, then the private pages.
+  // In the order it happened: the public pages, the form, the page reached, the private pages.
   const lines = await trail.locator(".scan-trail-name").allTextContents();
-  expect(lines.slice(0, 4)).toEqual([
+  const form = lines.indexOf("Opens the sign-in page");
+  expect(lines.indexOf("Opens /__private/login")).toBeLessThan(form);
+  expect(lines.indexOf("Opens /__private/login")).toBeGreaterThanOrEqual(0);
+  expect(lines.slice(form, form + 4)).toEqual([
     "Opens the sign-in page",
     "Fills in the username and password (masked)",
     "Submits the form",
     "Signed in: lands on /__private/dashboard",
   ]);
   for (const path of ["dashboard", "clients", "invoices"]) {
-    expect(lines.indexOf(`Opens /__private/${path}`), path).toBeGreaterThan(3);
+    expect(lines.indexOf(`Opens /__private/${path}`), path).toBeGreaterThan(form + 3);
   }
   expect(lines.at(-2)).toBe("Checks every page");
   expect(lines.at(-1)).toBe("Report ready");
@@ -91,6 +97,20 @@ test("the window shows the sign-in, then each page, and stays", async ({ page })
     expect(cut, `cut text at ${width}`).toBe(false);
   }
 
+  const held = await page.evaluate(
+    (secret) =>
+      [...document.querySelectorAll("*")]
+        .filter(
+          (node) =>
+            [...node.attributes].some((item) => item.value.includes(secret)) ||
+            [...node.childNodes].some(
+              (child) => child.nodeType === 3 && child.textContent?.includes(secret)
+            )
+        )
+        .map((node) => node.outerHTML.slice(0, 300)),
+    PASSWORD
+  );
+  expect(held, "nothing on the page holds the password").toEqual([]);
   expect(await page.content()).not.toContain(PASSWORD);
   await window.getByRole("button", { name: "Close the analysis window" }).click();
   await expect(window).toHaveCount(0);
@@ -106,7 +126,7 @@ test("a refused sign-in is a failed step, not a page reached", async ({ page }) 
 
   const trail = page.locator(".analysis-window .scan-trail");
   await expect(trail.locator('[data-key="login:result"]')).toHaveText(
-    "Sign-in refused: only the public pages will be read",
+    "Sign-in refused: for now, only the public pages are read",
     { timeout: 90_000 }
   );
   await expect(trail.locator('[data-key="login:result"]')).toHaveAttribute("data-status", "failed");

@@ -13,9 +13,15 @@
  * detection needs, and is marked `partial` so the markup checks keep reading the server HTML.
  */
 import { type PageRenderer, runVisit } from "@proofcore/core";
-import { browsePage, signInWithBinding } from "./browser-render.js";
+import { browsePage } from "./browser-render.js";
 import { RENDERED_DOM_SCRIPT } from "./rendered-dom.js";
-import { type PuppeteerPage, puppeteerVisitPage } from "./worker-visit.js";
+import { createSessionRenderer } from "./session-renderer.js";
+import {
+  type PuppeteerBrowser,
+  type PuppeteerPage,
+  puppeteerTabs,
+  puppeteerVisitPage,
+} from "./worker-visit.js";
 
 /** Open one address in a tab and return the document the browser made of it. */
 export async function renderInTab(page: PuppeteerPage, url: string, allowPrivate = false) {
@@ -31,6 +37,21 @@ export async function renderInTab(page: PuppeteerPage, url: string, allowPrivate
   };
 }
 
+/** The shared session over a browser that is launched on first use. Exported for tests. */
+export function browserSession(
+  launch: () => Promise<PuppeteerBrowser>
+): PageRenderer & { close(): Promise<void> } {
+  let browser: Promise<PuppeteerBrowser> | null = null;
+  const own = createSessionRenderer(puppeteerTabs(() => (browser ??= launch())));
+  const close = async () => {
+    await own.close();
+    const running = browser;
+    browser = null;
+    await running?.then((open) => open.close()).catch(() => undefined);
+  };
+  return { ...own, close, pause: close };
+}
+
 export function workerRenderer(
   binding: unknown,
   env: Record<string, string | undefined>
@@ -42,8 +63,18 @@ export function workerRenderer(
     ...(binding === undefined
       ? {}
       : {
-          async signIn(input) {
-            return signInWithBinding(binding, input);
+          /**
+           * One browser from the sign-in to the last page. It opens when the scan first needs
+           * it, and closes with the scan: the session lives exactly as long as the work.
+           */
+          async session() {
+            return browserSession(async () => {
+              const puppeteer = await import("@cloudflare/puppeteer");
+              return (await puppeteer.default.launch(binding as never, {
+                // Reading pages over HTTP leaves the browser idle longer than the default.
+                keep_alive: 600_000,
+              })) as unknown as PuppeteerBrowser;
+            });
           },
           // One browser per visit: nothing a customer's page stored outlives the visit.
           async visit(input) {

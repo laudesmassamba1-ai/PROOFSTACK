@@ -25,7 +25,7 @@ import { paywallOffer } from "../../lib/paywall.js";
 import { countVerdicts } from "../../lib/publicScan.js";
 import { announceDataChanged } from "../../lib/refresh.js";
 import { scanQuestion } from "../../lib/scanQuestion.js";
-import { type ScanStep, streamScan } from "../../lib/scanStream.js";
+import { answerScan, type ScanQuestion, type ScanStep, streamScan } from "../../lib/scanStream.js";
 import { addToTrail, pictureTaken, type TrailEntry } from "../../lib/scanTrail.js";
 import { useSession } from "../../lib/session.js";
 import { useControls } from "../../lib/useControls.js";
@@ -110,6 +110,7 @@ interface GuidedScan {
   site?: ScanSite;
   /** How the sign-in went, when one was asked for. */
   login?: { attempted: boolean; ok: boolean; reason?: string } | null;
+  session?: { renewed: number; lost: boolean };
 }
 
 const hostOf = (target: string) => {
@@ -193,6 +194,8 @@ export function StartPage(): React.ReactElement {
     host: string;
     wall: LoginWall | null;
     refusal: string | null;
+    /** Set when a running scan is waiting for this answer. */
+    question?: ScanQuestion;
   } | null>(null);
   const [checking, setChecking] = useState(false);
   /** Sites the person chose to scan from the outside: they are not asked twice. */
@@ -281,6 +284,17 @@ export function StartPage(): React.ReactElement {
     }
   };
 
+  /** Answer the scan that is waiting. Declining keeps the pages it has already read. */
+  const reply = async (question: ScanQuestion, credentials: SiteCredentials | null) => {
+    if (credentials === null) setSignIn(null);
+    try {
+      await answerScan(question, credentials);
+    } catch (caught) {
+      setSignIn(null);
+      setError(caught as ApiError);
+    }
+  };
+
   /** One scan at a time: the state below arrives a render late, a second click does not. */
   const running = useRef(false);
   const run = async (credentials?: SiteCredentials) => {
@@ -303,7 +317,9 @@ export function StartPage(): React.ReactElement {
     const host = hostOf(target);
     const included = entitled ?? (await plan());
     const scope = credentials ? "site" : (chosen ?? (included ? "site" : "page"));
-    if (!credentials && !publicOnly.current.has(host)) {
+    // A site scan reads the public pages first and asks by itself, at the sign-in page.
+    const asks = scope === "site" && !publicOnly.current.has(host);
+    if (!credentials && !asks && !publicOnly.current.has(host)) {
       const wall = await findLogin(target);
       if (wall) {
         setSignIn({ host, wall, refusal: null });
@@ -328,6 +344,8 @@ export function StartPage(): React.ReactElement {
       setTrail(next);
     };
     setTrail(scope === "site" ? walked : null);
+    /** The scan asked by itself: its questions already said what the site refused. */
+    let answered = false;
     let gesture = { fr: "Ouvre la page", en: "Opens the page" };
     const respond = () =>
       setLive((current) =>
@@ -344,8 +362,24 @@ export function StartPage(): React.ReactElement {
           ...(modules.length > 0 ? { modules } : {}),
           ...(scope === "site" ? { crawl: { maxPages } } : {}),
           ...(credentials ? { login: credentials } : {}),
+          ...(asks ? { askLogin: true } : {}),
         },
         {
+          onQuestion: (question) => {
+            answered = true;
+            setSignIn({
+              host,
+              wall: question.login,
+              refusal: question.refused
+                ? fr
+                  ? "Le site a refusé la connexion. Vérifiez l'identifiant, le mot de passe et la page de connexion."
+                  : "The site refused the sign-in. Check the username, the password and the login page."
+                : null,
+              question,
+            });
+          },
+          onQuestionClosed: (id) =>
+            setSignIn((current) => (current?.question?.id === id ? null : current)),
           onStart: (start) => setBrowser(start.browser),
           onStep: (step) => {
             // Pages are checked while others are shown: only the one shown names a picture.
@@ -374,7 +408,7 @@ export function StartPage(): React.ReactElement {
           },
         }
       );
-      const refused = credentials !== undefined && body.audit.login?.ok === false;
+      const refused = credentials !== undefined && !answered && body.audit.login?.ok === false;
       setSignIn(
         refused
           ? {
@@ -609,21 +643,29 @@ export function StartPage(): React.ReactElement {
       ) : null}
 
       <SiteLogin
-        open={signIn !== null && !busy}
+        open={signIn !== null && (!busy || signIn.question !== undefined)}
         host={signIn?.host ?? ""}
         wall={signIn?.wall ?? null}
         refusal={signIn?.refusal ?? null}
         included={entitled === true}
-        onSubmit={(credentials) => void run(credentials)}
+        running={busy || signIn !== null}
+        publicPages={signIn?.question?.publicPages}
+        onSubmit={(credentials) =>
+          signIn?.question ? void reply(signIn.question, credentials) : void run(credentials)
+        }
         onPublic={() => {
           const host = signIn?.host;
+          if (signIn?.question) {
+            void reply(signIn.question, null);
+            return;
+          }
           setSignIn(null);
           if (!host) return;
           publicOnly.current.add(host);
           // After a refusal the public report is already on screen.
           if (!signIn?.refusal) void run();
         }}
-        onClose={() => setSignIn(null)}
+        onClose={() => (signIn?.question ? void reply(signIn.question, null) : setSignIn(null))}
       />
 
       {analysis}
@@ -745,6 +787,7 @@ export function StartPage(): React.ReactElement {
           pages={site.pages}
           skipped={site.skipped}
           truncated={site.truncated}
+          sessionLost={scan.session?.lost}
           controls={controls}
         />
       ) : null}

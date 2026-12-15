@@ -78,15 +78,22 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the trail in the scan stream", () => {
   it("tells the sign-in, then each page, before the report, and never the password", async () => {
     const { body, events, trail } = await scan(PASSWORD);
-    expect(trail.slice(0, 4).map((event) => event.key)).toEqual([
+    // The public pages come first, then the sign-in.
+    const open = trail.findIndex((event) => event.key === "login:open");
+    expect(trail.slice(0, open).map((event) => event.url)).toEqual([
+      `${ORIGIN}/`,
+      `${ORIGIN}/login`,
+    ]);
+    const steps = trail.slice(open, open + 4);
+    expect(steps.map((event) => event.key)).toEqual([
       "login:open",
       "login:fill",
       "login:submit",
       "login:landed",
     ]);
     // The address is named without its query string.
-    expect(trail[0]).toMatchObject({ url: `${ORIGIN}/login`, labelEn: "Opens the sign-in page" });
-    expect(trail[3]).toMatchObject({ status: "done", url: `${ORIGIN}/home` });
+    expect(steps[0]).toMatchObject({ url: `${ORIGIN}/login`, labelEn: "Opens the sign-in page" });
+    expect(steps[3]).toMatchObject({ status: "done", url: `${ORIGIN}/home` });
 
     const pages = trail.filter((event) => event.index !== undefined);
     expect(pages.map((event) => event.title)).toEqual(
@@ -132,10 +139,10 @@ describe("the trail in the scan stream", () => {
     });
     const views = events.filter((event) => event.type === "view");
     expect(views.map((event) => event.key)).toEqual([
+      expect.stringMatching(/^page:.*\/login$/),
       "login:open",
       "login:fill",
       "login:landed",
-      expect.stringMatching(/^page:/),
       expect.stringMatching(/^page:/),
       expect.stringMatching(/^page:/),
     ]);

@@ -11,6 +11,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./page-script": {
+      "types": "./dist/page-script.d.ts",
+      "import": "./dist/page-script.js"
     }
   },
   "files": [

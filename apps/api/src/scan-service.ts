@@ -1,6 +1,7 @@
 import {
   assertScannableUrl,
   auditSite,
+  type LoginQuestion,
   type ScanModule,
   type ScanOptions,
   scanPage,
@@ -78,14 +79,34 @@ export async function runScan(
     | undefined,
   shared: Services["renderer"],
   /** How the browser visit reports and plans. The visit itself always takes place. */
-  visit: NonNullable<ScanOptions["visit"]> = {}
+  visit: NonNullable<ScanOptions["visit"]> = {},
+  /** Asks the person for an account once the public pages are read. */
+  askLogin?: AskLogin
 ): Promise<{
   result: Awaited<ReturnType<typeof scanPage>>;
   site: Awaited<ReturnType<typeof auditSite>> | null;
 }> {
   return withRendererSession(shared, (renderer) =>
-    scanWith(body, target, onProgress, renderer, visit)
+    scanWith(body, target, onProgress, renderer, visit, askLogin)
   );
+}
+
+export type AskLogin = (question: LoginQuestion) => Promise<NonNullable<ScanBody["login"]> | null>;
+
+/** The account, in the engine's words. */
+function engineLogin(
+  login: NonNullable<ScanBody["login"]>
+): NonNullable<Parameters<typeof auditSite>[0]["login"]> {
+  return {
+    loginPageUrl: login.url,
+    ...(login.endpoint === undefined ? {} : { loginUrl: login.endpoint }),
+    ...(login.verifyUrl === undefined ? {} : { verifyUrl: login.verifyUrl }),
+    email: login.email,
+    password: login.password,
+    ...(login.emailField === undefined ? {} : { emailField: login.emailField }),
+    ...(login.passwordField === undefined ? {} : { passwordField: login.passwordField }),
+    ...(login.extraFields === undefined ? {} : { extraFields: login.extraFields }),
+  };
 }
 
 async function scanWith(
@@ -93,7 +114,8 @@ async function scanWith(
   target: URL,
   onProgress: Parameters<typeof runScan>[2],
   renderer: Services["renderer"],
-  visit: NonNullable<ScanOptions["visit"]>
+  visit: NonNullable<ScanOptions["visit"]>,
+  askLogin: AskLogin | undefined
 ): ReturnType<typeof runScan> {
   refuseBlockedHost(target.toString());
   if (body.crawl === undefined && body.login === undefined) {
@@ -122,24 +144,17 @@ async function scanWith(
     // A pasted session cookie must follow the crawl too, not just the first page.
     ...(body.headers === undefined ? {} : { headers: body.headers }),
     ...(body.ownershipToken === undefined ? {} : { ownershipToken: body.ownershipToken }),
-    ...(body.login
-      ? {
-          login: {
-            loginPageUrl: body.login.url,
-            ...(body.login.endpoint === undefined ? {} : { loginUrl: body.login.endpoint }),
-            ...(body.login.verifyUrl === undefined ? {} : { verifyUrl: body.login.verifyUrl }),
-            email: body.login.email,
-            password: body.login.password,
-            ...(body.login.emailField === undefined ? {} : { emailField: body.login.emailField }),
-            ...(body.login.passwordField === undefined
-              ? {}
-              : { passwordField: body.login.passwordField }),
-            ...(body.login.extraFields === undefined
-              ? {}
-              : { extraFields: body.login.extraFields }),
+    ...(body.login ? { login: engineLogin(body.login) } : {}),
+    // Every public page as a visitor, then the account, then every page it opens.
+    publicFirst: body.crawl !== undefined,
+    ...(askLogin === undefined
+      ? {}
+      : {
+          askLogin: async (question) => {
+            const answer = await askLogin(question);
+            return answer === null ? null : engineLogin(answer);
           },
-        }
-      : {}),
+        }),
     crawl: {
       // Without an explicit crawl request the engine still reads the site's own declarations
       // (robots, sitemap) but does not roam: one page, no depth.
@@ -394,6 +409,7 @@ export async function executeScan(
             scores: site.scores,
             score: site.score,
             login: loginOutcome(site.login),
+            ...(site.session === undefined ? {} : { session: site.session }),
           }),
     }),
     ownership: result.ownership,
@@ -503,6 +519,7 @@ export async function executeScan(
             scores: site.scores,
             score: site.score,
             login: loginOutcome(site.login),
+            ...(site.session === undefined ? {} : { session: site.session }),
           }),
     } as ExecuteScanOutcome["audit"],
     preview,

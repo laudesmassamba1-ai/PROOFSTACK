@@ -1,4 +1,6 @@
-import { assertScannableUrl, type VisitPage, type VisitRequest } from "@proofcore/core";
+import { buildSnapshotExpression } from "@proofcore/adapter-browser/page-script";
+import type { VisitPage, VisitRequest } from "@proofcore/core";
+import { reachable, type SessionPage, type TabHost } from "./session-renderer.js";
 
 /**
  * The gestures of a visit over Puppeteer, for the Cloudflare Worker.
@@ -32,15 +34,95 @@ interface PuppeteerRequest {
   abort(reason?: string): Promise<void>;
 }
 
-function reachable(raw: string, allowPrivate: boolean): boolean {
-  if (/^(data|blob|about):/i.test(raw)) return true;
-  if (!/^https?:/i.test(raw)) return false;
-  try {
-    assertScannableUrl(raw, { allowPrivate });
-    return true;
-  } catch {
-    return false;
-  }
+/** The part of a Puppeteer browser a session needs. */
+export interface PuppeteerBrowser {
+  newPage(): Promise<unknown>;
+  close(): Promise<void>;
+}
+
+interface PuppeteerTab extends PuppeteerPage {
+  url(): string;
+  click(selector: string): Promise<void>;
+  close(): Promise<void>;
+  cookies(): Promise<
+    {
+      name: string;
+      value: string;
+      domain: string;
+      path: string;
+      secure: boolean;
+      httpOnly: boolean;
+    }[]
+  >;
+  setCookie(...cookies: Record<string, unknown>[]): Promise<void>;
+}
+
+type HostedPage = SessionPage & { tab: PuppeteerTab };
+
+/** The tabs of one hosted browser. They share its cookies: that is the session. */
+export function puppeteerTabs(browser: () => Promise<PuppeteerBrowser>): TabHost<HostedPage> {
+  const open = new Map<string, PuppeteerTab>();
+  return {
+    async open() {
+      const tab = (await (await browser()).newPage()) as PuppeteerTab;
+      const id = crypto.randomUUID();
+      open.set(id, tab);
+      return { id, page: sessionPage(tab) };
+    },
+    async close(id) {
+      const tab = open.get(id);
+      open.delete(id);
+      await tab?.close();
+    },
+    visitPage: (page, allowPrivate) => puppeteerVisitPage(page.tab, allowPrivate),
+  };
+}
+
+function sessionPage(tab: PuppeteerTab): HostedPage {
+  let network: { url: string; method: string; status: number; type: string }[] = [];
+  const record = (request: PuppeteerRequest, status: number) => {
+    if (network.length >= 400) return;
+    network.push({
+      url: request.url().slice(0, 500),
+      method: request.method(),
+      type: request.resourceType(),
+      status,
+    });
+  };
+  tab.on("response", (response: { status(): number; request(): PuppeteerRequest }) =>
+    record(response.request(), response.status())
+  );
+  tab.on("requestfailed", (request: PuppeteerRequest) => record(request, 0));
+  return {
+    tab,
+    get url() {
+      return tab.url();
+    },
+    get network() {
+      return network;
+    },
+    async navigate(url, options) {
+      network = [];
+      const timeout = options.timeoutMs ?? 20_000;
+      const response = await tab
+        .goto(url, { waitUntil: "networkidle2", timeout })
+        .catch((error: unknown) => {
+          // A page that polls never goes quiet. It is there all the same: read it.
+          if (error instanceof Error && /timeout/i.test(error.message)) return null;
+          throw error;
+        });
+      return { status: response?.status() ?? null, url: tab.url() };
+    },
+    evaluateScript: (expression) => tab.evaluate(expression),
+    async screenshot({ quality }) {
+      const data = await tab.screenshot({ type: "jpeg", quality, encoding: "base64" });
+      return { data: Buffer.from(String(data), "base64"), mimeType: "image/jpeg" };
+    },
+    snapshot: (options) => tab.evaluate(buildSnapshotExpression(options)),
+    click: ({ selector }) => tab.click(selector),
+    cookies: () => tab.cookies(),
+    setCookies: (cookies) => tab.setCookie(...cookies),
+  };
 }
 
 export async function puppeteerVisitPage(

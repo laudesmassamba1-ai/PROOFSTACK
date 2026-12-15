@@ -18,7 +18,10 @@ async function signUp(page: Page): Promise<void> {
 async function subscribe(page: Page): Promise<void> {
   await page.goto("/app/billing");
   await page.getByRole("button", { name: /Upgrade to Developer/i }).click();
+  await page.getByRole("checkbox", { name: /terms of sale/i }).check();
+  await page.getByRole("button", { name: "Pay by card on the secure page" }).click();
   await page.getByRole("button", { name: /^success$/i }).click();
+  await page.getByRole("link", { name: "View billing" }).click({ timeout: 15_000 });
   await expect(page.getByText(/Paid access is active/i)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -31,39 +34,47 @@ async function askForScan(page: Page): Promise<void> {
 test("a subscriber signs in to the site and gets a result for each private page", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   await signUp(page);
   await subscribe(page);
   const bodies: string[] = [];
   page.on("request", (request) => {
-    if (request.url().endsWith("/audits/stream")) bodies.push(request.postData() ?? "");
+    if (/\/audits\/(?:stream|questions\/)/.test(request.url())) {
+      bodies.push(request.postData() ?? "");
+    }
   });
   await askForScan(page);
 
   const dialog = page.getByRole("dialog", { name: "This site asks you to sign in" });
-  await expect(dialog).toBeVisible({ timeout: 30_000 });
-  expect(bodies, "nothing is spent before the answer").toHaveLength(0);
+  // The public pages are read first; the scan then asks, and waits.
+  await expect(dialog).toBeVisible({ timeout: 90_000 });
+  await expect(dialog).toContainText("2 public pages are read");
+  expect(bodies).toHaveLength(1);
 
   // Nothing typed: the dialog says what is missing and sends nothing.
-  await dialog.getByRole("button", { name: "Sign in and scan" }).click();
+  await dialog.getByRole("button", { name: "Sign in and continue" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
-  expect(bodies).toHaveLength(0);
+  expect(bodies).toHaveLength(1);
 
   // A wrong password is said, and asked again.
   await dialog.getByLabel("Email or username").fill("member@example.test");
   await dialog.getByLabel("Password", { exact: true }).fill("wrong");
-  await dialog.getByRole("button", { name: "Sign in and scan" }).click();
+  await dialog.getByRole("button", { name: "Sign in and continue" }).click();
   await expect(dialog.getByRole("alert")).toContainText("refused", { timeout: 60_000 });
 
   await dialog.getByLabel("Password", { exact: true }).fill("open sesame");
-  await dialog.getByRole("button", { name: "Sign in and scan" }).click();
+  await dialog.getByRole("button", { name: "Sign in and continue" }).click();
   const pages = page.locator(".site-pages");
   await expect(pages.getByText("/__private/invoices", { exact: true })).toBeVisible({
-    timeout: 60_000,
+    timeout: 120_000,
   });
   await expect(pages.getByText("/__private/clients", { exact: true })).toBeVisible();
   await expect(pages.getByText("/__private/dashboard", { exact: true })).toBeVisible();
   await expect(dialog).toBeHidden();
+  await expect(pages).toContainText("Before signing in: 2. After signing in: 3.");
+  // One scan, three messages: the question, a wrong answer, the right one. None readable.
+  expect(bodies).toHaveLength(3);
+  expect(bodies.join()).not.toContain("open sesame");
 
   // What is wrong on one page opens under that page.
   const invoices = pages.locator("details", {

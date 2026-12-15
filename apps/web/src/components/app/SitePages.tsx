@@ -18,11 +18,13 @@ export function SitePages({
   pages,
   skipped,
   truncated,
+  sessionLost = false,
   controls,
 }: {
   pages: SitePage[];
   skipped: { url: string; reason: string }[];
   truncated: boolean;
+  sessionLost?: boolean | undefined;
   controls: Record<string, ReportCopy>;
 }) {
   const { locale } = useI18n();
@@ -37,6 +39,8 @@ export function SitePages({
         b.counts.fail - a.counts.fail ||
         b.counts.warn - a.counts.warn
     );
+  const members = pages.filter((page) => page.access === "member").length;
+  const visitors = pages.filter((page) => page.access === "public").length;
   const measured = pages.filter((page) => page.measured).length;
   const total = pages.length + skipped.length;
   const path = (url: string) => {
@@ -69,6 +73,16 @@ export function SitePages({
         {fr
           ? `${measured} ${measured > 1 ? "pages contrôlées" : "page contrôlée"} sur ${total}. Une page non lue n'est pas une page saine.`
           : `${measured} of ${total} ${total > 1 ? "pages" : "page"} checked. A page left unread is not a healthy page.`}
+        {members > 0
+          ? fr
+            ? ` Avant connexion : ${visitors}. Après connexion : ${members}.`
+            : ` Before signing in: ${visitors}. After signing in: ${members}.`
+          : ""}
+        {sessionLost
+          ? fr
+            ? " Le site a fermé la session plusieurs fois : des pages privées peuvent manquer."
+            : " The site closed the session several times: private pages may be missing."
+          : ""}
         {truncated
           ? fr
             ? " Le scan s'est arrêté au nombre de pages choisi."
@@ -123,6 +137,9 @@ export function SitePages({
                 <strong>{path(page.url)}</strong>
                 {page.title ? <small>{page.title}</small> : null}
               </span>
+              {page.access === "member" ? (
+                <span className="site-page-access">{fr ? "Après connexion" : "Signed in"}</span>
+              ) : null}
               {page.status >= 400 ? (
                 <span className="site-page-status">HTTP {page.status}</span>
               ) : null}

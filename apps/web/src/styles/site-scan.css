@@ -193,6 +193,7 @@
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+.site-page-access,
 .site-page-status,
 .site-page-summary {
   flex: none;

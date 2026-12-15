@@ -27,6 +27,10 @@ interface Props {
   wall: LoginWall | null;
   /** Why the last attempt failed, in the words of the report. */
   refusal: string | null;
+  /** Public pages the running scan has already read, when it is the scan that asks. */
+  publicPages?: number | undefined;
+  /** The scan still runs: a refused password may have to be corrected. */
+  running: boolean;
   /** False when the current plan reads public pages only. */
   included: boolean;
   onSubmit: (credentials: SiteCredentials) => void;
@@ -47,6 +51,8 @@ export function SiteLogin({
   host,
   wall,
   refusal,
+  publicPages,
+  running,
   included,
   onSubmit,
   onPublic,
@@ -81,11 +87,18 @@ export function SiteLogin({
       setPage(wall?.loginUrl ?? "");
       element.showModal();
       first.current?.focus();
+    } else if (open && refusal) {
+      setSending(false);
     } else if (!open && element.open) {
       shut.current = true;
       element.close();
     }
   }, [open, wall, refusal]);
+
+  // Nobody needs the password any more once the scan is over: it leaves the page.
+  useEffect(() => {
+    if (!open && !running) setPassword("");
+  }, [open, running]);
 
   // Another site is another account. Closing the dialog is not another site.
   useEffect(() => {
@@ -150,13 +163,17 @@ export function SiteLogin({
         </header>
         <p className="site-login-host">{host}</p>
         <p className="ws-muted">
-          {included
+          {publicPages !== undefined
             ? fr
-              ? "Sans compte, le scan ne voit que les pages publiques. Avec un compte, il entre, ouvre chaque page et la contrôle."
-              : "Without an account, the scan only sees the public pages. With one, it goes in, opens every page and checks it."
-            : fr
-              ? "Votre formule actuelle contrôle une page publique. Entrer avec un compte et lire toutes les pages demande un abonnement."
-              : "Your current plan checks one public page. Signing in and reading every page needs a subscription."}
+              ? `${publicPages > 1 ? `Les ${publicPages} pages publiques sont lues.` : "La page publique est lue."} Donnez un compte pour ouvrir et contrôler aussi les pages privées.`
+              : `${publicPages > 1 ? `The ${publicPages} public pages are read.` : "The public page is read."} Give an account to open and check the private pages too.`
+            : included
+              ? fr
+                ? "Sans compte, le scan ne voit que les pages publiques. Avec un compte, il entre, ouvre chaque page et la contrôle."
+                : "Without an account, the scan only sees the public pages. With one, it goes in, opens every page and checks it."
+              : fr
+                ? "Votre formule actuelle contrôle une page publique. Entrer avec un compte et lire toutes les pages demande un abonnement."
+                : "Your current plan checks one public page. Signing in and reading every page needs a subscription."}
         </p>
 
         {included ? (
@@ -268,7 +285,13 @@ export function SiteLogin({
 
         <footer>
           <button type="button" className="app-btn app-btn-lg" onClick={onPublic}>
-            {fr ? "Pages publiques seulement" : "Public pages only"}
+            {publicPages !== undefined
+              ? fr
+                ? "Terminer sans connexion"
+                : "Finish without signing in"
+              : fr
+                ? "Pages publiques seulement"
+                : "Public pages only"}
           </button>
           {included ? (
             <button
@@ -278,7 +301,13 @@ export function SiteLogin({
               aria-busy={sending || undefined}
             >
               {sending ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
-              {fr ? "Se connecter et scanner" : "Sign in and scan"}
+              {publicPages !== undefined
+                ? fr
+                  ? "Se connecter et continuer"
+                  : "Sign in and continue"
+                : fr
+                  ? "Se connecter et scanner"
+                  : "Sign in and scan"}
             </button>
           ) : (
             <Link to="/app/billing" className="app-btn app-btn-primary app-btn-lg">

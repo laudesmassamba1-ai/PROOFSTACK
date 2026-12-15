@@ -21,6 +21,7 @@ export async function sweepExpired(services: Services): Promise<void> {
   await services.store.purgeExpiredIdempotencyKeys(now);
   await purgeExpiredRateLimits(services.db, now);
   await services.store.purgeOldEmails(now);
+  await services.store.purgeScanQuestions(now);
   await sendDueBillingEmails(services);
 }
 

@@ -1,4 +1,4 @@
-import { API_BASE, ApiError } from "./api.js";
+import { API_BASE, ApiError, apiFetch } from "./api.js";
 import type { TrailEntry } from "./scanTrail.js";
 
 /**
@@ -31,7 +31,25 @@ export interface ScanView {
   key?: string;
 }
 
+/** The scan has read the public pages and asks for an account to go further. */
+export interface ScanQuestion {
+  id: string;
+  publicKey: string;
+  login: {
+    detected: boolean;
+    loginUrl: string | null;
+    emailField: string | null;
+    passwordField: string | null;
+  };
+  /** The site refused the previous answer. */
+  refused: boolean;
+  publicPages: number;
+}
+
 export interface ScanStreamEvents {
+  onQuestion?: (question: ScanQuestion) => void;
+  /** Answered, skipped or too late: nothing waits any more. */
+  onQuestionClosed?: (id: string) => void;
   onStep: (step: ScanStep) => void;
   onView?: (view: ScanView) => void;
   /** One step of a site scan: the sign-in, then each page opened. */
@@ -41,6 +59,10 @@ export interface ScanStreamEvents {
 }
 
 type StreamMessage = {
+  publicKey?: string;
+  login?: ScanQuestion["login"];
+  refused?: boolean;
+  publicPages?: number;
   key?: string;
   kind?: string;
   title?: string;
@@ -88,6 +110,53 @@ function readTrail(message: StreamMessage): TrailEntry | null {
     if (typeof value === "number") entry[field] = value;
   }
   return entry;
+}
+
+const base64 = (bytes: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes as ArrayBuffer)));
+
+/**
+ * Answer the running scan. The account is sealed here with the key of this one question: what
+ * travels and waits on the server can be opened by the scan that asked, and by nothing else.
+ */
+export async function answerScan(
+  question: Pick<ScanQuestion, "id" | "publicKey">,
+  answer: object | null
+): Promise<void> {
+  let body: object = { skip: true };
+  if (answer !== null) {
+    const curve = { name: "ECDH", namedCurve: "P-256" };
+    const theirs = await crypto.subtle.importKey(
+      "raw",
+      Uint8Array.from(atob(question.publicKey), (char) => char.charCodeAt(0)),
+      curve,
+      false,
+      []
+    );
+    const own = await crypto.subtle.generateKey(curve, false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey(
+      { name: "ECDH", public: theirs },
+      own.privateKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt"]
+    );
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      new TextEncoder().encode(JSON.stringify(answer))
+    );
+    body = {
+      publicKey: base64(await crypto.subtle.exportKey("raw", own.publicKey)),
+      iv: base64(iv),
+      data: base64(data),
+    };
+  }
+  await apiFetch(`/api/v1/audits/questions/${encodeURIComponent(question.id)}`, {
+    method: "POST",
+    body,
+  });
 }
 
 export async function streamScan<TAudit, TComparison = null, TPreview = null>(
@@ -160,6 +229,16 @@ export async function streamScan<TAudit, TComparison = null, TPreview = null>(
       } else if (message.type === "trail") {
         const entry = readTrail(message);
         if (entry) events.onTrail?.(entry);
+      } else if (message.type === "question" && message.id && message.publicKey && message.login) {
+        events.onQuestion?.({
+          id: message.id,
+          publicKey: message.publicKey,
+          login: message.login,
+          refused: message.refused === true,
+          publicPages: message.publicPages ?? 0,
+        });
+      } else if (message.type === "question_closed" && message.id) {
+        events.onQuestionClosed?.(message.id);
       } else if (message.type === "start") {
         events.onStart?.({ browser: message.browser === true });
       } else if (

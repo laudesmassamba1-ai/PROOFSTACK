@@ -86,6 +86,11 @@ export interface CrawlOptions {
   headers?: Record<string, string>;
   /** `Cookie` header supplier, so a session jar can drive the whole crawl. */
   cookieHeader?: (url: string) => string | null;
+  /**
+   * Called with each page read; `true` means "read it once more". A signed-in crawl uses it
+   * to notice that the site closed the session, sign in again, and not lose the page.
+   */
+  again?: (page: CrawlPage) => Promise<boolean>;
   /** SSRF guard, injected so the CLI can allow a local target and the API cannot. */
   guard?: (url: URL) => void;
   /**
@@ -152,16 +157,56 @@ const SKIP_EXTENSIONS = new Set([
   "csv",
 ]);
 
-/** Paths that mutate or end a session: a crawler must never follow them. */
+/**
+ * Addresses that end a session, in the spellings sites really use: `/logout`, `/log-out`,
+ * `/users/sign_out`, `/wp-login.php?action=logout`, `/se-d%C3%A9connecter`, `/session/end`.
+ * A whole word is required: `/blog-output` is an article.
+ */
+const ENDS_SESSION =
+  /(?:^|[^a-z])(?:(?:log|sign)[-_. ]?(?:out|off)|(?:se[-_ ]?)?d[ée]connect(?:er|e|ion)?|d[ée]connexion|disconnect|end[-_]?session|sessions?\/(?:end|destroy|close|delete)|abmelden|ausloggen|cerrar[-_ ]?sesi[oó]n|encerrar[-_ ]?sess[aã]o)(?:$|[^a-z])/i;
+/** The same, as a person reads it on the link. */
+const SIGN_OUT_LABEL =
+  /^(?:log ?out|log ?off|sign ?out|sign ?off|(?:se |me )?d[ée]connecter|d[ée]connexion|quitter la session|abmelden|ausloggen|cerrar sesi[oó]n|salir|sair|esci)$/i;
+
+/** True when following this address would sign the visitor out. */
+export function endsSession(url: string): boolean {
+  const parsed = safeUrl(url);
+  if (!parsed) return false;
+  const address = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  try {
+    return ENDS_SESSION.test(decodeURIComponent(address));
+  } catch {
+    return ENDS_SESSION.test(address);
+  }
+}
+
+/** Links a page itself calls "Sign out", whatever their address says. */
+function signOutLinks(html: string, pageUrl: string): string[] {
+  const found: string[] = [];
+  for (const match of html.matchAll(/<a\b((?:"[^"]*"|'[^']*'|[^'">])*)>([\s\S]{0,600}?)<\/a>/gi)) {
+    const attributes = match[1] ?? "";
+    const words = (match[2] ?? "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&eacute;/gi, "é")
+      .replace(/&nbsp;|\s+/g, " ")
+      .trim();
+    const named = [words, attributeOf(attributes, "aria-label"), attributeOf(attributes, "title")];
+    if (!named.some((name) => name && SIGN_OUT_LABEL.test(name.trim()))) continue;
+    const href = attributeOf(attributes, "href");
+    if (href && !href.startsWith("#") && URL.canParse(href, pageUrl)) {
+      found.push(new URL(href, pageUrl).toString());
+    }
+  }
+  return found;
+}
+
+/** Paths that change something: a crawler must never follow them. */
 const NEVER_FOLLOW = [
-  /\/logout\b/i,
-  /\/signout\b/i,
-  /\/deconnexion\b/i,
   /\/delete\b/i,
   /\/remove\b/i,
   /\/unsubscribe\b/i,
   /\/cancel\b/i,
-  /\?.*(?:logout|delete|destroy)=/i,
+  /\?.*(?:delete|destroy)=/i,
 ];
 
 export async function crawlSite(
@@ -186,6 +231,9 @@ export async function crawlSite(
   const guard = options.guard ?? (() => undefined);
   guard(start);
   const origin = start.origin;
+
+  /** Addresses some page named "Sign out": refused on every page, icon or not. */
+  const signOuts = new Set<string>();
 
   let requests = 0;
   const fetchPage = async (
@@ -330,6 +378,9 @@ export async function crawlSite(
         origin,
         followHashRoutes
       );
+      for (const link of signOutLinks(documentHtml, page.finalUrl)) {
+        signOuts.add(normalizeUrl(link));
+      }
       page.links = internal;
       page.externalLinks = external;
     }
@@ -441,8 +492,10 @@ export async function crawlSite(
 
   /** Addresses that were or will be opened: what a live view can count without guessing. */
   const expected = new Set<string>();
+  const refused = (url: string): boolean =>
+    shouldSkip(url, options.exclude) || signOuts.has(normalizeUrl(url));
   const expect = (url: string): void => {
-    if (allowedByRobots(url) && !shouldSkip(url, options.exclude)) expected.add(normalizeUrl(url));
+    if (allowedByRobots(url) && !refused(url)) expected.add(normalizeUrl(url));
   };
   for (const seed of seeds) expect(seed);
   const enqueue = (url: string, depth: number): void => {
@@ -489,11 +542,14 @@ export async function crawlSite(
           skipped.push({ url: item.url, reason: "disallowed by robots.txt" });
           return null;
         }
-        if (shouldSkip(item.url, options.exclude)) {
+        if (refused(item.url)) {
           skipped.push({ url: item.url, reason: "excluded by pattern" });
           return null;
         }
-        const fetched = await fetchPage(item.url, item.depth);
+        let fetched = await fetchPage(item.url, item.depth);
+        if (options.again && (await options.again(fetched.page))) {
+          fetched = await fetchPage(item.url, item.depth);
+        }
         // An internal path that redirects to another origin (OAuth start, SSO portal,
         // external help centre) is a door, not a page of this site. Measuring the
         // provider's login screen as if it were the product would corrupt the report.
@@ -576,6 +632,7 @@ function shouldSkip(url: string, exclude: RegExp[] | undefined): boolean {
   if (!parsed) return true;
   const extension = parsed.pathname.split(".").pop()?.toLowerCase() ?? "";
   if (SKIP_EXTENSIONS.has(extension)) return true;
+  if (endsSession(url)) return true;
   if (NEVER_FOLLOW.some((pattern) => pattern.test(parsed.pathname + parsed.search))) return true;
   return (exclude ?? []).some((pattern) => pattern.test(url));
 }
