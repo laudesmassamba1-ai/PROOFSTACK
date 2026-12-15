@@ -28,9 +28,9 @@ Un seul onglet à la fois (`--concurrency=1`) : 8 Go de mémoire suffisent.
 
 | Fichier            | Contenu                                                        |
 | ------------------ | -------------------------------------------------------------- |
-| `src/Film.tsx`     | le film ; `T` donne les images clés de la visite                |
+| `src/Film.tsx`     | le film ; `T` donne les images clés de la visite               |
 | `src/Banners.tsx`  | les images de partage                                          |
-| `src/DemoSite.tsx` | le site d'exemple, inventé et marqué « Exemple »                |
+| `src/DemoSite.tsx` | le site d'exemple, inventé et marqué « Exemple »               |
 | `src/Paint.tsx`    | la matière peinte ; suit `apps/web/.../landing/PaintStage.tsx` |
 
 Le logo et les petites formes sont importés de `apps/web/src/components/brand`.

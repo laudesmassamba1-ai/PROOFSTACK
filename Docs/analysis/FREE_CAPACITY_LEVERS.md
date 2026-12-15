@@ -10,7 +10,7 @@ Date : 2026-12-14. VPS : `adresse du serveur`, 4 vCPU / 6 Go, LXC (swap impossib
 
 | Élément                              | Valeur constatée                                              |
 | ------------------------------------ | ------------------------------------------------------------- |
-| Résolution DNS de `proofcore.online` | **`adresse du serveur` en direct** — pas de CDN                    |
+| Résolution DNS de `proofcore.online` | **`adresse du serveur` en direct** — pas de CDN               |
 | En-tête `cf-cache-status`            | **absent** (trafic non proxifié)                              |
 | HTML : `Cache-Control`               | `no-cache` (aucun `s-maxage`)                                 |
 | Assets : `Cache-Control`             | `public, max-age=31536000, immutable` + `X-Cache-Status: HIT` |

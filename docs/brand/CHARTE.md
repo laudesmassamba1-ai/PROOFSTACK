@@ -22,22 +22,22 @@ Papier `#eef0ec` sur encre `#0b0b0b`, ou l'inverse. Peint en grand, le symbole e
 
 ## Typographies
 
-| Rôle | Police | Licence |
-| --- | --- | --- |
-| Titres | Funnel Display 700 | OFL |
-| Textes | Instrument Sans | OFL |
-| Relevés, adresses, petites étiquettes | Martian Mono, JetBrains Mono | OFL |
+| Rôle                                  | Police                       | Licence |
+| ------------------------------------- | ---------------------------- | ------- |
+| Titres                                | Funnel Display 700           | OFL     |
+| Textes                                | Instrument Sans              | OFL     |
+| Relevés, adresses, petites étiquettes | Martian Mono, JetBrains Mono | OFL     |
 
 Toutes sont servies par notre domaine (`tooling/scripts/fetch-fonts.mjs`).
 
 ## Mouvement
 
-| État | Ce qui bouge | Durée |
-| --- | --- | --- |
-| Arrivée | les quartiers se mettent en place, les lettres montent, le curseur vise | 760 ms, une fois |
-| Test en cours | un quartier, puis l'autre, puis le curseur | s'arrête seul |
-| Résultat | le curseur frappe le centre, la cible encaisse | 460 ms |
-| Survol de l'en-tête | le curseur recule, prêt à viser | 220 ms |
+| État                | Ce qui bouge                                                            | Durée            |
+| ------------------- | ----------------------------------------------------------------------- | ---------------- |
+| Arrivée             | les quartiers se mettent en place, les lettres montent, le curseur vise | 760 ms, une fois |
+| Test en cours       | un quartier, puis l'autre, puis le curseur                              | s'arrête seul    |
+| Résultat            | le curseur frappe le centre, la cible encaisse                          | 460 ms           |
+| Survol de l'en-tête | le curseur recule, prêt à viser                                         | 220 ms           |
 
 Rien ne bouge si la personne a demandé moins d'animations.
 

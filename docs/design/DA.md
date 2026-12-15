@@ -90,13 +90,13 @@ Grille de 4 px. Rayons : 10 pour un contrôle, 16 pour un panneau, 24 pour une g
 
 ## Mouvement
 
-| Geste                   | Durée      | Courbe                             |
-| ----------------------- | ---------- | ---------------------------------- |
-| Appui (échelle 0,97)    | 140 ms     | `--ws-out`                         |
-| Menu, infobulle         | 160 ms     | `--ws-out`, depuis le déclencheur  |
-| Entrée d'un écran       | 280 ms     | 8 px et opacité, décalage de 40 ms |
-| Panneau, fenêtre        | 320 ms     | `cubic-bezier(0.32, 0.72, 0, 1)`   |
-| Changement d'onglet     | 220 ms     | le fond glisse, le texte reste     |
-| Action faite au clavier | aucune     |                                    |
+| Geste                   | Durée  | Courbe                             |
+| ----------------------- | ------ | ---------------------------------- |
+| Appui (échelle 0,97)    | 140 ms | `--ws-out`                         |
+| Menu, infobulle         | 160 ms | `--ws-out`, depuis le déclencheur  |
+| Entrée d'un écran       | 280 ms | 8 px et opacité, décalage de 40 ms |
+| Panneau, fenêtre        | 320 ms | `cubic-bezier(0.32, 0.72, 0, 1)`   |
+| Changement d'onglet     | 220 ms | le fond glisse, le texte reste     |
+| Action faite au clavier | aucune |                                    |
 
 Seuls `transform`, `opacity` et `clip-path` bougent. Le survol est réservé aux souris. Avec la réduction des animations, il ne reste que l'opacité.

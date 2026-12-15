@@ -9,16 +9,16 @@
 
 ## Le script
 
-| Temps  | À l'écran                                           | À dire                                                                                         |
-| ------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 0 s    | Page d'accueil                                      | « Votre site marche chez vous. Marche-t-il pour quelqu'un d'autre ? »                          |
-| 8 s    | ⌘K, collez l'adresse, Entrée                        | « Je donne une adresse. Rien à installer. »                                                    |
-| 15 s   | La visite en direct                                 | « Un vrai navigateur utilise la page comme une personne. Il n'envoie rien et ne paie rien. »   |
-| 30 s   | Les gestes : clavier, trois écritures, téléphone   | « Il avance au clavier, il écrit un nom en arabe, il reprend la visite sur un téléphone. »     |
-| 45 s   | Le rapport                                          | « Cinq contrôles. Une forme pleine, c'est mesuré. En pointillé, personne n'a regardé. »        |
-| 60 s   | Ouvrez un point en échec                            | « Ce que le navigateur a vu, pourquoi c'est important, quoi faire. »                           |
-| 72 s   | « Demander comment corriger »                       | « L'assistant part de ces mesures. »                                                           |
-| 82 s   | Accueil de l'espace, le disque peint                | « Je corrige, je relance, le disque se remplit. Il marche. Maintenant, c'est prouvé. »         |
+| Temps | À l'écran                                        | À dire                                                                                       |
+| ----- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| 0 s   | Page d'accueil                                   | « Votre site marche chez vous. Marche-t-il pour quelqu'un d'autre ? »                        |
+| 8 s   | ⌘K, collez l'adresse, Entrée                     | « Je donne une adresse. Rien à installer. »                                                  |
+| 15 s  | La visite en direct                              | « Un vrai navigateur utilise la page comme une personne. Il n'envoie rien et ne paie rien. » |
+| 30 s  | Les gestes : clavier, trois écritures, téléphone | « Il avance au clavier, il écrit un nom en arabe, il reprend la visite sur un téléphone. »   |
+| 45 s  | Le rapport                                       | « Cinq contrôles. Une forme pleine, c'est mesuré. En pointillé, personne n'a regardé. »      |
+| 60 s  | Ouvrez un point en échec                         | « Ce que le navigateur a vu, pourquoi c'est important, quoi faire. »                         |
+| 72 s  | « Demander comment corriger »                    | « L'assistant part de ces mesures. »                                                         |
+| 82 s  | Accueil de l'espace, le disque peint             | « Je corrige, je relance, le disque se remplit. Il marche. Maintenant, c'est prouvé. »       |
 
 ## Si quelque chose tourne mal
 
