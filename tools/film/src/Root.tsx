@@ -10,7 +10,6 @@ import {
   XHeader,
 } from "./Banners";
 import { FILM, Film } from "./Film";
-import { LOOP, Loop } from "./Loop";
 
 export function Root() {
   return (
@@ -22,14 +21,6 @@ export function Root() {
         fps={30}
         width={1920}
         height={1080}
-      />
-      <Composition
-        id="visite"
-        component={Loop}
-        durationInFrames={LOOP}
-        fps={30}
-        width={1600}
-        height={1000}
         defaultProps={{ locale: "fr" as const }}
       />
       <Folder name="Bannieres">

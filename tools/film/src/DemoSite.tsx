@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { DISPLAY, NAMES, SANS } from "./fonts";
+import { NAMES, SANS, SITE } from "./fonts";
 
 /**
  * The example site. It belongs to nobody: a pottery workshop on a reserved address, with
@@ -152,7 +152,7 @@ function Header({ current }: { current?: BoxName }) {
           height: BOXES.logo.h,
           display: "flex",
           alignItems: "center",
-          fontFamily: DISPLAY,
+          fontFamily: SITE,
           fontWeight: 620,
           fontStretch: "112%",
           fontSize: 24,
@@ -172,7 +172,7 @@ function Header({ current }: { current?: BoxName }) {
 }
 
 const heading = (size: number): CSSProperties => ({
-  fontFamily: DISPLAY,
+  fontFamily: SITE,
   fontWeight: 560,
   fontStretch: "106%",
   fontSize: size,
@@ -381,7 +381,7 @@ export function Phone({ height }: { height: number }) {
     >
       <div
         style={abs(20, 24, {
-          fontFamily: DISPLAY,
+          fontFamily: SITE,
           fontWeight: 620,
           fontStretch: "112%",
           fontSize: 20,

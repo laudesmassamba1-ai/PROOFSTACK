@@ -17,7 +17,6 @@ Il faut `ffmpeg` et les polices Noto Sans, Noto Sans Arabic et Noto Sans CJK SC 
 pnpm studio                                        # aperçu
 bash scripts/render.sh stills film 60,530,1019     # images à regarder, dans out/stills
 bash scripts/render.sh banners                     # apps/web/public/og
-bash scripts/render.sh loop                        # apps/web/public/film/visite.{mp4,webm,jpg}
 bash scripts/render.sh film                        # apps/web/public/film/proofcore-fr.{mp4,webm,jpg}
 bash scripts/render.sh all
 rm -rf out                                         # masters et images de contrôle
@@ -30,7 +29,6 @@ Un seul onglet à la fois (`--concurrency=1`) : 8 Go de mémoire suffisent.
 | Fichier            | Contenu                                                        |
 | ------------------ | -------------------------------------------------------------- |
 | `src/Film.tsx`     | le film ; `T` donne les images clés de la visite                |
-| `src/Loop.tsx`     | la boucle de la page Produit                                   |
 | `src/Banners.tsx`  | les images de partage                                          |
 | `src/DemoSite.tsx` | le site d'exemple, inventé et marqué « Exemple »                |
 | `src/Paint.tsx`    | la matière peinte ; suit `apps/web/.../landing/PaintStage.tsx` |

@@ -28,9 +28,16 @@ void Promise.all([
   face("Archivo", "archivo-latin-ext-5717f3705966", "100 900", LATIN_EXT, "62% 125%"),
   face("Instrument Sans", "instrument-sans-latin-2ee17598a98d", "400 700", LATIN, "100%"),
   face("Instrument Sans", "instrument-sans-latin-ext-c4fcfea41f2c", "400 700", LATIN_EXT, "100%"),
+  face("Funnel Display", "funnel-display-latin-c7d6c1438efb", "300 800", LATIN, "100%"),
+  face("Funnel Display", "funnel-display-latin-ext-34b6b437e77c", "300 800", LATIN_EXT, "100%"),
+  face("Martian Mono", "martian-mono-latin-d0be3a78a854", "100 800", LATIN, "100%"),
 ]);
 
-export const DISPLAY = '"Archivo", sans-serif';
+export const DISPLAY = '"Funnel Display", sans-serif';
+/** The name: the face of a test report. */
+export const REPORT = '"Martian Mono", monospace';
+/** The example site has its own voice: it is not ours. */
+export const SITE = '"Archivo", sans-serif';
 export const SANS = '"Instrument Sans", sans-serif';
 /** A typed name mixes three scripts: one family per script, taken from the machine. */
 export const NAMES = '"Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC", sans-serif';

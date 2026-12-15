@@ -159,6 +159,9 @@ function strokes(context: CanvasRenderingContext2D, radius: number, done: number
 
 export interface PaintProps {
   shape: ShapeName;
+  /** The shape it is turning into, and how far it has got. */
+  to?: ShapeName;
+  morph?: number;
   width: number;
   height: number;
   /** Centre and radius, in pixels of this layer. */
@@ -175,12 +178,29 @@ export interface PaintProps {
 
 export function Paint(props: PaintProps) {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const { shape, width, height, x, y, radius, turn = 0, paint, outline = 0, line = 3 } = props;
+  const {
+    shape,
+    to = shape,
+    morph = 0,
+    width,
+    height,
+    x,
+    y,
+    radius,
+    turn = 0,
+    paint,
+    outline = 0,
+    line = 3,
+  } = props;
 
   useLayoutEffect(() => {
     const context = ref.current?.getContext("2d");
     if (!context) return;
-    const points = SHAPES[shape];
+    // Both outlines start at the top and run clockwise: the paint flows, it never folds.
+    const points = SHAPES[shape].map(([px, py], i): Point => {
+      const [qx, qy] = SHAPES[to][i];
+      return [px + (qx - px) * morph, py + (qy - py) * morph];
+    });
     const cos = Math.cos(turn);
     const sin = Math.sin(turn);
     const trace = (target: CanvasRenderingContext2D, wobble: number, share = 1) => {
@@ -230,7 +250,7 @@ export function Paint(props: PaintProps) {
       under.drawImage(mask, 0, 0);
     }
     context.drawImage(layer, 0, 0);
-  }, [shape, width, height, x, y, radius, turn, paint, outline, line]);
+  }, [shape, to, morph, width, height, x, y, radius, turn, paint, outline, line]);
 
   return (
     <canvas
