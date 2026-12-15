@@ -42,7 +42,6 @@ body:has(.ob-shell) .app-footer {
   display: block;
   height: 100%;
   background: var(--ob-red);
-  transition: width var(--dur-enter) var(--ease-emphasized);
 }
 
 /* ── Le rail : l'index imprimé du dossier ───────────────────────────────── */

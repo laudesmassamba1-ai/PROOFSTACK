@@ -506,7 +506,7 @@ export function Overview() {
                  made the panel say its own name twice. */
               <Empty title={null} body={t("ws.overview.failures.empty")} />
             ) : (
-              <ul className="app-failure-list">
+              <ul className="app-failure-list ws-arrive">
                 {data.recentFailures.slice(0, 5).map((finding, findingIndex) => (
                   <li key={finding.id} style={{ "--i": findingIndex } as React.CSSProperties}>
                     <Link to="/app/remediations" className="app-failure-row">

@@ -252,7 +252,7 @@ export function RemediationsPage() {
                         {group.length} {group.length > 1 ? "points" : "point"}
                       </p>
                     </header>
-                    <ul className="ws-findings">
+                    <ul className="ws-findings ws-arrive">
                       {group.map((point) => {
                         const copy = point.fingerprint ? controls[point.fingerprint] : undefined;
                         const site = sites[point.projectId];

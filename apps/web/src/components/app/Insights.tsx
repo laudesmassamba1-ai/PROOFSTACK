@@ -152,7 +152,7 @@ export function SeverityBreakdown({
           </span>
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">
             <div
-              className="h-full rounded-full transition-all"
+              className="h-full rounded-full"
               style={{
                 width: `${Math.max(entry.count > 0 ? 4 : 0, (entry.count / max) * 100)}%`,
                 backgroundColor: SEVERITY_COLORS[entry.severity] ?? "#94a3b8",

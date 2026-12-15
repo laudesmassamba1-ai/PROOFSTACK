@@ -219,7 +219,7 @@ export function ProjectDetail() {
       />
 
       {notConfigured ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-warning/40 bg-warning/5 px-4 py-3 text-xs">
+        <div className="scr-notice">
           <span className="min-w-0 flex-1">
             {fr
               ? "Les modules WORLD, FLOW et EXIT n'ont pas encore de cible enregistrée. L'audit IA fonctionne déjà sur les fichiers importés."

@@ -1147,15 +1147,15 @@
 }
 .scr-checklist > li {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: 4rem minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: 1.5rem;
   padding-block: 1.5rem;
 }
 .scr-checklist > li + li {
   border-top: 1px solid var(--ws-line);
 }
-.scr-checklist > li > svg {
-  margin-top: 0.1rem;
+.scr-checklist > li > canvas {
+  margin-top: -0.15rem;
 }
 .scr-checklist h3 {
   font-size: 1.125rem;
@@ -1452,6 +1452,8 @@
   margin-top: 1.5rem;
 }
 .app-shell .scr .files-promise {
+  font-family: inherit;
+  letter-spacing: normal;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1594,8 +1596,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .scr-checklist > li {
-    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-columns: 4rem minmax(0, 1fr);
     gap: 0.75rem 1.1rem;
+  }
+  .scr-checklist > li > canvas {
+    grid-row: 1 / span 2;
   }
   .scr-checklist > li > :last-child {
     grid-column: 2;
@@ -1652,4 +1657,172 @@
   .app-shell .scr .app-table.app-table-stack td > * {
     justify-self: start;
   }
+}
+
+/* ---- phones: what did not fit at 390 px ---- */
+.app-shell .scr :is(.files-promise, .terminal-error) > svg {
+  flex: none;
+}
+.app-shell .scr .flow-step-head {
+  min-width: 0;
+}
+.app-shell .scr .flow-step-tools {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .app-shell .scr .flow-step-head .flow-step-kind {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .app-shell .scr .flow-step:not(.flow-step-new) > fieldset {
+    min-width: 0;
+  }
+  .app-shell .scr .flow-add {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .scr .flow-add legend {
+    grid-column: 1 / -1;
+  }
+  .app-shell .scr .flow-add > button {
+    justify-content: flex-start;
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    white-space: normal;
+    text-align: left;
+  }
+  .scr-people > li > .min-w-0 {
+    flex: 1 1 calc(100% - 4rem);
+  }
+  .app-shell .scr .scr-people .scr-select {
+    flex: 1 1 8rem;
+  }
+  .terminal-actions > .app-btn {
+    padding-inline: 0.7rem;
+  }
+}
+
+/* ---- phones: the sentence explains the title, so it comes before the buttons ---- */
+@media (max-width: 640px) {
+  .app-shell .scr .app-page-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .app-shell .scr .app-page-head-row {
+    display: contents;
+  }
+  .app-shell .scr .app-page-actions {
+    order: 2;
+    margin-top: 1rem;
+  }
+}
+
+/* ---- funnel: the same bars as the usage table ---- */
+.app-shell .scr .funnel-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ws-line);
+}
+.app-shell .scr .funnel-bar-fill {
+  border-radius: inherit;
+}
+.app-shell .scr :is(.funnel-row-label, .funnel-row-value) {
+  font-size: 0.9063rem;
+}
+.app-shell .scr .funnel-row-value {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- project: a notice reads as a line, and the tabs keep their distance ---- */
+.scr-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 1.5rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--ws-line);
+  border-radius: 16px;
+  background: var(--ws-1);
+  color: var(--ws-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.scr-notice > span {
+  flex: 1 1 16rem;
+}
+.app-shell .scr .project-tabs {
+  margin-bottom: 1rem;
+}
+.app-shell .scr .project-tabs > button {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .app-shell .scr .project-tabs > button {
+    gap: 0.4rem;
+    padding-inline: 0.55rem;
+    font-size: 0.875rem;
+  }
+  .app-shell .scr .flow-step-head .flow-step-kind {
+    padding-inline: 0.5rem 1rem;
+    font-size: 0.9375rem;
+  }
+}
+
+/* ---- the advised plan keeps the rounded corners of its panel ---- */
+.scr-plans {
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  .app-shell .scr .files-promise {
+    text-align: left;
+  }
+  .app-shell .scr .terminal-actions {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+  }
+  .app-shell .scr .terminal-actions > .app-btn {
+    padding-inline: 0.65rem;
+  }
+  .app-shell .scr .terminal-status {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* ---- phones: the name of a step stays whole ---- */
+@media (max-width: 430px) {
+  .app-shell .scr .flow-step {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .app-shell .scr .flow-step::before {
+    left: calc(0.875rem - 1px);
+  }
+  .flow-node {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .app-shell .scr .flow-step:not(.flow-step-new) > fieldset {
+    padding-inline: 0.75rem;
+  }
+  .app-shell .scr .flow-step-head {
+    gap: 0;
+  }
+}
+
+/* ---- an address or an e-mail is one long word: it may break, it may not leave its frame ---- */
+.app-shell {
+  overflow-wrap: break-word;
+}
+
+/* A button named after a site may be long: it wraps instead of leaving the page. */
+.app-shell .scr .app-btn.scr-wrap {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
 }

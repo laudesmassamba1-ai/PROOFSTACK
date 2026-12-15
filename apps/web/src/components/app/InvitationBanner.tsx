@@ -92,8 +92,8 @@ export function InvitationBanner(): React.ReactElement | null {
             <p className="app-invite-title">
               {fr
                 ? items.length === 1
-                  ? "Une invitation t'attend"
-                  : `${items.length} invitations t'attendent`
+                  ? "Une invitation vous attend"
+                  : `${items.length} invitations vous attendent`
                 : items.length === 1
                   ? "One invitation is waiting"
                   : `${items.length} invitations are waiting`}

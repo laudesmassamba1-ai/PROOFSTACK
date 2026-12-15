@@ -213,7 +213,7 @@ export function Admin() {
 
   if (error) {
     return (
-      <>
+      <div className="scr">
         <PageHeader title={t("admin.title")} description={t("admin.description")} />
         <ErrorState error={error} onRetry={() => void load()} />
         {errorCode === "admin_required" ? (
@@ -224,14 +224,14 @@ export function Admin() {
             {t("admin.error.notConfigured")}
           </p>
         ) : null}
-      </>
+      </div>
     );
   }
 
   if (!data) return <Loading label={t("admin.loading")} />;
 
   return (
-    <>
+    <div className="scr">
       <PageHeader
         title={t("admin.title")}
         description={t("admin.signedInAs", { email: data.admin.email })}
@@ -583,7 +583,7 @@ export function Admin() {
       <SupportQueue />
 
       <p className="mt-6 text-xs leading-relaxed text-muted">{t("admin.footer")}</p>
-    </>
+    </div>
   );
 }
 

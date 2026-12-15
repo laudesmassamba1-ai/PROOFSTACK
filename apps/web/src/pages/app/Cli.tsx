@@ -270,7 +270,7 @@ export function Cli() {
               <Link
                 key={project.id}
                 to={`/app/projects/${project.id}`}
-                className="app-btn app-btn-sm"
+                className="app-btn app-btn-sm scr-wrap"
               >
                 {project.name}
               </Link>

@@ -62,7 +62,7 @@ export function ScanField({
           autoComplete="url"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="votresite.com"
+          placeholder={fr ? "votresite.com" : "yoursite.com"}
           value={value}
           aria-invalid={invalid || undefined}
           aria-describedby={`${id}-note`}

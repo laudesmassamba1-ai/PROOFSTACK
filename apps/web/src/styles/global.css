@@ -1703,15 +1703,17 @@ body {
 .run-score-fill {
   display: block;
   height: 100%;
-  width: 0;
+  width: 87%;
   border-radius: 0;
   background: var(--da-encre);
-  transition: width 900ms var(--ease-emphasized);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 900ms var(--ease-emphasized);
   transition-delay: var(--d, 0ms);
 }
 
 .run-artifact.is-in .run-score-fill {
-  width: 87%;
+  transform: none;
 }
 
 .run-score-num {
@@ -3903,9 +3905,7 @@ body {
   align-items: center;
   padding: 20px 4px;
   border-bottom: 1px solid var(--rule);
-  transition:
-    background 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    padding 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: background 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .app-project-row:hover {
@@ -5596,7 +5596,6 @@ body {
   height: 100%;
   border-radius: 0;
   background: var(--ink-soft);
-  transition: width 260ms var(--ease-standard);
 }
 
 .chat-tokens.is-warm .chat-tokens-track > span {
@@ -10534,11 +10533,11 @@ hairline,
   padding: 20px 30px;
   gap: 13px;
   overflow: hidden;
-  animation: cookie-in 0.35s ease-out both;
+  animation: cookie-in 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 .cookie-card.is-leaving {
-  animation: cookie-out 0.24s ease-in both;
+  animation: cookie-out 160ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @keyframes cookie-in {
@@ -10613,12 +10612,13 @@ hairline,
   cursor: pointer;
   font-weight: 600;
   border-radius: 0;
-  transition: all 0.6s ease;
+  transition:
+    background-color 160ms ease,
+    transform 140ms var(--ease-emphasized);
 }
 
 .cookie-accept:hover {
   background-color: var(--vermillon);
-  transition-duration: 0.2s;
 }
 
 .cookie-decline {
@@ -10630,12 +10630,18 @@ hairline,
   cursor: pointer;
   font-weight: 600;
   border-radius: 0;
-  transition: all 0.6s ease;
+  transition:
+    background-color 160ms ease,
+    transform 140ms var(--ease-emphasized);
 }
 
 .cookie-decline:hover {
   background-color: #ebebeb;
-  transition-duration: 0.2s;
+}
+
+.cookie-accept:active,
+.cookie-decline:active {
+  transform: scale(0.97);
 }
 
 .cookie-accept:focus-visible,
@@ -10763,7 +10769,6 @@ hairline,
   height: 100%;
   border-radius: 0;
   background: currentColor;
-  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .kpi-neutral {
@@ -11074,7 +11079,6 @@ hairline,
   inset: 0 auto 0 0;
   background: var(--vermillon);
   border-radius: 0;
-  transition: width 0.15s ease;
 }
 
 .pk-slider input {
@@ -14667,7 +14671,6 @@ html::-webkit-scrollbar-thumb:hover {
   display: block;
   height: 100%;
   background: var(--ink);
-  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .funnel-bar-fill-muted {
@@ -15022,7 +15025,6 @@ html::-webkit-scrollbar-thumb:hover {
   display: block;
   height: 100%;
   background: var(--ink);
-  transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .sim-module-count {
@@ -15441,7 +15443,6 @@ html::-webkit-scrollbar-thumb:hover {
   display: block;
   height: 100%;
   background: var(--ink);
-  transition: width 420ms var(--ease-emphasized);
 }
 
 .journey-steps {
@@ -16347,7 +16348,6 @@ html::-webkit-scrollbar-thumb:hover {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--ink);
-  transition: width var(--dur-settle) var(--ease-spring);
 }
 
 .app-roll-fill.is-over {

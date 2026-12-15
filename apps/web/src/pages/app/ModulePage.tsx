@@ -205,7 +205,7 @@ function ModuleView({ module }: { module: AnyModule }) {
                 <h2 id="module-open">{fr ? "Points ouverts" : "Open points"}</h2>
                 <span className="ws-count">{findings.total}</span>
               </header>
-              <ul className="ws-rows">
+              <ul className="ws-rows ws-arrive">
                 {findings.items.map((finding) => (
                   <li key={finding.id}>
                     <Link to="/app/remediations">

@@ -719,7 +719,7 @@ export function Settings() {
                 {sessions === null ? (
                   <Loading label={fr ? "Chargement des sessions…" : "Loading sessions…"} />
                 ) : (
-                  <ul className="scr-list">
+                  <ul className="scr-list ws-arrive">
                     {sessions.map((entry) => (
                       <li key={entry.id}>
                         <div>

@@ -211,7 +211,7 @@ export function NotificationsPage() {
           />
         </div>
       ) : (
-        <ul className="ws-panel scr-flush scr-inbox mt-4">
+        <ul className="ws-panel scr-flush scr-inbox ws-arrive mt-4">
           {payload.items.map((item) => (
             <li key={item.id} data-unread={item.read ? undefined : "true"}>
               <i aria-hidden />

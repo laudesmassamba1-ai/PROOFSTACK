@@ -69,8 +69,10 @@
 .app-shell :is(.app-card, .app-workbench) {
   overflow: clip;
 }
-.app-shell .app-card:hover {
-  border-color: var(--ws-line);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .app-card:hover {
+    border-color: var(--ws-line);
+  }
 }
 .ws-panel-head,
 .app-shell .app-workbench-head {
@@ -155,8 +157,10 @@
   text-decoration-color: var(--ws-line-strong);
   text-underline-offset: 0.3em;
 }
-.ws-link:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) and (pointer: fine) {
+  .ws-link:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 /* ---- type ---- */
@@ -297,9 +301,11 @@
     color 140ms ease,
     transform 140ms var(--ws-out);
 }
-.ws-icon:hover {
-  background: var(--ws-3);
-  color: var(--ws-text);
+@media (hover: hover) and (pointer: fine) {
+  .ws-icon:hover {
+    background: var(--ws-3);
+    color: var(--ws-text);
+  }
 }
 .ws-icon:active {
   transform: scale(0.94);
@@ -426,8 +432,10 @@
 .app-shell .app-table tbody tr {
   transition: background-color 120ms ease;
 }
-.app-shell .app-table tbody tr:hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .app-table tbody tr:hover {
+    background: var(--ws-2);
+  }
 }
 .app-shell .app-table tr:last-child td {
   border-bottom: 0;
@@ -448,8 +456,10 @@
   border-radius: var(--ws-r-control);
   font-weight: 560;
 }
-.ws-rows a:hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .ws-rows a:hover {
+    background: var(--ws-2);
+  }
 }
 .ws-rows small {
   display: block;
@@ -482,8 +492,10 @@
   transform: none;
   rotate: none;
 }
-.app-shell .app-failure-row:hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .app-failure-row:hover {
+    background: var(--ws-2);
+  }
 }
 .app-shell .app-failure-row > svg {
   color: var(--v2-fail);
@@ -561,7 +573,7 @@
   border-radius: 3px;
   background: var(--ws-text);
   transform-origin: left;
-  transition: transform 500ms var(--ws-out);
+  transition: transform 280ms var(--ws-out);
 }
 
 /* ---- shell ---- */
@@ -598,9 +610,11 @@
     border-color 140ms ease,
     background-color 140ms ease;
 }
-.app-shell :is(.app-shell-select, .app-command-trigger):hover {
-  border-color: var(--ws-line-strong);
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell :is(.app-shell-select, .app-command-trigger):hover {
+    border-color: var(--ws-line-strong);
+    background: var(--ws-2);
+  }
 }
 .app-shell .app-command-trigger kbd {
   border: 0;
@@ -628,10 +642,12 @@
 .app-shell .notif-button::after {
   display: none;
 }
-.app-shell .notif-button:hover {
-  background: var(--ws-2);
-  color: var(--ws-text);
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .notif-button:hover {
+    background: var(--ws-2);
+    color: var(--ws-text);
+    transform: none;
+  }
 }
 .app-shell .notif-badge {
   position: absolute;
@@ -701,8 +717,10 @@
   letter-spacing: 0;
   text-transform: none;
 }
-.app-shell .app-account-link:hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .app-account-link:hover {
+    background: var(--ws-2);
+  }
 }
 .app-shell .app-sidebar {
   background: var(--ws-bg);
@@ -736,9 +754,11 @@
     background-color 120ms ease,
     color 120ms ease;
 }
-.side-link:hover {
-  background: var(--ws-1);
-  color: var(--ws-text);
+@media (hover: hover) and (pointer: fine) {
+  .side-link:hover {
+    background: var(--ws-1);
+    color: var(--ws-text);
+  }
 }
 .side-link.active {
   background: var(--ws-2);
@@ -927,9 +947,11 @@
   font-size: 0.9375rem;
   font-weight: 580;
 }
-.ws-pick:hover {
-  border-color: var(--ws-line-strong);
-  color: var(--ws-text);
+@media (hover: hover) and (pointer: fine) {
+  .ws-pick:hover {
+    border-color: var(--ws-line-strong);
+    color: var(--ws-text);
+  }
 }
 .ws-pick:active {
   transform: scale(0.97);
@@ -1054,8 +1076,10 @@
     border-color 140ms ease,
     background-color 140ms ease;
 }
-.ws-report-module:hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .ws-report-module:hover {
+    background: var(--ws-2);
+  }
 }
 .ws-report-module:active {
   transform: scale(0.98);
@@ -1123,10 +1147,15 @@
   color: var(--ws-text);
   font-variant-numeric: tabular-nums;
 }
-.ws-chip:hover,
 .ws-chip[aria-pressed="true"] {
   background: var(--ws-3);
   color: var(--ws-text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ws-chip:hover {
+    background: var(--ws-3);
+    color: var(--ws-text);
+  }
 }
 .ws-findings > li {
   border-top: 1px solid var(--ws-line);
@@ -1146,9 +1175,13 @@
 .ws-findings summary::-webkit-details-marker {
   display: none;
 }
-.ws-findings summary:hover,
 .ws-findings details[open] summary {
   background: var(--ws-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ws-findings summary:hover {
+    background: var(--ws-2);
+  }
 }
 .ws-findings summary > svg {
   display: none;
@@ -1226,8 +1259,10 @@
   padding-block: 0.75rem;
   font-weight: 540;
 }
-.ws-next a:hover {
-  color: var(--ws-hot);
+@media (hover: hover) and (pointer: fine) {
+  .ws-next a:hover {
+    color: var(--ws-hot);
+  }
 }
 .ws-pages {
   width: 100%;
@@ -1357,8 +1392,10 @@
   align-items: center;
   transition: border-color 160ms ease;
 }
-.ws-module-item:hover {
-  border-color: var(--ws-line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ws-module-item:hover {
+    border-color: var(--ws-line-strong);
+  }
 }
 .ws-module-item > svg {
   justify-self: center;
@@ -1370,9 +1407,11 @@
 .ws-module-item[data-verdict="untested"] > svg {
   color: var(--ws-soft);
 }
-.ws-module-item h2 a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+@media (hover: hover) and (pointer: fine) {
+  .ws-module-item h2 a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
 }
 .ws-module-item-question {
   margin-block: 0.2rem 0.3rem;
@@ -1548,9 +1587,11 @@
   color: var(--ws-soft);
   font-size: 0.9375rem;
 }
-.app-shell .first-steps a:hover {
-  border-color: var(--ws-line-strong);
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .first-steps a:hover {
+    border-color: var(--ws-line-strong);
+    background: var(--ws-2);
+  }
 }
 .app-shell .first-steps strong {
   font-size: 1rem;
@@ -1730,8 +1771,10 @@
     background-color 140ms ease,
     transform 140ms var(--ws-out);
 }
-.ws-assistant-empty button:hover {
-  background: var(--ws-3);
+@media (hover: hover) and (pointer: fine) {
+  .ws-assistant-empty button:hover {
+    background: var(--ws-3);
+  }
 }
 .ws-assistant-empty button:active {
   transform: scale(0.985);
@@ -1944,9 +1987,11 @@
   font-size: 0.8125rem;
   letter-spacing: 0;
 }
-.app-shell :is(.chat-effort-trigger, .chat-icon-btn, .chat-attach-btn, .chat-starter):hover {
-  background: var(--ws-2);
-  color: var(--ws-text);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell :is(.chat-effort-trigger, .chat-icon-btn, .chat-attach-btn, .chat-starter):hover {
+    background: var(--ws-2);
+    color: var(--ws-text);
+  }
 }
 .app-shell .chat-starter {
   padding: 0.6rem 0.95rem;
@@ -2155,8 +2200,10 @@
   opacity: 0;
   transition: opacity 140ms ease;
 }
-:is(.welcome-option, .welcome-goal):hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  :is(.welcome-option, .welcome-goal):hover {
+    background: var(--ws-2);
+  }
 }
 :is(.welcome-option, .welcome-goal):active {
   transform: scale(0.98);
@@ -2426,9 +2473,11 @@
   background: none;
   color: var(--ws-soft);
 }
-.app-shell .analysis-close:hover {
-  background: var(--ws-3);
-  color: var(--ws-text);
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .analysis-close:hover {
+    background: var(--ws-3);
+    color: var(--ws-text);
+  }
 }
 .app-shell .analysis-body {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -2547,8 +2596,10 @@
   cursor: pointer;
   transition: background-color 120ms ease;
 }
-.ws-report-index button:hover {
-  background: var(--ws-1);
+@media (hover: hover) and (pointer: fine) {
+  .ws-report-index button:hover {
+    background: var(--ws-1);
+  }
 }
 .ws-report-index button[aria-current="true"] {
   background: var(--ws-2);
@@ -2599,8 +2650,10 @@
   text-align: left;
   cursor: pointer;
 }
-.ws-menu button:hover {
-  background: var(--ws-2);
+@media (hover: hover) and (pointer: fine) {
+  .ws-menu button:hover {
+    background: var(--ws-2);
+  }
 }
 .ws-sites {
   display: grid;
@@ -2613,17 +2666,21 @@
   align-items: center;
   transition: border-color 140ms ease;
 }
-.ws-sites > li:hover {
-  border-color: var(--ws-line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ws-sites > li:hover {
+    border-color: var(--ws-line-strong);
+  }
 }
 .ws-sites h2 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ws-sites h2 a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+@media (hover: hover) and (pointer: fine) {
+  .ws-sites h2 a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
 }
 .app-shell .app-sheet {
   padding: 0;

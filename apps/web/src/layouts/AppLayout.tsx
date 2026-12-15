@@ -11,6 +11,7 @@ import {
   Menu,
   MessageSquareText,
   RotateCw,
+  ScanLine,
   Search,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -20,7 +21,15 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
   AppSidebar,
@@ -39,10 +48,12 @@ import { ModuleShape } from "../components/brand/ModuleShape.js";
 import { useI18n } from "../i18n/index.js";
 import { API_BASE, apiFetch } from "../lib/api.js";
 import { onAssistantRequest, openAssistant } from "../lib/assistant.js";
-import { ALL_MODULES, MODULE_COPY } from "../lib/modules.js";
+import { addressIn, fold } from "../lib/commandQuery.js";
+import { ALL_MODULES, MODULE_COPY, scanPath } from "../lib/modules.js";
 import { useAppTitle } from "../lib/page-meta.js";
 import { initReveals, teardownReveals } from "../lib/reveal.js";
 import { useSession } from "../lib/session.js";
+import { installShellMotion, openedByKey } from "../lib/shell-motion.js";
 import { useReconnectNotice } from "../lib/useReconnectNotice.js";
 
 interface ShellProject {
@@ -52,9 +63,11 @@ interface ShellProject {
 
 interface CommandEntry {
   label: string;
-  group: "routes" | "projects";
+  group: "actions" | "routes" | "projects";
   to: string;
   icon: ReactNode;
+  /** An action that is not a screen to open. */
+  run?: () => void;
 }
 
 /**
@@ -65,6 +78,9 @@ interface CommandEntry {
  * session states remain: loading, signed out (redirect preserving the destination),
  * and API unreachable with retry.
  */
+/** The shortcut as it is printed on this keyboard. */
+const SEARCH_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
+
 export function AppLayout() {
   const session = useSession();
   const { locale, t } = useI18n();
@@ -73,7 +89,6 @@ export function AppLayout() {
   const showReconnected = useReconnectNotice(session.offline);
   const [projects, setProjects] = useState<ShellProject[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -140,7 +155,8 @@ export function AppLayout() {
   useEffect(() => {
     setMobileOpen(false);
     setAccountOpen(false);
-    setPaletteOpen(false);
+    // Not the search: it is modal, so only its own choice changes the screen, and that
+    // choice closes it. Closing it here ran late and shut a search opened right after.
   }, [location.pathname]);
 
   /* Le chat IA peut demander le plein écran (bandeau d'outils, longue rédaction) :
@@ -152,6 +168,15 @@ export function AppLayout() {
     window.addEventListener("proofcore.chat.immersive", onImmersive);
     return () => window.removeEventListener("proofcore.chat.immersive", onImmersive);
   }, []);
+
+  useEffect(installShellMotion, []);
+
+  // Decided once per screen and kept while it is open: an attribute that changed later
+  // would start the entrance again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname IS the dependency
+  const quietScreen = useMemo(() => openedByKey() || undefined, [location.pathname]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each opening decides again
+  const quietMenu = useMemo(() => openedByKey() || undefined, [accountOpen, mobileOpen]);
 
   // Scroll-choreographed reveals, re-armed per route.
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname IS the dependency
@@ -171,11 +196,29 @@ export function AppLayout() {
     });
   }, [navigate]);
 
+  /**
+   * Opens the search with an empty field, at once. The field is the DOM's, not React's:
+   * after a screen change React applies its updates late, and a reset that went through
+   * the state could land after the first letters and erase them.
+   */
+  const openPalette = useCallback((dialog: HTMLDialogElement) => {
+    const field = paletteInputRef.current;
+    if (field) field.value = "";
+    setQuery("");
+    setSelected(0);
+    dialog.showModal();
+    field?.focus();
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPaletteOpen((value) => !value);
+        // The search is opened and closed on the dialog itself, never through state: state
+        // applied after a screen change closed a search that had just been opened.
+        const dialog = paletteRef.current;
+        if (dialog && !dialog.open) openPalette(dialog);
+        else dialog?.close();
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
@@ -184,7 +227,7 @@ export function AppLayout() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [openPalette]);
 
   // The title bar is a native drag region: double-clicking it toggles maximize. Listening
   // at document level keeps the header a static element for accessibility linters and
@@ -199,19 +242,6 @@ export function AppLayout() {
     document.addEventListener("dblclick", onDoubleClick);
     return () => document.removeEventListener("dblclick", onDoubleClick);
   }, []);
-
-  useEffect(() => {
-    const dialog = paletteRef.current;
-    if (!dialog) return;
-    if (paletteOpen && !dialog.open) {
-      dialog.showModal();
-      setQuery("");
-      setSelected(0);
-      requestAnimationFrame(() => paletteInputRef.current?.focus());
-    } else if (!paletteOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [paletteOpen]);
 
   // A read action in the inbox changes the count; refresh without a page reload.
   useEffect(() => {
@@ -423,19 +453,48 @@ export function AppLayout() {
     [projects, routes]
   );
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return commands;
-    return commands.filter(
-      (entry) =>
-        entry.label.toLowerCase().includes(needle) || entry.to.toLowerCase().includes(needle)
-    );
-  }, [commands, query]);
+  /** The results for a text, wherever it is read from. */
+  const search = useCallback(
+    (text: string): CommandEntry[] => {
+      const query = text;
+      const needle = fold(query.trim());
+      if (!needle) return commands;
+      const found = commands.filter(
+        (entry) => fold(entry.label).includes(needle) || entry.to.toLowerCase().includes(needle)
+      );
+      const asked = query.trim();
+      const address = addressIn(asked);
+      const actions: CommandEntry[] = [];
+      if (address) {
+        actions.push({
+          label: locale === "fr" ? `Scanner ${asked}` : `Scan ${asked}`,
+          group: "actions",
+          to: scanPath(address),
+          icon: <ScanLine size={17} strokeWidth={1.75} />,
+          run: () => navigate(scanPath(address), { state: { run: true } }),
+        });
+      } else if (asked.length > 2) {
+        // Last when a screen already answers, first when nothing does.
+        actions.push({
+          label:
+            locale === "fr" ? `Demander à l'assistant : ${asked}` : `Ask the assistant: ${asked}`,
+          group: "actions",
+          to: "#assistant",
+          icon: <MessageSquareText size={17} strokeWidth={1.75} />,
+          run: () => openAssistant({ message: asked }),
+        });
+      }
+      return address ? [...actions, ...found] : [...found, ...actions];
+    },
+    [commands, locale, navigate]
+  );
+  const filtered = useMemo(() => search(query), [search, query]);
 
   const activate = useCallback(
     (entry: CommandEntry) => {
-      setPaletteOpen(false);
-      navigate(entry.to);
+      paletteRef.current?.close();
+      if (entry.run) entry.run();
+      else navigate(entry.to);
     },
     [navigate]
   );
@@ -609,13 +668,15 @@ export function AppLayout() {
               type="button"
               className="app-command-trigger"
               data-haptic="light"
-              onClick={() => setPaletteOpen(true)}
+              onClick={() => {
+                if (paletteRef.current) openPalette(paletteRef.current);
+              }}
+              // The visible words are the name; the shortcut is announced as a shortcut.
               aria-keyshortcuts="Meta+K Control+K"
-              aria-label={`${t("ws.shell.command")} ⌘K`}
             >
               <Search size={14} aria-hidden="true" />
               <span>{t("ws.shell.command")}</span>
-              <kbd>⌘K</kbd>
+              <kbd>{SEARCH_KEY}</kbd>
             </button>
 
             {location.pathname.startsWith("/app/ai") ? null : (
@@ -647,7 +708,7 @@ export function AppLayout() {
                 <span aria-hidden="true">{initials || "PS"}</span>
               </button>
               {accountOpen ? (
-                <div className="app-account-menu">
+                <div className="app-account-menu" data-quiet={quietMenu}>
                   <div className="app-account-menu-head">
                     <span className="app-account app-account-large">{initials || "PS"}</span>
                     <div className="min-w-0">
@@ -745,13 +806,20 @@ export function AppLayout() {
 
             <InvitationBanner />
 
-            <main
-              id="main"
-              className={`app-main${location.pathname.startsWith("/app/ai") ? " app-main-chat" : ""}`}
+            <ViewTransition
               key={location.pathname}
+              default="none"
+              enter="ws-screen"
+              exit="ws-screen"
             >
-              <Outlet />
-            </main>
+              <main
+                id="main"
+                className={`app-main${location.pathname.startsWith("/app/ai") ? " app-main-chat" : ""}`}
+                data-quiet={quietScreen}
+              >
+                <Outlet />
+              </main>
+            </ViewTransition>
           </div>
         </div>
 
@@ -796,6 +864,7 @@ export function AppLayout() {
       {mobileOpen ? (
         <div
           className="app-mobile-sheet"
+          data-quiet={quietMenu}
           role="dialog"
           aria-modal="true"
           aria-label={t("ws.nav.menu")}
@@ -878,9 +947,8 @@ export function AppLayout() {
       <dialog
         ref={paletteRef}
         className="app-command-dialog"
-        onClose={() => setPaletteOpen(false)}
         onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setPaletteOpen(false);
+          if (event.target === event.currentTarget) event.currentTarget.close();
         }}
       >
         <div className="app-command">
@@ -888,7 +956,7 @@ export function AppLayout() {
             <Search size={17} aria-hidden />
             <input
               ref={paletteInputRef}
-              value={query}
+              defaultValue=""
               onChange={(event) => {
                 setQuery(event.target.value);
                 setSelected(0);
@@ -900,10 +968,14 @@ export function AppLayout() {
                 } else if (event.key === "ArrowUp") {
                   event.preventDefault();
                   setSelected((value) => Math.max(0, value - 1));
-                } else if (event.key === "Enter" && filtered[selected]) {
+                } else if (event.key === "Enter") {
+                  // The field itself: Enter pressed right after typing can arrive before the
+                  // list was drawn for those letters, and must not choose an older result.
+                  const typed = event.currentTarget.value;
+                  const command = typed === query ? filtered[selected] : search(typed)[0];
+                  if (!command) return;
                   event.preventDefault();
-                  const command = filtered[selected];
-                  if (command) activate(command);
+                  activate(command);
                 }
               }}
               placeholder={t("ws.search.placeholder")}
@@ -915,13 +987,22 @@ export function AppLayout() {
             {filtered.length === 0 ? (
               <p className="app-command-empty">{t("ws.search.empty")}</p>
             ) : (
-              (["routes", "projects"] as const).map((group) => {
+              (addressIn(query)
+                ? (["actions", "routes", "projects"] as const)
+                : (["routes", "projects", "actions"] as const)
+              ).map((group) => {
                 const entries = filtered.filter((entry) => entry.group === group);
                 if (entries.length === 0) return null;
                 return (
                   <section key={group} className="app-command-group">
                     <p className="app-eyebrow">
-                      {group === "routes" ? t("ws.search.routes") : t("ws.search.projects")}
+                      {group === "actions"
+                        ? locale === "fr"
+                          ? "Agir"
+                          : "Act"
+                        : group === "routes"
+                          ? t("ws.search.routes")
+                          : t("ws.search.projects")}
                     </p>
                     {entries.map((entry) => {
                       const index = filtered.indexOf(entry);

@@ -248,7 +248,7 @@ export function Projects() {
           />
         </section>
       ) : (
-        <ul className="ws-sites">
+        <ul className="ws-sites ws-arrive">
           {projects.map((project) => (
             <li key={project.id} className="ws-panel">
               <div>

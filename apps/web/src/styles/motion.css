@@ -1,0 +1,237 @@
+/*
+ * The motion of the workspace. Rules: docs/design/DA.md, "Mouvement".
+ *
+ * One gesture per event. A screen leaves and the next one settles; a selection slides; a
+ * measure is painted; a menu comes from the place that was pressed. Only transform, opacity
+ * and clip-path move. What was asked for at the keyboard ([data-quiet], [data-input="key"])
+ * appears at once, and the command palette never moves.
+ */
+
+/* ---- from one screen to the next: the old one fades, the new one settles ---- */
+::view-transition {
+  /* A click during the change goes to the page, not to its picture. */
+  pointer-events: none;
+}
+::view-transition-group(.ws-screen) {
+  animation: none;
+}
+::view-transition-old(.ws-screen) {
+  animation: ws-screen-out 130ms ease both;
+}
+::view-transition-new(.ws-screen) {
+  /* The new screen plays its own entrance (.ws-enter): one entrance, not two. */
+  animation: none;
+}
+@keyframes ws-screen-out {
+  to {
+    opacity: 0;
+    transform: scale(0.995);
+  }
+}
+/* React names the change on the root when the screen is the only thing that moved. */
+html:has(.app-shell)::view-transition-old(root) {
+  animation: ws-screen-out 130ms ease both;
+}
+html:has(.app-shell)::view-transition-new(root) {
+  animation: none;
+}
+html[data-input="key"]::view-transition-old(root),
+html[data-input="key"]::view-transition-old(.ws-screen) {
+  animation: none;
+  opacity: 0;
+}
+[data-quiet],
+[data-quiet] :is(.ws-enter > *, .ws-arrive > *, .ws-meter > span, .paint-in) {
+  animation: none !important;
+}
+
+/* ---- the mark of a selection: one object that travels (lib/shell-motion.ts) ---- */
+:is(.ws-segment > button, .scr-nav a, .app-sidebar .side-link) {
+  position: relative;
+  isolation: isolate;
+}
+.ws-segment > button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]),
+.app-shell .app-sidebar .side-link.active {
+  background: none;
+  box-shadow: none;
+}
+:is(
+  .ws-segment > button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]),
+  .app-sidebar .side-link.active
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 0;
+  border-radius: inherit;
+  background: var(--ws-3);
+  box-shadow: inset 0 1px 0 var(--ws-top);
+  transform-origin: 0 0;
+}
+.app-sidebar .side-link.active::before {
+  background: var(--ws-2);
+}
+[data-theme="light"] .app-sidebar .side-link.active::before {
+  background: var(--ws-1);
+  box-shadow: 0 0 0 1px var(--ws-line);
+}
+
+/* On a phone the same mark is a short bar over the current tab. */
+.app-shell .app-tabbar-link {
+  position: relative;
+}
+.app-shell .app-tabbar-link.active {
+  box-shadow: none;
+}
+.app-shell .app-tabbar-link.active::before {
+  content: "";
+  position: absolute;
+  inset: 0 30% auto;
+  display: block;
+  width: auto;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--ws-text);
+  transform-origin: 0 0;
+}
+
+/* ---- lists and figures: the first lines follow each other, the rest comes with them ---- */
+.ws-arrive > * {
+  animation: ws-arrive 220ms var(--ws-out) both;
+}
+.ws-arrive > :nth-child(2) {
+  animation-delay: 35ms;
+}
+.ws-arrive > :nth-child(3) {
+  animation-delay: 60ms;
+}
+.ws-arrive > :nth-child(n + 4) {
+  animation-delay: 78ms;
+}
+@keyframes ws-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.app-shell .ws-meter > span {
+  animation: ws-fill 280ms var(--ws-out) 80ms backwards;
+}
+@keyframes ws-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---- menus and sheets leave from what opened them ---- */
+.app-shell .app-mobile-sheet {
+  animation: ws-sheet 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes ws-sheet {
+  from {
+    clip-path: circle(0 at var(--from-x, 100%) var(--from-y, 0));
+  }
+  to {
+    clip-path: circle(150% at var(--from-x, 100%) var(--from-y, 0));
+  }
+}
+.app-shell .app-mobile-sheet[data-quiet],
+.app-shell .app-account-menu[data-quiet] {
+  animation: none;
+  transition: none;
+}
+.ws-menu[open] > :not(summary) {
+  transform-origin: top right;
+}
+
+/* ---- a button: pressed, waiting, done ---- */
+.app-shell :is(.app-btn, .v2-btn, .ws-icon):focus-visible:active:not(:disabled) {
+  transform: none;
+}
+.app-shell :is(.app-btn, .v2-btn, .ws-icon, .scr-code button) > .animate-spin {
+  animation:
+    spin 700ms linear infinite,
+    ws-appear 160ms ease both;
+}
+.app-shell
+  :is(.app-btn, .v2-btn, .ws-icon, .scr-code button, .scr-commands button):not(:focus-visible)
+  > .lucide-check {
+  animation: ws-done 240ms var(--ws-out) both;
+}
+@keyframes ws-appear {
+  from {
+    opacity: 0;
+  }
+}
+/* The tick is drawn from left to right, like the hand does it. */
+@keyframes ws-done {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: scale(0.8);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+
+/* ---- an open row: its arrow turns, its content unfolds (lib/shell-motion.ts) ---- */
+.app-shell details > summary > svg:last-child {
+  transition: transform 200ms var(--ws-out);
+}
+
+/* ---- hover: the thing that will happen, hinted once ---- */
+@media (hover: hover) and (pointer: fine) {
+  .app-shell :is(.scr-doors a, .app-btn, .app-text-link) > .lucide-arrow-right {
+    transition: transform 160ms var(--ws-out);
+  }
+  .app-shell :is(.scr-doors a, .app-btn, .app-text-link):hover > .lucide-arrow-right {
+    transform: translateX(3px);
+  }
+  .app-shell :is(.app-btn, .app-text-link, .scr-back) > .lucide-arrow-left {
+    transition: transform 160ms var(--ws-out);
+  }
+  .app-shell :is(.app-btn, .app-text-link, .scr-back):hover > .lucide-arrow-left {
+    transform: translateX(-3px);
+  }
+  .app-sidebar .side-link > svg {
+    transition: transform 160ms var(--ws-out);
+  }
+  .app-sidebar .side-link:hover > svg {
+    transform: scale(1.08);
+  }
+  .scr-checklist > li .painted {
+    transition: transform 240ms var(--ws-out);
+  }
+  .scr-checklist > li:hover .painted {
+    transform: rotate(-4deg) scale(1.04);
+  }
+}
+
+/* ---- reduced motion: things still appear, nothing travels ---- */
+@media (prefers-reduced-motion: reduce) {
+  .ws-arrive > *,
+  .app-shell .app-mobile-sheet {
+    animation: ws-appear 160ms ease both;
+  }
+  .app-shell .ws-meter > span,
+  .app-shell
+    :is(.app-btn, .v2-btn, .ws-icon, .scr-code button, .scr-commands button)
+    > .lucide-check {
+    animation: none;
+  }
+  html:has(.app-shell)::view-transition-old(root),
+  ::view-transition-old(.ws-screen) {
+    animation-name: ws-screen-fade;
+  }
+  .app-shell :is(a, button, summary, li, .side-link) > :is(svg, .painted) {
+    transform: none !important;
+    transition: none;
+  }
+}
+@keyframes ws-screen-fade {
+  to {
+    opacity: 0;
+  }
+}

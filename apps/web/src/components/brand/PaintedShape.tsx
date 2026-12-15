@@ -1,24 +1,16 @@
 import { useEffect, useRef } from "react";
 import type { AnyModule } from "../../lib/modules.js";
 import { useTheme } from "../../lib/theme.js";
+import { prefersReducedMotion } from "../../motion/tokens.js";
 import {
   EDGE,
+  MODULE_SHAPE,
   type Pigment,
   POINTS,
   type Point,
   paintTexture,
   SHAPES,
-  type ShapeName,
 } from "./paint.js";
-
-const SHAPE_OF: Record<AnyModule, ShapeName> = {
-  world: "disc",
-  flow: "arch",
-  exit: "quarter",
-  fail: "triangle",
-  clean: "bar",
-  offense: "diamond",
-};
 
 const textures = new Map<Pigment, HTMLCanvasElement>();
 function texture(pigment: Pigment): HTMLCanvasElement {
@@ -49,6 +41,7 @@ export function PaintedShape({
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const shown = useRef(share);
   const { theme } = useTheme();
   useEffect(() => {
     const canvas = ref.current;
@@ -58,7 +51,7 @@ export function PaintedShape({
     canvas.width = Math.round(size * ratio);
     canvas.height = Math.round(size * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const name = SHAPE_OF[module];
+    const name = MODULE_SHAPE[module];
     const radius = size * (name === "bar" ? 0.39 : name === "triangle" ? 0.43 : 0.455);
     const trace = (wobble: number) => {
       context.beginPath();
@@ -69,40 +62,59 @@ export function PaintedShape({
       });
       context.closePath();
     };
-    context.clearRect(0, 0, size, size);
-    if (share < 1) {
-      context.save();
-      context.strokeStyle = getComputedStyle(canvas).color;
-      context.lineWidth = Math.max(1.5, size / 110);
-      context.setLineDash([size / 22 + 2, size / 26 + 2]);
-      trace(0);
-      context.stroke();
-      context.restore();
-    }
-    if (share > 0) {
-      for (const [wobble, alpha] of [
-        [0.1, 0.4],
-        [0.045, 1],
-      ] as const) {
+    const draw = (level: number) => {
+      context.clearRect(0, 0, size, size);
+      if (level < 1) {
         context.save();
-        context.globalAlpha = alpha;
-        context.beginPath();
-        context.rect(0, size * (1 - share), size, size * share);
-        context.clip();
-        trace(wobble);
-        context.clip();
-        context.translate(size / 2, size / 2);
-        context.rotate(-0.35);
-        context.drawImage(
-          texture(pigment === "paper" && theme === "light" ? "ink" : pigment),
-          -size * 0.8,
-          -size * 0.8,
-          size * 1.6,
-          size * 1.6
-        );
+        context.strokeStyle = getComputedStyle(canvas).color;
+        context.lineWidth = Math.max(1.5, size / 110);
+        context.setLineDash([size / 22 + 2, size / 26 + 2]);
+        trace(0);
+        context.stroke();
         context.restore();
       }
+      if (level > 0) {
+        for (const [wobble, alpha] of [
+          [0.1, 0.4],
+          [0.045, 1],
+        ] as const) {
+          context.save();
+          context.globalAlpha = alpha;
+          context.beginPath();
+          context.rect(0, size * (1 - level), size, size * level);
+          context.clip();
+          trace(wobble);
+          context.clip();
+          context.translate(size / 2, size / 2);
+          context.rotate(-0.35);
+          context.drawImage(
+            texture(pigment === "paper" && theme === "light" ? "ink" : pigment),
+            -size * 0.8,
+            -size * 0.8,
+            size * 1.6,
+            size * 1.6
+          );
+          context.restore();
+        }
+      }
+    };
+    // A measure that arrives while the shape is on screen is painted, not swapped. The very
+    // first drawing is already what it has to be.
+    const from = shown.current;
+    shown.current = share;
+    if (from === share || prefersReducedMotion()) {
+      draw(share);
+      return;
     }
+    let frame = 0;
+    const start = performance.now();
+    const stroke = (now: number) => {
+      const passed = Math.min(1, Math.max(0, (now - start) / 600));
+      draw(from + (share - from) * (1 - (1 - passed) ** 4));
+      if (passed < 1) frame = requestAnimationFrame(stroke);
+    };
+    frame = requestAnimationFrame(stroke);
+    return () => cancelAnimationFrame(frame);
   }, [module, size, share, pigment, theme]);
   return (
     <span

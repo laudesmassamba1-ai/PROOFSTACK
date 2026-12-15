@@ -361,14 +361,14 @@ function DockMenu({
     if (outer && !reduceRef.current) {
       outer.animate([{ transform: "scale(1)" }, { transform: "scale(0.96)" }], {
         duration,
-        easing: "ease-in",
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
         fill: "forwards",
       });
     }
     layers.forEach((layer) =>
       layer.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration,
-        easing: "ease-in",
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
         fill: "forwards",
       })
     );

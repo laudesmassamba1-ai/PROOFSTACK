@@ -533,7 +533,7 @@ export function WorkspacePage(): React.ReactElement {
                 {fr ? "Aucun membre pour l'instant." : "No members yet."}
               </p>
             ) : null}
-            <ul className="scr-people mt-2">
+            <ul className="scr-people ws-arrive mt-2">
               {(members ?? []).map((member) => {
                 const self = member.userId === session.user?.id;
                 const canTouch = isOwner || (canManage && !self && member.role !== "owner");

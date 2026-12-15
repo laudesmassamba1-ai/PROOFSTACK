@@ -9,6 +9,16 @@ export type Point = [number, number];
 export type ShapeName = "disc" | "arch" | "quarter" | "triangle" | "bar" | "diamond";
 export type Pigment = "red" | "paper" | "ink";
 
+/** The shape that stands for each check, everywhere. */
+export const MODULE_SHAPE = {
+  world: "disc",
+  flow: "arch",
+  exit: "quarter",
+  fail: "triangle",
+  clean: "bar",
+  offense: "diamond",
+} as const satisfies Record<string, ShapeName>;
+
 /** One hue per pigment, from its shadow to its light: never a gradient between two hues. */
 const PIGMENTS: Record<Pigment, { ground: string; tones: string[] }> = {
   red: { ground: "#b3120f", tones: ["#8f0e09", "#a3100c", "#c01813", "#c81e17", "#7d0b07"] },
@@ -114,6 +124,32 @@ export function paintTexture(size: number, pigment: Pigment = "red"): HTMLCanvas
     context.stroke();
   }
   return canvas;
+}
+
+const STROKES = 9;
+
+/**
+ * The area a brush has covered once `share` of the gesture is done: parallel strokes, one
+ * after the other, back and forth. Use it as a clip, in the frame the bristles are drawn in.
+ */
+export function strokesPath(context: CanvasRenderingContext2D, reach: number, share: number): void {
+  context.beginPath();
+  const step = (reach * 2) / STROKES;
+  for (let i = 0; i < STROKES; i += 1) {
+    // Each stroke lasts 40 % of the gesture and starts before the last one ends.
+    const own = Math.min(1, Math.max(0, (share - (i / (STROKES - 1)) * 0.6) / 0.4));
+    if (own === 0) continue;
+    const length = reach * 2 * (1 - (1 - own) ** 2);
+    const slant = own === 1 ? 0 : step * 0.45;
+    const top = -reach + i * step - 1;
+    const bottom = top + step + 2;
+    const side = i % 2 === 0 ? 1 : -1;
+    context.moveTo(-reach * side, top);
+    context.lineTo((-reach + length + slant) * side, top);
+    context.lineTo((-reach + length - slant) * side, bottom);
+    context.lineTo(-reach * side, bottom);
+    context.closePath();
+  }
 }
 
 /** A hand-cut edge: slow irregularities, with none of the teeth of raw noise. */

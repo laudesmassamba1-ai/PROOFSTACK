@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Route as RouteIcon,
+  Save,
   TextCursorInput,
   Trash2,
 } from "lucide-react";
@@ -571,7 +572,7 @@ export function FlowStudioPage() {
                   onClick={save}
                   disabled={saving || !dirty}
                 >
-                  {saving ? <RefreshCw size={16} className="animate-spin" /> : null}
+                  {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
                   {fr ? "Enregistrer" : "Save"}
                 </button>
               ) : null}
@@ -967,7 +968,7 @@ export function FlowStudioPage() {
                   {fr ? "Page finale" : "Final page"} : {report.report.final.url}
                 </p>
               ) : null}
-              <ul className="flow-findings">
+              <ul className="flow-findings ws-arrive">
                 {report.report.findings.map((finding) => (
                   <li key={finding.id}>
                     <span className={TONE[finding.status] ?? "app-badge"}>

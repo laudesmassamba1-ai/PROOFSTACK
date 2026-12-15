@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronDown, FolderKanban, ScanLine, Terminal } from "lucide-react";
 import { Link } from "react-router";
-import { ModuleShape } from "../../components/brand/ModuleShape.js";
+import { PaintedShape } from "../../components/brand/PaintedShape.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { MODULE_COPY } from "../../lib/modules.js";
@@ -193,7 +193,7 @@ export function GuidePage() {
             const info = MODULE_COPY[id];
             return (
               <li key={id}>
-                <ModuleShape module={id} size={30} />
+                <PaintedShape module={id} size={64} />
                 <div>
                   <h3>
                     <Link to={`/app/modules/${id}`}>{pick(info.name)}</Link>
