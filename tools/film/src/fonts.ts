@@ -7,7 +7,13 @@ const LATIN_EXT =
 const LATIN =
   "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212";
 
-const face = (family: string, file: string, weight: string, unicodeRange: string, stretch: string) =>
+const face = (
+  family: string,
+  file: string,
+  weight: string,
+  unicodeRange: string,
+  stretch: string
+) =>
   loadFont({
     family,
     url: staticFile(`fonts/${file}.woff2`),
@@ -26,5 +32,5 @@ void Promise.all([
 
 export const DISPLAY = '"Archivo", sans-serif';
 export const SANS = '"Instrument Sans", sans-serif';
-/** A typed name mixes four scripts: one family per script, taken from the machine. */
+/** A typed name mixes three scripts: one family per script, taken from the machine. */
 export const NAMES = '"Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC", sans-serif';

@@ -7,8 +7,8 @@ import { display, Mark, Rise, Status, title, type Verdict } from "./parts";
 import { go, INK, MOVE, mix, PAPER, SOFT } from "./theme";
 import { FIELD, Pointer, Tag, type VisitState, VisitWindow } from "./Visit";
 
-/** 33 s at 30 frames a second. One gesture at a time; what is still, is meant to be. */
-export const FILM = 1000;
+/** 34 s at 30 frames a second. One gesture at a time; what is still, is meant to be. */
+export const FILM = 1024;
 
 /* ------------------------------------------------------------------ the claim */
 
@@ -83,7 +83,8 @@ function visitAt(frame: number): VisitState {
   const last = HOME_HEIGHT - (DESK.h - BAR) / (DESK.w / PAGE);
   const key = Math.floor((frame - T.keys) / T.step);
   const onKeys = frame >= T.keys;
-  const focus = onKeys && frame < T.aim + 18 ? TAB_ORDER[Math.min(TAB_ORDER.length - 1, key)] : undefined;
+  const focus =
+    onKeys && frame < T.aim + 18 ? TAB_ORDER[Math.min(TAB_ORDER.length - 1, key)] : undefined;
   const letters = Math.floor((frame - T.name) / 2.2);
   const zoom = go(frame, T.near, 26, 1, 2.05, MOVE) - go(frame, T.far, 26, 0, 1.05, MOVE);
   const travel = go(frame, T.aim, 28, 0, 1, MOVE);
@@ -120,12 +121,22 @@ function visitAt(frame: number): VisitState {
   };
 }
 
-function Caption({ lines, at, out, children }: { lines: ReactNode[]; at: number; out: number; children?: ReactNode }) {
+function Caption({
+  lines,
+  at,
+  out,
+  children,
+}: {
+  lines: ReactNode[];
+  at: number;
+  out: number;
+  children?: ReactNode;
+}) {
   const frame = useCurrentFrame();
   if (frame < at || frame > out + 22) return null;
   return (
-    <div style={{ position: "absolute", left: 96, top: 372, color: PAPER }}>
-      <Rise frame={frame} at={at} out={out} gap={3} length={22} lines={lines} style={title(66)} />
+    <div style={{ position: "absolute", left: 96, top: 350, color: PAPER }}>
+      <Rise frame={frame} at={at} out={out} gap={3} length={22} lines={lines} style={title(82)} />
       {children}
     </div>
   );
@@ -173,7 +184,17 @@ function Address() {
   const before = frame < T.open;
   return (
     <div style={{ opacity: Math.min(enter, gone), translate: `0 ${(1 - enter) * 26}px` }}>
-      <div style={{ position: "absolute", left: FIELD.x, top: FIELD.y - 68, fontFamily: SANS, fontWeight: 620, fontSize: 36, color: PAPER }}>
+      <div
+        style={{
+          position: "absolute",
+          left: FIELD.x,
+          top: FIELD.y - 68,
+          fontFamily: SANS,
+          fontWeight: 620,
+          fontSize: 36,
+          color: PAPER,
+        }}
+      >
         L’adresse de votre site
       </div>
       <div
@@ -225,7 +246,14 @@ function Address() {
           Lancer le scan
         </div>
       </div>
-      <div style={{ position: "absolute", left: mix(1620, 1400, travel), top: mix(850, 552, travel), opacity: go(frame, T.press - 28, 8) }}>
+      <div
+        style={{
+          position: "absolute",
+          left: mix(1620, 1400, travel),
+          top: mix(850, 552, travel),
+          opacity: go(frame, T.press - 28, 8),
+        }}
+      >
         <Pointer size={52} press={press} />
       </div>
     </div>
@@ -239,13 +267,29 @@ function Visit() {
     <AbsoluteFill style={{ opacity: leave, translate: `0 ${(1 - leave) * -40}px` }}>
       {frame >= T.open ? <VisitWindow state={visitAt(frame)} /> : null}
       <Address />
-      <Caption at={T.open + 22} out={T.keys - 30} lines={["Un vrai", "navigateur", "ouvre votre", "page"]} />
-      <Caption at={T.keys - 14} out={T.near - 6} lines={["Il avance", "au clavier,", "sans souris"]}>
+      <Caption
+        at={T.open + 22}
+        out={T.keys - 30}
+        lines={["Un vrai", "navigateur", "ouvre votre", "page"]}
+      />
+      <Caption
+        at={T.keys - 14}
+        out={T.near - 6}
+        lines={["Il avance", "au clavier,", "sans souris"]}
+      >
         <TabKey />
       </Caption>
-      <Caption at={T.near + 8} out={T.far + 2} lines={["Il écrit", "un nom en", "quatre", "alphabets"]} />
-      <Caption at={T.aim} out={T.phone - 12} lines={["Il suit", "« Tarifs »"]} />
-      <Caption at={T.phone + 4} out={T.leave - 4} lines={["Il reprend", "la visite sur", "un téléphone"]} />
+      <Caption
+        at={T.near + 8}
+        out={T.far + 2}
+        lines={["Il écrit", "un nom en", "trois", "écritures"]}
+      />
+      <Caption at={T.aim} out={T.phone - 10} lines={["Il suit", "« Tarifs »"]} />
+      <Caption
+        at={T.phone + 6}
+        out={T.leave - 4}
+        lines={["Il reprend", "la visite sur", "un téléphone"]}
+      />
     </AbsoluteFill>
   );
 }
@@ -297,7 +341,18 @@ function Shapes() {
             </div>
             <div style={{ marginTop: 34, textAlign: "center", opacity: go(frame, 14 + i * 3, 16) }}>
               <div style={{ ...title(38), color: PAPER, letterSpacing: "-0.01em" }}>{name}</div>
-              <div style={{ marginTop: 12, fontFamily: SANS, fontSize: 28, fontWeight: 500, color: SOFT, whiteSpace: "nowrap" }}>{about}</div>
+              <div
+                style={{
+                  marginTop: 12,
+                  fontFamily: SANS,
+                  fontSize: 28,
+                  fontWeight: 500,
+                  color: SOFT,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {about}
+              </div>
             </div>
           </div>
         );
@@ -315,7 +370,7 @@ const ROWS: Array<{ name: string; seen: string; fix?: string; verdict: Verdict }
     fix: "Limiter l’image à la largeur de l’écran.",
     verdict: "fail",
   },
-  { name: "Nom en quatre alphabets", seen: "Le champ garde chaque lettre.", verdict: "pass" },
+  { name: "Nom en trois écritures", seen: "Le champ garde chaque lettre.", verdict: "pass" },
   { name: "Navigation au clavier", seen: "Chaque élément atteint est visible.", verdict: "pass" },
   { name: "Chemin vers les tarifs", seen: "Le lien mène à la bonne page.", verdict: "pass" },
 ];
@@ -323,7 +378,7 @@ const ROWS: Array<{ name: string; seen: string; fix?: string; verdict: Verdict }
 function Report() {
   const frame = useCurrentFrame();
   const up = go(frame, 0, 34);
-  const leave = go(frame, 116, 14, 1, 0, MOVE);
+  const leave = go(frame, 140, 14, 1, 0, MOVE);
   return (
     <AbsoluteFill style={{ opacity: leave }}>
       <Rise
@@ -347,7 +402,15 @@ function Report() {
           translate: `0 ${(1 - up) * 1010}px`,
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: 30, borderBottom: `4px solid ${INK}` }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            paddingBottom: 30,
+            borderBottom: `4px solid ${INK}`,
+          }}
+        >
           <span style={title(50)}>{ADDRESS}</span>
           <Tag size={26} />
         </div>
@@ -368,9 +431,13 @@ function Report() {
               }}
             >
               <div>
-                <div style={{ fontSize: 35, fontWeight: 680, letterSpacing: "-0.01em" }}>{row.name}</div>
+                <div style={{ fontSize: 35, fontWeight: 680, letterSpacing: "-0.01em" }}>
+                  {row.name}
+                </div>
                 <div style={{ fontSize: 30, marginTop: 8, color: "#565b54" }}>{row.seen}</div>
-                {row.fix ? <div style={{ fontSize: 30, marginTop: 6, fontWeight: 560 }}>{row.fix}</div> : null}
+                {row.fix ? (
+                  <div style={{ fontSize: 30, marginTop: 6, fontWeight: 560 }}>{row.fix}</div>
+                ) : null}
               </div>
               <div style={{ paddingTop: 4 }}>
                 <Status verdict={row.verdict} size={30} />
@@ -398,15 +465,35 @@ function Name() {
         radius={492}
         paint={go(frame, 8, 44, 0, 1, (t) => t)}
       />
-      <AbsoluteFill style={{ color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+      <AbsoluteFill
+        style={{
+          color: "#fff",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <Mark size={250} frame={frame} at={44} color="#fff" />
-        <Rise frame={frame} at={60} length={28} lines={["PROOFCORE"]} style={{ ...display(138), marginTop: 18, letterSpacing: "-0.03em" }} />
+        <Rise
+          frame={frame}
+          at={60}
+          length={28}
+          lines={["PROOFCORE"]}
+          style={{ ...display(138), marginTop: 18, letterSpacing: "-0.03em" }}
+        />
         <Rise
           frame={frame}
           at={78}
           length={26}
           lines={["proofcore.online"]}
-          style={{ fontFamily: SANS, fontWeight: 600, fontSize: 46, lineHeight: 1.2, marginTop: 30 }}
+          style={{
+            fontFamily: SANS,
+            fontWeight: 600,
+            fontSize: 46,
+            lineHeight: 1.2,
+            marginTop: 30,
+          }}
         />
       </AbsoluteFill>
     </AbsoluteFill>
@@ -425,10 +512,10 @@ export function Film() {
       <Sequence from={632} durationInFrames={124} name="Les cinq formes">
         <Shapes />
       </Sequence>
-      <Sequence from={746} durationInFrames={132} name="Le rapport">
+      <Sequence from={746} durationInFrames={156} name="Le rapport">
         <Report />
       </Sequence>
-      <Sequence from={868} name="Le nom">
+      <Sequence from={892} name="Le nom">
         <Name />
       </Sequence>
     </AbsoluteFill>

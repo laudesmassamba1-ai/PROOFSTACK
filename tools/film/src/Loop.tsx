@@ -8,16 +8,34 @@ import { type VisitState, VisitWindow } from "./Visit";
 /** 8 s. The last frame leads back to the first: the window opens again on the same page. */
 export const LOOP = 240;
 
-const DESK = { x: 56, y: 48, w: 1488, h: 800 };
-const HAND = { x: 600, y: 48, w: 400, h: 800 };
+const DESK = { x: 92, y: 40, w: 1416, h: 816 };
+const HAND = { x: 594, y: 40, w: 412, h: 816 };
 const BAR = 62;
-const L = { keys: 12, step: 8, near: 62, name: 76, far: 130, aim: 136, click: 160, arrive: 165, phone: 182, back: 226 };
+const L = {
+  keys: 12,
+  step: 8,
+  near: 62,
+  name: 76,
+  far: 130,
+  aim: 136,
+  click: 160,
+  arrive: 165,
+  phone: 182,
+  back: 226,
+};
 
 const GESTURES = [
-  { text: "Avance au clavier, sans souris", module: "clean", from: L.keys - 8, done: L.near - 4 },
-  { text: "Écrit un nom en quatre alphabets", module: "world", from: L.near, done: L.far },
+  { text: "Avance au clavier, sans souris", module: "clean", from: -20, done: L.near - 4 },
+  { text: "Écrit un nom en trois écritures", module: "world", from: L.near, done: L.far },
   { text: "Suit « Tarifs »", module: "flow", from: L.aim, done: L.arrive + 2 },
-  { text: "Reprend la visite sur un téléphone", module: "clean", from: L.phone - 2, done: L.back - 14 },
+  {
+    text: "Reprend la visite sur un téléphone",
+    module: "clean",
+    from: L.phone - 2,
+    done: L.back - 14,
+  },
+  // The first gesture again, so that the last frame meets the first.
+  { text: "Avance au clavier, sans souris", module: "clean", from: LOOP - 10, done: LOOP * 2 },
 ] as const;
 
 function stateAt(frame: number): VisitState {
@@ -43,7 +61,7 @@ function stateAt(frame: number): VisitState {
     caret: focus === "field",
     page: frame >= L.arrive && !closing ? "prices" : "home",
     zoom: go(frame, L.near, 18, 1, 1.9, MOVE) - go(frame, L.far - 4, 18, 0, 0.9, MOVE),
-    aim: { x: 60, y: 560 },
+    aim: { x: 60, y: 800 },
     phone,
     overflow: 0,
     overflowLabel: 0,
@@ -65,16 +83,16 @@ export function Loop() {
     <AbsoluteFill style={{ background: INK }}>
       <VisitWindow state={stateAt(frame)} />
       {GESTURES.map(({ text, module, from, done }, i) => {
-        const next = GESTURES[i + 1]?.from ?? LOOP - 4;
+        const next = GESTURES[i + 1]?.from ?? LOOP * 2;
         const shown = go(frame, from, 8) - go(frame, next - 4, 6);
         if (shown <= 0) return null;
         return (
           <div
-            key={text}
+            key={from}
             style={{
               position: "absolute",
-              left: 64,
-              top: 884,
+              left: 96,
+              top: 892,
               display: "flex",
               alignItems: "center",
               gap: 26,

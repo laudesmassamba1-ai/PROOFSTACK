@@ -36,7 +36,11 @@ export function Rise({
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: the lines never change order.
             key={i}
-            style={{ overflow: "hidden", padding: "0.12em 0.06em 0.16em", margin: "-0.12em -0.06em -0.16em" }}
+            style={{
+              overflow: "hidden",
+              padding: "0.12em 0.06em 0.16em",
+              margin: "-0.12em -0.06em -0.16em",
+            }}
           >
             <div style={{ translate: `0 ${enter + leave}%` }}>{line}</div>
           </div>
@@ -65,7 +69,17 @@ export const title = (size: number): CSSProperties => ({
 });
 
 /** The knot, drawn arm by arm. `at` in frames; leave out for a finished mark. */
-export function Mark({ size, frame, at, color = PAPER }: { size: number; frame?: number; at?: number; color?: string }) {
+export function Mark({
+  size,
+  frame,
+  at,
+  color = PAPER,
+}: {
+  size: number;
+  frame?: number;
+  at?: number;
+  color?: string;
+}) {
   const drawing = frame !== undefined && at !== undefined;
   return (
     <svg
@@ -100,9 +114,7 @@ export function Lockup({ size, color = PAPER }: { size: number; color?: string }
   return (
     <div style={{ display: "flex", alignItems: "center", gap: size * 0.32, color }}>
       <Mark size={size * 1.6} color={color} />
-      <span
-        style={{ fontFamily: SANS, fontWeight: 700, fontSize: size, letterSpacing: "-0.01em" }}
-      >
+      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: size, letterSpacing: "-0.01em" }}>
         PROOFCORE
       </span>
     </div>

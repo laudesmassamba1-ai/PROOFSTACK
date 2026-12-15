@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Renders PROOFCORE's film, product loop and share banners. Usage: see README.md.
+#   render.sh stills <film|visite> <frame,frame,...>   a few frames, to look at
+#   render.sh banners | loop | film | all              the files served by the site
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SITE=../../apps/web/public
+LOG=--log=error
+
+prepare() {
+  npx remotion browser ensure $LOG
+  mkdir -p public/fonts out "$SITE/film" "$SITE/og"
+  cp "$SITE"/fonts/archivo-latin-{e3a28eade21a,ext-5717f3705966}.woff2 \
+    "$SITE"/fonts/instrument-sans-latin-{2ee17598a98d,ext-c4fcfea41f2c}.woff2 public/fonts/
+  npx remotion bundle src/index.ts --out-dir out/bundle $LOG >/dev/null
+}
+
+still() { # composition, output name, [locale]
+  npx remotion still out/bundle "$1" "$SITE/og/$2.jpg" --image-format=jpeg --jpeg-quality=88 \
+    --props="{\"locale\":\"${3:-fr}\"}" $LOG
+}
+
+banners() {
+  for page in default product pricing; do
+    still "og-$page" "$page-fr" fr
+    still "og-$page" "$page-en" en
+  done
+  local format name
+  for format in linkedin:linkedin-1584x396 x:x-1500x500 square:square-1080 story:story-1080x1920 company:linkedin-page-1128x191; do
+    name=${format#*:}
+    still "${format%%:*}" "$name" fr
+    still "${format%%:*}" "$name-en" en
+  done
+}
+
+master() { # composition: near-lossless, one tab, so that 8 GB of memory is enough
+  npx remotion render out/bundle "$1" "out/$1.mp4" --codec=h264 --crf=12 --muted --color-space=bt709 \
+    --image-format=jpeg --jpeg-quality=95 --concurrency=1 $LOG
+}
+
+encode() { # composition, output name, h264 crf, vp9 crf, poster frame
+  local tags="-color_primaries bt709 -color_trc bt709 -colorspace bt709"
+  ffmpeg -v error -y -i "out/$1.mp4" -an -c:v libx264 -preset slower -crf "$3" -pix_fmt yuv420p \
+    $tags -movflags +faststart "$SITE/film/$2.mp4"
+  ffmpeg -v error -y -i "out/$1.mp4" -an -c:v libvpx-vp9 -b:v 0 -crf "$4" -row-mt 1 -threads 4 -cpu-used 2 \
+    $tags "$SITE/film/$2.webm"
+  npx remotion still out/bundle "$1" "$SITE/film/$2.jpg" --frame="$5" --image-format=jpeg --jpeg-quality=84 $LOG
+}
+
+loop() { master visite; encode visite visite 23 34 0; }
+film() { master film; encode film proofcore-fr 21 33 1019; }
+
+prepare
+case "${1:-all}" in
+  stills)
+    rm -rf out/stills
+    npx remotion render out/bundle "$2" out/stills --frames="$3" --image-format=jpeg --concurrency=1 \
+      --image-sequence-pattern='[frame].[ext]' $LOG
+    ;;
+  banners | loop | film) "$1" ;;
+  all) banners; loop; film ;;
+  *) echo "stills | banners | loop | film | all" >&2; exit 2 ;;
+esac

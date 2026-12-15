@@ -39,11 +39,28 @@ const FORMS: Record<Form, { d: string; w: number; h: number; mouth: [number, num
     h: 204,
     mouth: [49, 6, 15],
   },
-  bowl: { d: "M4 10c2 52 34 82 62 88v8h48v-8c28-6 60-36 62-88Z", w: 180, h: 110, mouth: [90, 10, 86] },
+  bowl: {
+    d: "M4 10c2 52 34 82 62 88v8h48v-8c28-6 60-36 62-88Z",
+    w: 180,
+    h: 110,
+    mouth: [90, 10, 86],
+  },
   cup: { d: "M6 8c0 46 4 78 18 92h56c14-14 18-46 18-92Z", w: 104, h: 104, mouth: [52, 8, 46] },
 };
 
-function Pot({ form, tone, x, floor, scale = 1 }: { form: Form; tone: [string, string, string]; x: number; floor: number; scale?: number }) {
+function Pot({
+  form,
+  tone,
+  x,
+  floor,
+  scale = 1,
+}: {
+  form: Form;
+  tone: [string, string, string];
+  x: number;
+  floor: number;
+  scale?: number;
+}) {
   const { d, w, h, mouth } = FORMS[form];
   const id = `pot-${form}-${tone[0].slice(1)}`;
   return (
@@ -58,12 +75,18 @@ function Pot({ form, tone, x, floor, scale = 1 }: { form: Form; tone: [string, s
       <ellipse cx={w / 2 + 14} cy={h - 3} rx={w * 0.52} ry={7} fill="#1a1712" opacity="0.2" />
       <path d={d} fill={`url(#${id})`} />
       <ellipse cx={mouth[0]} cy={mouth[1]} rx={mouth[2]} ry={mouth[2] * 0.13 + 2} fill={tone[2]} />
-      <ellipse cx={mouth[0]} cy={mouth[1] + 1.5} rx={mouth[2] * 0.88} ry={mouth[2] * 0.09 + 1} fill="#17130e" opacity="0.55" />
+      <ellipse
+        cx={mouth[0]}
+        cy={mouth[1] + 1.5}
+        rx={mouth[2] * 0.88}
+        ry={mouth[2] * 0.09 + 1}
+        fill="#17130e"
+        opacity="0.55"
+      />
     </g>
   );
 }
 
-const SAND: [string, string, string] = ["#e2d3ba", "#c4b190", "#9c8663"];
 const MOSS: [string, string, string] = ["#7d8f7b", "#5d6f5d", "#3b4a3e"];
 const CHALK: [string, string, string] = ["#f6f2e8", "#dcd5c5", "#ada48f"];
 const COAL: [string, string, string] = ["#5a554d", "#3b3731", "#211e1a"];
@@ -71,7 +94,14 @@ const COAL: [string, string, string] = ["#5a554d", "#3b3731", "#211e1a"];
 /** The still life. On the phone it keeps its desktop width: that is the fault being shown. */
 export function StillLife({ width, height }: { width: number; height: number }) {
   return (
-    <svg width={width} height={height} viewBox="0 0 530 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ display: "block" }}>
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 530 620"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      style={{ display: "block" }}
+    >
       <defs>
         <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#d9c7a8" />
@@ -90,7 +120,12 @@ export function StillLife({ width, height }: { width: number; height: number }) 
 }
 
 const label: CSSProperties = { fontFamily: SANS, fontSize: 19, fontWeight: 600, color: DEEP };
-const abs = (x: number, y: number, rest?: CSSProperties): CSSProperties => ({ position: "absolute", left: x, top: y, ...rest });
+const abs = (x: number, y: number, rest?: CSSProperties): CSSProperties => ({
+  position: "absolute",
+  left: x,
+  top: y,
+  ...rest,
+});
 
 function Header({ current }: { current?: BoxName }) {
   const item = (name: BoxName, text: string) => (
@@ -146,15 +181,37 @@ const heading = (size: number): CSSProperties => ({
   color: DEEP,
   whiteSpace: "nowrap",
 });
-const prose: CSSProperties = { fontFamily: SANS, fontSize: 21, lineHeight: 1.5, color: "#55605a", whiteSpace: "nowrap" };
+const prose: CSSProperties = {
+  fontFamily: SANS,
+  fontSize: 21,
+  lineHeight: 1.5,
+  color: "#55605a",
+  whiteSpace: "nowrap",
+};
 
 /** Full height of the home page: the last scroll position is this minus the window. */
 export const HOME_HEIGHT = 1960;
 
-export function Home({ focus, typed = "", caret = false }: { focus?: BoxName; typed?: string; caret?: boolean }) {
+export function Home({
+  focus,
+  typed = "",
+  caret = false,
+}: {
+  focus?: BoxName;
+  typed?: string;
+  caret?: boolean;
+}) {
   const ring = focus ? BOXES[focus] : null;
   return (
-    <div style={{ position: "relative", width: PAGE, height: HOME_HEIGHT, background: STONE, overflow: "hidden" }}>
+    <div
+      style={{
+        position: "relative",
+        width: PAGE,
+        height: HOME_HEIGHT,
+        background: STONE,
+        overflow: "hidden",
+      }}
+    >
       <Header />
       <div style={abs(48, 170, heading(80))}>
         La terre,
@@ -182,7 +239,9 @@ export function Home({ focus, typed = "", caret = false }: { focus?: BoxName; ty
         })}
       >
         <bdi>{typed}</bdi>
-        {caret ? <span style={{ width: 2, height: 32, marginLeft: 3, background: "#1c241f" }} /> : null}
+        {caret ? (
+          <span style={{ width: 2, height: 32, marginLeft: 3, background: "#1c241f" }} />
+        ) : null}
       </div>
       <div
         style={abs(432, BOXES.field.y, {
@@ -214,7 +273,13 @@ export function Home({ focus, typed = "", caret = false }: { focus?: BoxName; ty
           <svg width={360} height={380} aria-hidden="true">
             <rect width={360} height={380} fill={wall} />
             <rect y={310} width={360} height={70} fill="#1a1712" opacity={0.12} />
-            <Pot form={form} tone={[...tone]} x={180 - (FORMS[form].w * scale) / 2} floor={336} scale={scale} />
+            <Pot
+              form={form}
+              tone={[...tone]}
+              x={180 - (FORMS[form].w * scale) / 2}
+              floor={336}
+              scale={scale}
+            />
           </svg>
           <div style={{ ...label, fontSize: 21, marginTop: 14 }}>{name}</div>
         </div>
@@ -226,9 +291,15 @@ export function Home({ focus, typed = "", caret = false }: { focus?: BoxName; ty
         <br />
         une matinée
       </div>
-      <div style={abs(48, 1716, { ...prose, color: "#c3ccc2" })}>Les ateliers ont lieu en petit groupe.</div>
-      <div style={abs(48, 1870, { ...label, color: "#c3ccc2", fontWeight: 500 })}>Atelier Exemple</div>
-      <div style={abs(1000, 1870, { ...label, color: "#c3ccc2", fontWeight: 500 })}>Mentions légales</div>
+      <div style={abs(48, 1716, { ...prose, color: "#c3ccc2" })}>
+        Les ateliers ont lieu en petit groupe.
+      </div>
+      <div style={abs(48, 1870, { ...label, color: "#c3ccc2", fontWeight: 500 })}>
+        Atelier Exemple
+      </div>
+      <div style={abs(1000, 1870, { ...label, color: "#c3ccc2", fontWeight: 500 })}>
+        Mentions légales
+      </div>
 
       {ring ? (
         <div
@@ -252,7 +323,15 @@ export function Prices() {
     ["Location du tour", "Pour travailler seul, à votre rythme"],
   ];
   return (
-    <div style={{ position: "relative", width: PAGE, height: 900, background: STONE, overflow: "hidden" }}>
+    <div
+      style={{
+        position: "relative",
+        width: PAGE,
+        height: 900,
+        background: STONE,
+        overflow: "hidden",
+      }}
+    >
       <Header current="prices" />
       <div style={abs(48, 158, heading(92))}>Tarifs</div>
       {rows.map(([name, text], i) => (
@@ -273,7 +352,15 @@ export function Prices() {
             <div style={{ ...prose, marginTop: 8 }}>{text}</div>
           </div>
           <div
-            style={{ ...label, height: 58, padding: "0 30px", display: "grid", placeItems: "center", border: `1.5px solid ${DEEP}`, borderRadius: 4 }}
+            style={{
+              ...label,
+              height: 58,
+              padding: "0 30px",
+              display: "grid",
+              placeItems: "center",
+              border: `1.5px solid ${DEEP}`,
+              borderRadius: 4,
+            }}
           >
             Choisir
           </div>
@@ -289,8 +376,18 @@ export const PHOTO = { x: 20, y: 254, w: 530, h: 336 } as const;
 
 export function Phone({ height }: { height: number }) {
   return (
-    <div style={{ position: "relative", width: PHONE, height, background: STONE, overflow: "hidden" }}>
-      <div style={abs(20, 24, { fontFamily: DISPLAY, fontWeight: 620, fontStretch: "112%", fontSize: 20, color: DEEP })}>
+    <div
+      style={{ position: "relative", width: PHONE, height, background: STONE, overflow: "hidden" }}
+    >
+      <div
+        style={abs(20, 24, {
+          fontFamily: DISPLAY,
+          fontWeight: 620,
+          fontStretch: "112%",
+          fontSize: 20,
+          color: DEEP,
+        })}
+      >
         Atelier Exemple
       </div>
       <svg width="26" height="18" style={abs(342, 28)} aria-hidden="true">
@@ -306,8 +403,28 @@ export function Phone({ height }: { height: number }) {
         <StillLife width={PHOTO.w} height={PHOTO.h} />
       </div>
       <div style={abs(20, 612, { ...label, fontSize: 17 })}>Votre nom</div>
-      <div style={abs(20, 642, { width: 350, height: 54, boxSizing: "border-box", border: `1.5px solid ${DEEP}`, borderRadius: 4, background: "#fffdf8" })} />
-      <div style={abs(20, 708, { width: 350, height: 54, borderRadius: 4, background: DEEP, display: "grid", placeItems: "center", ...label, color: STONE })}>
+      <div
+        style={abs(20, 642, {
+          width: 350,
+          height: 54,
+          boxSizing: "border-box",
+          border: `1.5px solid ${DEEP}`,
+          borderRadius: 4,
+          background: "#fffdf8",
+        })}
+      />
+      <div
+        style={abs(20, 708, {
+          width: 350,
+          height: 54,
+          borderRadius: 4,
+          background: DEEP,
+          display: "grid",
+          placeItems: "center",
+          ...label,
+          color: STONE,
+        })}
+      >
         Réserver
       </div>
     </div>

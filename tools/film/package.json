@@ -6,8 +6,10 @@
   "description": "PROOFCORE film, product loop and share banners, rendered with Remotion. Not part of the pnpm workspace.",
   "scripts": {
     "studio": "remotion studio",
-    "stills": "bash scripts/render.sh stills",
-    "render": "bash scripts/render.sh all",
+    "banners": "bash scripts/render.sh banners",
+    "loop": "bash scripts/render.sh loop",
+    "film": "bash scripts/render.sh film",
+    "all": "bash scripts/render.sh all",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
