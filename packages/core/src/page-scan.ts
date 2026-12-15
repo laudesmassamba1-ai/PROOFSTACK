@@ -1300,6 +1300,22 @@ function redactObservation(item: ScanFinding): string {
   return cleaned.trim() || "withheld";
 }
 
+/** Whether this site publishes `token`, on its home page or in the well-known file. */
+export async function proveOwnership(
+  url: URL,
+  token: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean> {
+  const home = await fetchImpl(`${url.origin}/`, {
+    headers: { "user-agent": USER_AGENT },
+    redirect: "manual",
+    signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+  })
+    .then((response) => response.text())
+    .catch(() => "");
+  return (await verifyOwnership(home, url, token, { fetchImpl })).found;
+}
+
 /** Reads the published token, either from a meta tag or from the well-known file. */
 async function verifyOwnership(
   html: string,
