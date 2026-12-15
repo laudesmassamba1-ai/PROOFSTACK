@@ -7,6 +7,7 @@
  * the deployment environment. If the secret is unset, key storage is refused —
  * the feature stays unavailable rather than silently storing plaintext.
  */
+import { HttpError } from "./http/errors.js";
 
 /** WebCrypto handles typed structurally: the api compiles with node types only. */
 interface SubtleCryptoLike {
@@ -125,10 +126,15 @@ export async function decryptApiKey(
     throw new Error("Stored AI key format is unknown.");
   }
   const key = await importMaster(config.aiKeysSecret as string);
-  const plaintext = await subtle().decrypt(
-    { name: "AES-GCM", iv: fromBase64url(noncePart) },
-    key,
-    fromBase64url(cipherPart)
-  );
+  const plaintext = await subtle()
+    .decrypt({ name: "AES-GCM", iv: fromBase64url(noncePart) }, key, fromBase64url(cipherPart))
+    .catch(() => {
+      // Stored under another secret: nobody can read it again, so ask for it once more.
+      throw new HttpError(
+        409,
+        "ai_key_unreadable",
+        "Votre clé IA enregistrée n'est plus lisible. Collez-la de nouveau dans Réglages."
+      );
+    });
   return new TextDecoder().decode(plaintext);
 }
