@@ -2,15 +2,15 @@
 
 Aucun de ces points ne bloque la refonte. Ne collez jamais un secret dans une conversation ni dans ce fichier.
 
-| Besoin                                          | Pourquoi                                                                                                                                                   | Où le faire                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Raison sociale, forme, adresse, contact données | Les pages légales affichent « À compléter » en production                                                                                                  | Le texte est dans `apps/web/src/pages/Legal.tsx`. Donnez-moi les mentions, je les pose |
-| Confirmation de l'adresse du serveur nginx      | `TRUSTED_PROXY_IPS` vaut l'adresse publique de proofcore.online. Si nginx sort par une autre adresse, tous les visiteurs partagent la même limite de scans | `apps/api/wrangler.toml`                                                               |
-| Service d'envoi d'e-mails                       | Sans lui, pas de vérification d'adresse ni de réinitialisation                                                                                             | `wrangler secret put` pour la clé choisie                                              |
-| Secrets GitHub de sauvegarde                    | La sauvegarde quotidienne de la base échoue                                                                                                                | Réglages du dépôt, Secrets and variables, Actions                                      |
-| Publication npm 0.6.3                           | npm sert encore 0.6.0                                                                                                                                      | `npm publish` depuis votre compte                                                      |
-| Offres commerciales définitives                 | La page Tarifs affiche les offres du code                                                                                                                  | Validation des montants                                                                |
-| Clé d'un fournisseur d'IA pour l'IA incluse | En local, l'IA est un faux modèle qui répond toujours le même texte en anglais. Sans clé, la visite choisit ses parcours par règles | `wrangler secret put MANAGED_AI_API_KEY`, puis `MANAGED_AI_PROVIDER` et `MANAGED_AI_MODEL` |
+| Besoin                                      | Pourquoi                                                                                                                                                   | Où le faire                                                                                |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Identité du vendeur (voir plus bas)         | Les pages légales affichent « À compléter » en production                                                                                                  | Le texte est dans `apps/web/src/pages/Legal.tsx`. Donnez-moi les mentions, je les pose     |
+| Confirmation de l'adresse du serveur nginx  | `TRUSTED_PROXY_IPS` vaut l'adresse publique de proofcore.online. Si nginx sort par une autre adresse, tous les visiteurs partagent la même limite de scans | `apps/api/wrangler.toml`                                                                   |
+| Service d'envoi d'e-mails                   | Sans lui, pas de vérification d'adresse ni de réinitialisation                                                                                             | `wrangler secret put` pour la clé choisie                                                  |
+| Secrets GitHub de sauvegarde                | La sauvegarde quotidienne de la base échoue                                                                                                                | Réglages du dépôt, Secrets and variables, Actions                                          |
+| Publication npm 0.6.3                       | npm sert encore 0.6.0                                                                                                                                      | `npm publish` depuis votre compte                                                          |
+| Offres commerciales définitives             | La page Tarifs affiche les offres du code                                                                                                                  | Validation des montants                                                                    |
+| Clé d'un fournisseur d'IA pour l'IA incluse | En local, l'IA est un faux modèle qui répond toujours le même texte en anglais. Sans clé, la visite choisit ses parcours par règles                        | `wrangler secret put MANAGED_AI_API_KEY`, puis `MANAGED_AI_PROVIDER` et `MANAGED_AI_MODEL` |
 
 ## Connexion avec Google et GitHub
 
@@ -41,12 +41,12 @@ Une OAuth App GitHub se règle avec une seule adresse de retour : créez-en deux
 
 ### 3. Les valeurs
 
-| Variable               | Contenu                         |
-| ---------------------- | ------------------------------- |
-| `GOOGLE_CLIENT_ID`     | ID client Google                |
-| `GOOGLE_CLIENT_SECRET` | Code secret du client Google    |
-| `GITHUB_CLIENT_ID`     | Client ID de l'application      |
-| `GITHUB_CLIENT_SECRET` | Client secret de l'application  |
+| Variable               | Contenu                        |
+| ---------------------- | ------------------------------ |
+| `GOOGLE_CLIENT_ID`     | ID client Google               |
+| `GOOGLE_CLIENT_SECRET` | Code secret du client Google   |
+| `GITHUB_CLIENT_ID`     | Client ID de l'application     |
+| `GITHUB_CLIENT_SECRET` | Client secret de l'application |
 
 - **Production** (Worker Cloudflare), depuis `apps/api`, une commande par variable, la valeur est demandée sans s'afficher : `npx wrangler secret put GOOGLE_CLIENT_ID`, puis les trois autres.
 - `OAUTH_CALLBACK_ORIGIN` vaut déjà `https://proofcore.online` dans `apps/api/wrangler.toml`. Ce n'est pas un secret. S'il change, changez aussi les adresses de retour ci-dessus.
@@ -64,10 +64,36 @@ Un compte existant dont l'adresse n'a jamais été confirmée n'est pas relié a
 
 ## Paiement par carte avec SasPay
 
-La page `/app/billing/checkout` est prête et testée avec le faux fournisseur de paiement. Un vrai paiement par carte reste **NON VÉRIFIÉ**. PROOFCORE ne demande jamais le numéro de carte : il se saisit sur la page de SasPay.
+Ce que dit leur documentation officielle, relue le 15 décembre 2026 :
 
-1. **Clé de test** (`sk_test_...`) et **secret de webhook**, depuis le tableau de bord SasPay. Posez-les avec `npx wrangler secret put SASPAY_API_KEY` et `npx wrangler secret put SASPAY_WEBHOOK_SECRET`, depuis `apps/api`. La clé doit avoir le droit `PAYIN` ou `BOTH`. Restez en test tant que le parcours n'est pas validé.
-2. **Carte bancaire** : demandez à SasPay si la carte est activée sur votre compte marchand et si elle s'affiche sur la page ouverte par `POST /checkout-sessions/`. Leur documentation ne le dit pas clairement pour cette page.
-3. **Adresse de l'API de test** : avec une clé `sk_test_`, le code appelle `https://sandbox-api.saspay.me/api/v1`, comme l'indique leur spécification. `AGENTS.md` demande `https://api.saspay.me/api/v1`. Si SasPay confirme la seconde, posez `SASPAY_BASE_URL`.
-4. **Liste blanche d'IP** : inutile pour encaisser. SasPay ne la demande que pour les retraits, que PROOFCORE ne fait pas.
-5. **Décision** : après un paiement refusé, le même espace ne peut pas repayer la même offre et la même durée avant le mois suivant (règle déjà présente, contre les doubles débits). Dites-moi si vous voulez autoriser une nouvelle tentative.
+- **Carte : oui** (Visa et Mastercard, par Stripe), **en dollars seulement**, sur leur page sécurisée. Le code envoie `network: "card"` et reçoit l'adresse de cette page.
+- **Mobile Money : oui**, en francs CFA, sur le téléphone du client.
+- **Abonnement automatique : non.** Aucune route ne permet de débiter une carte à nouveau. Chaque période est un nouveau paiement. PROOFCORE écrit au client avant la fin, et il renouvelle lui-même.
+- **Remboursement par l'API : non.** Il se fait depuis leur tableau de bord.
+
+Un vrai paiement reste **NON VÉRIFIÉ**. Il me faut :
+
+1. **Clé de test** (`sk_test_...`, droit `PAYIN` ou `BOTH`) et **secret de webhook** : `npx wrangler secret put SASPAY_API_KEY` et `npx wrangler secret put SASPAY_WEBHOOK_SECRET`, depuis `apps/api`.
+2. Dans leur tableau de bord, le webhook `https://proofcore.online/api/webhooks/saspay` (adresse à comparer avec `docs/deployment/CONNECTIONS.md`).
+3. Demandez-leur si la carte est active sur votre compte, et si l'API de test est `sandbox-api.saspay.me` (leur spécification) ou `api.saspay.me` (`AGENTS.md`). Dans le second cas, posez `SASPAY_BASE_URL`.
+4. La clé réelle `sk_live_` attend l'identité du vendeur : voir `docs/launch/KICHUB-JURIDIQUE.md`.
+
+## Identité du vendeur
+
+Les pages publiques disent seulement ce qui est connu : PROOFCORE est une marque de KICHUB, fondée par trois associés. Elles n'affichent plus de liste de manques.
+
+Avant d'encaisser un vrai paiement, la loi demande en général un nom, une adresse et un pays lisibles par l'acheteur. Remplissez-les dans `packages/contracts/src/operator.ts` : ils s'affichent alors tout seuls. Ensuite seulement, passez `salesOpen` à `true`. Sans ces deux étapes, le serveur refuse tout paiement réel.
+
+À décider ensemble avant l'ouverture :
+
+1. Une personne de KICHUB accepte-t-elle de répondre du service tant que la société n'est pas immatriculée ?
+2. Faites chercher les marques proches avant tout dépôt. PROOFSCORE existe aux États-Unis en classe 42.
+3. Réglez `ALLOW_SANDBOX_BILLING` pour la production avant d'ouvrir au public : voir le registre privé.
+
+## E-mails
+
+Le domaine `proofcore.online` a déjà une messagerie SpaceMail. Il manque :
+
+1. La boîte `support@proofcore.online` : le site et les e-mails la donnent comme contact.
+2. Les réglages d'envoi du Worker, une commande par valeur depuis `apps/api` : `npx wrangler secret put SMTP_HOST`, puis `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` et `MAIL_FROM`.
+3. Les enregistrements DKIM et DMARC, donnés par SpaceMail, à poser chez votre gestionnaire de domaine. Sans eux, vos reçus risquent d'arriver en indésirables.

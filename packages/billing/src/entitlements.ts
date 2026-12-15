@@ -294,3 +294,18 @@ export function planChangeEffect(
     reason: "downgrade_queued",
   };
 }
+
+/**
+ * May this workspace pay again for the plan it already has?
+ *
+ * A prepaid period never renews by itself, so the customer must be able to pay before it
+ * ends: at any time during a trial, and inside the plan's reminder window once paid.
+ * Outside it, a second payment is almost always a mistake and stays refused.
+ */
+export function renewalOpen(effective: EffectiveEntitlements, now: Date): boolean {
+  if (!effective.entitled) return false;
+  if (effective.state === "TRIALING") return true;
+  const days = findPlan(effective.planKey)?.renewalReminderDays ?? 0;
+  if (!effective.periodEnd) return false;
+  return new Date(effective.periodEnd).getTime() - now.getTime() <= days * 24 * 60 * 60_000;
+}

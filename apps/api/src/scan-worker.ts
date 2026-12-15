@@ -39,7 +39,12 @@ function auditIdFor(job: ScanJobRecord): string {
 
 function isRetryable(error: unknown): boolean {
   if (error instanceof HttpError) {
-    if (error.code === "url_not_scannable" || error.code === "project_not_found") return false;
+    if (
+      error.code === "url_not_scannable" ||
+      error.code === "site_opted_out" ||
+      error.code === "project_not_found"
+    )
+      return false;
     if (error.code === "quota_exhausted" || error.code === "plan_required") return false;
     return error.status >= 500 || error.status === 429;
   }

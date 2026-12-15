@@ -47,6 +47,7 @@ import { suggestAnalysisProfile } from "../analysis-profile-suggest.js";
 import { type AgentAction, type AgentView, createCloudflareAgent } from "../browser-agent.js";
 import { browsePage, describeBrowsedPage } from "../browser-render.js";
 import { prepareCodePatch } from "../code-patch.js";
+import { isBlockedHost } from "../http/blocked-hosts.js";
 import { quotaErrorFromDecision } from "../http/entitlement-http.js";
 import { clientAddress, HttpError } from "../http/errors.js";
 import { readBody, requireWorkspace } from "../http/guards.js";
@@ -4910,6 +4911,12 @@ async function outsideWorkspace(
   workspaceId: string,
   services: Services
 ): Promise<{ content: string; summary: string } | null> {
+  if (isBlockedHost(url)) {
+    return {
+      content: stableStringify({ error: "The owner of this site asked not to be analysed." }),
+      summary: "site opted out",
+    };
+  }
   const projects = await services.store.listProjects(workspaceId);
   if (projects.length === 0) return null;
   const allowed = projects.some((project) => {

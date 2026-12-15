@@ -127,6 +127,68 @@ async function clearPasswordBudget(
   await services.store.clearAuthAttempts(passwordScope(userId, action));
 }
 
+/**
+ * The first message: it welcomes and, when the address is not proven yet, carries the link
+ * that proves it. One message, sent by the API itself, so it does not depend on n8n.
+ */
+export async function sendWelcomeEmail(
+  services: Pick<Services, "store" | "email" | "config" | "clock">,
+  user: { id: string; email: string; name: string },
+  options: { confirm: boolean }
+): Promise<void> {
+  let action = {
+    label: "Ouvrir mon espace",
+    url: `${services.config.webOrigin.replace(/\/+$/, "")}/app`,
+  };
+  if (options.confirm) {
+    const token = newToken();
+    await services.store.createAuthToken({
+      id: `tok_${uuid().replaceAll("-", "").slice(0, 20)}`,
+      userId: user.id,
+      kind: "email_verify",
+      tokenHash: await hashToken(token),
+      expiresAt: new Date(services.clock().getTime() + VERIFY_TTL_MS).toISOString(),
+    });
+    action = {
+      label: "Confirmer mon adresse",
+      url: verifyUrl(services.config.webOrigin, token),
+    };
+  }
+  const rendered = renderEmail({
+    heading: `Bienvenue, ${user.name}`,
+    body: options.confirm
+      ? "Votre espace PROOFCORE est prêt. Confirmez votre adresse : vous pourrez récupérer votre compte et recevoir vos reçus. Le lien est valable 24 heures."
+      : "Votre espace PROOFCORE est prêt. Donnez l'adresse de votre site : la première analyse part aussitôt.",
+    action,
+    footer: `Vous n'avez pas créé ce compte ? Écrivez à ${services.config.supportEmail}.`,
+  });
+  await services.email.send({
+    to: user.email,
+    subject: options.confirm
+      ? "Confirmez votre adresse PROOFCORE"
+      : "Votre espace PROOFCORE est prêt",
+    ...rendered,
+    kind: options.confirm ? "email_verify" : "welcome",
+    userId: user.id,
+  });
+}
+
+/** Let a message leave after the answer: the Worker keeps it alive, Node just runs it. */
+export function afterResponse(
+  c: { executionCtx: { waitUntil(task: Promise<unknown>): void } },
+  task: Promise<unknown>
+): void {
+  const safe = task.catch((error: unknown) => {
+    console.error("[mail] message failed", error instanceof Error ? error.message : error);
+  });
+  try {
+    c.executionCtx.waitUntil(safe);
+  } catch {
+    // Hono's Node adapter has no executionCtx.
+    void safe;
+  }
+}
+
 export function accountRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const forgotLimiter = new RateLimiter(5, 15 * 60_000);
@@ -286,9 +348,9 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
   /** Requests a verification link for the signed-in user. */
   app.post("/verify-email/request", async (c) => {
     const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
-    if (!token) throw new HttpError(401, "not_authenticated", "Connecte-toi d'abord.");
+    if (!token) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
     const found = await services.store.findSessionByTokenHash(await hashToken(token));
-    if (!found) throw new HttpError(401, "not_authenticated", "Connecte-toi d'abord.");
+    if (!found) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
     if (found.user.emailVerifiedAt) {
       return c.json({ ok: true, alreadyVerified: true, delivered: null });
     }
@@ -304,7 +366,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     });
     const rendered = renderEmail({
       heading: "Confirmez votre adresse e-mail",
-      body: "Ce lien confirme que cette adresse t'appartient. Il est valable 24 heures.",
+      body: "Ce lien confirme que cette adresse vous appartient. Il est valable 24 heures.",
       action: { label: "Confirmer mon adresse", url: verifyUrl(webOrigin, raw) },
     });
     const result = await services.email.send({
@@ -662,7 +724,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     const found = token
       ? await services.store.findSessionByTokenHash(await hashToken(token))
       : undefined;
-    if (!found) throw new HttpError(401, "not_authenticated", "Connecte-toi d'abord.");
+    if (!found) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
     // An address ending in the product's domain is not a proof of anything: anyone
     // can sign up as `anything@proofcore.dev` and would otherwise read the whole
     // outbox, including reset links. Operator status comes only from the explicit
@@ -683,7 +745,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     const found = token
       ? await services.store.findSessionByTokenHash(await hashToken(token))
       : undefined;
-    if (!found) throw new HttpError(401, "not_authenticated", "Connecte-toi d'abord.");
+    if (!found) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
     if (!isAdmin(services, found.user.email)) {
       throw new HttpError(403, "forbidden", "Réservé à l'opérateur.");
     }

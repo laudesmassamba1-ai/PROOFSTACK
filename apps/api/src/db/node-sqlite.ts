@@ -100,6 +100,7 @@ export function migrationFiles(): { id: string; sql: string }[] {
     "0032_scan_jobs.sql",
     "0035_oauth_identities.sql",
     "0040_scale_read_indexes.sql",
+    "0041_email_once.sql",
   ];
   return names.map((name) => ({ id: name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 }

@@ -31,6 +31,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -48,16 +49,32 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set. No backup was taken."
             exit 1
           fi
+          # This repository is public, and so are its artifacts: a plain dump would publish
+          # every account. Without a passphrase there is no backup rather than a leak.
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE (24 characters or more) must be set. No backup was taken."
+            exit 1
+          fi
 
       - name: Export and verify
         run: node tooling/scripts/db-backup.mjs --remote --out backups --json
+
+      - name: Encrypt, then remove the plain dump
+        # Restore: openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in x.sql.enc -out x.sql
+        run: |
+          set -euo pipefail
+          for file in backups/*.sql; do
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -in "$file" -out "$file.enc"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in "$file.enc" | cmp - "$file"
+            rm "$file"
+          done
 
       - name: Upload backup artifact
         uses: actions/upload-artifact@v4
         with:
           name: d1-backup-${{ github.run_id }}
           path: |
-            backups/*.sql
+            backups/*.sql.enc
             backups/*.manifest.json
           if-no-files-found: error
           retention-days: 90

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Database } from "../db/types.js";
 import { nullableStr, num, parseJson, type Row, str } from "../db/types.js";
+import { renderEmail } from "../email.js";
 import { isAdminEmail } from "../env.js";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireUser } from "../http/guards.js";
@@ -327,7 +328,24 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
     const message = await services.store.getSupportMessage(c.req.param("reference"));
     if (!message) throw new HttpError(404, "support_not_found", "No message with this reference.");
     await services.store.replyToSupportMessage(message.id, body.reply, body.status);
-    return c.json({ ok: true, reference: message.id, status: body.status });
+    // The form promises an answer by e-mail: saving it here alone left the person waiting.
+    const rendered = renderEmail({
+      heading: "Réponse à votre message",
+      body: `${body.reply}\n\nVotre message : « ${message.subject} »`,
+      footer: `Référence ${message.id}. Pour continuer, écrivez à ${services.config.supportEmail}.`,
+    });
+    const delivery = await services.email.send({
+      to: message.fromAddress,
+      subject: `Re : ${message.subject}`,
+      ...rendered,
+      kind: "support_reply",
+    });
+    return c.json({
+      ok: true,
+      reference: message.id,
+      status: body.status,
+      delivered: delivery.delivered,
+    });
   });
 
   return app;

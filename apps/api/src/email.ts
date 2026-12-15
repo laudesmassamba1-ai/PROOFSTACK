@@ -57,7 +57,7 @@ export function createEmailSender(
   }
 ): EmailSender {
   const apiKey = env.RESEND_API_KEY?.trim();
-  const from = env.MAIL_FROM?.trim() || "PROOFCORE <notifications@proofcore.dev>";
+  const from = env.MAIL_FROM?.trim() || "PROOFCORE <support@proofcore.online>";
   const emailjs = {
     serviceId: env.EMAILJS_SERVICE_ID?.trim() ?? "",
     templateId: env.EMAILJS_TEMPLATE_ID?.trim() ?? "",
@@ -251,10 +251,13 @@ export function createEmailSender(
 export function renderEmail(input: {
   heading: string;
   body: string;
+  /** A till receipt, already laid out in columns. */
+  receipt?: string;
   action?: { label: string; url: string };
   footer?: string;
 }): { text: string; html: string } {
   const lines = [input.heading, "", input.body];
+  if (input.receipt) lines.push("", input.receipt);
   if (input.action) lines.push("", `${input.action.label}: ${input.action.url}`);
   if (input.footer) lines.push("", input.footer);
 
@@ -264,7 +267,7 @@ export function renderEmail(input: {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
              style="max-width:520px;background:#141412;border-radius:14px;padding:28px;color:#f3f0e8">
-        <tr><td style="font-size:12px;letter-spacing:.18em;color:#63d6a2;text-transform:uppercase">
+        <tr><td style="font-size:12px;letter-spacing:.18em;color:#b8b3a8;text-transform:uppercase">
           PROOFCORE
         </td></tr>
         <tr><td style="padding-top:14px;font-size:20px;font-weight:600">${escapeHtml(input.heading)}</td></tr>
@@ -272,10 +275,17 @@ export function renderEmail(input: {
           ${escapeHtml(input.body).replaceAll("\n", "<br/>")}
         </td></tr>
         ${
+          input.receipt
+            ? `<tr><td style="padding-top:20px">
+                 <pre style="margin:0;background:#ffffff;color:#141412;padding:20px 14px;border-radius:4px;overflow:auto;font:12px/1.5 'Courier New',Courier,monospace;white-space:pre">${escapeHtml(input.receipt)}</pre>
+               </td></tr>`
+            : ""
+        }
+        ${
           input.action
             ? `<tr><td style="padding-top:22px">
                  <a href="${input.action.url}"
-                    style="display:inline-block;background:#63d6a2;color:#05231b;text-decoration:none;
+                    style="display:inline-block;background:#f3f0e8;color:#0a0a0b;text-decoration:none;
                            padding:12px 20px;border-radius:10px;font-weight:600;font-size:14px">
                    ${escapeHtml(input.action.label)}
                  </a>

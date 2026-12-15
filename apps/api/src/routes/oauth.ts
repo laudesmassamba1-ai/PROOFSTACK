@@ -9,7 +9,6 @@ import {
   serializeSessionCookie,
   sessionExpiry,
 } from "../auth.js";
-import { notifyEmailEvent } from "../automation.js";
 import type { Env } from "../env.js";
 import { clientAddress } from "../http/errors.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -32,6 +31,7 @@ import {
   serializeFlowCookie,
 } from "../oauth.js";
 import type { UserRecord } from "../store/app-store.js";
+import { sendWelcomeEmail } from "./account.js";
 
 /**
  * Codes the sign-in page knows how to say in French and English. The page shows a fixed
@@ -339,11 +339,7 @@ async function resolveUser(
     action: "workspace.created",
     detail: { name: workspace.name, via: `oauth:${provider}` },
   });
-  notifyEmailEvent(services.config, "welcome-email", {
-    email: user.email,
-    name: user.name,
-    workspaceName: workspace.name,
-  }).catch(() => undefined);
+  await sendWelcomeEmail(services, user, { confirm: false }).catch(() => undefined);
   return { kind: "ok", user, created: true };
 }
 

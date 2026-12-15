@@ -7,6 +7,7 @@ import {
   withRendererSession,
 } from "@proofcore/core";
 import { buildPreview, maskScanPayload } from "./free-preview.js";
+import { refuseBlockedHost } from "./http/blocked-hosts.js";
 import { quotaErrorFromDecision, quotaErrorFromMeter } from "./http/entitlement-http.js";
 import { HttpError } from "./http/errors.js";
 import type { Services } from "./http/services.js";
@@ -56,8 +57,11 @@ export interface CrawlInput {
 export const ALLOW_PRIVATE_SCANS =
   process.env.NODE_ENV === "test" && process.env.ALLOW_PRIVATE_SCANS === "true";
 
-export const scannable = (raw: string) =>
-  assertScannableUrl(raw, { allowPrivate: ALLOW_PRIVATE_SCANS });
+export const scannable = (raw: string) => {
+  const target = assertScannableUrl(raw, { allowPrivate: ALLOW_PRIVATE_SCANS });
+  refuseBlockedHost(target.toString());
+  return target;
+};
 
 /**
  * One engine for both routes.
@@ -91,6 +95,7 @@ async function scanWith(
   renderer: Services["renderer"],
   visit: NonNullable<ScanOptions["visit"]>
 ): ReturnType<typeof runScan> {
+  refuseBlockedHost(target.toString());
   if (body.crawl === undefined && body.login === undefined) {
     const result = await scanPage(target.toString(), {
       headers: body.headers,
@@ -306,6 +311,7 @@ export async function executeScan(
   try {
     target = scannable(body.url.trim());
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     throw new HttpError(
       400,
       "url_not_scannable",

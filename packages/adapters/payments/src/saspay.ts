@@ -48,6 +48,16 @@ export interface SasPayConfig {
   requestTimeoutMs?: number;
 }
 
+/**
+ * Card payment, as documented on /api-reference/reference/formats: a global network, in
+ * USD, on a hosted page only. The country is ignored and "XX" is the documented value.
+ * `customer.phone` is validated for its format and then unused, so a payer who gave no
+ * number is not asked for one.
+ */
+export const CARD_NETWORK = "card";
+export const CARD_COUNTRY = "XX";
+const CARD_PHONE = "+10000000000";
+
 export class SasPayProvider implements PaymentProvider {
   private readonly apiKey: string;
   private readonly webhookSecret: string;
@@ -87,10 +97,12 @@ export class SasPayProvider implements PaymentProvider {
     return {
       provider: "saspay",
       displayName: `SasPay (${key})`,
+      live: key === "live",
       automatedRecurring: false,
       hostedCheckout: true,
       pushToPhone: true,
       card: true,
+      cardCurrencies: ["USD"],
       refunds: false,
       payouts: true,
       webhooks: true,
@@ -132,11 +144,13 @@ export class SasPayProvider implements PaymentProvider {
         network: input.push.network,
         description: input.description,
         fee_charge_mode: this.feeChargeMode,
+        // Optional for a wallet, mandatory for a card (422 without it).
+        ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
         customer: {
           email: input.customer.email,
           first_name: firstName ?? input.customer.name,
           last_name: rest.join(" ") || firstName || "—",
-          phone: input.customer.phone ?? "",
+          phone: input.customer.phone ?? (input.push.network === CARD_NETWORK ? CARD_PHONE : ""),
         },
         metadata: input.metadata,
       };

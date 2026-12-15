@@ -80,6 +80,7 @@ export function publicScanRoutes(services: Services): Hono<AppEnv> {
     try {
       target = scannable(parsed.data.url);
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       throw new HttpError(
         400,
         "url_not_scannable",

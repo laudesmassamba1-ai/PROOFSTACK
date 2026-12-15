@@ -1,4 +1,4 @@
-import type { PaymentNetwork } from "@proofcore/adapter-payments";
+import { CARD_COUNTRY, CARD_NETWORK, type PaymentNetwork } from "@proofcore/adapter-payments";
 import {
   assertSubscriptionTransition,
   checkEntitlement,
@@ -6,13 +6,21 @@ import {
   findPrice,
   planRank,
   RETURN_INTENT_TOKEN,
+  renewalOpen,
   resolveEntitlements,
 } from "@proofcore/billing";
-import type { BillingPeriod } from "@proofcore/contracts";
+import {
+  type BillingPeriod,
+  mayTakeMoney,
+  receiptPdf,
+  receiptRows,
+  SALES_TERMS_VERSION,
+} from "@proofcore/contracts";
 import { iso, Money } from "@proofcore/core";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createApiKeyToken } from "../auth.js";
+import { sendPaymentFailedEmail, sendReceiptEmail } from "../billing-emails.js";
 import { entitlementMap, subscriptionView, usageCounters } from "../http/dto.js";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireUser, requireWorkspace } from "../http/guards.js";
@@ -36,6 +44,8 @@ const startCheckoutSchema = z
      * is a push to the phone and requires a valid phone, country and network.
      */
     method: z.enum(["card", "mobile_money"]).optional(),
+    /** The version of the terms of sale ticked on the checkout page. */
+    acceptedTerms: z.string().max(32).optional(),
     /** `checkout` sends the payer back to the checkout return page of this intent. */
     returnTo: z.literal("checkout").optional(),
   })
@@ -102,7 +112,11 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     }
 
     const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
-    if (effective.entitled && effective.planKey === plan.key) {
+    if (
+      effective.entitled &&
+      effective.planKey === plan.key &&
+      !renewalOpen(effective, services.clock())
+    ) {
       throw new HttpError(409, "already_subscribed", `This workspace is already on ${plan.name}.`);
     }
 
@@ -120,7 +134,30 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       );
     }
 
-    const currency = chooseCurrency(plan.key, body.period, body.currency, capability.currencies);
+    if (body.method && body.acceptedTerms !== SALES_TERMS_VERSION) {
+      throw new HttpError(
+        422,
+        "terms_not_accepted",
+        "The current terms of sale must be accepted before paying."
+      );
+    }
+    // Nobody can be asked for real money by a seller they cannot identify.
+    if (capability.live && !mayTakeMoney(services.operator)) {
+      throw new HttpError(
+        503,
+        "sales_not_open",
+        "Payments are not open yet: the seller's identity must be published first."
+      );
+    }
+
+    const currency = chooseCurrency(
+      plan.key,
+      body.period,
+      body.currency,
+      body.method === "card"
+        ? (capability.cardCurrencies ?? capability.currencies)
+        : capability.currencies
+    );
     if (!currency) {
       throw new HttpError(
         400,
@@ -140,6 +177,11 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
         "card_not_available",
         "The configured payment provider does not offer card payment on a hosted page."
       );
+    }
+    // SasPay takes a card as a softpay payment on its global "card" network. It answers
+    // with a hosted page; the checkout session of the spec only proposes wallets.
+    if (body.method === "card" && capability.provider === "saspay") {
+      push = { country: CARD_COUNTRY, network: CARD_NETWORK };
     }
     if (body.method === "mobile_money") {
       if (!capability.pushToPhone) {
@@ -198,10 +240,23 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       now: services.clock(),
     });
 
+    if (body.acceptedTerms) {
+      await services.store.appendAudit({
+        workspaceId: workspace.id,
+        actor: user.id,
+        action: "terms.accepted",
+        detail: { document: "sales", version: body.acceptedTerms, intentId: result.intentId },
+      });
+    }
+
     // A card payment needs the hosted page. If this billing period already has a push
     // payment open, the engine reuses it (one charge per period) and there is no page to
     // send the payer to: say so instead of answering as if a card page were waiting.
-    if (body.method === "card" && !result.checkoutUrl && capability.provider !== "sandbox") {
+    if (
+      body.method === "card" &&
+      capability.provider !== "sandbox" &&
+      (!result.checkoutUrl || result.amount.currency !== currency)
+    ) {
       throw new HttpError(
         409,
         "payment_in_progress",
@@ -257,9 +312,12 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       provider: capability.provider,
       providerName: capability.displayName,
       sandbox,
-      paymentAvailable: !sandbox || sandboxBillingAllowed(services),
+      paymentAvailable: paymentsOpen(services),
       currencies: capability.currencies,
-      card: { available: capability.card && capability.hostedCheckout },
+      card: {
+        available: capability.card && capability.hostedCheckout,
+        currencies: capability.cardCurrencies ?? capability.currencies,
+      },
       mobileMoney: {
         available: capability.pushToPhone && networks.length > 0,
         ...(networksUnavailable ? { reason: "networks_unavailable" } : {}),
@@ -293,8 +351,10 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
     const entitled = fresh.credited && effective.entitled && effective.planKey === fresh.planKey;
 
+    const receipt = fresh.credited ? await services.billing.findInvoiceByIntent(fresh.id) : null;
     return c.json({
       intentId: fresh.id,
+      ...(receipt ? { receiptId: receipt.id } : {}),
       state: fresh.state,
       planKey: fresh.planKey,
       period: fresh.period,
@@ -348,7 +408,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     // The billing engine writes the real audit row (finalize.credited or
     // finalize.payment_failed). Project it into the inbox of the workspace members.
     if (result.outcome === "credited" || result.outcome === "failed") {
-      await notifyFinalize(services, workspace.id, result.outcome, intent.planKey);
+      await notifyFinalize(services, workspace.id, result.outcome, intent.planKey, intent.id);
     }
     return c.json({ outcome: result.outcome, state: result.intent.state });
   });
@@ -389,6 +449,31 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
         ...(intent.failureReason ? { failureReason: intent.failureReason } : {}),
       })),
       invoices,
+    });
+  });
+
+  /** One receipt, only for a member of the workspace that paid. */
+  const receiptOf = async (c: Context<AppEnv>) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const invoice = await services.billing.getInvoice(c.req.param("invoiceId") ?? "");
+    if (!invoice || invoice.workspaceId !== workspace.id) {
+      throw new HttpError(404, "receipt_not_found", "Receipt not found.");
+    }
+    return invoice;
+  };
+
+  app.get("/billing/invoices/:invoiceId", async (c) => c.json({ invoice: await receiptOf(c) }));
+
+  app.get("/billing/invoices/:invoiceId/receipt.pdf", async (c) => {
+    const invoice = await receiptOf(c);
+    const locale = c.req.query("locale") === "en" ? "en" : "fr";
+    const rows = receiptRows(invoice, { operator: services.operator, locale });
+    return new Response(receiptPdf(rows, invoice.number), {
+      headers: {
+        "content-type": "application/pdf",
+        "content-disposition": `attachment; filename="${invoice.number}.pdf"`,
+        "cache-control": "private, no-store",
+      },
     });
   });
 
@@ -688,7 +773,7 @@ export function planRoutes(services: Services): Hono<AppEnv> {
       // the journey from offering "pay now" as if a card were going to be charged. This is
       // the condition `/checkout/start` enforces, read from the same helper rather than
       // restated: a second copy would eventually disagree with the one that refuses.
-      paymentAvailable: capabilities.provider !== "sandbox" || sandboxBillingAllowed(services),
+      paymentAvailable: paymentsOpen(services),
       billingModelNote: capabilities.automatedRecurring
         ? "Recurring charges are supported by the configured provider."
         : `The configured provider (${capabilities.displayName}) cannot charge a saved mandate on a schedule. Paid plans are prepaid periods renewed manually; no automatic renewal is implied.`,
@@ -707,8 +792,17 @@ export async function notifyFinalize(
   services: Services,
   workspaceId: string,
   outcome: "credited" | "failed",
-  planKey: string
+  planKey: string,
+  intentId: string
 ): Promise<void> {
+  // The payment is already recorded: a mail problem must never undo or hide it. The daily
+  // sweep sends again whatever did not leave.
+  await (outcome === "credited" ? sendReceiptEmail : sendPaymentFailedEmail)(
+    services,
+    intentId
+  ).catch((error: unknown) => {
+    console.error("[mail] payment e-mail failed", error instanceof Error ? error.message : error);
+  });
   const action = outcome === "credited" ? "finalize.credited" : "finalize.payment_failed";
   const rows = await services.db
     .prepare(
@@ -743,6 +837,12 @@ async function networksFor(services: Services): Promise<PaymentNetwork[]> {
   const networks = await provider.listNetworks();
   networkCache.set(provider, { at: now, networks });
   return networks;
+}
+
+function paymentsOpen(services: Services): boolean {
+  const capability = services.provider.getCapabilities();
+  if (capability.provider === "sandbox") return sandboxBillingAllowed(services);
+  return !capability.live || mayTakeMoney(services.operator);
 }
 
 function sandboxBillingAllowed(services: Services): boolean {

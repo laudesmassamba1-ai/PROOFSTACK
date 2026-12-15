@@ -1,4 +1,5 @@
 import { SasPayProvider } from "@proofcore/adapter-payments";
+import { SALES_TERMS_VERSION } from "@proofcore/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { migrate } from "../src/db/d1.js";
@@ -7,8 +8,9 @@ import { migrationFiles, NodeSqliteDatabase } from "../src/db/node-sqlite.js";
 /**
  * The checkout page's server half (`method`, `returnTo`, `/checkout/methods`).
  *
- * The page asks for no card number: "card" sends the payer to SasPay's hosted checkout
- * session, and "mobile_money" is a push (softpay). These tests pin what costs money when
+ * The page asks for no card number: "card" is SasPay's global card network, paid in USD on
+ * SasPay's hosted page, and "mobile_money" is a push to a wallet. Without a method the
+ * payer chooses a wallet on the hosted session. These tests pin what costs money when
  * it is wrong: the amount leaves as a decimal string, the push carries the intent's
  * Idempotency-Key, a redirect is returned only when the provider gave a non-empty URL,
  * and the plan is never active before `/payments/{id}/verify/` says SUCCESS.
@@ -79,7 +81,13 @@ async function deployment(respond: Responder) {
     request("/api/v1/checkout/start", {
       method: "POST",
       cookie,
-      body: JSON.stringify({ workspaceId, planKey: "developer", period: "monthly", ...body }),
+      body: JSON.stringify({
+        workspaceId,
+        planKey: "developer",
+        period: "monthly",
+        acceptedTerms: SALES_TERMS_VERSION,
+        ...body,
+      }),
     });
 
   return { request, start, cookie, workspaceId, calls, close: async () => db.close() };
@@ -98,7 +106,7 @@ const NETWORKS: Responder = (call) => {
   return undefined;
 };
 
-describe("checkout page: card goes to the SasPay hosted session", () => {
+describe("checkout page: hosted session and card", () => {
   let harness: Awaited<ReturnType<typeof deployment>>;
   afterEach(async () => {
     await harness.close();
@@ -117,7 +125,7 @@ describe("checkout page: card goes to the SasPay hosted session", () => {
           }
         : undefined
     );
-    const response = await harness.start({ method: "card", currency: "XOF", returnTo: "checkout" });
+    const response = await harness.start({ currency: "XOF", returnTo: "checkout" });
     expect(response.status).toBe(201);
     const body = (await response.json()) as {
       redirectUrl?: string;
@@ -134,12 +142,12 @@ describe("checkout page: card goes to the SasPay hosted session", () => {
     expect(sessions[0]?.body.return_url).toBe(
       `${WEB_ORIGIN}/app/billing/checkout/return?intent=${encodeURIComponent(body.intent.id)}`
     );
-    // No network is sent for a card: the payer picks card on SasPay's own page.
+    // No network is sent: the payer picks a wallet on SasPay's own page.
     expect(sessions[0]?.body).not.toHaveProperty("network");
     expect(harness.calls.some((call) => call.path === "/payments/softpay/")).toBe(false);
 
     // Starting again for the same period reuses the intent and its key: no second session.
-    const again = await harness.start({ method: "card", currency: "XOF", returnTo: "checkout" });
+    const again = await harness.start({ currency: "XOF", returnTo: "checkout" });
     const second = (await again.json()) as { intent: { id: string; idempotencyKey: string } };
     expect(second.intent.id).toBe(body.intent.id);
     expect(second.intent.idempotencyKey).toBe(body.intent.idempotencyKey);
@@ -169,7 +177,7 @@ describe("checkout page: card goes to the SasPay hosted session", () => {
         };
       return undefined;
     });
-    const started = await harness.start({ method: "card", currency: "XOF", returnTo: "checkout" });
+    const started = await harness.start({ currency: "XOF", returnTo: "checkout" });
     const { intent } = (await started.json()) as { intent: { id: string } };
     const poll = async () => {
       const response = await harness.request(
@@ -222,7 +230,7 @@ describe("checkout page: card goes to the SasPay hosted session", () => {
         return { body: { id: "s", amount: "5900.00", currency: "XOF", status: "CANCELLED" } };
       return undefined;
     });
-    const card = { method: "card", currency: "XOF", returnTo: "checkout" };
+    const card = { currency: "XOF", returnTo: "checkout" };
     const read = async (response: Response) =>
       (await response.json()) as {
         redirectUrl?: string;
@@ -245,6 +253,90 @@ describe("checkout page: card goes to the SasPay hosted session", () => {
     expect(created).toBe(2);
   });
 
+  it("pays by card in USD on the global card network, with a return URL and a key", async () => {
+    harness = await deployment((call) =>
+      call.method === "POST" && call.path === "/payments/softpay/"
+        ? {
+            status: 201,
+            body: {
+              id: "pay-card",
+              status: "PENDING",
+              checkout_url: "https://pay.saspay.me/card/1",
+            },
+          }
+        : undefined
+    );
+    const response = await harness.start({ method: "card", returnTo: "checkout" });
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as {
+      redirectUrl?: string;
+      intent: { id: string; idempotencyKey: string; amount: { currency: string } };
+    };
+    expect(body.redirectUrl).toBe("https://pay.saspay.me/card/1");
+    expect(body.intent.amount.currency).toBe("USD");
+    const [sent] = harness.calls;
+    expect(sent?.path).toBe("/payments/softpay/");
+    expect(sent?.headers.get("idempotency-key")).toBe(body.intent.idempotencyKey);
+    expect(sent?.body).toMatchObject({
+      network: "card",
+      country: "XX",
+      currency: "USD",
+      return_url: `${WEB_ORIGIN}/app/billing/checkout/return?intent=${encodeURIComponent(body.intent.id)}`,
+    });
+    expect(sent?.body.amount).toMatch(/^\d+\.\d{2}$/);
+
+    // A card cannot be charged in francs: refused before SasPay is called.
+    const francs = await harness.start({ method: "card", currency: "XOF", returnTo: "checkout" });
+    expect(francs.status).toBe(400);
+    expect(harness.calls).toHaveLength(1);
+  });
+
+  it("lets a payer try again after a decline, once SasPay confirms the decline", async () => {
+    let created = 0;
+    let verdict = "FAILED";
+    harness = await deployment((call) => {
+      if (call.method === "POST" && call.path === "/payments/softpay/") {
+        created += 1;
+        return {
+          body: {
+            id: `pay-${created}`,
+            status: "PENDING",
+            checkout_url: `https://pay.saspay.me/card/${created}`,
+          },
+        };
+      }
+      if (call.path.endsWith("/verify/")) {
+        const amount = String(harness.calls[0]?.body.amount);
+        return { body: { status: verdict, currency: "USD", requested_amount: amount } };
+      }
+      return undefined;
+    });
+    const card = { method: "card", returnTo: "checkout" };
+    const read = async (response: Response) =>
+      (await response.json()) as { redirectUrl?: string; intent: { id: string; state: string } };
+    const poll = (id: string) =>
+      harness.request(`/api/v1/checkout/${id}?workspaceId=${harness.workspaceId}`, {
+        cookie: harness.cookie,
+      });
+    const first = await read(await harness.start(card));
+    expect(await (await poll(first.intent.id)).json()).toMatchObject({ state: "FAILED" });
+
+    const retry = await read(await harness.start(card));
+    expect(retry.redirectUrl).toBe("https://pay.saspay.me/card/2");
+    expect(retry.intent.id).not.toBe(first.intent.id);
+    expect(created).toBe(2);
+
+    // The second one is declined too, then SasPay settles it late: no third charge.
+    expect(await (await poll(retry.intent.id)).json()).toMatchObject({ state: "FAILED" });
+    verdict = "SUCCESS";
+    expect((await harness.start(card)).status).toBe(201);
+    expect(created).toBe(2);
+    expect(await (await poll(retry.intent.id)).json()).toMatchObject({
+      state: "SUCCEEDED",
+      entitled: true,
+    });
+  });
+
   it("refuses a card start when a push for the same period has no hosted page", async () => {
     harness = await deployment((call) => {
       if (call.method === "POST" && call.path === "/payments/softpay/")
@@ -259,7 +351,7 @@ describe("checkout page: card goes to the SasPay hosted session", () => {
       phone: "+229 97 00 00 00",
     });
     expect(push.status).toBe(201);
-    const card = await harness.start({ method: "card", currency: "XOF", returnTo: "checkout" });
+    const card = await harness.start({ method: "card", returnTo: "checkout" });
     expect(card.status).toBe(409);
     expect(((await card.json()) as { error: { code: string } }).error.code).toBe(
       "payment_in_progress"
@@ -373,7 +465,7 @@ describe("checkout page: mobile money is a softpay push", () => {
     expect(await response.json()).toMatchObject({
       provider: "saspay",
       sandbox: false,
-      card: { available: true },
+      card: { available: true, currencies: ["USD"] },
       mobileMoney: {
         available: true,
         countries: ["BJ"],

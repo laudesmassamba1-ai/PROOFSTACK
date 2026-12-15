@@ -90,7 +90,8 @@ export function webhookRoutes(services: Services): Hono<AppEnv> {
               services,
               intent.workspaceId,
               outcome.body.result === "failed" ? "failed" : "credited",
-              intent.planKey
+              intent.planKey,
+              intent.id
             );
           }
         }

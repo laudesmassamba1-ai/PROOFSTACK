@@ -121,7 +121,7 @@ export interface CrawlResult {
 }
 
 const USER_AGENT =
-  "Mozilla/5.0 (compatible; PROOFCORE-Scan/1.1; +https://proofstack.dev/docs/scanner)";
+  "Mozilla/5.0 (compatible; PROOFCORE-Scan/1.1; +https://proofcore.online/security)";
 const SKIP_EXTENSIONS = new Set([
   "jpg",
   "jpeg",

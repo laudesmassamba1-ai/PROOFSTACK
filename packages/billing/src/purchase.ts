@@ -114,8 +114,9 @@ export function recommendPlan(profile: PurchaseProfile): PurchaseRecommendation 
  * back to a dead page and the payment could never succeed within this period.
  *
  * So a cancelled or expired attempt is left as it ended, and the checkout opens the next
- * attempt with its own key. A `FAILED` attempt is *not* released: the provider may
- * still settle it, and reopening it would let a declined payment be replayed as a fresh one.
+ * attempt with its own key. A `FAILED` attempt is *not* released on our word alone: the
+ * provider may still settle it. The checkout asks the provider again first, and replaces it
+ * only if the answer is still FAILED.
  */
 export const REUSABLE_PAYMENT_STATES: readonly PaymentState[] = [
   "CREATED",

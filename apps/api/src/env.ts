@@ -1,5 +1,6 @@
 import type { PaymentProvider } from "@proofcore/adapter-payments";
 import { normalizeEmail } from "@proofcore/billing";
+import { OPERATOR } from "@proofcore/contracts";
 import { findProvider } from "./ai-providers.js";
 import { createPaymentProvider, hasSasPayCredentials } from "./providers.js";
 
@@ -213,7 +214,7 @@ export function readConfig(env: Env): AppConfig {
     emailjsPublicKey: env.EMAILJS_PUBLIC_KEY?.trim() || undefined,
     emailjsPrivateKey: env.EMAILJS_PRIVATE_KEY?.trim() || undefined,
     neonDatabaseUrl: env.NEON_DATABASE_URL?.trim() || undefined,
-    supportEmail: env.SUPPORT_EMAIL ?? "support@proofcore.dev",
+    supportEmail: env.SUPPORT_EMAIL ?? OPERATOR.contactEmail,
     cfAccountId: env.CF_ACCOUNT_ID?.trim() || undefined,
     aiRateLimitPerHour: positiveInt(env.AI_RATE_LIMIT_PER_HOUR, 5000),
     // The turn deadline is a product guarantee (25 s) for hosted providers. An operator

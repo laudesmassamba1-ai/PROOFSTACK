@@ -16,7 +16,7 @@ Dernière vérification : 21 novembre 2026.
 | Web                 | Cloudflare Pages + Vercel | Site marketing et application                             | Offres gratuites        |
 | E-mail              | EmailJS                   | Vérification, réinitialisation, notifications             | Offre gratuite EmailJS  |
 | Paiement            | SasPay                    | Paiements et retraits                                     | Selon le contrat SasPay |
-| Bureau              | GitHub Releases           | Installeurs signés                                        | Gratuit                 |
+| Bureau              | GitHub Releases           | Installeurs non signés, avec leur empreinte SHA-256       | Gratuit                 |
 
 ### Séparation volontaire des données
 

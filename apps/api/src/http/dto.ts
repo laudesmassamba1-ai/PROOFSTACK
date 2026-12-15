@@ -2,6 +2,7 @@ import {
   type EffectiveEntitlements,
   findPlan,
   findPrice,
+  renewalOpen,
   resolveEntitlements,
 } from "@proofcore/billing";
 import type { EntitlementKey } from "@proofcore/contracts";
@@ -67,6 +68,8 @@ export interface SubscriptionView {
   pendingPlanKey: string | null;
   recurringSupported: boolean;
   renewalDueAt: string | null;
+  /** True when the same plan can be paid again now, for the following period. */
+  renewable: boolean;
   provider: string;
 }
 
@@ -109,6 +112,7 @@ export async function subscriptionView(
       renewalDueAt: entitlements.recurringSupported
         ? null
         : (subscription?.currentPeriodEnd ?? null),
+      renewable: renewalOpen(entitlements, services.clock()),
       provider: services.provider.getCapabilities().provider,
     },
   };

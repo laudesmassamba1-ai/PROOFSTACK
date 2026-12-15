@@ -1,4 +1,4 @@
-import type { PaymentProvider } from "@proofcore/adapter-payments";
+import { CARD_NETWORK, type PaymentProvider } from "@proofcore/adapter-payments";
 import type {
   BillingPeriod,
   Invoice,
@@ -44,6 +44,8 @@ import type { BillingStore } from "./store.js";
 
 /** Placeholder in `returnUrl` replaced by the intent id. */
 export const RETURN_INTENT_TOKEN = "{intent_id}";
+
+const CLOSED_WITHOUT_MONEY: readonly PaymentState[] = ["FAILED", "CANCELLED", "EXPIRED"];
 
 export interface StartCheckoutInput {
   workspaceId: string;
@@ -133,7 +135,11 @@ export class CheckoutService {
     const capabilities = this.provider.getCapabilities();
     const automatedRenewal = capabilities.automatedRecurring;
 
-    if (!capabilities.currencies.includes(input.currency)) {
+    const chargeable =
+      input.push?.network === CARD_NETWORK
+        ? (capabilities.cardCurrencies ?? capabilities.currencies)
+        : capabilities.currencies;
+    if (!chargeable.includes(input.currency)) {
       throw new ProofCoreError({
         message: `${capabilities.displayName} does not declare support for ${input.currency}. Capability source: getCapabilities().`,
         category: "PROVIDER",
@@ -183,7 +189,9 @@ export class CheckoutService {
       subscription.id,
       plan.key,
       input.period,
-      now
+      // Renewing early is a new purchase even inside the month of the first one: the key
+      // then follows the period being extended.
+      runningUntil(subscription, plan.key, now) ?? periodKey(now)
     );
 
     // A cancelled or expired session cannot be paid any more. It stays in the history as
@@ -202,6 +210,16 @@ export class CheckoutService {
         createdInThisCall: existing === null,
       });
     let decision = decide();
+    if (existing?.state === "FAILED" && existing.providerReference) {
+      // A declined payment must not lock the payer out until the next period. The provider
+      // is asked first: only a payment it still calls FAILED is replaced by a new attempt.
+      // One it settled meanwhile is credited, and an unreachable provider changes nothing.
+      const { outcome } = await this.finalize(existing.id, { source: "return" });
+      existing = await this.store.getIntent(existing.id);
+      if (outcome === "failed" && existing?.state === "FAILED") {
+        decision = { action: "release", from: "FAILED", to: "CREATED" };
+      }
+    }
     for (let attempt = 2; existing && decision.action === "release"; attempt += 1) {
       released = existing;
       idempotencyKey = `${baseKey}_r${attempt}`;
@@ -403,6 +421,19 @@ export class CheckoutService {
       });
     }
 
+    if (verified.state === "SUCCEEDED" && CLOSED_WITHOUT_MONEY.includes(intent.state)) {
+      // The provider settled a payment it had called refused, cancelled or expired. The
+      // payer was charged: the attempt is reopened, so the money gives what it bought.
+      await this.store.appendAudit({
+        id: uuid(),
+        workspaceId: intent.workspaceId,
+        actor: "billing",
+        action: "finalize.late_success",
+        detail: { intentId, from: intent.state, source: options.source },
+        at: iso(now),
+      });
+      intent.state = "PENDING";
+    }
     assertPaymentTransition(intent.state, verified.state);
     intent.state = verified.state;
     intent.verifiedAmountMinor = verified.amount.minor.toString();
@@ -470,6 +501,9 @@ export class CheckoutService {
         : subscription.state;
 
     const periodStart = now;
+    // Paying early for the same plan adds a period after the one already running: the days
+    // already paid, or left on a trial, are never lost.
+    const extended = runningUntil(subscription, paidPlan.key, now);
     const next: Subscription = {
       ...subscription,
       planKey: paidPlan.key,
@@ -477,7 +511,7 @@ export class CheckoutService {
       period: intent.period,
       state: nextState,
       currentPeriodStart: iso(periodStart),
-      currentPeriodEnd: periodEndFor(intent.period, periodStart),
+      currentPeriodEnd: periodEndFor(intent.period, extended ? new Date(extended) : periodStart),
       trialEndsAt: null,
       pendingPlanKey: null,
       fundedByIntentIds: [...new Set([...subscription.fundedByIntentIds, intent.id])],
@@ -531,7 +565,8 @@ export class CheckoutService {
 
     const invoice: Invoice = {
       id: uuid(),
-      number: `PS-R-${iso(now).slice(0, 10).replaceAll("-", "")}-${intent.id.slice(0, 8).toUpperCase()}`,
+      test: this.provider.getCapabilities().live !== true,
+      number: `PC-R-${iso(now).slice(0, 10).replaceAll("-", "")}-${intent.id.slice(0, 8).toUpperCase()}`,
       workspaceId: intent.workspaceId,
       subscriptionId: subscription.id,
       paymentAttemptId: intent.id,
@@ -569,9 +604,9 @@ export class CheckoutService {
     subscriptionId: string,
     planKey: string,
     period: BillingPeriod,
-    now: Date
+    periodSeed: string
   ): Promise<string> {
-    const seed = `${workspaceId}|${subscriptionId}|${planKey}|${period}|${periodKey(now)}`;
+    const seed = `${workspaceId}|${subscriptionId}|${planKey}|${period}|${periodSeed}`;
     const digest = await sha256Hex(seed);
     // Stable for the period, different for the next one.
     return `ps_${digest.slice(0, 32)}`;
@@ -723,6 +758,17 @@ function periodEndFor(period: BillingPeriod, from: Date): string {
   if (period === "monthly") date.setUTCMonth(date.getUTCMonth() + 1);
   else date.setUTCFullYear(date.getUTCFullYear() + 1);
   return date.toISOString();
+}
+
+/** The end of the period this subscription is in, if it is still running on this plan. */
+function runningUntil(subscription: Subscription, planKey: string, now: Date): string | null {
+  if (subscription.planKey !== planKey) return null;
+  if (!["ACTIVE", "TRIALING", "CANCEL_AT_PERIOD_END"].includes(subscription.state)) return null;
+  const end =
+    subscription.state === "TRIALING"
+      ? (subscription.trialEndsAt ?? subscription.currentPeriodEnd)
+      : subscription.currentPeriodEnd;
+  return end && new Date(end).getTime() > now.getTime() ? end : null;
 }
 
 function periodKey(now: Date): string {

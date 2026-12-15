@@ -26,7 +26,7 @@ enabled = true
 # the worker's `scheduled` handler; reads also purge lazily, so a
 # workspace stays honest between sweeps.
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 3 * * *", "*/15 * * * *"]
 
 # Secrets are never placed in this file. Set them with:
 #   wrangler secret put SASPAY_API_KEY

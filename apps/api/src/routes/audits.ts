@@ -584,6 +584,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
     try {
       target = scannable(body.url.trim());
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       throw new HttpError(
         400,
         "url_not_scannable",
@@ -718,6 +719,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       target = scannable(body.url.trim());
     } catch (error) {
       await free.release();
+      if (error instanceof HttpError) throw error;
       throw new HttpError(
         400,
         "url_not_scannable",
@@ -1125,6 +1127,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       try {
         targets.push(scannable(raw).toString());
       } catch (error) {
+        if (error instanceof HttpError) throw error;
         throw new HttpError(
           400,
           "url_not_scannable",

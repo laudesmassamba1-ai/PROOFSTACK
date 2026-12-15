@@ -17,11 +17,11 @@ import {
   sessionExpiry,
   verifyPassword,
 } from "../auth.js";
-import { notifyEmailEvent } from "../automation.js";
 import { isAdminEmail } from "../env.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { readBody } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
+import { afterResponse, sendWelcomeEmail } from "./account.js";
 
 const signUpSchema = z
   .object({
@@ -126,11 +126,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
       detail: { name: workspace.name, via: "sign-up" },
     });
 
-    notifyEmailEvent(services.config, "welcome-email", {
-      email: user.email,
-      name: user.name,
-      workspaceName: workspace.name,
-    }).catch(() => undefined);
+    afterResponse(c, sendWelcomeEmail(services, user, { confirm: true }));
 
     c.header(
       "Set-Cookie",

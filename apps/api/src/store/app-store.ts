@@ -3391,6 +3391,16 @@ export class AppStore {
     return result.changes;
   }
 
+  /** The privacy page promises 30 days at most for the mail queue. */
+  async purgeOldEmails(now: string, keepDays = 30): Promise<number> {
+    const cutoff = new Date(new Date(now).getTime() - keepDays * 86_400_000).toISOString();
+    const result = await this.db
+      .prepare("DELETE FROM email_outbox WHERE created_at <= ?")
+      .bind(cutoff)
+      .run();
+    return result.changes;
+  }
+
   async listReports(workspaceId: string, projectId: string, limit = 25) {
     const rows = await this.db
       .prepare(

@@ -334,7 +334,7 @@ export interface SignInOptions {
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_HOPS = 6;
 const USER_AGENT =
-  "Mozilla/5.0 (compatible; PROOFCORE-Scan/1.1; +https://proofstack.dev/docs/scanner)";
+  "Mozilla/5.0 (compatible; PROOFCORE-Scan/1.1; +https://proofcore.online/security)";
 
 /**
  * Signs in and proves it worked.

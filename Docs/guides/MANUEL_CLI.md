@@ -67,15 +67,15 @@ Le hub est l'écran plein terminal. Il s'ouvre avec `proofcore` (ou `proofcore u
 
 ### Les zones de l'écran
 
-| Zone | Rôle |
-| ---- | ---- |
-| En-tête | version, état du projet, modules prêts, compte cloud |
-| Barre latérale | Home, Module board, Activity, Sync, Account, Manual |
-| Panneau **SCAN A SITE** (Home) | champ URL + bouton `[ Scan now ]` |
-| Contenu principal | la vue choisie |
-| Prompt | la ligne où vous tapez commandes, adresses ou demandes |
-| Aide en bas | touches utiles pour la vue en cours |
-| Ligne d'état | vue courante, sync, dernier run, compte, fraîcheur |
+| Zone                           | Rôle                                                   |
+| ------------------------------ | ------------------------------------------------------ |
+| En-tête                        | version, état du projet, modules prêts, compte cloud   |
+| Barre latérale                 | Home, Module board, Activity, Sync, Account, Manual    |
+| Panneau **SCAN A SITE** (Home) | champ URL + bouton `[ Scan now ]`                      |
+| Contenu principal              | la vue choisie                                         |
+| Prompt                         | la ligne où vous tapez commandes, adresses ou demandes |
+| Aide en bas                    | touches utiles pour la vue en cours                    |
+| Ligne d'état                   | vue courante, sync, dernier run, compte, fraîcheur     |
 
 ### Les vues
 
@@ -165,24 +165,24 @@ Si le terminal n'accepte pas OSC 52 : utilisez `/copy` puis collez, ou passez pa
 
 ## 5. Le clavier
 
-| Touche | Action |
-| ------ | ------ |
-| Entrée (Home, ligne vide) | met le curseur dans le champ URL |
-| Entrée (adresse tapée) | lance le scan |
-| Entrée (Board) | lance le module sélectionné |
-| `Ctrl+V` (collage terminal) | colle une adresse ou un texte, sans l'envoyer |
-| `Ctrl+K` / `Ctrl+P` | ouvre la palette |
-| `Ctrl+R` | rafraîchit l'état du projet et du cloud |
-| `Ctrl+B` | masque ou affiche la barre latérale |
-| `Ctrl+L` | vide la console |
-| `PgUp` / `PgDn` | défile la console ou l'aide |
-| `↑` / `↓` | historique, menu, sélection du board |
-| `Tab` | complète la commande en cours |
-| `?` | ouvre l'aide |
-| `1` à `8` (dans Manual) | ouvre le chapitre du manuel |
-| `Esc` | ferme palette ou aide, quitte le champ URL, revient à Home |
-| `Ctrl+C` deux fois | quitte le hub |
-| `Ctrl+D` | quitte si la ligne est vide |
+| Touche                      | Action                                                     |
+| --------------------------- | ---------------------------------------------------------- |
+| Entrée (Home, ligne vide)   | met le curseur dans le champ URL                           |
+| Entrée (adresse tapée)      | lance le scan                                              |
+| Entrée (Board)              | lance le module sélectionné                                |
+| `Ctrl+V` (collage terminal) | colle une adresse ou un texte, sans l'envoyer              |
+| `Ctrl+K` / `Ctrl+P`         | ouvre la palette                                           |
+| `Ctrl+R`                    | rafraîchit l'état du projet et du cloud                    |
+| `Ctrl+B`                    | masque ou affiche la barre latérale                        |
+| `Ctrl+L`                    | vide la console                                            |
+| `PgUp` / `PgDn`             | défile la console ou l'aide                                |
+| `↑` / `↓`                   | historique, menu, sélection du board                       |
+| `Tab`                       | complète la commande en cours                              |
+| `?`                         | ouvre l'aide                                               |
+| `1` à `8` (dans Manual)     | ouvre le chapitre du manuel                                |
+| `Esc`                       | ferme palette ou aide, quitte le champ URL, revient à Home |
+| `Ctrl+C` deux fois          | quitte le hub                                              |
+| `Ctrl+D`                    | quitte si la ligne est vide                                |
 
 ---
 
@@ -204,14 +204,14 @@ Dans le hub, les mêmes actions existent : `/scan <url>`, `/fail <url>`, `/clean
 
 ### Les familles de modules
 
-| Module | Ce qu'il vérifie |
-| ------ | ---------------- |
-| `fail` | protections et sécurité de la page |
-| `clean` | lisibilité et qualité de l'interface |
-| `flow` | parcours (formulaires, liens, étapes) |
-| `world` | affichage sur plusieurs tailles et langues |
-| `exit` | sortie (exports, permissions, intégrations) |
-| `offense` | surface d'attaque visible |
+| Module    | Ce qu'il vérifie                            |
+| --------- | ------------------------------------------- |
+| `fail`    | protections et sécurité de la page          |
+| `clean`   | lisibilité et qualité de l'interface        |
+| `flow`    | parcours (formulaires, liens, étapes)       |
+| `world`   | affichage sur plusieurs tailles et langues  |
+| `exit`    | sortie (exports, permissions, intégrations) |
+| `offense` | surface d'attaque visible                   |
 
 ### Site derrière un login
 
@@ -356,12 +356,12 @@ Options valables partout :
 
 Codes de sortie :
 
-| Code | Signification |
-| ---- | ------------- |
-| `0` | tous les cas exécutés ont réussi (les sauts sont admis) |
-| `1` | au moins un défaut produit |
-| `2` | erreur d'outil, configuration invalide, ou tout est sauté |
-| `3` | exécution annulée |
+| Code | Signification                                                   |
+| ---- | --------------------------------------------------------------- |
+| `0`  | tous les cas exécutés ont réussi (les sauts sont admis)         |
+| `1`  | au moins un défaut produit                                      |
+| `2`  | erreur d'outil, configuration invalide, ou tout est sauté       |
+| `3`  | exécution annulée                                               |
 | `64` | erreur d'usage : commande inconnue, option ou argument manquant |
 
 ---

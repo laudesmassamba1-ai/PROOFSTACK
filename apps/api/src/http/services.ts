@@ -1,5 +1,6 @@
 import type { PaymentProvider } from "@proofcore/adapter-payments";
 import { CheckoutService, UsageMeter, WebhookProcessor } from "@proofcore/billing";
+import { OPERATOR, type Operator } from "@proofcore/contracts";
 import { auditSite, scanPage } from "@proofcore/core";
 import type { PaymentAutomationEvent } from "../automation.js";
 import type { Database } from "../db/types.js";
@@ -15,6 +16,7 @@ import {
   type UserRecord,
 } from "../store/app-store.js";
 import { SqlBillingStore } from "../store/billing-store.js";
+import { refuseBlockedHost } from "./blocked-hosts.js";
 
 /**
  * Composition root. Routes receive these services, never a global.
@@ -41,6 +43,8 @@ export interface Services {
   webhooks: WebhookProcessor;
   meter: UsageMeter;
   email: EmailSender;
+  /** Who sells. Live payments stay closed while a buyer could not read who that is. */
+  operator: Operator;
   /** Absent when NEON_DATABASE_URL is not configured: file audits then answer 503. */
   projectKnowledge: ProjectKnowledge | null;
   /**
@@ -138,10 +142,17 @@ export function createServices(input: {
     webhooks,
     meter,
     email,
+    operator: OPERATOR,
     projectKnowledge,
     clock,
-    scan: input.scan ?? scanPage,
-    siteAudit: input.siteAudit ?? auditSite,
+    scan: (url, options) => {
+      refuseBlockedHost(url);
+      return (input.scan ?? scanPage)(url, options);
+    },
+    siteAudit: (options) => {
+      refuseBlockedHost(options.url);
+      return (input.siteAudit ?? auditSite)(options);
+    },
   };
 }
 

@@ -15,9 +15,16 @@ export interface PaymentCapabilities {
   readonly displayName: string;
   /** True only if the provider can charge a saved mandate on a schedule by itself. */
   readonly automatedRecurring: boolean;
+  /** True when the configured key moves real money. */
+  readonly live?: boolean;
   readonly hostedCheckout: boolean;
   readonly pushToPhone: boolean;
   readonly card: boolean;
+  /**
+   * Currencies a card can be charged in, when they differ from `currencies`. SasPay
+   * charges cards in USD only, while its wallets take XOF and XAF.
+   */
+  readonly cardCurrencies?: readonly string[];
   readonly refunds: boolean;
   readonly payouts: boolean;
   readonly webhooks: boolean;

@@ -227,6 +227,8 @@ export const invoiceSchema = z
      */
     documentKind: z.enum(["RECEIPT", "TAX_INVOICE"]).default("RECEIPT"),
     taxNote: z.string().optional(),
+    /** True when the provider moved no real money. */
+    test: z.boolean().optional(),
   })
   .strict();
 export type Invoice = z.infer<typeof invoiceSchema>;
