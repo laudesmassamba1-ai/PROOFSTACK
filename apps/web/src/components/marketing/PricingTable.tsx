@@ -137,7 +137,9 @@ export function PricingTable() {
                       aria-pressed={period === option}
                     >
                       {t(option === "monthly" ? "pricing.monthly" : "pricing.yearly")}
-                      {option === "yearly" && saving > 0 ? <span>−{saving} %</span> : null}
+                      {option === "yearly" && saving > 0 ? (
+                        <span>{fr ? `−${saving} %` : `−${saving}%`}</span>
+                      ) : null}
                     </button>
                   ))}
                 </div>
@@ -328,17 +330,18 @@ function PlanColumn({
       <ul>
         {KEY_LINES.map((line) => {
           const value = Number(plan.entitlements[line.key] ?? 0);
-          const words = line[locale];
+          const [one, many] = line[locale];
+          const word = value === 1 || (value === 0 && locale === "fr") ? one : many;
+          const unlimited = value === -1;
           return (
             <li key={line.key} data-none={value === 0 || undefined}>
-              <strong>
-                {value === -1 ? (locale === "fr" ? "Sans limite :" : "Unlimited") : number(value)}
-              </strong>{" "}
-              {
-                words[
-                  Math.abs(value) === 1 && value !== -1 ? 0 : value === 0 && locale === "fr" ? 0 : 1
-                ]
-              }
+              {unlimited && locale === "fr" ? (
+                <strong className="st-cap">{many} sans limite</strong>
+              ) : (
+                <>
+                  <strong>{unlimited ? "Unlimited" : number(value)}</strong> {word}
+                </>
+              )}
             </li>
           );
         })}

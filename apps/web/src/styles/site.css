@@ -477,6 +477,8 @@
 /* ---- fields ---- */
 .st-form {
   display: grid;
+  /* An input has a width of its own: without this, it decides the width of the column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   margin-top: 1.75rem;
 }
@@ -751,7 +753,7 @@
   gap: clamp(1.25rem, 3vw, 2.5rem);
   padding-block: 2rem;
 }
-.st-modules svg {
+.st-modules .painted {
   margin-top: 0.35rem;
   transition:
     color 200ms ease,
@@ -772,6 +774,18 @@
   margin-top: 0.35rem;
 }
 
+.st-line {
+  display: block;
+}
+.st .v2-title:has(.st-line) {
+  max-width: none;
+}
+.st-cap {
+  display: inline-block;
+}
+.st-cap::first-letter {
+  text-transform: uppercase;
+}
 .st-wide {
   max-width: 58ch;
 }
@@ -844,7 +858,10 @@
   align-items: center;
 }
 .st-machine {
-  align-items: end;
+  align-items: start;
+}
+.st .st-machine .v2-title {
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
 }
 .st-machine .st-lede {
   max-width: 50ch;
@@ -1194,6 +1211,8 @@
   line-height: 1.55;
 }
 .st-scroll {
+  /* The words for screen readers are positioned: they must scroll with their table. */
+  position: relative;
   overflow-x: auto;
 }
 .st-compare {
@@ -1259,9 +1278,10 @@
   .st-try > div {
     grid-template-columns: minmax(0, 1fr);
   }
-  .st-modules svg {
-    width: 44px;
-    height: 44px;
+  .st-modules .painted,
+  .st-modules .painted canvas {
+    width: 56px !important;
+    height: 56px !important;
   }
   .st-journeys thead {
     position: absolute;
@@ -1285,8 +1305,7 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .st-modules a:hover svg {
-    color: var(--da-accent);
+  .st-modules a:hover .painted {
     transform: translateX(6px);
   }
   .st-modules a:hover .v2-heading {
@@ -1303,5 +1322,582 @@
   .st-plans > li,
   .st-price strong {
     animation: none;
+  }
+}
+
+/* ---- reading pages: module, documentation, security, legal, releases, files ---- */
+.st .st-title-sm {
+  font-size: clamp(1.9rem, 3.2vw, 3rem);
+}
+.st-chapters .st-wrap > * + * {
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+[data-tone="ink"] .st-try > div {
+  border-color: var(--st-line);
+}
+.st-hero .painted {
+  justify-self: end;
+  width: min(100%, 27.5rem) !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+.st-gestures {
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+}
+.st-gestures li {
+  padding-block: 1.35rem;
+  border-top: 1px solid var(--st-line);
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  font-weight: 520;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.st-limits li {
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--st-line-paper);
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+.st-limits li:last-child {
+  border-bottom: 1px solid var(--st-line-paper);
+}
+.st-others {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 2rem 1.5rem;
+  margin-top: 2rem;
+}
+.st-others a {
+  display: grid;
+  justify-items: start;
+}
+.st-others .painted {
+  margin-bottom: 1rem;
+  transition: transform 280ms var(--st-out);
+}
+.st-others span {
+  color: var(--st-soft);
+}
+
+.st-read {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 2.5rem clamp(2rem, 7vw, 7rem);
+  align-items: start;
+}
+.st-read > nav {
+  position: sticky;
+  top: 7rem;
+}
+.st-read > nav a {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  line-height: 1.3;
+}
+.st-read > nav a[aria-current="page"] {
+  font-weight: 680;
+}
+.st-read > nav p {
+  margin-top: 1rem;
+  color: var(--st-soft-paper);
+  font-size: 0.9375rem;
+}
+.st-prose {
+  max-width: 46rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.st-prose > section {
+  scroll-margin-top: 6rem;
+}
+.st-prose > * + section {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+.st-prose h3 {
+  margin-top: 1.75rem;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 660;
+  letter-spacing: 0;
+}
+.st-prose p {
+  margin-top: 1rem;
+}
+.st-prose .st-try {
+  margin-top: 1.25rem;
+}
+.st-prose .st-try dt {
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.st-prose .st-try > div {
+  padding-block: 1rem;
+}
+.st-prose a,
+.st-notice a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.st-steps {
+  margin-top: 1.25rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+.st-steps li {
+  padding: 0.35rem 0 0.35rem 0.35rem;
+}
+.st-dashes {
+  margin-top: 1rem;
+}
+.st-dashes li {
+  position: relative;
+  padding: 0.3rem 0 0.3rem 1.5rem;
+}
+.st-dashes li::before {
+  content: "";
+  position: absolute;
+  top: 1.1rem;
+  left: 0;
+  width: 0.75rem;
+  border-top: 2px solid currentColor;
+}
+.st-todo {
+  padding: 1.5rem;
+  border-radius: 16px;
+  background: #dfe3dc;
+}
+.st-todo h2 {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 680;
+  letter-spacing: 0;
+}
+.st-todo p {
+  margin-top: 0.5rem;
+}
+.st-prose mark {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: #ffffff;
+  color: inherit;
+  font-weight: 600;
+}
+.st-prose :not(pre) > code,
+.st-ticket code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.st-release {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 1rem clamp(2rem, 7vw, 7rem);
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+  border-top: 1px solid var(--st-line-paper);
+}
+.st-release:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.st-release header p {
+  font-family: var(--v2-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.st-release time {
+  color: var(--st-soft-paper);
+}
+
+.st-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1rem;
+}
+.st-version > span:last-child {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.st-version select {
+  min-height: 2.75rem;
+  padding: 0 2.6rem 0 1rem;
+  border: 1px solid #7c8279;
+  border-radius: 10px;
+  appearance: none;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.st-version svg {
+  position: absolute;
+  right: 0.85rem;
+  pointer-events: none;
+}
+.st-systems > li {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: 1rem 2.5rem;
+  padding-block: 1.75rem;
+  border-top: 1px solid var(--st-line-paper);
+}
+.st-systems > li:last-child {
+  border-bottom: 1px solid var(--st-line-paper);
+}
+.st-systems p {
+  margin-top: 0.5rem;
+  color: var(--st-soft-paper);
+  line-height: 1.5;
+}
+.st-systems li li,
+.st-systems li li > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+}
+.st-systems li li > a {
+  flex: 1;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--st-line-paper);
+  text-underline-offset: 0.3em;
+}
+.st-systems li li span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--st-soft-paper);
+  font-weight: 480;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.st-split .st-code:first-child {
+  margin-top: 0;
+}
+.st-code-note {
+  margin-top: 1.5rem;
+}
+.st-code-note + .st-code {
+  margin-block: 0.5rem 1rem;
+}
+
+.st-paper {
+  width: 100%;
+  max-width: 34rem;
+  justify-self: end;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border-radius: 24px;
+  background: var(--st-paper);
+  color: var(--st-ink);
+}
+.st-paper > .st-form:first-child {
+  margin-top: 0;
+}
+.st-paper .v2-heading + .st-notice {
+  margin-top: 1.25rem;
+}
+.st-form-inline {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+}
+.st-form-inline .st-submit {
+  justify-self: start;
+}
+.st-form-inline + .st-notice,
+.st-ticket {
+  margin-top: 1.5rem;
+}
+.st-ticket {
+  padding: 1.5rem;
+  border-radius: 16px;
+  background: #ffffff;
+}
+.st-ticket p {
+  margin-top: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.st-waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 899px) {
+  .st-read,
+  .st-release {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-read > nav {
+    position: static;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--st-line-paper);
+  }
+  .st-hero .painted {
+    justify-self: start;
+    width: 13rem !important;
+    order: -1;
+  }
+  .st-paper {
+    justify-self: stretch;
+    max-width: none;
+  }
+}
+@media (max-width: 639px) {
+  .st-systems > li,
+  .st-form-inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-others {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .st-others a:hover .painted {
+    transform: translateY(-4px);
+  }
+  .st-read > nav a:hover,
+  .st-systems li li > a:hover {
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 0.3em;
+  }
+}
+
+/* A quiet button on paper needs an edge one can see. */
+[data-theme="light"] .v2-btn-quiet {
+  border-color: #7c8279;
+}
+
+/* ---- what an AI adds, on arrival ---- */
+.home-ai {
+  max-width: 34rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(238 240 236 / 26%);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.home-ai strong {
+  font-weight: 680;
+}
+.home-ai a {
+  font-weight: 620;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* ---- motion of the public site ----
+ * One strong moment per screen: the paint. Titles come up by line, paper unrolls with the
+ * scroll, a page turns with a stroke of red. Everything else answers a gesture. */
+.rise-line {
+  will-change: transform;
+}
+/* The mask is as tall as the line; the tails of g, p and ç need a little more. */
+.rise-line-mask {
+  margin-block: -0.08em -0.2em;
+  padding-block: 0.08em 0.2em;
+}
+.home-hero .v2-display > span,
+.st-auth-scene .v2-display > span {
+  animation: st-line-up 820ms var(--st-out) both;
+}
+:is(.home-hero, .st-auth-scene) .v2-display > span + span {
+  animation-delay: 110ms;
+}
+.st-enter > h1 {
+  animation: st-line-up 720ms var(--st-out) both;
+}
+@keyframes st-line-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.42em);
+    clip-path: inset(0 -0.2em 92% -0.2em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(-0.2em -0.2em -0.3em -0.2em);
+  }
+}
+:is(.home-lede, .home-hero .v2-scan, .home-hero .v2-link, .home-ai) {
+  animation: st-enter 560ms var(--st-out) both;
+  animation-delay: 160ms;
+}
+.home-hero .v2-scan {
+  animation-delay: 220ms;
+}
+.home-hero :is(.v2-link, .home-ai) {
+  animation-delay: 280ms;
+}
+
+/* A move inside the site: ink goes first, a stroke of red follows it out. */
+.st-turn {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  height: 100dvh;
+  pointer-events: none;
+}
+.st-turn::before,
+.st-turn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--da-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  animation: st-turn-last 520ms var(--st-out) 70ms both;
+}
+.st-turn::after {
+  background: var(--st-ink);
+  animation: st-turn 520ms var(--st-out) both;
+}
+@keyframes st-turn {
+  to {
+    clip-path: polygon(112% 0, 112% 0, 100% 100%, 100% 100%);
+  }
+}
+@keyframes st-turn-last {
+  to {
+    clip-path: polygon(112% 0, 112% 0, 100% 100%, 100% 100%);
+  }
+}
+
+/* The visit: one line at a time, each verdict stamped when it comes in. */
+.st-visit li {
+  animation: none;
+  transition: opacity 260ms ease;
+}
+.st-visit li[data-state="next"] {
+  opacity: 0.42;
+}
+.st-visit li[data-state="done"] > svg {
+  animation: st-stamp 320ms var(--st-out);
+}
+.st-visit li[data-state="now"] > svg {
+  animation: st-turning 1.4s linear infinite;
+}
+@keyframes st-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes st-turning {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.st-morph {
+  display: none;
+}
+.st-morph canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 900px) and (min-height: 640px) {
+  .st-pin .st-morph {
+    display: block;
+    width: min(22rem, 100%, 100svh - 26rem);
+    aspect-ratio: 1;
+    margin-top: 1.5rem;
+  }
+  .st-pin:has(.st-morph) {
+    top: 6rem;
+  }
+  .st-pin:has(.st-morph) + .st-modules .painted {
+    display: none;
+  }
+  .st-pin:has(.st-morph) + .st-modules a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Buttons: the paint crosses the surface, and the surface gives under the finger. */
+:is(.brand-shell, .st-auth) .v2-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  transition:
+    transform 140ms var(--st-out),
+    color 180ms ease,
+    border-color 180ms ease;
+}
+:is(.brand-shell, .st-auth) .v2-btn::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  background: var(--da-accent-fort);
+  clip-path: polygon(0 0, 0 0, -12% 100%, -12% 100%);
+  transition: clip-path 320ms var(--st-out);
+}
+:is(.brand-shell, .st-auth) .v2-btn-quiet::before {
+  background: var(--st-paper);
+}
+[data-theme="light"] .v2-btn-quiet::before {
+  background: var(--st-ink);
+}
+:is(.brand-shell, .st-auth) .v2-btn:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.brand-shell, .st-auth) .v2-btn:hover::before {
+    clip-path: polygon(0 0, 112% 0, 100% 100%, -12% 100%);
+  }
+  :is(.brand-shell, .st-auth) .v2-btn-primary:hover {
+    background: var(--da-accent);
+  }
+  :is(.brand-shell, .st-auth) .v2-btn-quiet:hover {
+    color: var(--st-ink);
+  }
+  .brand-shell [data-theme="light"] .v2-btn-quiet:hover {
+    color: #ffffff;
+  }
+}
+
+/* Paper unrolls as it enters. Without scroll timelines it is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .st-band[data-tone="paper"],
+    .home-proof,
+    .proof-sheet {
+      animation: st-unroll linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    @keyframes st-unroll {
+      from {
+        clip-path: polygon(6% 0, 100% 3rem, 94% 100%, 0 100%);
+      }
+      to {
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-turn {
+    display: none;
+  }
+  :is(.home-hero, .st-auth-scene) .v2-display > span,
+  .st-enter > h1,
+  :is(.home-lede, .home-hero .v2-scan, .home-hero .v2-link, .home-ai),
+  .st-visit li > svg {
+    animation: none !important;
+  }
+  :is(.brand-shell, .st-auth) .v2-btn,
+  :is(.brand-shell, .st-auth) .v2-btn::before {
+    transition: none;
   }
 }

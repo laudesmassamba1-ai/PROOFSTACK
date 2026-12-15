@@ -1,5 +1,5 @@
 import { ChevronDown, Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { LEAD_MODULES, MODULE_COPY } from "../../lib/modules.js";
@@ -25,6 +25,8 @@ export function Nav() {
   const [modulesOpen, setModulesOpen] = useState(false);
   const modulesRef = useRef<HTMLLIElement | null>(null);
   const location = useLocation();
+  const arrival = useRef(location.pathname);
+  const [turned, setTurned] = useState<string | null>(null);
 
   useEffect(() => {
     const onScroll = (): void => setScrolled(window.scrollY > 12);
@@ -39,6 +41,14 @@ export function Nav() {
   useEffect(() => {
     setOpen(false);
     setModulesOpen(false);
+  }, [location.pathname]);
+
+  // The first page has its own entrance; only a move inside the site turns the page. It is
+  // set before the new page is painted, or that page would flash once before being covered.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname IS the dependency
+  useLayoutEffect(() => {
+    if (arrival.current !== location.pathname) setTurned(location.pathname);
+    arrival.current = location.pathname;
   }, [location.pathname]);
 
   useEffect(() => {
@@ -93,6 +103,16 @@ export function Nav() {
       data-scrolled={scrolled || open || undefined}
       className="nav-site fixed inset-x-0 top-0 z-50 border-b"
     >
+      {turned ? (
+        <div
+          key={turned}
+          className="st-turn"
+          aria-hidden="true"
+          onAnimationEnd={(event) => {
+            if (event.animationName === "st-turn-last") setTurned(null);
+          }}
+        />
+      ) : null}
       <nav className="st-nav mx-auto">
         <Link to="/" aria-label={t("mkt.homeLabel")} className="st-nav-home">
           <Wordmark size={16} />

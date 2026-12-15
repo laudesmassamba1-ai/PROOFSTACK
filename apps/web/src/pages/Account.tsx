@@ -1,300 +1,322 @@
-import { CircleAlert, CircleCheck, LoaderCircle, Mail } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError, apiFetch, postJson } from "../lib/api.js";
+import { Field } from "../components/marketing/Field.js";
+import { Band, FormPage, Notice, SitePage, Split } from "../components/marketing/Site.js";
+import { useI18n } from "../i18n/index.js";
+import { apiFetch, postJson } from "../lib/api.js";
+import { errorText } from "../lib/errorText.js";
 
 /**
- * Account recovery pages.
+ * Account recovery and support.
  *
  * The shared rule: the interface repeats exactly what the server did. When no mail
- * provider is configured, the page says so instead of printing "check your inbox" —
+ * provider is configured, the page says so instead of printing "check your inbox":
  * a dead-end claim is worse than an honest one, because the user cannot tell whether
  * to wait or to write to support.
  */
 
-type Delivery = {
-  emailConfigured?: boolean;
-  deliveryNote?: string;
+/** The API answers these in one language: said here in the reader's. */
+const PROBLEMS: Record<string, { fr: string; en: string }> = {
+  invalid_token: {
+    fr: "Ce lien a expiré ou a déjà servi.",
+    en: "This link has expired or has already been used.",
+  },
+  too_many_attempts: {
+    fr: "Trop de demandes. Réessayez dans quelques minutes.",
+    en: "Too many requests. Try again in a few minutes.",
+  },
+  support_not_found: {
+    fr: "Aucun message ne correspond à cette référence et à cette adresse.",
+    en: "No message matches this reference and this address.",
+  },
 };
 
-function Panel({
-  title,
-  lede,
+function problemText(failure: unknown, fr: boolean): string {
+  const known = PROBLEMS[(failure as { code?: string } | null)?.code ?? ""];
+  return known ? known[fr ? "fr" : "en"] : errorText(failure, fr);
+}
+
+function Submit({
+  busy,
+  quiet,
   children,
 }: {
-  title: string;
-  lede: string;
-  children: React.ReactNode;
+  busy: boolean;
+  quiet?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-md px-6 py-16">
-      {/* The marketing layout paints light text on a dark canvas; this card is a light
-          surface, so it must set its own foreground or every heading turns invisible. */}
-      <div className="support-card  border border-border bg-surface-1 p-6 text-foreground ">
-        <h1 className="text-lg font-semibold tracking-tight text-foreground">{title}</h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{lede}</p>
-        <div className="mt-5">{children}</div>
-      </div>
-      <p className="mt-4 text-center text-xs text-ink/45">
-        <Link to="/signin" className="underline hover:text-ink">
-          Retour à la connexion
-        </Link>
-      </p>
-    </div>
+    <button
+      type="submit"
+      className={`v2-btn ${quiet ? "v2-btn-quiet" : "v2-btn-primary"} st-submit`}
+      aria-busy={busy || undefined}
+      disabled={busy}
+    >
+      {busy ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : null}
+      {children}
+    </button>
   );
 }
 
-function Notice({ kind, children }: { kind: "ok" | "warn" | "error"; children: React.ReactNode }) {
-  const styles =
-    kind === "ok"
-      ? "border-success/40 bg-success/10 text-success dark:text-success"
-      : kind === "warn"
-        ? "border-warning/40 bg-warning/10 text-amber-700 dark:text-amber-400"
-        : "border-destructive/40 bg-destructive/10 text-destructive";
-  const Icon = kind === "ok" ? CircleCheck : CircleAlert;
+function BackToSignin() {
+  const { locale } = useI18n();
   return (
-    <div className={`flex items-start gap-2  border px-3 py-2 text-xs leading-relaxed ${styles}`}>
-      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-      <div>{children}</div>
-    </div>
+    <Link to="/signin" className="v2-link">
+      {locale === "fr" ? "Revenir à la connexion" : "Back to sign in"}
+    </Link>
   );
+}
+
+/** The token travels in the fragment, so it never reaches a server log or a Referer. */
+function tokenFromHash(): string {
+  return new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token") ?? "";
 }
 
 export function ForgotPassword() {
+  const { locale } = useI18n();
+  const fr = locale === "fr";
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
-  const [delivery, setDelivery] = useState<Delivery | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [error, setError] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setState("sending");
-    setError(null);
+    setError("");
     try {
-      const data = await postJson<Delivery>("/api/account/forgot-password", { email });
-      setDelivery(data);
+      const data = await postJson<{ emailConfigured?: boolean }>("/api/account/forgot-password", {
+        email,
+      });
+      setEmailConfigured(data.emailConfigured === true);
       setState("done");
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : "Requête impossible.");
+      setError(problemText(failure, fr));
       setState("idle");
     }
   }
 
-  if (state === "done") {
-    return (
-      <Panel
-        title="Demande enregistrée"
-        lede="Si un compte existe pour cette adresse, un lien de réinitialisation valable une heure vient d'être préparé."
-      >
-        <div className="space-y-3">
-          {delivery?.emailConfigured ? (
-            <Notice kind="ok">Vérifiez votre boîte de réception, puis les indésirables.</Notice>
-          ) : (
-            <Notice kind="warn">
-              <strong>Aucun e-mail n'a pu être envoyé automatiquement.</strong> Aucun fournisseur
-              d'e-mail n'est configuré sur ce déploiement : le message est en file d'attente et doit
-              être remis par un opérateur. Écris à{" "}
-              <Link to="/support" className="underline">
-                l'assistance
-              </Link>{" "}
-              en indiquant l'adresse concernée.
-            </Notice>
-          )}
-          {delivery?.deliveryNote && (
-            <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
-              {delivery.deliveryNote}
-            </p>
-          )}
-        </div>
-      </Panel>
-    );
-  }
-
   return (
-    <Panel
-      title="Mot de passe oublié"
-      lede="Indiquez l'adresse de votre compte : un lien valable une heure vous permettra d'en choisir un nouveau."
-    >
-      <form onSubmit={submit} className="space-y-3">
-        <label className="block text-xs font-medium">
-          Adresse e-mail
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            placeholder="toi@exemple.com"
-            autoComplete="email"
-          />
-        </label>
-        {error && <Notice kind="error">{error}</Notice>}
-        <button
-          type="submit"
-          disabled={state === "sending"}
-          className="flex w-full items-center justify-center gap-2  bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
-        >
-          {state === "sending" ? (
-            <LoaderCircle className="h-4 w-4 animate-spin" />
-          ) : (
-            <Mail className="h-4 w-4" />
-          )}
-          Envoyer le lien
-        </button>
-      </form>
-    </Panel>
+    <SitePage>
+      <FormPage
+        title={fr ? "Mot de passe oublié" : "Forgotten password"}
+        lede={
+          fr
+            ? "Donnez l'adresse de votre compte. Un lien, valable une heure, vous permet d'en choisir un nouveau."
+            : "Give the address of your account. A link, valid for one hour, lets you choose a new one."
+        }
+        note={<BackToSignin />}
+      >
+        {state === "done" ? (
+          <>
+            <h2 className="v2-heading">{fr ? "Demande enregistrée" : "Request recorded"}</h2>
+            {emailConfigured ? (
+              <Notice>
+                {fr
+                  ? `Si un compte existe pour ${email}, le lien arrive par e-mail. Regardez aussi les indésirables.`
+                  : `If an account exists for ${email}, the link is on its way by email. Check the spam folder too.`}
+              </Notice>
+            ) : (
+              <Notice error>
+                {fr
+                  ? "Aucun e-mail n'est parti : l'envoi n'est pas encore en place sur ce site. Si un compte existe, son lien doit être remis par une personne. "
+                  : "No email was sent: sending is not set up on this site yet. If an account exists, a person has to hand its link over. "}
+                <Link to="/support">{fr ? "Écrivez à l'assistance" : "Write to support"}</Link>.
+              </Notice>
+            )}
+          </>
+        ) : (
+          <form onSubmit={submit} className="st-form">
+            <Field
+              id="forgot-email"
+              name="email"
+              type="email"
+              label={fr ? "Adresse e-mail" : "Email address"}
+              required
+              autoComplete="email"
+              value={email}
+              onChange={setEmail}
+            />
+            {error ? <Notice error>{error}</Notice> : null}
+            <Submit busy={state === "sending"}>
+              {fr ? "Demander le lien" : "Request the link"}
+            </Submit>
+          </form>
+        )}
+      </FormPage>
+    </SitePage>
   );
 }
 
 export function ResetPassword() {
+  const { locale } = useI18n();
+  const fr = locale === "fr";
   const navigate = useNavigate();
-  const [token, setToken] = useState("");
+  const [token] = useState(tokenFromHash);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
-
-  // The token travels in the fragment so it never reaches a server log or a Referer.
-  useEffect(() => {
-    const hash = window.location.hash.replace(/^#/, "");
-    const value = new URLSearchParams(hash).get("token");
-    if (value) setToken(value);
-  }, []);
+  const [mismatch, setMismatch] = useState(false);
+  const [error, setError] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (password !== confirm) {
-      setError("Les deux mots de passe ne correspondent pas.");
+      setMismatch(true);
+      document.getElementById("reset-confirm")?.focus();
       return;
     }
     setState("sending");
-    setError(null);
+    setError("");
     try {
       await postJson("/api/account/reset-password", { token, password });
       setState("done");
       setTimeout(() => navigate("/app"), 900);
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : "Requête impossible.");
+      setError(problemText(failure, fr));
       setState("idle");
     }
   }
 
   if (!token) {
     return (
-      <Panel title="Lien incomplet" lede="Ce lien ne contient pas de jeton de réinitialisation.">
-        <Notice kind="error">
-          Le lien a peut-être été tronqué par ta messagerie.{" "}
-          <Link to="/forgot-password" className="underline">
-            Demandez-en un nouveau
+      <SitePage>
+        <FormPage
+          title={fr ? "Ce lien est incomplet" : "This link is incomplete"}
+          lede={
+            fr
+              ? "Votre messagerie l'a peut-être coupé. Demandez-en un nouveau, il arrive de la même façon."
+              : "Your mail app may have cut it short. Ask for a new one, it arrives the same way."
+          }
+          note={<BackToSignin />}
+        >
+          <Link to="/forgot-password" className="v2-btn v2-btn-primary st-submit">
+            {fr ? "Demander un nouveau lien" : "Request a new link"}
           </Link>
-          .
-        </Notice>
-      </Panel>
-    );
-  }
-
-  if (state === "done") {
-    return (
-      <Panel title="Mot de passe modifié" lede="Vous êtes connecté. Redirection vers votre espace…">
-        <Notice kind="ok">
-          Toutes les autres sessions ont été fermées : changer de mot de passe ferme l'accès
-          partout.
-        </Notice>
-      </Panel>
+        </FormPage>
+      </SitePage>
     );
   }
 
   return (
-    <Panel
-      title="Nouveau mot de passe"
-      lede="Choisissez un mot de passe d'au moins 10 caractères. Il remplacera l'ancien immédiatement."
-    >
-      <form onSubmit={submit} className="space-y-3">
-        <label className="block text-xs font-medium">
-          Nouveau mot de passe
-          <input
-            type="password"
-            required
-            minLength={10}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            autoComplete="new-password"
-          />
-        </label>
-        <label className="block text-xs font-medium">
-          Confirmation
-          <input
-            type="password"
-            required
-            minLength={10}
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            autoComplete="new-password"
-          />
-        </label>
-        {error && <Notice kind="error">{error}</Notice>}
-        <button
-          type="submit"
-          disabled={state === "sending"}
-          className="flex w-full items-center justify-center gap-2  bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
-        >
-          {state === "sending" && <LoaderCircle className="h-4 w-4 animate-spin" />}
-          Enregistrer le mot de passe
-        </button>
-      </form>
-    </Panel>
+    <SitePage>
+      <FormPage
+        title={fr ? "Choisissez un nouveau mot de passe" : "Choose a new password"}
+        lede={
+          fr
+            ? "Il remplace l'ancien tout de suite et ferme vos autres sessions."
+            : "It replaces the old one at once and closes your other sessions."
+        }
+        note={<BackToSignin />}
+      >
+        {state === "done" ? (
+          <Notice>
+            {fr
+              ? "Mot de passe changé. Votre espace s'ouvre."
+              : "Password changed. Your workspace is opening."}
+          </Notice>
+        ) : (
+          <form onSubmit={submit} className="st-form">
+            <Field
+              id="reset-password"
+              name="password"
+              type="password"
+              label={fr ? "Nouveau mot de passe" : "New password"}
+              hint={fr ? "10 caractères ou plus" : "10 characters or more"}
+              required
+              minLength={10}
+              autoComplete="new-password"
+              value={password}
+              onChange={setPassword}
+            />
+            <Field
+              id="reset-confirm"
+              name="confirm"
+              type="password"
+              label={fr ? "Écrivez-le encore une fois" : "Type it once more"}
+              required
+              minLength={10}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(value) => {
+                setConfirm(value);
+                setMismatch(false);
+              }}
+              error={
+                mismatch
+                  ? fr
+                    ? "Les deux mots de passe sont différents."
+                    : "The two passwords are different."
+                  : undefined
+              }
+            />
+            {error ? <Notice error>{error}</Notice> : null}
+            <Submit busy={state === "sending"}>
+              {fr ? "Enregistrer le mot de passe" : "Save the password"}
+            </Submit>
+          </form>
+        )}
+      </FormPage>
+    </SitePage>
   );
 }
 
 export function VerifyEmail() {
-  const [_token, setToken] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "done" | "failed">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const { locale } = useI18n();
+  const fr = locale === "fr";
+  const [token] = useState(tokenFromHash);
+  const [state, setState] = useState<"sending" | "done" | "failed">(token ? "sending" : "failed");
+  const [failure, setFailure] = useState<unknown>(null);
+  const sent = useRef(false);
 
+  // A verification link works once: the request must not leave twice.
   useEffect(() => {
-    const hash = window.location.hash.replace(/^#/, "");
-    const value = new URLSearchParams(hash).get("token");
-    if (!value) {
-      setState("failed");
-      setError("Ce lien ne contient pas de jeton de vérification.");
-      return;
-    }
-    setToken(value);
-    void (async () => {
-      setState("sending");
-      try {
-        await postJson("/api/account/verify-email/confirm", { token: value });
-        setState("done");
-      } catch (failure) {
+    if (!token || sent.current) return;
+    sent.current = true;
+    postJson("/api/account/verify-email/confirm", { token })
+      .then(() => setState("done"))
+      .catch((error) => {
+        setFailure(error);
         setState("failed");
-        setError(failure instanceof ApiError ? failure.message : "Vérification impossible.");
-      }
-    })();
-  }, []);
+      });
+  }, [token]);
 
   return (
-    <Panel
-      title="Vérification de l'adresse"
-      lede="Ce lien confirme que cette adresse t'appartient."
-    >
-      {state === "sending" && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> Vérification…
-        </p>
-      )}
-      {state === "done" && <Notice kind="ok">Adresse confirmée. Vous pouvez continuer.</Notice>}
-      {state === "failed" && error && <Notice kind="error">{error}</Notice>}
-      {state === "done" && (
-        <Link
-          to="/app"
-          className="mt-4 inline-block  bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-        >
-          Ouvrir mon espace
-        </Link>
-      )}
-    </Panel>
+    <SitePage>
+      <FormPage
+        title={fr ? "Vérification de votre adresse" : "Checking your address"}
+        lede={
+          fr
+            ? "Ce lien confirme que cette adresse e-mail est bien la vôtre."
+            : "This link confirms that this email address is yours."
+        }
+        note={<BackToSignin />}
+      >
+        {state === "sending" ? (
+          <p className="st-waiting" role="status">
+            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+            {fr ? "Vérification en cours" : "Checking"}
+          </p>
+        ) : state === "done" ? (
+          <div className="st-form">
+            <Notice>{fr ? "Votre adresse est confirmée." : "Your address is confirmed."}</Notice>
+            <Link to="/app" className="v2-btn v2-btn-primary st-submit">
+              {fr ? "Ouvrir mon espace" : "Open my workspace"}
+            </Link>
+          </div>
+        ) : (
+          <Notice error>
+            {failure
+              ? problemText(failure, fr)
+              : fr
+                ? "Ce lien est incomplet : votre messagerie l'a peut-être coupé."
+                : "This link is incomplete: your mail app may have cut it short."}{" "}
+            <Link to="/support">{fr ? "Écrivez à l'assistance" : "Write to support"}</Link>.
+          </Notice>
+        )}
+      </FormPage>
+    </SitePage>
   );
 }
 
@@ -307,38 +329,36 @@ interface Ticket {
   createdAt: string;
 }
 
-const TICKET_STATUS: Record<string, string> = {
-  open: "Reçu, en attente de lecture",
-  in_progress: "En cours de traitement",
-  resolved: "Réponse disponible",
+const TICKET_STATUS: Record<string, { fr: string; en: string }> = {
+  open: { fr: "Reçu, pas encore lu", en: "Received, not read yet" },
+  in_progress: { fr: "En cours de traitement", en: "Being handled" },
+  resolved: { fr: "Réponse disponible", en: "Answer available" },
 };
 
 export function Support() {
+  const { locale } = useI18n();
+  const fr = locale === "fr";
   const [form, setForm] = useState({ email: "", subject: "", body: "" });
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
-  const [reference, setReference] = useState<string | null>(null);
-  const [message, setMessage] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [lookup, setLookup] = useState({ reference: "", email: "" });
   const [ticket, setTicket] = useState<Ticket | null>(null);
-  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupError, setLookupError] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
 
-  async function lookupTicket(ticketReference: string, email: string) {
+  async function lookupTicket(event: FormEvent) {
+    event.preventDefault();
     setLookingUp(true);
-    setLookupError(null);
+    setLookupError("");
+    setTicket(null);
     try {
-      const data = await apiFetch<Ticket>(
-        `/api/account/support/${encodeURIComponent(ticketReference)}?email=${encodeURIComponent(email)}`
+      setTicket(
+        await apiFetch<Ticket>(
+          `/api/account/support/${encodeURIComponent(lookup.reference.trim())}?email=${encodeURIComponent(lookup.email.trim())}`
+        )
       );
-      setTicket(data);
     } catch (failure) {
-      setTicket(null);
-      setLookupError(
-        failure instanceof ApiError
-          ? failure.message
-          : "Aucun message ne correspond à cette référence et à cette adresse."
-      );
+      setLookupError(problemText(failure, fr));
     } finally {
       setLookingUp(false);
     }
@@ -347,177 +367,136 @@ export function Support() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setState("sending");
-    setError(null);
+    setError("");
     try {
-      const data = await postJson<{ reference: string; message: string }>(
-        "/api/account/support",
-        form
-      );
-      setReference(data.reference);
-      setMessage(data.message);
+      const data = await postJson<{ reference: string }>("/api/account/support", form);
+      // The follow-up form below is ready to use: the reference is the only key to the answer.
+      setLookup({ reference: data.reference, email: form.email });
       setState("done");
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : "Envoi impossible.");
+      setError(problemText(failure, fr));
       setState("idle");
     }
   }
 
-  if (state === "done") {
-    return (
-      <Panel
-        title="Message enregistré"
-        lede="Il est conservé avec sa référence, même sans e-mail configuré."
+  return (
+    <SitePage>
+      <FormPage
+        title={fr ? "Dites-nous ce qui bloque" : "Tell us what is stuck"}
+        lede={
+          fr
+            ? "Une personne lit chaque message. Gardez la référence affichée après l'envoi : elle ouvre la réponse."
+            : "A person reads every message. Keep the reference shown after sending: it opens the answer."
+        }
+        note={
+          <Link to="/docs" className="v2-link">
+            {fr ? "Chercher d'abord dans la documentation" : "Look in the documentation first"}
+          </Link>
+        }
       >
-        <div className="space-y-3">
-          <Notice kind="ok">
-            Référence <span className="font-mono">{reference}</span>. {message}
-          </Notice>
-          <button
-            type="button"
-            className="w-full  border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2"
-            onClick={() => {
-              if (reference) {
-                setLookup({ reference, email: form.email });
-                void lookupTicket(reference, form.email);
-              }
-            }}
-            disabled={lookingUp || !reference}
-          >
-            {lookingUp ? "Vérification…" : "Voir l'état et la réponse"}
-          </button>
-          {lookupError && <Notice kind="warn">{lookupError}</Notice>}
-          {ticket && <TicketView ticket={ticket} />}
-        </div>
-      </Panel>
-    );
-  }
-
-  return (
-    <Panel
-      title="Assistance"
-      lede="Décris ce qui bloque. Une personne lit chaque message ; rien n'est envoyé à un service tiers."
-    >
-      <form onSubmit={submit} className="space-y-3">
-        <label className="block text-xs font-medium">
-          Ton adresse e-mail
-          <input
-            type="email"
-            required
-            value={form.email}
-            onChange={(event) => setForm({ ...form, email: event.target.value })}
-            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            autoComplete="email"
-          />
-        </label>
-        <label className="block text-xs font-medium">
-          Sujet
-          <input
-            required
-            minLength={3}
-            value={form.subject}
-            onChange={(event) => setForm({ ...form, subject: event.target.value })}
-            className="mt-1 w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            placeholder="Accès au compte, facturation, bug…"
-          />
-        </label>
-        <label className="block text-xs font-medium">
-          Message
-          <textarea
-            required
-            minLength={10}
-            rows={6}
-            value={form.body}
-            onChange={(event) => setForm({ ...form, body: event.target.value })}
-            className="mt-1 w-full resize-y  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            placeholder="Ce que vous faisiez, ce que vous attendiez, ce qui s'est passé."
-          />
-        </label>
-        {error && <Notice kind="error">{error}</Notice>}
-        <button
-          type="submit"
-          disabled={state === "sending"}
-          className="w-full  bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
-        >
-          {state === "sending" ? "Envoi…" : "Envoyer le message"}
-        </button>
-      </form>
-
-      <div className="mt-6 border-t border-border pt-4">
-        <p className="text-xs font-semibold">Suivre un message</p>
-        <p className="mt-1 text-[0.75rem] leading-relaxed text-muted-foreground">
-          La référence a été affichée à l'envoi. L'adresse doit être celle qui a écrit : elle prouve
-          que la conversation vous appartient.
-        </p>
-        <form
-          className="mt-3 space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void lookupTicket(lookup.reference.trim(), lookup.email.trim());
-          }}
-        >
-          <input
-            required
-            value={lookup.reference}
-            onChange={(event) => setLookup({ ...lookup, reference: event.target.value })}
-            placeholder="sup_…"
-            aria-label="Référence du message"
-            className="w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            autoComplete="off"
-          />
-          <input
-            type="email"
-            required
-            value={lookup.email}
-            onChange={(event) => setLookup({ ...lookup, email: event.target.value })}
-            placeholder="toi@exemple.com"
-            aria-label="Adresse e-mail utilisée à l'envoi"
-            className="w-full  border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-primary/60"
-            autoComplete="email"
-          />
-          <button
-            type="submit"
-            disabled={lookingUp}
-            className="w-full  border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2 disabled:opacity-60"
-          >
-            {lookingUp ? "Recherche…" : "Afficher l'état"}
-          </button>
-        </form>
-        {lookupError && (
-          <div className="mt-3">
-            <Notice kind="warn">{lookupError}</Notice>
+        {state === "done" ? (
+          <div className="st-form">
+            <h2 className="v2-heading">{fr ? "Message enregistré" : "Message recorded"}</h2>
+            <Notice>
+              {fr ? "Votre référence : " : "Your reference: "}
+              <code>{lookup.reference}</code>
+            </Notice>
+            <a href="#suivi" className="v2-link">
+              {fr ? "Suivre la réponse plus bas" : "Follow the answer below"}
+            </a>
           </div>
+        ) : (
+          <form onSubmit={submit} className="st-form">
+            <Field
+              id="support-email"
+              name="email"
+              type="email"
+              label={fr ? "Votre adresse e-mail" : "Your email address"}
+              required
+              autoComplete="email"
+              value={form.email}
+              onChange={(email) => setForm({ ...form, email })}
+            />
+            <Field
+              id="support-subject"
+              name="subject"
+              label={fr ? "Sujet" : "Subject"}
+              hint={fr ? "Compte, paiement, analyse…" : "Account, payment, analysis…"}
+              required
+              minLength={3}
+              value={form.subject}
+              onChange={(subject) => setForm({ ...form, subject })}
+            />
+            <Field
+              id="support-body"
+              name="body"
+              label={fr ? "Ce qui s'est passé" : "What happened"}
+              hint={fr ? "Et ce que vous attendiez" : "And what you expected"}
+              required
+              minLength={10}
+              rows={6}
+              value={form.body}
+              onChange={(body) => setForm({ ...form, body })}
+            />
+            {error ? <Notice error>{error}</Notice> : null}
+            <Submit busy={state === "sending"}>
+              {fr ? "Envoyer le message" : "Send the message"}
+            </Submit>
+          </form>
         )}
-        {ticket && (
-          <div className="mt-3">
-            <TicketView ticket={ticket} />
-          </div>
-        )}
-      </div>
-    </Panel>
-  );
-}
+      </FormPage>
 
-function TicketView({ ticket }: { ticket: Ticket }) {
-  return (
-    <div className="space-y-2  border border-border bg-surface-2 px-3 py-2 text-xs">
-      <p className="font-mono text-[0.75rem] text-muted-foreground">{ticket.reference}</p>
-      <p>
-        <strong>Statut :</strong> {TICKET_STATUS[ticket.status] ?? ticket.status}
-      </p>
-      <p className="text-muted-foreground">Sujet : {ticket.subject}</p>
-      {ticket.reply ? (
-        <div className=" border border-success/30 bg-success/5 px-2 py-1.5">
-          <p className="font-medium">Réponse</p>
-          <p className="mt-1 whitespace-pre-wrap leading-relaxed">{ticket.reply}</p>
-          {ticket.repliedAt && (
-            <p className="mt-1 text-[0.75rem] text-muted-foreground">
-              {new Date(ticket.repliedAt).toLocaleString("fr-FR")}
-            </p>
-          )}
-        </div>
-      ) : (
-        <p className="text-muted-foreground">Aucune réponse pour l'instant.</p>
-      )}
-    </div>
+      <Band tone="paper" id="suivi">
+        <Split
+          title={fr ? "Suivre un message" : "Follow a message"}
+          lede={
+            fr
+              ? "Il faut la référence et l'adresse qui a écrit. Les deux ensemble prouvent que l'échange est à vous."
+              : "You need the reference and the address that wrote. Together they prove the exchange is yours."
+          }
+        >
+          <form onSubmit={lookupTicket} className="st-form st-form-inline">
+            <Field
+              id="lookup-reference"
+              name="reference"
+              label={fr ? "Référence" : "Reference"}
+              hint="sup_…"
+              required
+              autoComplete="off"
+              spellCheck={false}
+              value={lookup.reference}
+              onChange={(reference) => setLookup({ ...lookup, reference })}
+            />
+            <Field
+              id="lookup-email"
+              name="email"
+              type="email"
+              label={fr ? "Adresse utilisée" : "Address used"}
+              required
+              autoComplete="email"
+              value={lookup.email}
+              onChange={(email) => setLookup({ ...lookup, email })}
+            />
+            <Submit busy={lookingUp} quiet>
+              {fr ? "Voir la réponse" : "See the answer"}
+            </Submit>
+          </form>
+          {lookupError ? <Notice error>{lookupError}</Notice> : null}
+          {ticket ? (
+            <article className="st-ticket" aria-live="polite">
+              <h3 className="v2-heading">{ticket.subject}</h3>
+              <p>
+                {TICKET_STATUS[ticket.status]?.[locale] ?? ticket.status},{" "}
+                <code>{ticket.reference}</code>
+              </p>
+              <p>{ticket.reply ?? (fr ? "Pas encore de réponse." : "No answer yet.")}</p>
+              {ticket.reply && ticket.repliedAt ? (
+                <p>{new Date(ticket.repliedAt).toLocaleString(fr ? "fr-FR" : "en-GB")}</p>
+              ) : null}
+            </article>
+          ) : null}
+        </Split>
+      </Band>
+    </SitePage>
   );
 }

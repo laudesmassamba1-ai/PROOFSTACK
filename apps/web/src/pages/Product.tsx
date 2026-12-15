@@ -1,22 +1,25 @@
 import { ArrowRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ModuleShape } from "../components/brand/ModuleShape.js";
+import { PaintedShape } from "../components/brand/PaintedShape.js";
+import { PaintMorph } from "../components/marketing/PaintMorph.js";
 import { Band, ClosingBand, SiteHero, SitePage } from "../components/marketing/Site.js";
-import { GESTURES, SAMPLE_JOURNEYS, SAMPLE_VISIT } from "../components/marketing/visit.js";
-import { StatusIcon, StatusMark, verdictLabel } from "../components/v2/StatusMark.js";
+import { VisitSample } from "../components/marketing/VisitSample.js";
+import { GESTURES, SAMPLE_JOURNEYS } from "../components/marketing/visit.js";
+import { StatusIcon, StatusMark } from "../components/v2/StatusMark.js";
 import { useI18n } from "../i18n/index.js";
-import { LEAD_MODULES, MODULE_COPY } from "../lib/modules.js";
+import { LEAD_MODULES, type LeadModule, MODULE_COPY } from "../lib/modules.js";
 
 const COPY = {
   fr: {
     title: "Un navigateur visite votre page comme une personne",
     lede: "Il défile, écrit, appuie, passe au téléphone. PROOFCORE note ce qui casse et vous dit comment le corriger.",
     prices: "Voir les tarifs",
-    visitFoot: "Extrait d'une visite réelle de notre site, le 14 décembre 2026, en 24 secondes.",
+    visitFoot: "Extrait d'une visite réelle de notre site, le 14 décembre 2026, en 24 secondes.",
     modulesTitle: "Cinq contrôles, cinq questions",
     modulesLede:
       "Chaque module lit la page, puis envoie le navigateur faire ce que la lecture ne peut pas montrer.",
-    aiTitle: "L'IA propose, le navigateur mesure",
+    aiTitle: ["L'IA propose,", "le navigateur mesure"],
     aiLede:
       "L'IA choisit jusqu'à cinq parcours parmi les boutons que le navigateur a lus. Le navigateur appuie, et c'est ce qu'il voit qui décide du résultat.",
     columns: ["Ce que veut le visiteur", "Bouton pressé", "Ce que le navigateur a vu"],
@@ -25,7 +28,7 @@ const COPY = {
     rules: [
       [
         "Rien n'est envoyé",
-        "Dès le premier geste sur la page, le navigateur refuse toute requête qui écrirait quelque chose chez vous.",
+        "Avant d'appuyer ou d'écrire sur la page, le navigateur bloque toute requête qui modifierait quelque chose chez vous.",
       ],
       [
         "Certains boutons restent intouchés",
@@ -51,7 +54,7 @@ const COPY = {
         ],
         ["Correction", "Publier une politique qui n'autorise que vos propres origines."],
       ],
-      foot: "Relevé sur example.com le 14 décembre 2026.",
+      foot: "Relevé sur example.com le 14 décembre 2026.",
     },
     machineTitle: "Les mêmes contrôles sur votre machine",
     machineLede:
@@ -62,11 +65,11 @@ const COPY = {
     title: "A browser visits your page the way a person would",
     lede: "It scrolls, types, presses, switches to a phone. PROOFCORE records what breaks and tells you how to fix it.",
     prices: "See the prices",
-    visitFoot: "Extract from a real visit to our own site, 14 December 2026, in 24 seconds.",
+    visitFoot: "Extract from a real visit to our own site, 14 December 2026, in 24 seconds.",
     modulesTitle: "Five checks, five questions",
     modulesLede:
       "Each module reads the page, then sends the browser to do what reading cannot show.",
-    aiTitle: "The AI proposes, the browser measures",
+    aiTitle: ["The AI proposes,", "the browser measures"],
     aiLede:
       "The AI picks up to five journeys from the buttons the browser has read. The browser presses them, and what it sees decides the result.",
     columns: ["What the visitor wants", "Button pressed", "What the browser saw"],
@@ -75,7 +78,7 @@ const COPY = {
     rules: [
       [
         "Nothing is sent",
-        "From the first gesture on the page, the browser refuses any request that would write something on your side.",
+        "Before it presses or types anything, the browser blocks every request that would change something on your side.",
       ],
       [
         "Some buttons are left alone",
@@ -113,35 +116,30 @@ const COPY = {
 export function Product() {
   const { t, locale } = useI18n();
   const copy = COPY[locale];
+  const list = useRef<HTMLUListElement | null>(null);
+  const [read, setRead] = useState<LeadModule>("world");
+
+  // The check on the reader's eye line gives its shape to the painted object beside the list.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting)
+            setRead((entry.target as HTMLElement).dataset.module as LeadModule);
+      },
+      { rootMargin: "-45% 0px -55% 0px" }
+    );
+    for (const item of list.current?.querySelectorAll("[data-module]") ?? [])
+      observer.observe(item);
+    return () => observer.disconnect();
+  }, []);
   return (
     <SitePage>
       <SiteHero
         pose="hero"
         title={copy.title}
         lede={copy.lede}
-        aside={
-          <figure className="st-visit">
-            <figcaption>
-              <strong>proofcore.online</strong>
-              <span>24 s</span>
-            </figcaption>
-            <ol>
-              {SAMPLE_VISIT.map((step) => (
-                <li key={step.label.en} data-verdict={step.verdict}>
-                  <StatusIcon verdict={step.verdict} size={16} />
-                  <div>
-                    <strong>{step.label[locale]}</strong>
-                    <span>
-                      <span className="sr-only">{verdictLabel(step.verdict, locale)} : </span>
-                      {step.detail[locale]}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <p>{copy.visitFoot}</p>
-          </figure>
-        }
+        aside={<VisitSample foot={copy.visitFoot} />}
       >
         <div className="st-actions">
           <Link to="/signup" className="v2-btn v2-btn-primary">
@@ -163,12 +161,13 @@ export function Product() {
             <p className="st-lede" data-rise="1">
               {copy.modulesLede}
             </p>
+            <PaintMorph module={read} />
           </div>
-          <ul className="st-modules">
+          <ul className="st-modules" ref={list}>
             {LEAD_MODULES.map((module) => (
-              <li key={module}>
+              <li key={module} data-module={module}>
                 <Link to={`/${module}`}>
-                  <ModuleShape module={module} size={76} />
+                  <PaintedShape module={module} size={92} />
                   <div>
                     <p>{module.toUpperCase()}</p>
                     <h3 className="v2-heading">{MODULE_COPY[module].question[locale]}</h3>
@@ -187,7 +186,8 @@ export function Product() {
 
       <Band>
         <h2 className="v2-title" data-rise="0">
-          {copy.aiTitle}
+          <span className="st-line">{copy.aiTitle[0]}</span>{" "}
+          <span className="st-line">{copy.aiTitle[1]}</span>
         </h2>
         <p className="st-lede st-wide" data-rise="1">
           {copy.aiLede}

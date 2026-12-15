@@ -23,7 +23,7 @@ export const SAMPLE_VISIT: { label: Copy; detail: Copy; verdict: Verdict }[] = [
     verdict: "pass",
   },
   {
-    label: { fr: "Écrit un nom en quatre alphabets", en: "Types a name in four scripts" },
+    label: { fr: "Écrit un nom en trois écritures", en: "Types a name in three scripts" },
     detail: { fr: "aucun champ de texte ici", en: "no text field here" },
     verdict: "untested",
   },
@@ -82,21 +82,25 @@ export const SAMPLE_JOURNEYS: { goal: Copy; control: string; seen: Copy }[] = [
 export const GESTURES: Record<LeadModule, { fr: string[]; en: string[] }> = {
   world: {
     fr: [
-      "Écrit un nom en quatre alphabets dans un champ, puis vérifie qu'il est resté intact",
+      "Écrit un nom en trois écritures dans un champ, puis vérifie qu'il est resté intact",
+      "Retourne la page de droite à gauche et regarde ce qui déborde",
       "Appuie sur le sélecteur de langue, s'il y en a un",
     ],
     en: [
-      "Types a name in four scripts into a field, then checks it came through intact",
+      "Types a name in three scripts into a field, then checks it came through intact",
+      "Mirrors the page for right-to-left reading and looks at what overflows",
       "Presses the language switch, when there is one",
     ],
   },
   flow: {
     fr: [
       "Appuie sur un bouton d'achat, de prix ou d'inscription et regarde où il mène",
+      "Revient en arrière, puis laisse un champ obligatoire vide",
       "Ouvre le menu sur un écran de téléphone",
     ],
     en: [
       "Presses a purchase, price or sign-up button and looks at where it leads",
+      "Goes back, then leaves a mandatory field empty",
       "Opens the menu on a phone screen",
     ],
   },
@@ -121,11 +125,13 @@ export const GESTURES: Record<LeadModule, { fr: string[]; en: string[] }> = {
     fr: [
       "Fait défiler la page jusqu'en bas et compte les images absentes",
       "Avance au clavier et vérifie que chaque élément se voit",
+      "Mesure le contraste des textes et agrandit la page à 200 %",
       "Mesure l'affichage, puis recommence sur un téléphone",
     ],
     en: [
       "Scrolls to the bottom and counts the missing images",
       "Moves with the keyboard and checks every control is visible",
+      "Measures text contrast and enlarges the page to 200%",
       "Measures the display time, then starts again on a phone",
     ],
   },

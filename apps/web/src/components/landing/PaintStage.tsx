@@ -1,6 +1,14 @@
 import { useEffect, useRef } from "react";
 import { prefersReducedMotion } from "../../motion/tokens.js";
-import { EDGE, POINTS, type Point, paintTexture, SHAPES, type ShapeName } from "../brand/paint.js";
+import {
+  EDGE,
+  POINTS,
+  type Point,
+  paintTexture,
+  SHAPES,
+  type ShapeName,
+  strokesPath,
+} from "../brand/paint.js";
 
 /**
  * The painted object of the home page.
@@ -10,7 +18,8 @@ import { EDGE, POINTS, type Point, paintTexture, SHAPES, type ShapeName } from "
  * outline, its place and how full it is. Dashed and empty means the same thing as in a
  * report: nobody has checked yet.
  *
- * It draws only when the pose changes, so a page at rest costs nothing.
+ * The paint is laid in brush strokes: once on arrival, then each time the reader goes from a
+ * check nobody made to one that was. It draws only when the pose changes, so a page at rest costs nothing.
  */
 interface Pose {
   shape: ShapeName;
@@ -48,6 +57,9 @@ const MOBILE: Record<string, Pose> = {
   final: { shape: "disc", x: 0.5, y: 0.5, scale: 0.72, turn: 2, fill: 1 },
 };
 
+/** The first coat, from the dashed outline to the painted object. */
+const ARRIVAL_MS = 1250;
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function PaintStage() {
@@ -62,6 +74,8 @@ export function PaintStage() {
     let height = 0;
     let frame = 0;
     let shown = -1;
+    let arrived = still ? 1 : 0;
+    let started = 0;
     let sections: Array<{ key: string; centre: number }> = [];
     let texture: HTMLCanvasElement | null = null;
 
@@ -108,7 +122,7 @@ export function PaintStage() {
       const turn = mix(from.turn, to.turn, t);
       const cx = mix(from.x, to.x, t) * width;
       const cy = mix(from.y, to.y, t) * height;
-      const fill = mix(from.fill, to.fill, t);
+      const fill = mix(from.fill, to.fill, t) * arrived;
       const a = SHAPES[from.shape];
       const b = SHAPES[to.shape];
       const cos = Math.cos(turn);
@@ -131,26 +145,10 @@ export function PaintStage() {
       };
 
       context.clearRect(0, 0, width, height);
-      if (fill > 0.01) {
-        texture ??= paintTexture(900);
-        const size = radius * 3.2;
-        for (const [wobble, alpha] of [
-          [0.1, 0.4],
-          [0.045, 1],
-        ] as const) {
-          context.save();
-          context.globalAlpha = alpha * fill;
-          trace(wobble);
-          context.clip();
-          context.translate(cx, cy);
-          context.rotate(turn - 0.35);
-          context.drawImage(texture, -size / 2, -size / 2, size, size);
-          context.restore();
-        }
-      }
-      if (fill < 0.99) {
+      // The outline goes first: paint covers it as it is laid.
+      if (fill < 0.995) {
         context.save();
-        context.globalAlpha = 1 - fill;
+        context.globalAlpha = Math.min(1, (1 - fill) * 3);
         context.strokeStyle = "#ff7059";
         context.lineWidth = 2;
         context.setLineDash([10, 9]);
@@ -158,18 +156,44 @@ export function PaintStage() {
         context.stroke();
         context.restore();
       }
+      if (fill > 0.005) {
+        texture ??= paintTexture(900);
+        const size = radius * 3.2;
+        for (const [wobble, alpha] of [
+          [0.1, 0.4],
+          [0.045, 1],
+        ] as const) {
+          context.save();
+          context.globalAlpha = alpha;
+          trace(wobble);
+          context.clip();
+          context.translate(cx, cy);
+          context.rotate(turn - 0.35);
+          if (fill < 0.995) {
+            strokesPath(context, radius * 1.35, fill);
+            context.clip();
+          }
+          context.drawImage(texture, -size / 2, -size / 2, size, size);
+          context.restore();
+        }
+      }
     };
 
-    const tick = () => {
+    const tick = (time: number) => {
       frame = 0;
+      const coating = arrived < 1;
+      if (coating) {
+        started ||= time;
+        arrived = Math.min(1, (time - started) / ARRIVAL_MS);
+      }
       const target = still ? Math.round(position()) : position();
       const step = shown < 0 || still ? target : mix(shown, target, 0.22);
       const next = Math.abs(target - step) < 0.0015 ? target : step;
-      if (next !== shown) {
+      if (next !== shown || coating) {
         shown = next;
         draw(shown);
       }
-      if (shown !== target) frame = requestAnimationFrame(tick);
+      if (shown !== target || arrived < 1) frame = requestAnimationFrame(tick);
     };
     const wake = () => {
       if (!frame) frame = requestAnimationFrame(tick);

@@ -1,7 +1,6 @@
 import { Link } from "react-router";
-import { TesterScene } from "../components/app/Testers.js";
+import { SiteHero, SitePage } from "../components/marketing/Site.js";
 import { useI18n } from "../i18n/index.js";
-import { Section } from "../layouts/BrandLayout.js";
 
 export function AppNotFound() {
   const { t } = useI18n();
@@ -22,17 +21,30 @@ export function AppNotFound() {
   );
 }
 
+/** The dashed disc is the sign for "nobody has checked this": here, nothing is there. */
 export function NotFound() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const fr = locale === "fr";
   return (
-    <Section className="min-h-[60vh] max-w-[760px]">
-      <TesterScene variant="lost" className="notfound-tester" />
-      <p className="eyebrow mt-4">404</p>
-      <h1 className="mt-3 text-[2rem] tracking-tight">{t("notfound.title")}</h1>
-      <p className="mt-3 text-ink/54">{t("notfound.body")}</p>
-      <Link to="/" className="btn btn-primary mt-7">
-        {t("notfound.cta")}
-      </Link>
-    </Section>
+    <SitePage>
+      <SiteHero
+        pose="problem"
+        title={fr ? "Il n'y a rien à cette adresse" : "There is nothing at this address"}
+        lede={
+          fr
+            ? "La page a changé de place, ou l'adresse contient une faute de frappe."
+            : "The page has moved, or the address has a typo in it."
+        }
+      >
+        <div className="st-actions">
+          <Link to="/" className="v2-btn v2-btn-primary">
+            {t("notfound.cta")}
+          </Link>
+          <Link to="/support" className="v2-link">
+            {fr ? "Signaler un lien cassé" : "Report a broken link"}
+          </Link>
+        </div>
+      </SiteHero>
+    </SitePage>
   );
 }

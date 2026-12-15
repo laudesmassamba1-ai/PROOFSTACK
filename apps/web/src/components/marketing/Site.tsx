@@ -1,5 +1,6 @@
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { revealOnScroll } from "../../motion/scroll.js";
 import { PaintStage } from "../landing/PaintStage.js";
@@ -88,10 +89,91 @@ export function Band({
   );
 }
 
+/** Terms and what they mean, one ruled line each. The page's way of listing anything. */
+export function Rows({ items }: { items: readonly (readonly [ReactNode, ReactNode])[] }) {
+  return (
+    <dl className="st-try">
+      {items.map(([term, text], index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the lists are fixed copy, never reordered
+        <div key={index}>
+          <dt>{term}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A title that stays beside its content on a wide screen. */
+export function Split({
+  title,
+  lede,
+  children,
+}: {
+  title: ReactNode;
+  lede?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="st-split">
+      <div className="st-pin">
+        <h2 className="v2-title st-title-sm" data-rise="0">
+          {title}
+        </h2>
+        {lede ? (
+          <p className="st-lede" data-rise="1">
+            {lede}
+          </p>
+        ) : null}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** A page made of one form: what it is for on one side, the paper sheet on the other. */
+export function FormPage({
+  title,
+  lede,
+  note,
+  children,
+}: {
+  title: string;
+  lede: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <SiteHero
+      compact
+      title={title}
+      lede={lede}
+      aside={
+        <div className="st-paper" data-theme="light">
+          {children}
+        </div>
+      }
+    >
+      {note ? <div className="st-actions">{note}</div> : null}
+    </SiteHero>
+  );
+}
+
+export function Notice({ error = false, children }: { error?: boolean; children: ReactNode }) {
+  const Icon = error ? CircleAlert : CircleCheck;
+  return (
+    <div className="st-notice" data-kind={error ? "error" : undefined} role="status">
+      <Icon size={18} aria-hidden="true" />
+      <div>{children}</div>
+    </div>
+  );
+}
+
 /** The last line of a page: where to go from here, one action. */
 export function ClosingBand() {
   const { locale, t } = useI18n();
   const fr = locale === "fr";
+  const onPrices = useLocation().pathname === "/pricing";
   return (
     <Band className="st-closing">
       <h2 className="v2-title" data-rise="0">
@@ -107,9 +189,15 @@ export function ClosingBand() {
           <Link to="/signup" className="v2-btn v2-btn-primary">
             {t("nav.cta")}
           </Link>
-          <Link to="/pricing" className="v2-link">
-            {fr ? "Comparer les offres" : "Compare the plans"}
-          </Link>
+          {onPrices ? (
+            <Link to="/product" className="v2-link">
+              {fr ? "Voir ce que fait le produit" : "See what the product does"}
+            </Link>
+          ) : (
+            <Link to="/pricing" className="v2-link">
+              {fr ? "Comparer les offres" : "Compare the plans"}
+            </Link>
+          )}
         </div>
       </div>
     </Band>

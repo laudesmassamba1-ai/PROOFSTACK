@@ -15,6 +15,23 @@ const ScanDialog = lazy(() =>
 );
 
 /**
+ * What an AI adds, said on arrival. The checks and the visit run without one (the journeys
+ * are then chosen by rules); MCP goes through the local `proofcore mcp` server of the CLI.
+ */
+const AI_NOTE = {
+  fr: {
+    lead: "Connectez une IA pour en tirer tout le potentiel.",
+    body: "Sans elle, les contrôles et la visite fonctionnent déjà. Avec votre clé d'API, elle choisit les parcours, explique et prépare les corrections. Avec MCP, votre assistant lance les tests sur votre machine.",
+    link: "Connecter une IA",
+  },
+  en: {
+    lead: "Connect an AI to get the full potential.",
+    body: "Without one, the checks and the visit already work. With your API key, it chooses the journeys, explains and prepares the fixes. With MCP, your assistant runs the tests on your machine.",
+    link: "Connect an AI",
+  },
+} as const;
+
+/**
  * The home page.
  *
  * One painted object stays on screen and changes as the argument moves: full, then empty
@@ -63,6 +80,10 @@ export function Home() {
           <a className="v2-link" href="#exemple">
             {copy.example}
           </a>
+          <p className="home-ai">
+            <strong>{AI_NOTE[locale].lead}</strong> {AI_NOTE[locale].body}{" "}
+            <Link to="/docs#ai">{AI_NOTE[locale].link}</Link>
+          </p>
         </div>
       </section>
 

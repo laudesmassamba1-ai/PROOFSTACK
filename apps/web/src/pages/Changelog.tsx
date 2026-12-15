@@ -1,110 +1,184 @@
+import { Link } from "react-router";
+import { Band, ClosingBand, SiteHero, SitePage } from "../components/marketing/Site.js";
 import { useI18n } from "../i18n/index.js";
-import { Section, SectionHeading } from "../layouts/BrandLayout.js";
 
-const RELEASES = [
+interface Notes {
+  title: string;
+  added: string[];
+  known: string[];
+}
+
+const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
+  {
+    tag: "v0.6.3",
+    date: "2026-11-23",
+    fr: {
+      title: "Des notifications, et des verdicts plus justes",
+      added: [
+        "Une boîte de notifications dans l'espace de travail",
+        "Des contrôles d'interface rejoués dans un navigateur, pour les applications complexes",
+        "Les anciennes versions restent téléchargeables depuis ce site",
+        "Le paiement de test fonctionne du choix de l'offre jusqu'au reçu",
+        "Les raccourcis de l'application Windows et plusieurs textes illisibles sont réparés",
+      ],
+      known: [
+        "Les paiements réels n'ont pas encore été testés : aucune clé du prestataire n'est en place",
+      ],
+    },
+    en: {
+      title: "Notifications, and fairer verdicts",
+      added: [
+        "A notification inbox in the workspace",
+        "Interface checks replayed in a browser, for complex applications",
+        "Older versions stay downloadable from this site",
+        "The test payment works from choosing a plan to the receipt",
+        "Windows app shortcuts and several unreadable texts are repaired",
+      ],
+      known: ["Real payments have not been tested yet: no provider key is in place"],
+    },
+  },
   {
     tag: "v0.6.2",
     date: "2026-11-22",
-    title: "The audit a whole site, and one release for three systems",
-    added: [
-      "A site audit, not a page audit: sign-in through the real form (CSRF token, cookie, redirect, JSON and bearer fallbacks), then a bounded crawl of the pages behind it — same origin, robots.txt per user-agent group, logout and delete never followed",
-      "13 checks that only exist across pages: broken links, redirect chains, duplicate and missing titles, heavy or slow pages, missing TLS/HSTS, published source maps, mixed content, robots and sitemap, coverage — each one naming the pages it found",
-      "A score you can recompute: risk weights read from the control registry, Wilson lower bound on the weighted pass rate, times a coverage factor, marked provisional under 10 pages read",
-      "A correction can be verified from the scan screen: the control is measured again and the evidence kept; a verification is evidence, and only a `fixed` outcome moves the workflow state",
-      "59 controls, each with its objective, consequence, fix, code snippet, how to verify, and a reference — reachable with `proofcore explain <control>`",
-      "Desktop applications for Windows, macOS and Linux, each carrying the same local engine, the same web interface and the same updater",
-      "Downloads served from this site for every platform, with a version selector and platform detection, and the CLI, the window and the engine all updating from the same release",
-    ],
-    known: [
-      "The macOS application is unsigned: the first launch needs right-click → Open. Signing it needs a paid Apple Developer account",
-      "pages read per audit are bounded (9 by default, 20 from the assistant), because every page is measured, not just fetched",
-      "The npm package trails the release by one version until the npm token is supplied; `proofcore update` closes that gap in one command",
-      "On Windows the terminal runs in line mode: a PTY is a POSIX facility, and shipping one would mean a native module per Electron ABI",
-    ],
+    fr: {
+      title: "Un site entier, et trois systèmes",
+      added: [
+        "L'analyse lit tout un site, connexion comprise. Elle ne suit jamais un lien de déconnexion ou de suppression",
+        "13 contrôles qui comparent les pages entre elles : liens cassés, titres en double, pages lentes, contenu non chiffré",
+        "Un score que vous pouvez recalculer, marqué provisoire en dessous de 10 pages lues",
+        "Une correction se vérifie depuis l'écran du rapport : le contrôle est mesuré de nouveau",
+        "Chaque contrôle a son explication, sa correction et sa référence, avec « proofcore explain »",
+        "L'application de bureau pour Windows, macOS et Linux, téléchargée depuis ce site",
+      ],
+      known: [
+        "L'application macOS n'est pas signée : au premier lancement, clic droit puis Ouvrir",
+        "Sur Windows, le terminal intégré fonctionne ligne par ligne",
+      ],
+    },
+    en: {
+      title: "A whole site, and three systems",
+      added: [
+        "The analysis reads a whole site, sign-in included. It never follows a sign-out or delete link",
+        "13 checks that compare pages with each other: broken links, duplicate titles, slow pages, unencrypted content",
+        "A score you can recompute, marked provisional under 10 pages read",
+        "A fix can be verified from the report screen: the check is measured again",
+        "Every check has its explanation, its fix and its reference, with “proofcore explain”",
+        "The desktop app for Windows, macOS and Linux, downloaded from this site",
+      ],
+      known: [
+        "The macOS app is not signed: the first time, right-click and choose Open",
+        "On Windows the built-in terminal works line by line",
+      ],
+    },
   },
   {
     tag: "v0.4.0",
     date: "2026-11-19",
-    title: "One assistant, a real browser and a terminal",
-    added: [
-      "A Chromium browser inside the application: native page rendering, tabs, address bar, find, zoom and developer tools — no rendering service, no downloaded second engine",
-      "Browser tools for the assistant: open, snapshot, click, type, key, scroll, select, upload, evaluate, screenshot, PDF and cookies, all over the DevTools Protocol",
-      "An integrated terminal with a real PTY on Linux and macOS, streamed to the interface and running the user's own shell",
-      "A wider assistant toolbox: exact-string edits, file and directory operations, HTTP requests, page reading, shell commands, Git branch/show/blame/stage and system facts",
-      "One AI section: the local console now lives inside the assistant instead of a second navigation entry",
-      "Automatic desktop updates from GitHub releases: AppImage updates in place, .deb installs link to the release page",
-      "3D pointer tilt removed from cards and marketing tiles so text no longer moves while it is read",
-    ],
-    known: [
-      "Desktop installers are built for Linux and Windows; macOS remains CLI-only",
-      "On Windows the terminal runs in line mode: a PTY is a POSIX facility, and shipping one would mean a native module per Electron ABI",
-      "FLOW browser journeys run from the local CLI; a server-side audit reports them skipped because it has no browser",
-    ],
+    fr: {
+      title: "Un assistant, un navigateur, un terminal",
+      added: [
+        "Un navigateur Chromium dans l'application, avec onglets, recherche et outils de développement",
+        "L'assistant peut ouvrir une page, cliquer, écrire et prendre une capture",
+        "Un terminal intégré, avec votre propre shell sur Linux et macOS",
+        "L'assistant modifie des fichiers, lance des commandes et lit l'historique Git",
+        "L'application se met à jour depuis les versions publiées",
+      ],
+      known: ["Les parcours d'achat dans un navigateur se lancent depuis la CLI"],
+    },
+    en: {
+      title: "An assistant, a browser, a terminal",
+      added: [
+        "A Chromium browser inside the app, with tabs, search and developer tools",
+        "The assistant can open a page, click, type and take a screenshot",
+        "A built-in terminal, with your own shell on Linux and macOS",
+        "The assistant edits files, runs commands and reads Git history",
+        "The app updates itself from published releases",
+      ],
+      known: ["Purchase journeys in a browser are run from the CLI"],
+    },
   },
   {
     tag: "v0.1.0",
     date: "2026-11-16",
-    title: "Foundation",
-    added: [
-      "Monorepo: pnpm workspaces, topological TypeScript build, Biome, Vitest",
-      "@proofcore/core — exact money, Unicode/text, IANA time zones and DST wall-clock resolution, Web Crypto ids/hashing/HMAC, canonical JSON, secret-redacting structured logger",
-      "@proofcore/contracts — engine entities, statuses, configuration schema with safety refusals, billing state vocabularies, API DTOs, locale-profile schema",
-      "@proofcore/engine — one scheduler for all modules, ordered and parallel-safe, timeouts, retries limited to transient faults, cancellation, findings with fingerprints and reproduction commands, evidence digests, contract-validated output",
-      "@proofcore/module-world — 8 locale profiles with verified metadata, fixture expansion, HTTP and synthetic target drivers, storage-integrity comparison",
-      "@proofcore/billing — plan definitions as the single price source, sparse entitlement resolution, prepaid-only capability flag",
-      "Brand identity, design tokens, dotted-wave hero, modular product visuals, English and French interfaces",
-    ],
-    known: [
-      "Web and API are live on Vercel and Cloudflare Workers with a provisioned D1 database; a production sign-up → session → overview path is verified",
-      "WORLD and FLOW drive HTTP targets; FLOW browser journeys are executed locally by the CLI",
-      "SasPay live payments are untested without credentials; the sandbox provider exercises the lifecycle",
-      "No email provider is configured, so verification and password-reset messages are reported as unsent rather than faked; workspace invitations reach the person inside the app",
-    ],
+    fr: {
+      title: "Les fondations",
+      added: [
+        "Le moteur : un seul ordonnanceur pour tous les modules, avec délais, annulation et preuves",
+        "WORLD et ses huit profils de pays",
+        "Les montants calculés sans nombre à virgule flottante, dans chaque monnaie",
+        "Les offres et leurs limites, lues à un seul endroit",
+        "L'interface en français et en anglais",
+      ],
+      known: [
+        "Sans fournisseur d'e-mail, les messages de vérification sont signalés comme non envoyés",
+      ],
+    },
+    en: {
+      title: "Foundations",
+      added: [
+        "The engine: one scheduler for every module, with timeouts, cancellation and evidence",
+        "WORLD and its eight country profiles",
+        "Amounts computed without floating-point numbers, in every currency",
+        "Plans and their limits, read from one place",
+        "The interface in French and English",
+      ],
+      known: ["With no email provider, verification messages are reported as not sent"],
+    },
   },
 ];
 
 export function Changelog() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const fr = locale === "fr";
+  const day = new Intl.DateTimeFormat(fr ? "fr-FR" : "en-GB", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
   return (
-    <Section>
-      <SectionHeading
-        as="h1"
-        eyebrow={t("changelog.position")}
+    <SitePage>
+      <SiteHero
+        compact
         title={t("changelog.title")}
-        lede={t("changelog.lede")}
-      />
-      {/* Une suite de versions séparées par un filet, pas des cartes : le
-          journal se lit comme un historique, du plus récent au plus ancien. */}
-      <div className="changelog mt-10">
-        {RELEASES.map((release) => (
-          <article key={release.tag} className="changelog-release">
-            <header className="flex flex-wrap items-baseline gap-3">
-              <h3 className="font-mono text-[1.05rem] font-semibold text-accent">{release.tag}</h3>
-              <span className="text-[0.82rem] text-ink/42">{release.date}</span>
-              <span className="text-[0.9rem] text-ink/70">{release.title}</span>
-            </header>
-            <Block title="Added" items={release.added} tone="mint" />
-            <Block title="Known limits of this build" items={release.known} tone="amber" />
-          </article>
-        ))}
-      </div>
-    </Section>
-  );
-}
-
-function Block({ title, items, tone }: { title: string; items: string[]; tone: "mint" | "amber" }) {
-  return (
-    <div className="changelog-block">
-      <h4 className={tone === "mint" ? "changelog-block-title" : "changelog-block-title is-limit"}>
-        {title}
-      </h4>
-      {/* Pas de puce colorée : la liste est une suite de phrases, le retrait
-          suffit à la détacher du titre. */}
-      <ul className="changelog-items">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
+        lede={
+          fr
+            ? "Ce que chaque version a apporté, et ce qu'elle ne savait pas encore faire."
+            : "What each version brought, and what it could not do yet."
+        }
+      >
+        <div className="st-actions">
+          <Link to="/download" className="v2-btn v2-btn-quiet">
+            {fr ? "Télécharger la dernière version" : "Download the latest version"}
+          </Link>
+        </div>
+      </SiteHero>
+      <Band tone="paper">
+        {RELEASES.map((release) => {
+          const notes = release[locale];
+          return (
+            <article key={release.tag} className="st-release">
+              <header>
+                <p>{release.tag}</p>
+                <time dateTime={release.date}>{day.format(new Date(release.date))}</time>
+              </header>
+              <div className="st-prose">
+                <h2 className="v2-heading">{notes.title}</h2>
+                <ul className="st-dashes">
+                  {notes.added.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <h3>{fr ? "Limites de cette version" : "Limits of this version"}</h3>
+                <ul className="st-dashes">
+                  {notes.known.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+          );
+        })}
+      </Band>
+      <ClosingBand />
+    </SitePage>
   );
 }
