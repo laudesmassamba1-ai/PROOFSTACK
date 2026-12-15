@@ -35,6 +35,7 @@ import {
   proposeScan,
   readableFindings,
   readableRun,
+  readableRuns,
   remediationAction,
   toolRefusal,
   WITHHELD_RESULT,
@@ -3698,6 +3699,14 @@ async function executeTool(
             summary: "invalid request",
           };
         }
+        // A verdict needs a result the person may read in the analysis that verifies.
+        const tracked = await services.store.getRemediation(workspaceId, remediationId);
+        if (tracked && (await isWithheld(services, workspaceId, analysisId, tracked.findingKey))) {
+          return {
+            content: stableStringify(WITHHELD_RESULT.content),
+            summary: WITHHELD_RESULT.summary,
+          };
+        }
         try {
           const verified = await verifyRemediationWithAnalysis({
             services,
@@ -3735,7 +3744,11 @@ async function executeTool(
       }
       case "workspace_overview": {
         const projects = await services.store.listProjects(workspaceId);
-        const runs = await services.store.recentRuns(workspaceId, 5);
+        const runs = await readableRuns(
+          services,
+          workspaceId,
+          await services.store.recentRuns(workspaceId, 5)
+        );
         const hidden = await withheldKeys(services, workspaceId);
         const findings = (
           await services.store.openFindings(workspaceId, {
@@ -3967,7 +3980,11 @@ async function executeTool(
       case "recent_runs": {
         const limit =
           typeof args.limit === "number" ? Math.min(20, Math.max(1, Math.floor(args.limit))) : 10;
-        const runs = await services.store.recentRuns(workspaceId, limit);
+        const runs = await readableRuns(
+          services,
+          workspaceId,
+          await services.store.recentRuns(workspaceId, limit)
+        );
         return {
           content: stableStringify(
             runs.map((r) => ({

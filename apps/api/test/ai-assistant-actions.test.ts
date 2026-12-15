@@ -126,6 +126,11 @@ const FINDINGS: ScanFinding[] = [
   { module: "world", id: "viewport", status: "SKIPPED", observed: "not read", why: "w" },
 ];
 
+const ONE_HIDDEN_DEFECT: ScanFinding[] = [
+  { module: "fail", id: "hsts", status: "PASS", observed: "present", why: "w" },
+  { module: "world", id: "html_lang", status: "FAIL", observed: "SECRET-LANG-RESULT", why: "w" },
+];
+
 /** Store one scan exactly as the product stores it: report, execution, analysis. */
 async function storeScan(
   account: Account,
@@ -265,7 +270,7 @@ describe("latest_report", () => {
 });
 
 describe("the free offer", () => {
-  it("withholds the same results from every tool that reads a report", async () => {
+  it("gives the model only the results the free report shows", async () => {
     const ada = await harness.signUp("free-mask@example.com");
     const analysisId = await storeScan(ada, { id: "aud_free", free: true });
     const { told: report } = await callTool(ada, "latest_report");
@@ -279,7 +284,7 @@ describe("the free offer", () => {
     expect(order).not.toContain("SECRET-LANG-RESULT");
   });
 
-  it("masks the tools that already read reports", async () => {
+  it("applies the same rule to every tool that reads an execution or an analysis", async () => {
     const ada = await harness.signUp("free-mask-old@example.com");
     const analysisId = await storeScan(ada, { id: "aud_free", free: true });
     const { told: findings } = await callTool(ada, "analysis_findings", { analysisId });
@@ -292,6 +297,95 @@ describe("the free offer", () => {
 
     const { told: analyzed } = await callTool(ada, "analyze_run", { runId: "aud_free" });
     expect(analyzed).not.toContain("SECRET-LANG-RESULT");
+  });
+
+  it("counts and concludes on the shown results only", async () => {
+    const ada = await harness.signUp("free-totals@example.com");
+    // One visible pass; the only defect belongs to the results the report does not show.
+    const project = await harness.services.store.createProject({
+      workspaceId: ada.workspaceId,
+      name: "shop",
+      baseUrl: "https://shop.example",
+      stack: "web",
+      environment: "production",
+      enabledModules: ["fail", "world"],
+    });
+    await storeScan(ada, { id: "aud_free", free: true, findings: ONE_HIDDEN_DEFECT });
+    for (const [name, args] of [
+      ["recent_runs", {}],
+      ["workspace_overview", {}],
+      ["module_status", { projectId: project.id }],
+      ["get_report", { runId: "aud_free" }],
+      ["analyze_run", { runId: "aud_free" }],
+    ] as [string, Json][]) {
+      const { told } = await callTool(ada, name, args);
+      expect(told, name).toContain("aud_free");
+      expect(told, name).not.toMatch(/"failed":\s*[1-9]/);
+      expect(told, name).not.toContain('"FAILED"');
+    }
+  });
+
+  it("keeps the complete counts of a subscriber's scan", async () => {
+    const ada = await harness.signUp("paid-totals@example.com");
+    await subscribe(ada);
+    await storeScan(ada, { id: "aud_paid", findings: ONE_HIDDEN_DEFECT });
+    const { told } = await callTool(ada, "recent_runs");
+    expect(told).toMatch(/"failed":\s*1/);
+    expect(told).toContain('"FAILED"');
+  });
+
+  it("refuses to detail, follow, fix or verify a result the report does not show", async () => {
+    const ada = await harness.signUp("free-finding@example.com");
+    const complete = await storeScan(ada, { id: "aud_complete" });
+    const free = await storeScan(ada, { id: "aud_free", free: true });
+    const { told } = await callTool(ada, "analysis_findings", { analysisId: complete });
+    const key = /"key":\s*"([^"]*html_lang[^"]*)"/.exec(told)?.[1] ?? "";
+    expect(key).not.toBe("");
+    const opened = await harness.request("/api/v1/remediations", {
+      method: "POST",
+      cookie: ada.cookie,
+      body: JSON.stringify({ workspaceId: ada.workspaceId, analysisId: complete, findingKey: key }),
+    });
+    expect(opened.status, await opened.clone().text()).toBe(201);
+    const remediationId = ((await opened.json()) as { remediation: { id: string } }).remediation.id;
+
+    for (const [name, args] of [
+      ["finding_details", { analysisId: free, findingKey: key }],
+      ["open_remediation", { analysisId: free, findingKey: key, confirm: true }],
+      ["prepare_code_patch", { analysisId: free, findingKey: key, repository: "a/b", ref: "main" }],
+      ["generate_remediation", { analysisId: free, findingKey: key }],
+      ["verify_remediation", { remediationId, analysisId: free, confirm: true }],
+    ] as [string, Json][]) {
+      const { told: answer, step } = await callTool(ada, name, args);
+      expect(answer, name).toContain("withheld_by_free_offer");
+      expect(answer, name).not.toContain("SECRET-LANG-RESULT");
+      expect(step?.actions, name).toBeUndefined();
+    }
+    const untouched = await harness.services.store.getRemediation(ada.workspaceId, remediationId);
+    expect(untouched?.verificationOutcome ?? null).toBeNull();
+  });
+
+  it("lists, compares and gives as screen context the shown results only", async () => {
+    const ada = await harness.signUp("free-lists@example.com");
+    const first = await storeScan(ada, { id: "aud_first", free: true });
+    const second = await storeScan(ada, { id: "aud_second", free: true });
+    for (const [name, args] of [
+      ["recent_findings", { limit: 20 }],
+      ["workspace_overview", {}],
+      ["compare_analyses", { base: first, target: second }],
+      ["analysis_details", { analysisId: second }],
+      ["list_analyses", {}],
+    ] as [string, Json][]) {
+      const { told } = await callTool(ada, name, args);
+      expect(told, name).not.toContain("SECRET-LANG-RESULT");
+      expect(told, name).not.toContain("WORLD · html_lang");
+    }
+    received = [];
+    const response = await ask(ada, { context: { kind: "report", auditId: "aud_second" } });
+    expect(response.status).toBe(200);
+    const sent = JSON.stringify(received);
+    expect(sent).toContain("HSTS header absent");
+    expect(sent).not.toContain("SECRET-LANG-RESULT");
   });
 
   it("does not run a complete live audit without a subscription", async () => {
@@ -397,7 +491,18 @@ describe("authorisation", () => {
   it("keeps one account's reports, findings and follow-ups out of another's", async () => {
     const ada = await harness.signUp("tenant-a@example.com");
     const bob = await harness.signUp("tenant-b@example.com");
+    // A subscription, so that a quota is never what stops the question.
+    await subscribe(bob);
     const analysisId = await storeScan(ada, { id: "aud_ada" });
+    const projectId = (await harness.services.store.listProjects(ada.workspaceId))[0]?.id ?? "";
+    const { step: ordered } = await callTool(ada, "correction_order", { analysisId });
+    const findingKey = String(ordered?.actions?.[0]?.findingKey);
+    const opened = await harness.request("/api/v1/remediations", {
+      method: "POST",
+      cookie: ada.cookie,
+      body: JSON.stringify({ workspaceId: ada.workspaceId, analysisId, findingKey }),
+    });
+    const remediationId = ((await opened.json()) as { remediation: { id: string } }).remediation.id;
 
     for (const [name, args] of [
       ["latest_report", {}],
@@ -405,14 +510,31 @@ describe("authorisation", () => {
       ["latest_report", { analysisId }],
       ["correction_order", { analysisId }],
       ["compare_analyses", { base: analysisId, target: analysisId }],
-      ["open_remediation", { analysisId, findingKey: "fail:hsts" }],
+      ["open_remediation", { analysisId, findingKey, confirm: true }],
       ["get_report", { runId: "aud_ada" }],
+      ["analyze_run", { runId: "aud_ada" }],
+      ["recent_runs", {}],
+      ["recent_findings", {}],
+      ["workspace_overview", {}],
+      ["module_status", { projectId }],
+      ["list_projects", {}],
+      ["list_analyses", {}],
+      ["list_remediations", {}],
+      ["analysis_details", { analysisId }],
+      ["analysis_findings", { analysisId }],
+      ["finding_details", { analysisId, findingKey }],
+      ["generate_remediation", { analysisId, findingKey }],
+      ["prepare_code_patch", { analysisId, findingKey, repository: "a/b", ref: "main" }],
+      ["verify_remediation", { remediationId, analysisId, confirm: true }],
+      ["propose_scan", { url: "https://other.example/", projectId }],
     ] as [string, Json][]) {
       const { told, step } = await callTool(bob, name, args);
       expect(told, name).not.toContain("shop.example");
       expect(told, name).not.toContain("HSTS header absent");
       expect(step?.actions, name).toBeUndefined();
     }
+    const kept = await harness.services.store.getRemediation(ada.workspaceId, remediationId);
+    expect(kept?.verificationOutcome ?? null).toBeNull();
     // Another workspace's id in the request is refused before any model call.
     received = [];
     const foreign = await ask(bob, { workspaceId: ada.workspaceId });

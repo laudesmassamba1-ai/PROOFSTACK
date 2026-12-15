@@ -334,6 +334,7 @@ function ScanProgress({
   fr: boolean;
 }) {
   const current = steps.at(-1);
+  const done = steps.filter((step) => step.status === "done").length;
   const label = current ? (fr ? current.label : (current.en?.label ?? current.label)) : null;
   return (
     <div className="as-scan-live">
@@ -350,8 +351,8 @@ function ScanProgress({
       </p>
       <small>
         {fr
-          ? `${steps.filter((step) => step.status === "done").length} étapes terminées. Restez sur cette page pour suivre le scan.`
-          : `${steps.filter((step) => step.status === "done").length} steps done. Stay on this page to follow the scan.`}
+          ? `${done} ${done > 1 ? "étapes terminées" : "étape terminée"}. Restez sur cette page pour suivre le scan.`
+          : `${done} ${done === 1 ? "step" : "steps"} done. Stay on this page to follow the scan.`}
       </small>
     </div>
   );

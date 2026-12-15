@@ -21,6 +21,7 @@ import {
   Paperclip,
   Plug,
   Plus,
+  Printer,
   RadioTower,
   RefreshCw,
   ScanSearch,
@@ -34,7 +35,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { AssistantActions, LiveSteps, MeasuredFacts } from "../../components/app/AssistantTurn.js";
 import { AssistantVisualView } from "../../components/app/AssistantVisual.js";
 import { BrowserPanel } from "../../components/app/BrowserPanel.js";
@@ -45,7 +46,7 @@ import {
 } from "../../components/app/ChatMarkdown.js";
 import { KeyGuide } from "../../components/app/KeyGuide.js";
 import { LoadMore } from "../../components/app/LoadMore.js";
-import { ModuleShape } from "../../components/brand/ModuleShape.js";
+import { PaintedShape } from "../../components/brand/PaintedShape.js";
 import { useI18n } from "../../i18n/index.js";
 import { apiFetch } from "../../lib/api.js";
 import {
@@ -1255,6 +1256,8 @@ export function AiChatPage(): React.ReactElement {
   const [loadingThread, setLoadingThread] = useState(false);
   /** The last scan of the workspace: what most questions are about. `undefined` = not read yet. */
   const [lastScan, setLastScan] = useState<LastScan | null | undefined>(undefined);
+  /** The checks measured by that scan; `null` while unknown. */
+  const [measured, setMeasured] = useState<string[] | null>(null);
   // The browser opens beside the chat, not inside the transcript: a page you can click is a
   // panel, not a message.
   const [browserOpen, setBrowserOpen] = useState(false);
@@ -1384,10 +1387,21 @@ export function AiChatPage(): React.ReactElement {
   const loadLastScan = useCallback(async () => {
     if (!activeWorkspaceId) return;
     const query = new URLSearchParams({ workspaceId: activeWorkspaceId, limit: "1" });
-    await apiFetch<{ items?: LastScan[] }>(`/api/v1/audits?${query}`)
-      .then((body) => setLastScan(body.items?.[0] ?? null))
+    try {
+      const { items } = await apiFetch<{ items?: LastScan[] }>(`/api/v1/audits?${query}`);
+      setLastScan(items?.[0] ?? null);
+      if (!items?.[0]) return;
+      // Which checks that scan really measured: a shape is painted only for those.
+      const analyses = await apiFetch<{
+        items?: { pageAuditId: string | null; coverage: { measuredModules: string[] } }[];
+      }>(`/api/v1/analyses?${new URLSearchParams({ workspaceId: activeWorkspaceId, limit: "5" })}`);
+      const own = analyses.items?.find((item) => item.pageAuditId === items[0]?.id);
+      setMeasured(own ? own.coverage.measuredModules : null);
+    } catch {
       // Unknown is not "no scan": the general questions are shown instead.
-      .catch(() => setLastScan(undefined));
+      setLastScan((current) => current ?? undefined);
+      setMeasured(null);
+    }
   }, [activeWorkspaceId]);
   useAutoRefresh(loadLastScan);
   useEffect(() => {
@@ -2494,7 +2508,8 @@ export function AiChatPage(): React.ReactElement {
             }
             disabled={messages.length === 0}
           >
-            {fr ? "Imprimer / PDF" : "Print / PDF"}
+            <Printer size={13} aria-hidden="true" />
+            <span className="chat-action-label">{fr ? "Imprimer / PDF" : "Print / PDF"}</span>
           </button>
         </header>
 
@@ -2607,12 +2622,36 @@ export function AiChatPage(): React.ReactElement {
                                 )
                               }
                             >
-                              <ModuleShape module={module} size={18} />
+                              <PaintedShape
+                                module={module}
+                                size={52}
+                                share={measured?.includes(module) ? 1 : 0}
+                              />
                               {name}
                             </button>
                           );
                         })}
                       </div>
+                    </section>
+                  ) : lastScan === null ? (
+                    <section className="as-last">
+                      <div>
+                        <h2>{fr ? "Aucun scan pour l'instant" : "No scan yet"}</h2>
+                        <p>
+                          {fr
+                            ? "Lancez un premier scan. Je pourrai ensuite expliquer ses résultats."
+                            : "Run a first scan. Then I can explain its results."}
+                        </p>
+                      </div>
+                      <div className="as-outlines">
+                        {LEAD_MODULES.map((module) => (
+                          <PaintedShape key={module} module={module} size={52} share={0} />
+                        ))}
+                      </div>
+                      <Link to="/app/start" className="as-button">
+                        {fr ? "Lancer un scan" : "Start a scan"}
+                        <ArrowUpRight size={15} aria-hidden="true" />
+                      </Link>
                     </section>
                   ) : null}
                 </div>

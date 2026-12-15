@@ -23,9 +23,8 @@ import type { AnalysisRecord, Role } from "./store/app-store.js";
  *
  * Two rules hold everywhere in this file:
  *
- *  - The free report withholds part of its results. The stored row of a free scan can hold
- *    the complete measurement, so the mask is applied here, on read: the model never
- *    receives a withheld result and therefore cannot repeat it.
+ *  - The assistant reads a report as the person sees it: the results the free offer shows,
+ *    and the names of the other tests. Every tool goes through the readers of this file.
  *  - The assistant never spends a quota by itself. It proposes an action; the interface
  *    draws a button; the click calls the same route as the rest of the product, with the
  *    same role, quota and rate checks.
@@ -105,7 +104,7 @@ async function isEntitled(services: Services, workspaceId: string): Promise<bool
   return (await resolveEntitlements(services.billing, workspaceId, services.clock())).entitled;
 }
 
-// ------------------------------------------------------------------ the free mask
+// ------------------------------------------------------------ the free offer's rule
 
 const testKey = (module: string, id: string) => `${module}:${id}`;
 
@@ -199,30 +198,63 @@ export async function readableRun(
   const row = await services.store.getPageAudit(workspaceId, report.id);
   const locked = row ? lockedTests(row, payloadOf(row)) : new Set<string>();
   if (locked.size === 0) return report;
+  const shown = report.moduleRuns.map((moduleRun) => {
+    const cases = moduleRun.cases.filter(
+      (item) => !locked.has(testKey(moduleRun.module, item.name))
+    );
+    const count = (status: string) => cases.filter((item) => item.status === status).length;
+    return {
+      ...moduleRun,
+      cases,
+      // Counts and status describe the cases listed here, and no others.
+      status: statusOf(cases),
+      totals: {
+        ...moduleRun.totals,
+        total: cases.length,
+        passed: count("PASSED"),
+        failed: count("FAILED"),
+        warnings: count("WARNING"),
+        errors: count("ERROR"),
+        skipped: count("SKIPPED"),
+      },
+    };
+  });
   return {
     ...report,
-    moduleRuns: report.moduleRuns.map((moduleRun) => {
-      const cases = moduleRun.cases.filter(
-        (item) => !locked.has(testKey(moduleRun.module, item.name))
-      );
-      const count = (status: string) => cases.filter((item) => item.status === status).length;
-      return {
-        ...moduleRun,
-        cases,
-        // Totals of every test would give the withheld ones away by subtraction.
-        totals: {
-          ...moduleRun.totals,
-          total: cases.length,
-          passed: count("PASSED"),
-          failed: count("FAILED"),
-          warnings: count("WARNING"),
-          errors: count("ERROR"),
-          skipped: count("SKIPPED"),
-        },
-      };
-    }),
+    status: statusOf(shown.flatMap((moduleRun) => moduleRun.cases)),
+    moduleRuns: shown,
     findings: report.findings.filter((finding) => !locked.has(finding.fingerprint ?? "")),
   };
+}
+
+/** The status of a run, concluded from the cases it lists. */
+function statusOf(cases: readonly { status: string }[]): TestRun["status"] {
+  const has = (status: string) => cases.some((item) => item.status === status);
+  if (cases.length === 0) return "NOTHING_VERIFIED";
+  if (has("ERROR")) return "ERROR";
+  if (has("FAILED")) return "FAILED";
+  return has("WARNING") ? "PARTIAL" : "COMPLETED";
+}
+
+/** The run list as the person may read it: same rule as `readableRun`, for counts and status. */
+export async function readableRuns<
+  T extends { id: string; status: string; totals: Record<string, unknown> },
+>(services: Services, workspaceId: string, runs: readonly T[]): Promise<T[]> {
+  return Promise.all(
+    runs.map(async (run) => {
+      const row = await services.store.getPageAudit(workspaceId, run.id);
+      if (!row || !Number(row.free_preview ?? 0)) return run;
+      const stored = await services.store.getReportByRunId(workspaceId, run.id);
+      // Without its report, what a free run may say is unknown: nothing is said.
+      if (!stored) return { ...run, status: "NOTHING_VERIFIED", totals: {} };
+      const report = await readableRun(services, workspaceId, stored);
+      return {
+        ...run,
+        status: report.status,
+        totals: Object.fromEntries(report.moduleRuns.map((item) => [item.module, item.totals])),
+      };
+    })
+  );
 }
 
 /** The `module:test` keys withheld in this workspace's free reports; empty with a subscription. */
@@ -381,7 +413,7 @@ export async function latestReport(
                 module: step.module,
                 status: step.status,
                 gesture: clip(step.label.en, 160),
-                // The result of a gesture can give a withheld test away.
+                // A free report names the gestures; their results come with the complete one.
                 ...(step.detail && !free ? { result: clip(step.detail.en, 240) } : {}),
               })),
           }

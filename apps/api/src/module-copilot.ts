@@ -21,7 +21,7 @@ import {
   PROFILES,
 } from "@proofcore/module-world";
 import { z } from "zod";
-import { readableRun } from "./ai-reports.js";
+import { readableRun, readableRuns } from "./ai-reports.js";
 import { HttpError } from "./http/errors.js";
 import type { Services } from "./http/services.js";
 import {
@@ -227,7 +227,11 @@ export async function moduleStatus(
   if (!project) return { project: null, modules: [] };
 
   const config = buildProjectConfig(project, readStoredProjectConfig(project.moduleConfig));
-  const runs = await services.store.recentRuns(workspaceId, 20);
+  const runs = await readableRuns(
+    services,
+    workspaceId,
+    await services.store.recentRuns(workspaceId, 20)
+  );
   const projectRuns = runs.filter((run) => run.projectId === project.id);
 
   const modules = COPILOT_MODULES.map((module): ModuleReadiness => {
@@ -255,7 +259,8 @@ export async function moduleStatus(
             id: lastRun.id,
             status: lastRun.status,
             startedAt: lastRun.startedAt,
-            totals: lastRun.totals,
+            // A copy per module: the serializer reads an object met twice as a cycle.
+            totals: structuredClone(lastRun.totals),
           }
         : null,
       runHere: runHint(module, project, config, true),
