@@ -3,6 +3,9 @@
 The PROOFCORE terminal client: project setup, module execution, reports, sync and the
 interactive console.
 
+Manuel complet en français : [`Docs/guides/MANUEL_CLI.md`](../../Docs/guides/MANUEL_CLI.md)
+(installation, scan à la souris ou au clavier, hub, commandes, résultats, dépannage).
+
 > This package is private to the monorepo and is not published on npm. The repository
 > builds a self-contained global tarball; from any application directory, use
 > `proofcore --cwd /path/to/app <command>`.
@@ -58,7 +61,9 @@ proofcore ui --once --screen overview
 
 The console follows the language of its interface only where translated; module names,
 API states and report formats remain the technical identifiers. Sign-in uses
-`PROOFCORE_API_URL` (default `https://proofstack-iota.vercel.app`) or `--api`. For CI,
+`PROOFCORE_API_URL` (default
+`https://proofcore-api.laudesmassamba1.workers.dev`; set it to `https://proofcore.online`
+to go through the canonical domain) or `--api`. For CI,
 set `PROOFCORE_SESSION_COOKIE` to the full cookie header
 `ps_session=<value>`; the bare session value is not enough.
 

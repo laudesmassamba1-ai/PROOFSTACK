@@ -67,7 +67,7 @@ terminal. Verified end-to-end against the real API.
 $ proofcore login --device
 
 Open this URL on any device where you are signed in:
-  https://proofstack-01z.pages.dev/device
+  https://proofcore.online/device
 
 Then enter this code:
   936N-E47R
