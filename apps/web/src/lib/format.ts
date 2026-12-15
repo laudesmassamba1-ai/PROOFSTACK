@@ -29,7 +29,7 @@ export function currencyExponent(currency: string): number {
   }
 }
 
-export function formatMinor(minor: string, currency: string, locale = "en-US"): string {
+export function formatMinor(minor: string, currency: string, locale = formatLocale): string {
   const exponent = currencyExponent(currency);
   const negative = minor.startsWith("-");
   const digits = (negative ? minor.slice(1) : minor).padStart(exponent + 1, "0");

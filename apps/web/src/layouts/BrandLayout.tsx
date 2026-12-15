@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { WindowControls } from "../components/app/WindowControls.js";
-import { Mark } from "../components/brand/Logo.js";
+import { Wordmark } from "../components/brand/Logo.js";
 import { Footer } from "../components/marketing/Footer.js";
 import { Nav } from "../components/marketing/Nav.js";
 import { type DAMode, inIframe, resolveDAMode } from "../lib/da.js";
 import { teardownMotion } from "../lib/motion.js";
 import { teardownReveals } from "../lib/reveal.js";
+import { installShellMotion } from "../lib/shell-motion.js";
 
 /** Routes that exist to open a session, not to sell the product. */
 const DESKTOP_AUTH_ROUTES = new Set([
@@ -38,6 +39,8 @@ export function BrandLayout() {
       teardownMotion();
     };
   }, [pathname]);
+
+  useEffect(installShellMotion, []);
 
   // The visitor's art direction: remembered choice, or the comparer's URL override.
   const [da, setDa] = useState<DAMode>(() => resolveDAMode());
@@ -76,8 +79,7 @@ export function BrandLayout() {
       <div className="desktop-auth-shell">
         <header className="desktop-auth-bar">
           <span className="desktop-auth-brand">
-            <Mark size={26} />
-            <span className="pc-wordmark desktop-auth-wordmark">PROOFCORE</span>
+            <Wordmark size={18} animate />
           </span>
           <span className="desktop-auth-context">COMPTE / MOTEUR LOCAL</span>
           <WindowControls />

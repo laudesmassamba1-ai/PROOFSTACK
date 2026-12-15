@@ -45,6 +45,8 @@ const NAV = {
   "nav.security": { to: "/security", label: en["nav.security"] },
   "nav.support": { to: "/support", label: en["nav.support"] },
   "nav.terms": { to: "/legal/terms", label: en["nav.terms"] },
+  "nav.notice": { to: "/legal/notice", label: en["nav.notice"] },
+  "nav.sales": { to: "/legal/sales", label: en["nav.sales"] },
   "nav.privacy": { to: "/legal/privacy", label: en["nav.privacy"] },
   "nav.cookies": { to: "/legal/cookies", label: en["nav.cookies"] },
 };
@@ -83,7 +85,7 @@ ${Object.values(NAV)
   .join("\n")}
         </ul>
         <h2>${escapeHtml("Topics")}</h2>
-        <p>${topics.map(escape).join(" · ")}</p>
+        <p>${topics.map(escapeHtml).join(" · ")}</p>
         <p><a href="${SITE}${meta.path}">${escapeHtml(BRAND)}</a></p>
       </main>
     </div>`;

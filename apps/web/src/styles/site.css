@@ -459,7 +459,10 @@
   margin-top: 1rem;
 }
 .st-auth-scene {
-  position: relative;
+  /* A long form scrolls; the scene stays whole beside it. */
+  position: sticky;
+  top: 0;
+  height: 100svh;
   isolation: isolate;
   overflow: clip;
   display: flex;
@@ -592,7 +595,9 @@
 
 @media (max-width: 899px) {
   .st-hero[data-painted] {
-    align-items: flex-end;
+    align-items: flex-start;
+    min-height: 0;
+    padding-block: calc(21.5svh + 25vw) 4rem;
   }
   .st-hero-grid[data-split],
   .st-closing .st-wrap {
@@ -655,115 +660,9 @@
     animation: none;
   }
 }
-
-/* ---- product: the visit, the modules, the journeys, one finding ---- */
-.st-visit {
-  width: 100%;
-  max-width: 31rem;
-  justify-self: end;
-  margin: 0;
-  padding: 0.25rem 1.5rem 1.25rem;
-  border-radius: 16px;
-  background: var(--st-ink);
-  box-shadow:
-    inset 0 0 0 1px var(--st-line),
-    0 32px 64px -28px rgb(0 0 0 / 70%);
-}
-.st-visit figcaption {
-  display: flex;
-  justify-content: space-between;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--st-line);
-  font-variant-numeric: tabular-nums;
-}
-.st-visit li {
-  display: flex;
-  gap: 0.85rem;
-  padding-top: 0.85rem;
-  animation: st-enter 420ms var(--st-out) both;
-}
-/* The steps arrive one after the other, as they do during a visit. */
-.st-visit li:nth-child(1) {
-  animation-delay: 260ms;
-}
-.st-visit li:nth-child(2) {
-  animation-delay: 350ms;
-}
-.st-visit li:nth-child(3) {
-  animation-delay: 440ms;
-}
-.st-visit li:nth-child(4) {
-  animation-delay: 530ms;
-}
-.st-visit li:nth-child(5) {
-  animation-delay: 620ms;
-}
-.st-visit li:nth-child(6) {
-  animation-delay: 710ms;
-}
-.st-visit li:nth-child(7) {
-  animation-delay: 800ms;
-}
-.st-visit li > svg,
 .st-journeys td > svg {
   flex: none;
   color: var(--tone);
-}
-.st-visit li > svg {
-  margin-top: 0.2rem;
-}
-.st-visit li strong,
-.st-visit li div > span {
-  display: block;
-  line-height: 1.4;
-}
-.st-visit li strong {
-  font-weight: 600;
-}
-.st-visit li div > span,
-.st-visit > p {
-  color: var(--st-soft);
-  font-size: 0.9063rem;
-}
-.st-visit > p {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--st-line);
-  line-height: 1.45;
-}
-
-/* The visit loop: the picture keeps its place before the video arrives. */
-.st-loop {
-  margin: clamp(2rem, 4vw, 3.5rem) 0 0;
-  /* The whole picture and its caption fit under the header. */
-  max-width: max(20rem, calc((100svh - 12rem) * 1.6));
-}
-.st-loop video {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 8 / 5;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1px var(--st-line);
-}
-.st-loop button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  margin-top: 0.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--st-line);
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 160ms var(--st-out);
-}
-.st-loop button:active {
-  transform: scale(0.97);
 }
 
 .st-split {
@@ -1291,13 +1190,6 @@
   .st-pin {
     position: static;
   }
-  .st-hero[data-painted]:has(.st-visit) {
-    padding-top: 13rem;
-  }
-  .st-visit {
-    justify-self: stretch;
-    max-width: none;
-  }
 }
 @media (max-width: 639px) {
   .st-plans {
@@ -1353,7 +1245,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .st-visit li,
   .st-plans > li,
   .st-price strong {
     animation: none;
@@ -1498,26 +1389,63 @@
   width: 0.75rem;
   border-top: 2px solid currentColor;
 }
-.st-todo {
-  padding: 1.5rem;
-  border-radius: 16px;
-  background: #dfe3dc;
+/* The page in three lines, before the full text. */
+.st-brief {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  margin: 0 0 clamp(3rem, 6vw, 5rem);
+  padding: 0 0 clamp(2rem, 4vw, 3rem);
+  border-bottom: 1px solid currentColor;
+  list-style: none;
 }
-.st-todo h2 {
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 680;
-  letter-spacing: 0;
+.st-brief li {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
 }
-.st-todo p {
-  margin-top: 0.5rem;
+.st-brief svg {
+  margin-bottom: 0.6rem;
+  color: #b3120f;
 }
-.st-prose mark {
-  padding: 0.1em 0.35em;
-  border-radius: 4px;
-  background: #ffffff;
-  color: inherit;
-  font-weight: 600;
+.st-brief strong {
+  font-family: var(--v2-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.st-read > nav ol {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.35rem 0 0.9rem;
+  padding: 0 0 0 0.9rem;
+  border-left: 2px solid #b3120f;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+.st-facts {
+  display: grid;
+  gap: 0;
+  margin-top: 1.25rem;
+}
+.st-facts > div {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  padding-block: 0.75rem;
+  border-top: 1px solid #c6cbc3;
+}
+.st-prose > section[id] {
+  scroll-margin-top: 6rem;
+}
+@media (max-width: 760px) {
+  .st-brief,
+  .st-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-read > nav ol {
+    display: none;
+  }
 }
 .st-prose :not(pre) > code,
 .st-ticket code {
@@ -1805,21 +1733,6 @@
     clip-path: polygon(112% 0, 112% 0, 100% 100%, 100% 100%);
   }
 }
-
-/* The visit: one line at a time, each verdict stamped when it comes in. */
-.st-visit li {
-  animation: none;
-  transition: opacity 260ms ease;
-}
-.st-visit li[data-state="next"] {
-  opacity: 0.42;
-}
-.st-visit li[data-state="done"] > svg {
-  animation: st-stamp 320ms var(--st-out);
-}
-.st-visit li[data-state="now"] > svg {
-  animation: st-turning 1.4s linear infinite;
-}
 @keyframes st-stamp {
   from {
     opacity: 0;
@@ -1927,12 +1840,16 @@
   }
   :is(.home-hero, .st-auth-scene) .v2-display > span,
   .st-enter > h1,
-  :is(.home-lede, .home-hero .v2-scan, .home-hero .v2-link, .home-ai),
-  .st-visit li > svg {
+  :is(.home-lede, .home-hero .v2-scan, .home-hero .v2-link, .home-ai) {
     animation: none !important;
   }
   :is(.brand-shell, .st-auth) .v2-btn,
   :is(.brand-shell, .st-auth) .v2-btn::before {
     transition: none;
   }
+}
+
+.st-auth-terms {
+  display: block;
+  margin-bottom: 0.75rem;
 }

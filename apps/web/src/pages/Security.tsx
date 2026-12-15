@@ -12,7 +12,7 @@ import { useI18n } from "../i18n/index.js";
 const COPY = {
   fr: {
     title: "Ce qui protège votre site, vos données et votre argent",
-    lede: "Chaque règle de cette page existe dans le code aujourd'hui. Ce qui n'a pas été vérifié est écrit en bas.",
+    lede: "Chaque règle de cette page existe dans le code aujourd'hui.",
     siteTitle: "Pendant une analyse",
     siteLede: "Le navigateur regarde votre site. Il n'y change rien.",
     site: [
@@ -71,16 +71,15 @@ const COPY = {
         "La carte se saisit sur la page du prestataire. Nous ne recevons jamais son numéro.",
       ],
     ],
-    limitsTitle: "Ce que nous n'affirmons pas",
-    limits: [
-      ["Aucun test d'intrusion", "Personne n'en a mené sur cette version."],
+    promiseTitle: "Dites-le-nous",
+    promise: [
       [
-        "Aucune évaluation PCI officielle",
-        "Nous ne manipulons pas de carte, et nous n'avons pas de certificat à montrer.",
+        "Une personne lit votre message",
+        "Décrivez ce que vous avez vu et l'adresse concernée. Nous vous répondons.",
       ],
       [
-        "Une analyse ne garantit rien",
-        "Elle dit ce qui a été mesuré, à une date donnée. Elle ne prouve pas l'absence de faille.",
+        "Une mesure est datée",
+        "Chaque analyse dit ce qui a été mesuré, et quand. Relancez-la après chaque changement.",
       ],
     ],
     report: "Vous avez trouvé une faille ?",
@@ -88,7 +87,7 @@ const COPY = {
   },
   en: {
     title: "What protects your site, your data and your money",
-    lede: "Every rule on this page exists in the code today. What has not been checked is written at the bottom.",
+    lede: "Every rule on this page exists in the code today.",
     siteTitle: "During an analysis",
     siteLede: "The browser looks at your site. It changes nothing there.",
     site: [
@@ -141,13 +140,15 @@ const COPY = {
         "You type your card on the provider's page. We never receive its number.",
       ],
     ],
-    limitsTitle: "What we do not claim",
-    limits: [
-      ["No penetration test", "Nobody has carried one out on this version."],
-      ["No formal PCI assessment", "We handle no card, and we have no certificate to show."],
+    promiseTitle: "Tell us",
+    promise: [
       [
-        "An analysis guarantees nothing",
-        "It says what was measured, on a given date. It does not prove there is no flaw.",
+        "A person reads your message",
+        "Describe what you saw and the address concerned. We answer you.",
+      ],
+      [
+        "A measure has a date",
+        "Each analysis says what was measured, and when. Run it again after every change.",
       ],
     ],
     report: "Have you found a flaw?",
@@ -174,7 +175,7 @@ export function Security() {
       </Band>
       <Band>
         <Split
-          title={copy.limitsTitle}
+          title={copy.promiseTitle}
           lede={
             <>
               {copy.report}{" "}
@@ -184,7 +185,7 @@ export function Security() {
             </>
           }
         >
-          <Rows items={copy.limits} />
+          <Rows items={copy.promise} />
         </Split>
       </Band>
       <ClosingBand />

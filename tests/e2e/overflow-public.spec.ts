@@ -29,6 +29,8 @@ const PATHS = [
   "/changelog",
   "/support",
   "/legal/terms",
+  "/legal/notice",
+  "/legal/sales",
   "/legal/privacy",
   "/legal/cookies",
   "/forgot-password",

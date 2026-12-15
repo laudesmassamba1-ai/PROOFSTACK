@@ -207,3 +207,19 @@
     transition: none;
   }
 }
+
+.pay-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin-top: 1rem;
+  cursor: pointer;
+}
+.pay-terms input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
+  accent-color: currentColor;
+}

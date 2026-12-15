@@ -1,0 +1,86 @@
+/* The film of the home page: alone, at the end, on the grid of the text. */
+.home-film {
+  position: relative;
+  padding-block: clamp(4rem, 7vw, 6.5rem);
+  border-top: 1px solid var(--border);
+  background: #0b0b0b;
+}
+.home-film .film {
+  margin-top: 2rem;
+}
+.film {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0b0b0b;
+  outline: 1px solid #2e312d;
+  aspect-ratio: 16 / 9;
+}
+.film video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.film button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  cursor: pointer;
+}
+.film button span {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 3.5rem;
+  padding-inline: 1.5rem;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0b0b0b;
+  font-size: 1.0625rem;
+  font-weight: 640;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.film button:active span {
+  transform: scale(0.97);
+}
+.film button {
+  /* Under the name on the poster, never over it. */
+  align-content: end;
+  gap: 0.75rem;
+  padding-bottom: clamp(0.75rem, 3vw, 2.75rem);
+}
+.film button em {
+  font-style: normal;
+}
+.film button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -6px;
+}
+
+/* The film opens from the red disc the page has just shown: its poster is red too. The reader
+   drives it by scrolling. Without scroll-driven animations the film is simply there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-film .film {
+      animation: film-open linear both;
+      animation-timeline: view();
+      animation-range: entry 25% cover 48%;
+    }
+    @keyframes film-open {
+      from {
+        clip-path: circle(13% at 50% 42%);
+        transform: scale(0.9);
+      }
+      to {
+        clip-path: circle(76% at 50% 50%);
+        transform: none;
+      }
+    }
+  }
+}

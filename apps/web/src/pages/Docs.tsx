@@ -239,32 +239,26 @@ function chapters(fr: boolean): Chapter[] {
     },
     {
       id: "limits",
-      title: fr ? "Ce qui n'existe pas encore" : "What does not exist yet",
+      title: fr ? "Bon à savoir" : "Good to know",
       body: (
         <Rows
           items={
             fr
               ? [
                   [
-                    "Synchronisation GitHub",
-                    "La CLI fonctionne dans GitHub Actions, mais PROOFCORE ne se connecte pas à un dépôt.",
+                    "Avec GitHub",
+                    "Lancez la CLI dans GitHub Actions : le contrôle tourne à chaque envoi de code.",
                   ],
                   [
                     "Partage avec un client",
                     "Exportez le rapport en PDF ou en Markdown, puis envoyez-le.",
                   ],
-                  [
-                    "Application macOS signée",
-                    "Au premier lancement, faites un clic droit puis Ouvrir.",
-                  ],
+                  ["Application macOS", "Au premier lancement, faites un clic droit puis Ouvrir."],
                 ]
               : [
-                  [
-                    "GitHub sync",
-                    "The CLI works in GitHub Actions, but PROOFCORE does not connect to a repository.",
-                  ],
+                  ["With GitHub", "Run the CLI in GitHub Actions: the check runs on every push."],
                   ["Sharing with a client", "Export the report as PDF or Markdown, then send it."],
-                  ["Signed macOS app", "The first time, right-click the app and choose Open."],
+                  ["macOS app", "The first time, right-click the app and choose Open."],
                 ]
           }
         />
@@ -294,8 +288,8 @@ export function Docs() {
         title="Documentation"
         lede={
           fr
-            ? "De la première analyse à l'intégration continue. Seulement ce qui fonctionne aujourd'hui."
-            : "From the first analysis to continuous integration. Only what works today."
+            ? "De la première analyse à l'intégration continue."
+            : "From the first analysis to continuous integration."
         }
       />
       <Band tone="paper">

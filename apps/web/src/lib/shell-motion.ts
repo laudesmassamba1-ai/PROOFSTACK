@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from "../motion/tokens.js";
 
 /**
- * The motion of the workspace that CSS alone cannot express.
+ * The motion of the workspace, and of the public pages, that CSS alone cannot express.
  *
  * Three gestures: the mark of a selection slides from the old choice to the new one, a row
  * unfolds from its own line, and a menu knows the point it was opened from. All of them are
@@ -10,7 +10,7 @@ import { prefersReducedMotion } from "../motion/tokens.js";
  * Nothing moves for a person who works at the keyboard: they are faster than any animation.
  */
 const OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
-const GROUPS = ".ws-segment, .app-sidebar, .app-tabbar, .scr-nav";
+const GROUPS = ".ws-segment, .app-sidebar, .app-tabbar, .scr-nav, .st-segment";
 
 type Input = "key" | "pointer";
 
@@ -69,7 +69,8 @@ export function installShellMotion(): () => void {
   const onToggle = (event: Event) => {
     const row = event.target;
     if (!(row instanceof HTMLDetailsElement) || !row.open) return;
-    if (input === "key" || prefersReducedMotion() || !row.closest(".app-shell")) return;
+    if (input === "key" || prefersReducedMotion() || !row.closest(".app-shell, .brand-shell"))
+      return;
     unfold(row);
   };
   const observer = new MutationObserver((records) => {

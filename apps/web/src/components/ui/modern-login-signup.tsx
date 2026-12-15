@@ -33,7 +33,7 @@ export function ModernLoginSignup({
       <main id="main" className="st-auth-sheet" data-theme="light">
         <div className="st-auth-top">
           <Link to="/" aria-label={t("mkt.homeLabel")} className="st-auth-home">
-            <Wordmark size={15} />
+            <Wordmark size={20} animate />
           </Link>
           <button
             type="button"
@@ -50,7 +50,7 @@ export function ModernLoginSignup({
           {footer}
         </div>
       </main>
-      <div className="st-auth-scene" data-shape={pose} key={pose}>
+      <div className="st-auth-scene" data-shape={pose === "hero" ? "auth" : pose} key={pose}>
         <PaintStage />
         <p className="v2-display">
           <span>{scene[0]}</span> <span>{scene[1]}</span>

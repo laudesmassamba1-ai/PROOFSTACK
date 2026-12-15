@@ -11,12 +11,13 @@ export const LANDING = {
     reportBody:
       "Voici ce que PROOFCORE a relevé sur example.com le 14 décembre 2026. Chaque ligne dit ce qui a été vu, puis ce qu'il faut faire.",
     reportFoot: "Extrait d'un scan réel : 42 contrôles affichés sur 70.",
-    limitsTitle: "Ce que PROOFCORE ne fait pas.",
+    filmTitle: "Toute l'histoire en 93 secondes.",
+    limitsTitle: "Nos quatre promesses.",
     limits: [
-      "Il ne dit jamais qu'un site est « sécurisé ». Il dit ce qu'il a contrôlé.",
-      "Un module sans cible reste « non testé ». Il ne devient pas vert.",
-      "Il ne remplace pas un test d'intrusion mené par une personne.",
-      "Il n'attaque aucun site dont vous n'avez pas prouvé le contrôle.",
+      "Chaque résultat montre ce qui a été vu sur votre site.",
+      "Ce qui n'a pas été contrôlé est marqué « non testé », jamais « réussi ».",
+      "Un scan lit votre site. Il ne le modifie pas.",
+      "Un test poussé commence par la preuve que le site est à vous.",
     ],
     proofTitle: "Vous pouvez nous vérifier aussi.",
     proof: [
@@ -50,12 +51,13 @@ export const LANDING = {
     reportBody:
       "This is what PROOFCORE found on example.com on 14 December 2026. Each line says what was seen, then what to do.",
     reportFoot: "Extract from a real scan: 42 of 70 checks shown.",
-    limitsTitle: "What PROOFCORE does not do.",
+    filmTitle: "The whole story in 93 seconds.",
+    limitsTitle: "Our four promises.",
     limits: [
-      "It never says a site is “secure”. It says what it checked.",
-      "A module without a target stays “not tested”. It does not turn green.",
-      "It does not replace a penetration test led by a person.",
-      "It attacks no site whose control you have not proven.",
+      "Every result shows what was seen on your site.",
+      "What was not checked is marked “not tested”, never “passed”.",
+      "A scan reads your site. It does not change it.",
+      "A deep test starts with proof that the site is yours.",
     ],
     proofTitle: "You can check us too.",
     proof: [

@@ -11,6 +11,7 @@ import {
   sortFindings,
   verdictOf,
 } from "../../lib/publicScan.js";
+import { openedByKey } from "../../lib/shell-motion.js";
 import { PaintedShape } from "../brand/PaintedShape.js";
 import { StatusIcon, StatusMark, type Verdict, verdictLabel } from "../v2/StatusMark.js";
 import { InlineCode } from "./InlineCode.js";
@@ -73,6 +74,8 @@ export function ScanReport({
   const fr = locale === "fr";
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [module, setModule] = useState<AnyModule | null>(null);
+  /** A filter chosen at the keyboard changes the list at once. */
+  const [quiet, setQuiet] = useState(false);
   const host = scan.finalUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
   const ran = useMemo(
@@ -145,7 +148,10 @@ export function ScanReport({
                 className="ws-report-module"
                 data-verdict={state}
                 aria-pressed={module === entry.name}
-                onClick={() => setModule(module === entry.name ? null : entry.name)}
+                onClick={() => {
+                  setQuiet(openedByKey());
+                  setModule(module === entry.name ? null : entry.name);
+                }}
               >
                 <PaintedShape
                   module={entry.name}
@@ -190,11 +196,16 @@ export function ScanReport({
                 className="ws-chip"
                 data-verdict={item}
                 aria-pressed={verdict === item}
-                onClick={() => setVerdict(verdict === item ? null : item)}
+                onClick={() => {
+                  setQuiet(openedByKey());
+                  setVerdict(verdict === item ? null : item);
+                }}
               >
                 <StatusIcon verdict={item} />
                 {verdictLabel(item, locale)}
-                <span>{counts[item]}</span>
+                <span key={counts[item]} className={quiet ? undefined : "pc-settle"}>
+                  {counts[item]}
+                </span>
               </button>
             ))}
           </fieldset>
@@ -205,7 +216,7 @@ export function ScanReport({
                 : "The results of this check are hidden on the free plan."}
             </p>
           ) : (
-            <ul className="ws-findings">
+            <ul className="ws-findings ws-arrive" data-quiet={quiet || undefined}>
               {rows.map((item) => {
                 const copy = controls[`${item.module}:${item.id}`];
                 const state = verdictOf(item);

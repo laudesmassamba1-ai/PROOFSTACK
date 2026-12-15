@@ -1,8 +1,9 @@
-import { ArrowUpRight, Globe, Timer, X } from "lucide-react";
+import { ArrowUpRight, Timer, X } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AnyModule, isModule, MODULE_COPY } from "../../lib/modules.js";
 import type { ScanStep } from "../../lib/scanStream.js";
 import { closeTrail, pagePosition, type TrailEntry } from "../../lib/scanTrail.js";
+import { LogoMotion } from "../brand/LogoMotion.js";
 import { ModuleShape } from "../brand/ModuleShape.js";
 import { ScanTrail } from "./ScanTrail.js";
 
@@ -82,6 +83,8 @@ interface Props {
   /** `null` tant que le serveur n'a pas dit s'il dispose d'un navigateur. */
   browser: boolean | null;
   error: string | null;
+  /** Combien de contrôles ont échoué ; `null` tant que le rapport n'est pas là. */
+  failures?: number | null;
   fr: boolean;
   onClose: () => void;
 }
@@ -148,6 +151,7 @@ export function AnalysisWindow({
   trail: sent = null,
   browser,
   error,
+  failures = null,
   fr,
   onClose,
 }: Props) {
@@ -277,7 +281,12 @@ export function AnalysisWindow({
       >
         <header className="analysis-head">
           <p className="analysis-title">
-            <Globe size={15} aria-hidden />
+            <LogoMotion
+              state={!done ? "loading" : failed ? "rest" : "proof"}
+              tone={failures ? "fail" : "neutral"}
+              on="ink"
+              size={28}
+            />
             {done
               ? error
                 ? fr
@@ -297,6 +306,14 @@ export function AnalysisWindow({
                 : fr
                   ? "Scan en cours"
                   : "Scan running"}
+            {done && failures ? (
+              // Le noyau rouge n'est jamais seul : le mot dit ce qu'il annonce.
+              <span className="analysis-found">
+                {fr
+                  ? `${failures} échec${failures > 1 ? "s" : ""}`
+                  : `${failures} failure${failures > 1 ? "s" : ""}`}
+              </span>
+            ) : null}
             <span className="analysis-target">{target}</span>
           </p>
           <span className="analysis-clock" aria-live="off">

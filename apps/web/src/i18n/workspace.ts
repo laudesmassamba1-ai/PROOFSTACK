@@ -44,7 +44,7 @@ export const workspaceEn = {
   "ws.online.restored": "Back online.",
   "ws.online.restoredBody": "The connection is back. Interrupted actions can be tried again.",
   "ws.overview.eyebrow": "Workspace",
-  "ws.overview.noProject": "Nothing has been checked yet.",
+  "ws.overview.noProject": "Ready for your first scan.",
   "ws.overview.noRun": "No scan yet.",
   "ws.overview.failures": "{count} points to fix.",
   "ws.overview.failure.one": "One point to fix.",
@@ -496,7 +496,7 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "ws.online.restoredBody":
     "La connexion est rétablie. Les actions interrompues peuvent être relancées.",
   "ws.overview.eyebrow": "Espace de travail",
-  "ws.overview.noProject": "Rien n'a encore été contrôlé.",
+  "ws.overview.noProject": "Prêt pour votre premier scan.",
   "ws.overview.noRun": "Aucun scan pour l'instant.",
   "ws.overview.failures": "{count} points à corriger.",
   "ws.overview.failure.one": "Un point à corriger.",

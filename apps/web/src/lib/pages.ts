@@ -471,6 +471,34 @@ export const PAGES = {
     ],
     { navKey: "nav.terms" }
   ),
+  notice: page(
+    "/legal/notice",
+    [
+      `Legal notice | ${SUFFIX}`,
+      "Who publishes PROOFCORE, who hosts it, and how to reach the people in charge.",
+      [...SHARED_EN, "legal notice", "publisher", "hosting provider"],
+    ],
+    [
+      `Mentions légales | ${SUFFIX}`,
+      "Qui édite PROOFCORE, qui l'héberge, et comment joindre les personnes responsables.",
+      [...SHARED_FR, "mentions légales", "éditeur", "hébergeur"],
+    ],
+    { navKey: "nav.notice" }
+  ),
+  sales: page(
+    "/legal/sales",
+    [
+      `Terms of sale | ${SUFFIX}`,
+      "Price, duration, payment, renewal and refunds for the paid PROOFCORE plans.",
+      [...SHARED_EN, "terms of sale", "refund", "renewal", "payment"],
+    ],
+    [
+      `Conditions de vente | ${SUFFIX}`,
+      "Prix, durée, paiement, renouvellement et remboursement des offres payantes de PROOFCORE.",
+      [...SHARED_FR, "conditions de vente", "CGV", "remboursement", "renouvellement"],
+    ],
+    { navKey: "nav.sales" }
+  ),
   privacy: page(
     "/legal/privacy",
     [
@@ -597,6 +625,8 @@ export const INDEXABLE: readonly PageMeta[] = [
   PAGES.security,
   PAGES.support,
   PAGES.terms,
+  PAGES.notice,
+  PAGES.sales,
   PAGES.privacy,
   PAGES.cookies,
 ];

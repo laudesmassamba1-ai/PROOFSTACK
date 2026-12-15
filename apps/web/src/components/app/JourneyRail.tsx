@@ -168,8 +168,8 @@ export function JourneyRail(): React.ReactElement | null {
       {/* L'accueil : une fois, pour la personne qui vient de créer son compte. Il
           nomme la personne et le lieu, puis laisse la place au parcours.
           Le mark s'y dessine : c'est le seul endroit du produit où quelqu'un voit
-          l'identité pour la première fois, et où l'entrée explique l'objet — quatre
-          bras tracés un à un autour d'un même centre. Ailleurs, la marque est
+          l'identité pour la première fois, et où l'entrée explique l'objet : un bloc
+          plein, puis le noyau qui en sort. Ailleurs, la marque est
           immobile : une marque qui bouge en permanence est une marque qu'on cesse
           de voir. */}
       {welcoming ? (

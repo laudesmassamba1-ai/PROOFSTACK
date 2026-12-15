@@ -22,6 +22,8 @@
   <url><loc>https://proofcore.online/security</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://proofcore.online/support</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://proofcore.online/legal/terms</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://proofcore.online/legal/notice</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://proofcore.online/legal/sales</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
   <url><loc>https://proofcore.online/legal/privacy</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
   <url><loc>https://proofcore.online/legal/cookies</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>

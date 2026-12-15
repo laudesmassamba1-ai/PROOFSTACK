@@ -1,0 +1,127 @@
+/* The till receipt. Paper is white and ink is black in both themes: it is a document. */
+.till {
+  width: min(100%, 24.5rem);
+  margin: 1.5rem auto;
+}
+.till-slot {
+  height: 10px;
+  border-radius: 5px;
+  background: #0a0a0b;
+  box-shadow: inset 0 -2px 0 rgb(255 255 255 / 0.12);
+}
+.till-window {
+  overflow: hidden;
+  margin: -5px 0.75rem 0;
+  padding-bottom: 1rem;
+}
+.till-paper {
+  --tooth: 8px;
+  padding: 1.75rem 1.1rem 1.75rem;
+  background: #ffffff;
+  color: #141412;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  /* Torn edge. */
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% /
+    calc(2 * var(--tooth)) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) + 0.5px) no-repeat;
+}
+.till-brand {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+.till-paper p {
+  margin: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.till-paper hr {
+  margin: 0.7rem 0;
+  border: 0;
+  border-top: 1px dashed #141412;
+  opacity: 0.45;
+}
+.till-center {
+  text-align: center;
+}
+.till-center[data-kind="title"] {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.till-center[data-kind="strong"] {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.till-pair {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.till-pair span:last-child {
+  text-align: right;
+}
+.till-pair[data-total] {
+  margin-block: 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.till-code {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 1.1rem;
+  fill: #141412;
+  shape-rendering: crispEdges;
+}
+.till-number {
+  text-align: center;
+  font-size: 0.75rem;
+}
+.till-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Fed line by line, the way a till does. */
+  .till-paper[data-printing] {
+    animation: till-feed 1.5s steps(26, end) both;
+  }
+  .till-paper[data-printing] ~ .till-actions {
+    animation: none;
+  }
+}
+@keyframes till-feed {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@media print {
+  @page {
+    size: 80mm 200mm;
+    margin: 0;
+  }
+  body:has(.till) * {
+    visibility: hidden;
+  }
+  .till-paper,
+  .till-paper * {
+    visibility: visible !important;
+  }
+  .till-paper {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 80mm;
+    padding: 4mm;
+    font-size: 8pt;
+    mask: none;
+    animation: none !important;
+  }
+}

@@ -521,8 +521,8 @@ export function Settings() {
             </div>
             <p className="scr-foot-note">
               {fr
-                ? "Le nom et l'adresse e-mail ne se modifient pas encore ici."
-                : "Name and email cannot be changed here yet."}
+                ? "Pour changer votre nom ou votre adresse, écrivez à l'assistance."
+                : "To change your name or your email, write to support."}
             </p>
           </section>
 

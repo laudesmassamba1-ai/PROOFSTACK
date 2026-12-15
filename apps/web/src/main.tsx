@@ -16,6 +16,7 @@ import "./styles/screens.css";
 import "./styles/assistant.css";
 import "./styles/site-scan.css";
 import "./styles/motion.css";
+import "./styles/brand.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");

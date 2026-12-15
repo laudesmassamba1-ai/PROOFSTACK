@@ -11,7 +11,7 @@ export function AsciiEmpty() {
   return (
     <div className="empty-shapes" aria-hidden="true">
       {LEAD_MODULES.map((module) => (
-        <ModuleShape key={module} module={module} size={36} outline />
+        <ModuleShape key={module} module={module} size={36} />
       ))}
     </div>
   );

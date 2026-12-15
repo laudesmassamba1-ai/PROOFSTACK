@@ -32,6 +32,8 @@ const INDEXED = [
   "/security",
   "/support",
   "/legal/terms",
+  "/legal/notice",
+  "/legal/sales",
   "/legal/privacy",
   "/legal/cookies",
 ] as const;

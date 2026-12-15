@@ -1,64 +1,106 @@
+import { OPERATOR, SALES_TERMS_VERSION } from "@proofcore/contracts";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { ModuleShape } from "../components/brand/ModuleShape.js";
 import { Band, SiteHero, SitePage } from "../components/marketing/Site.js";
 import { useI18n } from "../i18n/index.js";
+import type { LeadModule } from "../lib/modules.js";
 
 /**
  * Legal pages.
  *
- * Everything that is a fact about the company is written as an explicit placeholder:
- * a fabricated legal entity, address or jurisdiction would be worse than a blank,
- * because it would be published as true. Each placeholder is listed at the top of the
- * page so it cannot ship unnoticed.
+ * Each one opens with its point in three lines; the full text follows. Every fact about the
+ * publisher comes from `OPERATOR` (packages/contracts/src/operator.ts): a fact that is not
+ * known is left out here and never made up. The same file keeps live payments closed until a
+ * buyer can read who sells (`mayTakeMoney`), so nobody can pay an unnamed seller.
  *
- * What is NOT a placeholder is the description of what the software does: those
- * statements are verified against the code (encrypted key storage, local execution,
- * no third-party analytics, data retention).
+ * What the software does is described from the code (encrypted keys, retention, no
+ * third-party analytics), not from intentions.
  */
-const PLACEHOLDERS: { name: string; fr: string; en: string }[] = [
-  { name: "LEGAL_ENTITY_NAME", fr: "raison sociale exacte", en: "exact company name" },
-  {
-    name: "LEGAL_REGISTRATION",
-    fr: "forme juridique et numéro d'immatriculation",
-    en: "legal form and registration number",
-  },
-  { name: "LEGAL_ADDRESS", fr: "adresse du siège", en: "registered address" },
-  { name: "LEGAL_JURISDICTION", fr: "juridiction compétente", en: "competent jurisdiction" },
-  {
-    name: "LEGAL_DPO_CONTACT",
-    fr: "contact pour les données personnelles",
-    en: "contact for personal data",
-  },
-];
-
 const DOCUMENTS = [
+  { path: "/legal/notice", fr: "Mentions légales", en: "Legal notice" },
   { path: "/legal/terms", fr: "Conditions d'utilisation", en: "Terms of use" },
+  { path: "/legal/sales", fr: "Conditions de vente", en: "Terms of sale" },
   { path: "/legal/privacy", fr: "Confidentialité", en: "Privacy" },
   { path: "/legal/cookies", fr: "Cookies et stockage", en: "Cookies and storage" },
 ] as const;
 
 type Section = [title: string, body: ReactNode];
 
-/** A fact only the operator can give. It stays visible until somebody fills it in. */
-function Blank({ name }: { name: string }) {
+function Contact() {
+  return <a href={`mailto:${OPERATOR.contactEmail}`}>{OPERATOR.contactEmail}</a>;
+}
+
+/** Who publishes PROOFCORE: the brand, then each registered fact there is. */
+function Publisher() {
   const { locale } = useI18n();
-  const item = PLACEHOLDERS.find((entry) => entry.name === name);
+  const fr = locale === "fr";
+  const { legalName, legalForm, registrationNumber, responsiblePerson, address, country } =
+    OPERATOR;
+  const facts = [
+    [fr ? "Société" : "Company", [legalName, legalForm].filter(Boolean).join(", ")],
+    [fr ? "Immatriculation" : "Registration", registrationNumber],
+    [fr ? "Responsable de la publication" : "Person in charge", responsiblePerson],
+    [fr ? "Adresse" : "Address", [address, country].filter(Boolean).join(", ")],
+  ].filter(([, value]) => value);
   return (
-    <mark>
-      [{locale === "fr" ? "À COMPLÉTER" : "TO COMPLETE"} : {item?.[locale] ?? name}]
-    </mark>
+    <>
+      <p>
+        {fr
+          ? `PROOFCORE est une marque de ${OPERATOR.tradeName}, fondée par trois associés. Pour toute question : `
+          : `PROOFCORE is a brand of ${OPERATOR.tradeName}, founded by three partners. For any question: `}
+        <Contact />.
+      </p>
+      {facts.length > 0 ? (
+        <dl className="st-facts">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </>
   );
 }
+
+/** The law that applies, named once the country is known. */
+function Law() {
+  const { locale } = useI18n();
+  const { country, tradeName } = OPERATOR;
+  if (locale === "fr")
+    return (
+      <>
+        {country
+          ? `Le droit applicable est celui de ce pays : ${country}.`
+          : `Le droit applicable est celui du pays où ${tradeName} est établi.`}
+      </>
+    );
+  return (
+    <>
+      {country
+        ? `The law that applies is that of this country: ${country}.`
+        : `The law that applies is that of the country where ${tradeName} is established.`}
+    </>
+  );
+}
+
+const BRIEF_SHAPES: LeadModule[] = ["world", "flow", "exit"];
+const anchor = (index: number) => `point-${index + 1}`;
 
 function LegalPage({
   path,
   title,
   lede,
+  brief,
   sections,
 }: {
   path: (typeof DOCUMENTS)[number]["path"];
   title: string;
   lede: string;
+  /** The page in three lines: what a reader in a hurry must leave with. */
+  brief: readonly [title: string, text: string][];
   sections: Section[];
 }) {
   const { locale } = useI18n();
@@ -67,6 +109,15 @@ function LegalPage({
     <SitePage>
       <SiteHero compact title={title} lede={lede} />
       <Band tone="paper">
+        <ul className="st-brief" aria-label={fr ? "L'essentiel" : "The essentials"}>
+          {brief.map(([heading, text], index) => (
+            <li key={heading}>
+              <ModuleShape module={BRIEF_SHAPES[index] ?? "world"} size={34} />
+              <strong>{heading}</strong>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
         <div className="st-read">
           <nav aria-label={fr ? "Documents légaux" : "Legal documents"}>
             <ul>
@@ -78,29 +129,23 @@ function LegalPage({
                   >
                     {document[locale]}
                   </Link>
+                  {document.path === path ? (
+                    <ol>
+                      {sections.map(([heading], index) => (
+                        <li key={heading}>
+                          <a href={`#${anchor(index)}`}>{heading}</a>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : null}
                 </li>
               ))}
             </ul>
             <p>{fr ? "Mis à jour en décembre 2026" : "Updated in December 2026"}</p>
           </nav>
           <div className="st-prose">
-            <aside className="st-todo">
-              <h2>{fr ? "À compléter avant la mise en vente" : "To complete before selling"}</h2>
-              <p>
-                {fr
-                  ? "Ces informations dépendent de l'entité qui exploite le service. Elles ne peuvent pas être inventées."
-                  : "These facts depend on the entity that runs the service. They cannot be made up."}
-              </p>
-              <ul className="st-dashes">
-                {PLACEHOLDERS.map((item) => (
-                  <li key={item.name}>
-                    {item[locale]} (<code>{item.name}</code>)
-                  </li>
-                ))}
-              </ul>
-            </aside>
-            {sections.map(([heading, body]) => (
-              <section key={heading}>
+            {sections.map(([heading, body], index) => (
+              <section key={heading} id={anchor(index)}>
                 <h2 className="v2-heading">{heading}</h2>
                 {body}
               </section>
@@ -123,6 +168,19 @@ export function Terms() {
         fr
           ? "PROOFCORE vérifie la qualité d'un site ou d'un logiciel. Voici ce que vous pouvez attendre de nous, et l'inverse."
           : "PROOFCORE checks the quality of a site or a piece of software. Here is what you can expect from us, and the reverse."
+      }
+      brief={
+        fr
+          ? [
+              ["Votre site, votre accord", "Analysez les sites que vous avez le droit de tester."],
+              ["Vos données restent à vous", "Récupérez-les ou effacez-les quand vous voulez."],
+              ["Des mesures, pas des paris", "Un rapport dit ce qui a été mesuré, et quand."],
+            ]
+          : [
+              ["Your site, your say", "Analyse the sites you are allowed to test."],
+              ["Your data stays yours", "Take it back or erase it whenever you want."],
+              ["Measures, not guesses", "A report says what was measured, and when."],
+            ]
       }
       sections={
         fr
@@ -147,10 +205,17 @@ export function Terms() {
               [
                 "Offres et paiement",
                 <p key="b">
-                  Le prix est celui affiché au moment de l'achat. Un changement d'offre prend effet
-                  à la période suivante. Vous pouvez arrêter à tout moment : le service reste ouvert
-                  jusqu'à la fin de la période payée. Les remboursements sont traités par une
-                  personne, car le prestataire de paiement ne permet pas de les automatiser.
+                  Les offres payantes suivent les <Link to="/legal/sales">conditions de vente</Link>{" "}
+                  : prix, durée, renouvellement et remboursement.
+                </p>,
+              ],
+              [
+                "Ce qui est interdit",
+                <p key="b">
+                  Analyser un site sans l'accord de son responsable, gêner son fonctionnement,
+                  contourner les limites du service, revendre un accès, ou utiliser un résultat pour
+                  nuire. Un compte qui le fait peut être suspendu aussitôt. Pour signaler un abus,
+                  écrivez à <Contact />.
                 </p>,
               ],
               [
@@ -171,8 +236,8 @@ export function Terms() {
               [
                 "Droit applicable",
                 <p key="b">
-                  Ces conditions suivent le droit de <Blank name="LEGAL_JURISDICTION" />. Les
-                  tribunaux compétents sont ceux de <Blank name="LEGAL_ADDRESS" />.
+                  <Law /> Si vous êtes un consommateur, vous gardez la protection de la loi de votre
+                  pays.
                 </p>,
               ],
             ]
@@ -196,10 +261,17 @@ export function Terms() {
               [
                 "Plans and payment",
                 <p key="b">
-                  The price is the one shown when you buy. A change of plan takes effect at the next
-                  period. You can stop at any time: the service stays open until the end of the paid
-                  period. Refunds are handled by a person, because the payment provider does not let
-                  us automate them.
+                  Paid plans follow the <Link to="/legal/sales">terms of sale</Link>: price,
+                  duration, renewal and refunds.
+                </p>,
+              ],
+              [
+                "What is forbidden",
+                <p key="b">
+                  Analysing a site without the agreement of the person in charge of it, disturbing
+                  it, getting round the limits of the service, reselling access, or using a result
+                  to do harm. An account that does so can be suspended at once. To report abuse,
+                  write to <Contact />.
                 </p>,
               ],
               [
@@ -219,8 +291,8 @@ export function Terms() {
               [
                 "Governing law",
                 <p key="b">
-                  These terms follow the law of <Blank name="LEGAL_JURISDICTION" />. The competent
-                  courts are those of <Blank name="LEGAL_ADDRESS" />.
+                  <Law /> If you are a consumer, you keep the protection of the law of your own
+                  country.
                 </p>,
               ],
             ]
@@ -240,6 +312,19 @@ export function Privacy() {
         fr
           ? "Les données que le service traite vraiment, pourquoi, et combien de temps."
           : "The data the service really handles, why, and for how long."
+      }
+      brief={
+        fr
+          ? [
+              ["Aucune publicité", "Vos données ne sont ni vendues ni suivies."],
+              ["Vos clés sont chiffrées", "Elles ne reviennent jamais dans le navigateur."],
+              ["Vous gardez la main", "Consulter, corriger, effacer : une demande suffit."],
+            ]
+          : [
+              ["No advertising", "Your data is neither sold nor tracked."],
+              ["Your keys are encrypted", "They never return to the browser."],
+              ["You stay in control", "See, correct, erase: asking is enough."],
+            ]
       }
       sections={
         fr
@@ -268,11 +353,42 @@ export function Privacy() {
                 </p>,
               ],
               [
+                "Vos identifiants de test",
+                <p key="b">
+                  Pour analyser les pages privées de votre site, vous pouvez donner un identifiant
+                  et un mot de passe. Ils servent le temps de l'analyse et ne sont pas enregistrés.
+                  Utilisez un compte de test, jamais un compte réel.
+                </p>,
+              ],
+              [
+                "Vos paiements",
+                <p key="b">
+                  Nous gardons le montant, la date, l'offre, la référence du paiement et vos reçus.
+                  Le numéro de carte se saisit chez le prestataire de paiement : il ne passe jamais
+                  par nos serveurs. Les reçus sont conservés aussi longtemps que la loi l'impose.
+                </p>,
+              ],
+              [
+                "Qui d'autre traite ces données",
+                <ul key="b" className="st-dashes">
+                  <li>Cloudflare : serveur de l'application, base de données et navigateur.</li>
+                  <li>NODNET (Nodisto IT) : hébergement du site.</li>
+                  <li>
+                    SasPay : paiements. Pour une carte, SasPay s'appuie sur Stripe. Ils reçoivent
+                    votre nom, votre e-mail et, en Mobile Money, votre numéro.
+                  </li>
+                  <li>SpaceMail : envoi et réception des e-mails.</li>
+                  <li>
+                    Le fournisseur d'IA : seulement si l'IA est utilisée. Il reçoit votre question
+                    et les résultats utiles pour y répondre.
+                  </li>
+                </ul>,
+              ],
+              [
                 "Vos messages",
                 <p key="b">
                   Les e-mails de service et les messages à l'assistance passent par une file
-                  interne, avec leur statut d'envoi. Si aucun fournisseur d'e-mail n'est en place,
-                  le message ne part pas et son statut le dit.
+                  interne, qui garde leur statut d'envoi pendant 30 jours au plus.
                 </p>,
               ],
               [
@@ -294,17 +410,13 @@ export function Privacy() {
                 "Vos droits",
                 <p key="b">
                   Vous pouvez consulter, corriger, effacer et récupérer vos données, ou vous opposer
-                  à leur usage. Écrivez à <Blank name="LEGAL_DPO_CONTACT" /> ou passez par{" "}
+                  à leur usage. Écrivez à <Contact /> ou passez par{" "}
                   <Link to="/support">l'assistance</Link>. Vous recevez une réponse sous 30 jours.
+                  Si elle ne vous convient pas, vous pouvez saisir l'autorité de protection des
+                  données de votre pays.
                 </p>,
               ],
-              [
-                "Responsable du traitement",
-                <p key="b">
-                  <Blank name="LEGAL_ENTITY_NAME" />, <Blank name="LEGAL_ADDRESS" />,{" "}
-                  <Blank name="LEGAL_REGISTRATION" />.
-                </p>,
-              ],
+              ["Responsable du traitement", <Publisher key="b" />],
             ]
           : [
               [
@@ -331,11 +443,42 @@ export function Privacy() {
                 </p>,
               ],
               [
+                "Your test credentials",
+                <p key="b">
+                  To analyse the private pages of your site, you can give a user name and a
+                  password. They serve for the length of the analysis and are not stored. Use a test
+                  account, never a real one.
+                </p>,
+              ],
+              [
+                "Your payments",
+                <p key="b">
+                  We keep the amount, the date, the plan, the payment reference and your receipts.
+                  The card number is typed at the payment provider: it never passes through our
+                  servers. Receipts are kept for as long as the law requires.
+                </p>,
+              ],
+              [
+                "Who else handles this data",
+                <ul key="b" className="st-dashes">
+                  <li>Cloudflare: application server, database and browser.</li>
+                  <li>NODNET (Nodisto IT): site hosting.</li>
+                  <li>
+                    SasPay: payments. For a card, SasPay relies on Stripe. They receive your name,
+                    your email and, for mobile money, your number.
+                  </li>
+                  <li>SpaceMail: sending and receiving emails.</li>
+                  <li>
+                    The AI provider: only if AI is used. It receives your question and the results
+                    needed to answer it.
+                  </li>
+                </ul>,
+              ],
+              [
                 "Your messages",
                 <p key="b">
                   Service emails and messages to support go through an internal queue, with their
-                  sending status. If no email provider is in place, the message does not leave and
-                  its status says so.
+                  sending status for 30 days at most.
                 </p>,
               ],
               [
@@ -357,17 +500,12 @@ export function Privacy() {
                 "Your rights",
                 <p key="b">
                   You can see, correct, erase and take back your data, or object to its use. Write
-                  to <Blank name="LEGAL_DPO_CONTACT" /> or go through{" "}
-                  <Link to="/support">support</Link>. You get an answer within 30 days.
+                  to <Contact /> or go through <Link to="/support">support</Link>. You get an answer
+                  within 30 days. If it does not satisfy you, you can turn to the data protection
+                  authority of your country.
                 </p>,
               ],
-              [
-                "Data controller",
-                <p key="b">
-                  <Blank name="LEGAL_ENTITY_NAME" />, <Blank name="LEGAL_ADDRESS" />,{" "}
-                  <Blank name="LEGAL_REGISTRATION" />.
-                </p>,
-              ],
+              ["Data controller", <Publisher key="b" />],
             ]
       }
     />
@@ -385,6 +523,19 @@ export function Cookies() {
         fr
           ? "Deux cookies, pour rester connecté et bloquer les demandes forgées. Le reste est rangé dans votre navigateur."
           : "Two cookies, to keep you signed in and to block forged requests. The rest is kept in your browser."
+      }
+      brief={
+        fr
+          ? [
+              ["Deux cookies", "L'un vous garde connecté, l'autre vous protège."],
+              ["Aucun traceur", "Ni publicité, ni mesure d'audience."],
+              ["Le reste chez vous", "Vos préférences restent dans votre navigateur."],
+            ]
+          : [
+              ["Two cookies", "One keeps you signed in, the other protects you."],
+              ["No tracker", "No advertising, no audience measurement."],
+              ["The rest stays with you", "Your preferences stay in your browser."],
+            ]
       }
       sections={
         fr
@@ -469,6 +620,236 @@ export function Cookies() {
               [
                 "What is not used",
                 <p key="b">No advertising cookie, no behaviour analysis, no session recorder.</p>,
+              ],
+            ]
+      }
+    />
+  );
+}
+
+export function Notice() {
+  const { locale } = useI18n();
+  const fr = locale === "fr";
+  return (
+    <LegalPage
+      path="/legal/notice"
+      title={fr ? "Mentions légales" : "Legal notice"}
+      lede={
+        fr
+          ? "Qui édite PROOFCORE, et comment nous joindre."
+          : "Who publishes PROOFCORE, and how to reach us."
+      }
+      brief={
+        fr
+          ? [
+              ["KICHUB", "PROOFCORE est une marque de KICHUB."],
+              ["Une vraie réponse", "Une personne lit chaque message."],
+              ["Vos rapports", "Ils sont à vous."],
+            ]
+          : [
+              ["KICHUB", "PROOFCORE is a KICHUB brand."],
+              ["A real answer", "A person reads every message."],
+              ["Your reports", "They are yours."],
+            ]
+      }
+      sections={[
+        [fr ? "L'éditeur" : "The publisher", <Publisher key="b" />],
+        [
+          fr ? "Nous joindre" : "Reach us",
+          <p key="b">
+            <Contact />
+            {fr ? ", ou " : ", or "}
+            <Link to="/support">{fr ? "l'assistance" : "support"}</Link>.
+          </p>,
+        ],
+        [
+          fr ? "L'hébergement" : "Hosting",
+          <p key="b">
+            {fr
+              ? "Le site est hébergé par NODNET (Nodisto IT, LLC). L'application et ses données sont chez Cloudflare, Inc., 101 Townsend Street, San Francisco, États-Unis."
+              : "The site is hosted by NODNET (Nodisto IT, LLC). The application and its data are with Cloudflare, Inc., 101 Townsend Street, San Francisco, United States."}
+          </p>,
+        ],
+        [
+          fr ? "Le nom et les contenus" : "The name and the content",
+          <p key="b">
+            {fr
+              ? "Les textes, les images et le code de ce site appartiennent à leurs auteurs. Les rapports produits sur votre site sont à vous."
+              : "The texts, pictures and code of this site belong to their authors. The reports made about your site are yours."}
+          </p>,
+        ],
+        [
+          fr ? "Signaler un problème" : "Report a problem",
+          <p key="b">
+            {fr
+              ? "Votre site a été analysé sans votre accord, ou un contenu vous nuit ? Écrivez-nous avec l'adresse concernée. Nous examinons chaque demande. Pour une faille, lisez la page "
+              : "Was your site analysed without your agreement, or does some content harm you? Write to us with the address concerned. We look into every request. For a vulnerability, read the "}
+            <Link to="/security">{fr ? "Sécurité" : "Security page"}</Link>.
+          </p>,
+        ],
+      ]}
+    />
+  );
+}
+
+export function Sales() {
+  const { locale } = useI18n();
+  const fr = locale === "fr";
+  return (
+    <LegalPage
+      path="/legal/sales"
+      title={fr ? "Conditions de vente" : "Terms of sale"}
+      lede={
+        fr
+          ? "Ce que vous achetez, combien de temps, et ce qui se passe si quelque chose ne va pas."
+          : "What you buy, for how long, and what happens if something goes wrong."
+      }
+      brief={
+        fr
+          ? [
+              ["Un prix, une période", "Vous payez un mois ou un an, à l'avance."],
+              ["Aucun débit automatique", "Rien ne se renouvelle sans vous."],
+              ["Un reçu à chaque fois", "Il arrive par e-mail et reste dans votre espace."],
+            ]
+          : [
+              ["One price, one period", "You pay for a month or a year, up front."],
+              ["No automatic charge", "Nothing renews without you."],
+              ["A receipt every time", "It comes by email and stays in your workspace."],
+            ]
+      }
+      sections={
+        fr
+          ? [
+              ["Le vendeur", <Publisher key="b" />],
+              [
+                "Ce que vous achetez",
+                <p key="b">
+                  Un accès à une offre PROOFCORE, pour un espace de travail, pendant un mois ou un
+                  an. Le contenu et les limites de chaque offre sont sur la page{" "}
+                  <Link to="/pricing">Tarifs</Link>.
+                </p>,
+              ],
+              [
+                "Le prix",
+                <p key="b">
+                  Le prix et la devise s'affichent avant le paiement. Le prestataire de paiement
+                  peut ajouter ses frais : il les montre avant votre confirmation. Par carte, le
+                  débit se fait en dollars américains, et votre banque applique son taux de change.
+                  Vous recevez un reçu par e-mail. Ce reçu n'est pas une facture fiscale.
+                </p>,
+              ],
+              [
+                "Le paiement",
+                <p key="b">
+                  Les paiements passent par SasPay, par carte ou Mobile Money. L'offre s'ouvre dès
+                  que SasPay confirme le paiement à notre serveur. Un paiement refusé n'ouvre rien,
+                  et vous pouvez réessayer.
+                </p>,
+              ],
+              [
+                "Aucun débit automatique",
+                <p key="b">
+                  Vous payez une période à l'avance. Rien ne se renouvelle seul. Nous vous écrivons
+                  avant la fin. Si vous renouvelez la même offre plus tôt, la nouvelle durée
+                  s'ajoute aux jours restants. Sinon, votre espace revient à l'offre gratuite.
+                </p>,
+              ],
+              [
+                "Changer d'avis, être remboursé",
+                <p key="b">
+                  Écrivez à <Contact /> avec le numéro du reçu. Nous remboursons un double paiement
+                  et un paiement qui n'a pas ouvert l'offre. Vous gardez aussi le droit de
+                  rétractation que la loi de votre pays vous donne. Comme vous demandez l'ouverture
+                  immédiate, la part déjà utilisée peut être retenue si cette loi le permet. Une
+                  personne traite chaque demande et vous répond.
+                </p>,
+              ],
+              [
+                "Si le service s'arrête",
+                <p key="b">
+                  Nous prévenons par e-mail avant un arrêt définitif. Vous pouvez récupérer vos
+                  données, et la part non utilisée de votre période vous est remboursée.
+                </p>,
+              ],
+              [
+                "Un désaccord",
+                <p key="b">
+                  Écrivez-nous d'abord : la plupart des problèmes se règlent ainsi. <Law /> Un
+                  consommateur garde la protection et les tribunaux que sa propre loi lui donne.
+                </p>,
+              ],
+              [
+                "La version que vous acceptez",
+                <p key="b">
+                  Version du {SALES_TERMS_VERSION}. Votre accord est enregistré avec votre commande.
+                  Une nouvelle version ne change pas une période déjà payée.
+                </p>,
+              ],
+            ]
+          : [
+              ["The seller", <Publisher key="b" />],
+              [
+                "What you buy",
+                <p key="b">
+                  Access to a PROOFCORE plan, for one workspace, for a month or a year. What each
+                  plan holds and its limits are on the <Link to="/pricing">Pricing</Link> page.
+                </p>,
+              ],
+              [
+                "The price",
+                <p key="b">
+                  The price and the currency are shown before you pay. The payment provider may add
+                  its fees: it shows them before you confirm. By card, the charge is in US dollars
+                  and your bank applies its exchange rate. You get a receipt by email. This receipt
+                  is not a tax invoice.
+                </p>,
+              ],
+              [
+                "Paying",
+                <p key="b">
+                  Payments go through SasPay, by card or mobile money. The plan opens as soon as
+                  SasPay confirms the payment to our server. A declined payment opens nothing, and
+                  you can try again.
+                </p>,
+              ],
+              [
+                "No automatic charge",
+                <p key="b">
+                  You pay for one period up front. Nothing renews by itself. We write to you before
+                  the end. If you renew the same plan early, the new period is added to the days
+                  left. Otherwise your workspace goes back to the free plan.
+                </p>,
+              ],
+              [
+                "Changing your mind, getting a refund",
+                <p key="b">
+                  Write to <Contact /> with the receipt number. We refund a double payment and a
+                  payment that did not open the plan. You also keep the right of withdrawal the law
+                  of your country gives you. As you ask for the plan to start at once, the part
+                  already used may be kept if that law allows it. A person handles each request and
+                  answers you.
+                </p>,
+              ],
+              [
+                "If the service stops",
+                <p key="b">
+                  We warn you by email before a final stop. You can take your data back, and the
+                  unused part of your period is refunded.
+                </p>,
+              ],
+              [
+                "A disagreement",
+                <p key="b">
+                  Write to us first: most problems are solved that way. <Law /> A consumer keeps the
+                  protection and the courts their own law gives them.
+                </p>,
+              ],
+              [
+                "The version you accept",
+                <p key="b">
+                  Version of {SALES_TERMS_VERSION}. Your agreement is recorded with your order. A
+                  new version does not change a period already paid.
+                </p>,
               ],
             ]
       }

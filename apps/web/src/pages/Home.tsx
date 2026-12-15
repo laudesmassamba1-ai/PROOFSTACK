@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ModuleShape } from "../components/brand/ModuleShape.js";
+import { Film } from "../components/landing/Film.js";
 import { PaintStage } from "../components/landing/PaintStage.js";
 import { ScanField } from "../components/v2/ScanField.js";
 import { StatusMark } from "../components/v2/StatusMark.js";
@@ -34,9 +35,10 @@ const AI_NOTE = {
 /**
  * The home page.
  *
- * One painted object stays on screen and changes as the argument moves: full, then empty
- * when nobody has checked, then the shape of each module. The page is ordinary text in
- * ordinary order; the object is drawn behind it and can be missing without losing a word.
+ * One painted object carries it. It runs through the five module shapes, then is cut into the
+ * symbol; further down it is empty when nobody has checked, then takes the shape of each
+ * module. Nothing stands in front of it: the film waits at the end. The page is ordinary text
+ * in ordinary order; the object is drawn behind it and can be missing without losing a word.
  */
 export function Home() {
   const { t, locale } = useI18n();
@@ -72,18 +74,20 @@ export function Home() {
 
       <section className="home-hero" data-shape="hero">
         <div className="home-wrap">
-          <h1 className="v2-display">
-            <span>{t("hero.title.pre")}</span> <span>{t("hero.title.accent")}</span>
-          </h1>
-          <p className="home-lede">{copy.lede}</p>
-          <ScanField onScan={setTarget} busy={target !== null} note={copy.note} />
-          <a className="v2-link" href="#exemple">
-            {copy.example}
-          </a>
-          <p className="home-ai">
-            <strong>{AI_NOTE[locale].lead}</strong> {AI_NOTE[locale].body}{" "}
-            <Link to="/docs#ai">{AI_NOTE[locale].link}</Link>
-          </p>
+          <div>
+            <h1 className="v2-display">
+              <span>{t("hero.title.pre")}</span> <span>{t("hero.title.accent")}</span>
+            </h1>
+            <p className="home-lede">{copy.lede}</p>
+            <ScanField onScan={setTarget} busy={target !== null} note={copy.note} />
+            <a className="v2-link" href="#exemple">
+              {copy.example}
+            </a>
+            <p className="home-ai">
+              <strong>{AI_NOTE[locale].lead}</strong> {AI_NOTE[locale].body}{" "}
+              <Link to="/docs#ai">{AI_NOTE[locale].link}</Link>
+            </p>
+          </div>
         </div>
       </section>
 
@@ -99,19 +103,27 @@ export function Home() {
       </section>
 
       {LEAD_MODULES.map((module) => (
-        <section key={module} className="home-chapter" data-shape={module} id={`module-${module}`}>
+        <section
+          key={module}
+          className="home-chapter"
+          data-shape={module}
+          data-module={module}
+          id={`module-${module}`}
+        >
           <div className="home-wrap">
-            <h2 className="v2-title" data-rise="0">
-              {MODULE_COPY[module].question[locale]}
-            </h2>
-            <p className="home-body" data-rise="1">
-              {MODULE_COPY[module].body[locale]}
-            </p>
-            <Link to={`/${module}`} className="v2-link" data-rise="2">
-              {locale === "fr"
-                ? `Le module ${module.toUpperCase()}`
-                : `The ${module.toUpperCase()} module`}
-            </Link>
+            <div>
+              <h2 className="v2-title" data-rise="0">
+                {MODULE_COPY[module].question[locale]}
+              </h2>
+              <p className="home-body" data-rise="1">
+                {MODULE_COPY[module].body[locale]}
+              </p>
+              <Link to={`/${module}`} className="v2-link" data-rise="2">
+                {locale === "fr"
+                  ? `Le module ${module.toUpperCase()}`
+                  : `The ${module.toUpperCase()} module`}
+              </Link>
+            </div>
           </div>
         </section>
       ))}
@@ -162,10 +174,12 @@ export function Home() {
 
       <section className="home-proof">
         <div className="home-wrap">
-          <h2 className="v2-title">{copy.proofTitle}</h2>
+          <h2 className="v2-title" data-rise="0">
+            {copy.proofTitle}
+          </h2>
           <dl>
-            {copy.proof.map((fact) => (
-              <div key={fact.value}>
+            {copy.proof.map((fact, index) => (
+              <div key={fact.value} data-rise={index}>
                 <dt>{fact.value}</dt>
                 <dd>
                   {fact.label}
@@ -185,6 +199,15 @@ export function Home() {
             <span>{copy.finalTitle[0]}</span> <span>{copy.finalTitle[1]}</span>
           </h2>
           <ScanField onScan={setTarget} busy={target !== null} note={copy.note} />
+        </div>
+      </section>
+
+      <section className="home-film" aria-labelledby="film-title">
+        <div className="home-wrap">
+          <h2 className="v2-heading" id="film-title">
+            {copy.filmTitle}
+          </h2>
+          <Film fr={locale === "fr"} />
         </div>
       </section>
 

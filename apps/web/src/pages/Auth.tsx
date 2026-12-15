@@ -181,6 +181,21 @@ export function Auth({ mode }: { mode: Mode }) {
       }
       footer={
         <p className="st-auth-switch">
+          {mode === "up" ? (
+            <span className="st-auth-terms">
+              {fr
+                ? "En créant un compte, vous acceptez les "
+                : "By creating an account, you accept the "}
+              <Link className="v2-link" to="/legal/terms">
+                {fr ? "conditions d'utilisation" : "terms of use"}
+              </Link>
+              {fr ? " et la " : " and the "}
+              <Link className="v2-link" to="/legal/privacy">
+                {fr ? "politique de confidentialité" : "privacy policy"}
+              </Link>
+              .
+            </span>
+          ) : null}
           {mode === "in" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
           <Link className="v2-link" to={`${mode === "in" ? "/signup" : "/signin"}${other}`}>
             {mode === "in" ? t("nav.cta") : t("nav.signin")}

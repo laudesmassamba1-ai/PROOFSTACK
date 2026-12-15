@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
+import { LogoMotion } from "./components/brand/LogoMotion.js";
 import { type MessageKey, useI18n } from "./i18n/index.js";
 import { BrandLayout } from "./layouts/BrandLayout.js";
 import { installHapticDelegation } from "./lib/haptics.js";
@@ -31,6 +32,8 @@ const VerifyEmail = lazy(() =>
   import("./pages/Account.js").then((m) => ({ default: m.VerifyEmail }))
 );
 const Support = lazy(() => import("./pages/Account.js").then((m) => ({ default: m.Support })));
+const Notice = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Notice })));
+const Sales = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Sales })));
 const Terms = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Terms })));
 const Privacy = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Privacy })));
 const Cookies = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Cookies })));
@@ -90,6 +93,9 @@ const Billing = lazy(() => import("./pages/app/Billing.js").then((m) => ({ defau
 const Checkout = lazy(() =>
   import("./pages/app/Checkout.js").then((m) => ({ default: m.Checkout }))
 );
+const ReceiptPage = lazy(() =>
+  import("./pages/app/ReceiptPage.js").then((m) => ({ default: m.ReceiptPage }))
+);
 const CheckoutReturn = lazy(() =>
   import("./pages/app/Checkout.js").then((m) => ({ default: m.CheckoutReturn }))
 );
@@ -119,14 +125,17 @@ const LocalAgent = lazy(() =>
 );
 
 function RouteFallback() {
-  const { t } = useI18n();
+  const { locale } = useI18n();
   return (
     <div
       className="grid min-h-screen place-items-center bg-brand-black"
       role="status"
       aria-live="polite"
     >
-      <span className="eyebrow">{t("ws.loading")}</span>
+      <div className="pc-wait">
+        <LogoMotion state="loading" on="ink" size={64} />
+        <span className="eyebrow">{locale === "fr" ? "Chargement" : "Loading"}</span>
+      </div>
     </div>
   );
 }
@@ -214,6 +223,8 @@ export function App() {
           {/* Ancienne URL publique sans page propre : elle menait au 404. */}
           <Route path="legal" element={<Navigate to="/legal/terms" replace />} />
           <Route path="legal/terms" element={gated(PAGES.terms, <Terms />)} />
+          <Route path="legal/notice" element={gated(PAGES.notice, <Notice />)} />
+          <Route path="legal/sales" element={gated(PAGES.sales, <Sales />)} />
           <Route path="legal/privacy" element={gated(PAGES.privacy, <Privacy />)} />
           <Route path="legal/cookies" element={gated(PAGES.cookies, <Cookies />)} />
           <Route path="device" element={gated(PAGES.device, <DeviceApproval />)} />
@@ -223,6 +234,9 @@ export function App() {
         {/* Authenticated application. AppLayout redirects when there is no session. */}
         {/* Écrans d'authentification plein écran (composant modern-login-signup). */}
         <Route path="signin" element={gated(PAGES.signin, <Auth mode="in" />)} />
+        {/* The two addresses people type by habit. */}
+        <Route path="login" element={<Navigate to="/signin" replace />} />
+        <Route path="register" element={<Navigate to="/signup" replace />} />
         <Route path="signup" element={gated(PAGES.signup, <Auth mode="up" />)} />
 
         <Route path="/app" element={<AppLayout />}>
@@ -249,6 +263,7 @@ export function App() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="billing" element={<Billing />} />
           <Route path="billing/checkout" element={<Checkout />} />
+          <Route path="billing/receipt/:id" element={<ReceiptPage />} />
           <Route path="billing/checkout/return" element={<CheckoutReturn />} />
           <Route path="settings" element={<Settings />} />
           <Route path="ai" element={<AiChat />} />

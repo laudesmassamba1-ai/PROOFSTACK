@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../i18n/index.js";
 import { LEAD_MODULES } from "../../lib/modules.js";
@@ -43,18 +44,44 @@ export function Footer() {
             title={t("footer.company")}
             items={[
               { to: "/support", label: t("footer.support") },
+              { to: "/legal/notice", label: t("footer.notice") },
               { to: "/legal/terms", label: t("footer.terms") },
+              { to: "/legal/sales", label: t("footer.sales") },
               { to: "/legal/privacy", label: t("footer.privacy") },
               { to: "/legal/cookies", label: t("footer.cookies") },
             ]}
           />
         </div>
         <div className="st-foot-end">
-          <Wordmark size={14} />
           <p>{t("footer.rights").replace("{year}", String(new Date().getFullYear()))}</p>
         </div>
+        <FooterWord />
       </div>
     </footer>
+  );
+}
+
+/** The word across the whole page: its pieces come together when the reader gets there. */
+function FooterWord() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setSeen(true);
+        observer.disconnect();
+      },
+      { threshold: 0.35 }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="st-foot-word" data-seen={seen || undefined} ref={ref}>
+      <Wordmark animate={seen} />
+    </div>
   );
 }
 

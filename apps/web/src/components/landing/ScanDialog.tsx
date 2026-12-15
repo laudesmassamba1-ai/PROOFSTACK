@@ -13,6 +13,8 @@ import {
   sortFindings,
   verdictOf,
 } from "../../lib/publicScan.js";
+import { openedByKey } from "../../lib/shell-motion.js";
+import { LogoMotion } from "../brand/LogoMotion.js";
 import { StatusIcon, StatusMark, type Verdict, verdictLabel } from "../v2/StatusMark.js";
 
 type State =
@@ -115,6 +117,21 @@ export function ScanDialog({ url, onClose }: { url: string; onClose: () => void 
         </button>
       </header>
       <div className="scan-dialog-body" aria-live="polite" aria-busy={state.step === "running"}>
+        {state.step === "error" ? null : (
+          // One object from the request to the result: the core leaves the block when the
+          // report is there. Red only if it holds a failure, and the sentence below says so.
+          <LogoMotion
+            className="scan-mark"
+            state={state.step === "done" ? "proof" : "loading"}
+            tone={
+              state.step === "done" && countVerdicts(state.report.scan.findings).fail > 0
+                ? "fail"
+                : "neutral"
+            }
+            on="ink"
+            size={72}
+          />
+        )}
         {state.step === "running" ? <Running host={host} fr={fr} /> : null}
         {state.step === "error" ? (
           <div className="scan-message">
@@ -154,7 +171,6 @@ function Running({ host, fr }: { host: string; fr: boolean }) {
   }, []);
   return (
     <div className="scan-running">
-      <span className="scan-disc" aria-hidden="true" />
       <p className="scan-running-title">{fr ? `Lecture de ${host}` : `Reading ${host}`}</p>
       <p aria-hidden="true">
         {fr ? `Requête envoyée il y a ${seconds} s` : `Request sent ${seconds} s ago`}
@@ -178,6 +194,7 @@ function Report({
 }) {
   const { locale } = useI18n();
   const fr = locale === "fr";
+  const [quiet, setQuiet] = useState(false);
   const counts = countVerdicts(report.scan.findings);
   const rows = sortFindings(report.scan.findings).filter(
     (finding) => filter === null || verdictOf(finding) === filter
@@ -211,7 +228,10 @@ function Report({
             className="v2-chip"
             data-verdict={verdict}
             aria-pressed={filter === verdict}
-            onClick={() => onFilter(filter === verdict ? null : verdict)}
+            onClick={() => {
+              setQuiet(openedByKey());
+              onFilter(filter === verdict ? null : verdict);
+            }}
           >
             <StatusIcon verdict={verdict} />
             {verdictLabel(verdict, locale)} <strong>{counts[verdict]}</strong>
@@ -219,7 +239,7 @@ function Report({
         ))}
       </fieldset>
 
-      <ul className="report-rows">
+      <ul className="report-rows pc-arrive" data-quiet={quiet || undefined}>
         {rows.map((finding) => {
           const copy = controls.get(`${finding.module}:${finding.id}`);
           const verdict = verdictOf(finding);

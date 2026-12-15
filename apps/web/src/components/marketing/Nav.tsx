@@ -115,7 +115,8 @@ export function Nav() {
       ) : null}
       <nav className="st-nav mx-auto">
         <Link to="/" aria-label={t("mkt.homeLabel")} className="st-nav-home">
-          <Wordmark size={16} />
+          {/* Each page puts the word together again. */}
+          <Wordmark key={location.pathname} size={20} animate />
         </Link>
 
         <ul className="st-nav-links">

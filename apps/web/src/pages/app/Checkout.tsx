@@ -1,7 +1,9 @@
+import { type Invoice, SALES_TERMS_VERSION } from "@proofcore/contracts";
 import { CreditCard, ExternalLink, Loader2, Lock, Smartphone } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { Receipt } from "../../components/app/Receipt.js";
 import { Empty, ErrorState, Field, Loading } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
@@ -29,7 +31,7 @@ interface CheckoutMethods {
   sandbox: boolean;
   paymentAvailable: boolean;
   currencies: string[];
-  card: { available: boolean };
+  card: { available: boolean; currencies?: string[] };
   mobileMoney: {
     available: boolean;
     countries: string[];
@@ -50,6 +52,7 @@ interface CurrentSubscription {
   planName: string;
   entitled: boolean;
   currentPeriodEnd: string | null;
+  renewable?: boolean;
 }
 
 interface StartResponse {
@@ -59,6 +62,7 @@ interface StartResponse {
 
 interface PaymentStatus {
   intentId: string;
+  receiptId?: string;
   state: string;
   entitled: boolean;
   planKey: string;
@@ -131,6 +135,7 @@ export function Checkout() {
   const [loadError, setLoadError] = useState<ApiError | Error | null>(null);
 
   const [method, setMethod] = useState<Method>("card");
+  const [accepted, setAccepted] = useState(false);
   const [country, setCountry] = useState("");
   const [network, setNetwork] = useState("");
   const [phone, setPhone] = useState("");
@@ -189,18 +194,20 @@ export function Checkout() {
   const chosenNetwork = networks.find((entry) => entry.code === network) ?? networks[0];
 
   // Mobile money is charged in the currency of the wallet's country. A card takes the
-  // currency the link asked for when the provider can charge it, else the provider's first.
+  // currency the link asked for when a card can be charged in it, else the first it can.
+  const currencies =
+    method === "card" ? (methods.card.currencies ?? methods.currencies) : methods.currencies;
   const priceIn = (currency: string | undefined, wanted: Period) =>
     plan?.prices.find(
       (price) =>
         price.period === wanted &&
         price.amount.currency === currency &&
-        methods.currencies.includes(currency)
+        currencies.includes(currency)
     );
   const currency =
     method === "mobile_money" && chosenNetwork?.currency
       ? chosenNetwork.currency
-      : [search.get("currency")?.toUpperCase(), ...methods.currencies].find(
+      : [search.get("currency")?.toUpperCase(), ...currencies].find(
           (code) => code && priceIn(code, period)
         );
   const price = priceIn(currency, period);
@@ -225,15 +232,16 @@ export function Checkout() {
 
   const role = workspaces.find((workspace) => workspace.id === workspaceId)?.role;
   const currentRank = plans.find((entry) => entry.key === current.planKey)?.rank ?? 0;
+  const renewing = current.entitled && current.planKey === plan.key && current.renewable;
   const blocked = !methods.paymentAvailable
     ? fr
-      ? "Le paiement n'est pas encore activé sur ce service. Rien ne peut être débité."
-      : "Payment is not enabled on this service yet. Nothing can be charged."
+      ? "Cette offre ouvre prochainement. Rien n'est débité."
+      : "This plan opens soon. Nothing is charged."
     : role !== "owner" && role !== "admin"
       ? fr
         ? "Seul un propriétaire ou un administrateur de l'espace peut payer une offre."
         : "Only an owner or an admin of the workspace can pay for a plan."
-      : current.entitled && current.planKey === plan.key
+      : current.entitled && current.planKey === plan.key && !current.renewable
         ? fr
           ? `Cet espace a déjà l'offre ${plan.name}. Vous n'avez rien à payer.`
           : `This workspace is already on ${plan.name}. You have nothing to pay.`
@@ -287,6 +295,7 @@ export function Checkout() {
           currency: price.amount.currency,
           method,
           returnTo: "checkout",
+          acceptedTerms: SALES_TERMS_VERSION,
           ...(method === "mobile_money"
             ? { phone: phone.trim(), country, network: chosenNetwork?.code }
             : {}),
@@ -311,8 +320,8 @@ export function Checkout() {
           ? {
               intentId,
               text: fr
-                ? "Un paiement Mobile Money est déjà en cours pour cette offre. Terminez-le avant d'en ouvrir un autre."
-                : "A mobile money payment is already open for this plan. Finish it before starting another.",
+                ? "Un autre paiement est déjà en cours pour cette offre. Terminez-le avant d'en ouvrir un autre."
+                : "Another payment is already open for this plan. Finish it before starting another.",
             }
           : { text: errorText(caught, fr) }
       );
@@ -374,6 +383,12 @@ export function Checkout() {
               <dt>{fr ? "Renouvellement" : "Renewal"}</dt>
               <dd>{fr ? "Jamais automatique" : "Never automatic"}</dd>
             </div>
+            {renewing ? (
+              <div>
+                <dt>{fr ? "Jours restants" : "Days left"}</dt>
+                <dd>{fr ? "Conservés, la durée s'ajoute" : "Kept, the new period is added"}</dd>
+              </div>
+            ) : null}
           </dl>
           <p className="ws-hint">
             {fr
@@ -422,8 +437,8 @@ export function Checkout() {
               <Lock size={18} aria-hidden />
               <span>
                 {fr
-                  ? "Le numéro, la date et le code de votre carte se saisissent uniquement sur la page sécurisée de SasPay. PROOFCORE ne les voit jamais et ne les enregistre pas."
-                  : "Your card number, date and security code are typed only on SasPay's secure page. PROOFCORE never sees or stores them."}
+                  ? "Le numéro, la date et le code de votre carte se saisissent uniquement sur la page sécurisée de SasPay. PROOFCORE ne les voit jamais et ne les enregistre pas. Le débit se fait en dollars : votre banque applique son taux de change."
+                  : "Your card number, date and security code are typed only on SasPay's secure page. PROOFCORE never sees or stores them. The charge is in US dollars: your bank applies its exchange rate."}
               </span>
             </p>
           ) : (
@@ -522,12 +537,30 @@ export function Checkout() {
             </p>
           ) : null}
 
+          <label className="pay-terms">
+            <input
+              type="checkbox"
+              checked={accepted}
+              disabled={busy}
+              onChange={(event) => setAccepted(event.target.checked)}
+            />
+            <span>
+              {fr ? "J'accepte les " : "I accept the "}
+              <Link className="ws-link" to="/legal/sales" target="_blank">
+                {fr ? "conditions de vente" : "terms of sale"}
+              </Link>
+              {fr
+                ? " et je demande l'ouverture immédiate de l'offre."
+                : " and I ask for the plan to start at once."}
+            </span>
+          </label>
+
           <div className="scr-actions">
             <button
               type="submit"
               className="app-btn app-btn-primary pay-submit"
               data-haptic="selection"
-              disabled={busy || blocked !== null}
+              disabled={busy || blocked !== null || !accepted}
               aria-busy={busy}
             >
               {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
@@ -602,6 +635,18 @@ export function CheckoutReturn() {
   const [search] = useSearchParams();
   const intentId = search.get("intent") ?? "";
   const [status, setStatus] = useState<PaymentStatus | null>(null);
+  const [receipt, setReceipt] = useState<Invoice | null>(null);
+  const receiptId = status?.receiptId;
+  useEffect(() => {
+    if (!receiptId || !workspaceId) return;
+    // Without it the page still says the payment is confirmed; the receipt stays in Billing.
+    apiFetch<{ invoice: Invoice }>(
+      `/api/v1/billing/invoices/${receiptId}?workspaceId=${workspaceId}`
+    ).then(
+      (data) => setReceipt(data.invoice),
+      () => undefined
+    );
+  }, [receiptId, workspaceId]);
   const [accessUntil, setAccessUntil] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const [polls, setPolls] = useState(0);
@@ -723,8 +768,8 @@ export function CheckoutReturn() {
     failed: {
       title: fr ? "Paiement refusé" : "Payment declined",
       body: fr
-        ? "SasPay indique que ce paiement a échoué. Votre offre n'a pas changé. Écrivez-nous avec la référence ci-dessous pour rouvrir un paiement."
-        : "SasPay reports that this payment failed. Your plan has not changed. Write to us with the reference below to reopen a payment.",
+        ? "SasPay indique que ce paiement a échoué. Votre offre n'a pas changé. Vous pouvez réessayer, ou choisir un autre moyen de paiement."
+        : "SasPay reports that this payment failed. Your plan has not changed. You can try again, or choose another way to pay.",
     },
     closed: {
       title:
@@ -840,7 +885,7 @@ export function CheckoutReturn() {
               {fr ? "Ouvrir mon espace" : "Open my workspace"}
             </Link>
           ) : null}
-          {view === "closed" ? (
+          {view === "closed" || view === "failed" ? (
             <Link
               className="app-btn app-btn-primary"
               to={checkoutPath(status.planKey, status.period)}
@@ -848,7 +893,7 @@ export function CheckoutReturn() {
               {fr ? "Recommencer le paiement" : "Start the payment again"}
             </Link>
           ) : null}
-          {view === "failed" || view === "review" ? (
+          {view === "review" ? (
             <Link className="app-btn app-btn-primary" to="/support">
               {fr ? "Contacter l'assistance" : "Contact support"}
             </Link>
@@ -858,6 +903,7 @@ export function CheckoutReturn() {
           </Link>
         </div>
       </section>
+      {view === "paid" && receipt ? <Receipt invoice={receipt} printing /> : null}
     </div>
   );
 }

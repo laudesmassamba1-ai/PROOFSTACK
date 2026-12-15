@@ -188,7 +188,7 @@ export function PricingTable() {
           <h2 className="v2-title" data-rise="0">
             {fr ? "Essayez avant de payer" : "Try before you pay"}
           </h2>
-          <dl className="st-try">
+          <dl className="st-try" data-rise="1">
             <div>
               <dt>{fr ? "Sans compte" : "Without an account"}</dt>
               <dd>
@@ -256,8 +256,8 @@ export function PricingTable() {
           </section>
           <p className="st-foot-note">
             {fr
-              ? "« Bientôt » : la fonction n'existe pas encore. Lancer la CLI dans GitHub Actions fonctionne déjà, sur toutes les offres."
-              : "“Coming”: the feature does not exist yet. Running the CLI in GitHub Actions already works, on every plan."}
+              ? "La CLI tourne dans GitHub Actions, sur toutes les offres."
+              : "The CLI runs in GitHub Actions, on every plan."}
           </p>
         </details>
 
@@ -409,7 +409,7 @@ function UsageCalculator({
   const words = fr ? "tests en CLI par mois" : "CLI test runs a month";
 
   return (
-    <div className="st-calc">
+    <div className="st-calc" data-rise="1">
       <div>
         <label htmlFor="pricing-volume">
           {fr ? "Combien de tests lancez-vous en CLI ?" : "How many tests do you run from the CLI?"}

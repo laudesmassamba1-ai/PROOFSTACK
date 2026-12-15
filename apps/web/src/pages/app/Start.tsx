@@ -22,6 +22,7 @@ import { type ApiError, apiFetch } from "../../lib/api.js";
 import { openAssistant } from "../../lib/assistant.js";
 import { type AnyModule, parseModules, preferredModules } from "../../lib/modules.js";
 import { paywallOffer } from "../../lib/paywall.js";
+import { countVerdicts } from "../../lib/publicScan.js";
 import { announceDataChanged } from "../../lib/refresh.js";
 import { scanQuestion } from "../../lib/scanQuestion.js";
 import { type ScanStep, streamScan } from "../../lib/scanStream.js";
@@ -449,6 +450,7 @@ export function StartPage(): React.ReactElement {
             : "The request failed. The detail is in the page."
           : null
       }
+      failures={scan ? countVerdicts(scan.findings).fail : null}
       fr={fr}
       onClose={() => setLive(null)}
     />
@@ -525,6 +527,11 @@ export function StartPage(): React.ReactElement {
                 : "Enter a full address, for example yoursite.com."}
             </p>
           ) : null}
+          <p className="ws-hint">
+            {fr
+              ? "Analysez seulement un site que vous avez le droit de tester."
+              : "Only scan a site you are allowed to test."}
+          </p>
         </div>
 
         <ModulePicker value={modules} onChange={setModules} disabled={busy} />

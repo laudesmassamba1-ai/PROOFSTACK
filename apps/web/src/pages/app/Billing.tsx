@@ -1,11 +1,11 @@
-import { ChevronDown, Download, Loader2, RefreshCw } from "lucide-react";
+import { ChevronDown, Loader2, ReceiptText, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch, postJson } from "../../lib/api.js";
-import { periodLabel, planLabel, providerNote, statusLabel } from "../../lib/appLabels.js";
+import { periodLabel, planLabel, providerNote } from "../../lib/appLabels.js";
 import { formatDate, formatDay, formatMinor } from "../../lib/format.js";
 import { useSession } from "../../lib/session.js";
 
@@ -40,6 +40,7 @@ interface BillingData {
     pendingPlanKey: string | null;
     recurringSupported: boolean;
     renewalDueAt: string | null;
+    renewable?: boolean;
     provider: string;
   };
   entitlements: Record<string, number | boolean>;
@@ -590,16 +591,30 @@ export function Billing() {
                     type="button"
                     className={`app-btn ${isAdvised ? "app-btn-primary" : ""}`}
                     data-haptic="selection"
-                    disabled={isCurrent || busy !== null || !monthly}
-                    onClick={() => void choosePlan(plan)}
+                    disabled={(isCurrent && !sub.renewable) || busy !== null || !monthly}
+                    onClick={() =>
+                      isCurrent
+                        ? navigate(
+                            `/app/billing/checkout?plan=${plan.key}&period=${sub.period ?? "monthly"}`
+                          )
+                        : void choosePlan(plan)
+                    }
                   >
                     {busy === plan.key ? (
                       <Loader2 size={16} className="animate-spin" aria-hidden />
                     ) : null}
                     {isCurrent
-                      ? fr
-                        ? "Offre actuelle"
-                        : "Current plan"
+                      ? sub.renewable
+                        ? sub.state === "TRIALING"
+                          ? fr
+                            ? `Payer ${plan.name}`
+                            : `Pay for ${plan.name}`
+                          : fr
+                            ? `Renouveler ${plan.name}`
+                            : `Renew ${plan.name}`
+                        : fr
+                          ? "Offre actuelle"
+                          : "Current plan"
                       : isUpgrade
                         ? fr
                           ? `Passer à ${plan.name}`
@@ -781,19 +796,15 @@ export function Billing() {
                         <StatusBadge status={invoice.status} />
                       </td>
                       <td data-label={fr ? "Reçu" : "Receipt"} className="text-right">
-                        <button
-                          type="button"
+                        <Link
                           className="app-btn app-btn-sm"
-                          data-haptic="light"
+                          to={`/app/billing/receipt/${invoice.id}`}
                           aria-label={
-                            fr
-                              ? `Télécharger le reçu ${invoice.number}`
-                              : `Download receipt ${invoice.number}`
+                            fr ? `Voir le reçu ${invoice.number}` : `See receipt ${invoice.number}`
                           }
-                          onClick={() => downloadReceipt(invoice, currentName, fr)}
                         >
-                          <Download size={16} aria-hidden /> {fr ? "Reçu" : "Receipt"}
-                        </button>
+                          <ReceiptText size={16} aria-hidden /> {fr ? "Reçu" : "Receipt"}
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -892,56 +903,4 @@ export function Billing() {
       </section>
     </div>
   );
-}
-
-/**
- * Build a receipt as a downloadable text file.
- *
- * Deliberately not a PDF: a PDF generator is a dependency and a layout engine for a
- * document whose legal status is "receipt, not tax invoice". A plain, printable file
- * that states exactly what happened is more honest and more useful.
- */
-function downloadReceipt(
-  invoice: BillingData["invoices"][number],
-  planName: string,
-  fr: boolean
-): void {
-  const lines = fr
-    ? [
-        "PROOFCORE — REÇU DE PAIEMENT",
-        "",
-        `Numéro de reçu : ${invoice.number}`,
-        `Émis le         : ${formatDate(invoice.issuedAt)}`,
-        `Offre           : ${planName}`,
-        `Période        : du ${formatDay(invoice.periodStart)} au ${formatDay(invoice.periodEnd)}`,
-        `Montant         : ${formatMinor(invoice.total.minor, invoice.total.currency)}`,
-        `État            : ${statusLabel(invoice.status, true)}`,
-        "",
-        "Ce document est un reçu de paiement. Ce n'est pas une facture fiscale.",
-        invoice.taxNote ??
-          "Le traitement TVA/GST dépend de la juridiction du vendeur et de l'acheteur ; il n'a pas été évalué pour ce document.",
-        "",
-      ]
-    : [
-        "PROOFCORE — PAYMENT RECEIPT",
-        "",
-        `Receipt number : ${invoice.number}`,
-        `Issued         : ${formatDate(invoice.issuedAt)}`,
-        `Plan           : ${planName}`,
-        `Service period : ${formatDay(invoice.periodStart)} to ${formatDay(invoice.periodEnd)}`,
-        `Amount         : ${formatMinor(invoice.total.minor, invoice.total.currency)}`,
-        `Status         : ${invoice.status}`,
-        "",
-        "This document is a payment receipt. It is not a tax invoice.",
-        invoice.taxNote ??
-          "VAT/GST treatment depends on the jurisdiction of the seller and the buyer and has not been assessed for this document.",
-        "",
-      ];
-  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${invoice.number}.txt`;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }

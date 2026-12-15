@@ -21,6 +21,8 @@ export const en = {
   "nav.terms": "Terms",
   "nav.privacy": "Privacy",
   "nav.cookies": "Cookies",
+  "nav.notice": "Legal notice",
+  "nav.sales": "Terms of sale",
   "nav.signin": "Sign in",
   "nav.signup": "Start free",
   "nav.modules": "Modules",
@@ -240,8 +242,7 @@ export const en = {
   "pricing.plan.free.desc": "One project, the six modules at basic depth, standard reports.",
   "pricing.plan.starter.desc":
     "The six modules on one project, with the CLI and a month of history.",
-  "pricing.plan.developer.desc":
-    "Full module depth, the API and CLI, GitHub sync and 90-day history.",
+  "pricing.plan.developer.desc": "Full module depth, the API, the CLI and 90-day history.",
   "pricing.plan.team.desc": "Shared workspaces, client-ready reports and ten seats.",
   "pricing.plan.agency.desc": "Ten client workspaces, unlimited projects and fifty seats.",
   "pricing.plan.enterprise.desc":
@@ -266,7 +267,7 @@ export const en = {
   "footer.developers": "Developers",
   "footer.company": "Company",
   "footer.status": "Status",
-  "footer.rights": "© {year} PROOFCORE. All rights reserved.",
+  "footer.rights": "© {year} KICHUB. PROOFCORE is a KICHUB brand.",
   "footer.notAffiliated":
     "Six modules, one engine: global compatibility, journey reliability, export integrity, security, interface quality and public attack surface.",
   "footer.topics": "What people search us for",
@@ -393,6 +394,8 @@ export const fr: Messages = {
   "nav.terms": "Conditions",
   "nav.privacy": "Confidentialité",
   "nav.cookies": "Cookies",
+  "nav.notice": "Mentions légales",
+  "nav.sales": "Conditions de vente",
   "nav.signin": "Se connecter",
   "nav.signup": "Commencer gratuitement",
   "nav.modules": "Modules",
@@ -621,7 +624,7 @@ export const fr: Messages = {
   "pricing.plan.starter.desc":
     "Les six modules sur un projet, avec le CLI et un mois d'historique.",
   "pricing.plan.developer.desc":
-    "Toute la profondeur des modules, l'API et le CLI, la synchronisation GitHub et 90 jours d'historique.",
+    "Toute la profondeur des modules, l'API, la CLI et 90 jours d'historique.",
   "pricing.plan.team.desc": "Espaces partagés, rapports prêts pour vos clients et dix sièges.",
   "pricing.plan.agency.desc": "Dix espaces clients, projets illimités et cinquante sièges.",
   "pricing.plan.enterprise.desc":
@@ -646,7 +649,7 @@ export const fr: Messages = {
   "footer.developers": "Développeurs",
   "footer.company": "Entreprise",
   "footer.status": "Statut",
-  "footer.rights": "© {year} PROOFCORE. Tous droits réservés.",
+  "footer.rights": "© {year} KICHUB. PROOFCORE est une marque de KICHUB.",
   "footer.notAffiliated":
     "Six modules, un moteur : compatibilité mondiale, fiabilité des parcours, intégrité des exports, sécurité, qualité d'interface et surface d'attaque publique.",
   "footer.topics": "Ce qu'on nous cherche",

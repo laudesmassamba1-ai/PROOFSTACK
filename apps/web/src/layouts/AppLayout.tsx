@@ -43,7 +43,8 @@ import { CookieConsent } from "../components/app/CookieConsent.js";
 import { DesktopTools } from "../components/app/DesktopTools.js";
 import { InvitationBanner } from "../components/app/InvitationBanner.js";
 import { WindowControls } from "../components/app/WindowControls.js";
-import { Mark } from "../components/brand/Logo.js";
+import { Wordmark } from "../components/brand/Logo.js";
+import { LogoMotion } from "../components/brand/LogoMotion.js";
 import { ModuleShape } from "../components/brand/ModuleShape.js";
 import { useI18n } from "../i18n/index.js";
 import { API_BASE, apiFetch } from "../lib/api.js";
@@ -504,10 +505,12 @@ export function AppLayout() {
       <div className="app-shell app-centered-shell">
         <WindowControls floating />
         <div className="app-frame app-loading-frame">
-          <div className="app-loader" role="status" aria-live="polite" aria-label={t("ws.loading")}>
-            <span className="sr-only">{t("ws.loading")}</span>
+          <div className="pc-wait">
+            <LogoMotion state="loading" on="ink" size={64} status={t("ws.loading")} />
+            <p className="app-eyebrow" aria-hidden="true">
+              {t("ws.loading")}
+            </p>
           </div>
-          <p className="app-eyebrow">{t("ws.loading")}</p>
         </div>
       </div>
     );
@@ -534,8 +537,7 @@ export function AppLayout() {
               className="app-brand-lockup"
               aria-label={`${locale === "fr" ? "PROOFCORE espace de travail" : "PROOFCORE workspace"} ${t("ws.shell.beta")}`}
             >
-              <Mark size={30} />
-              <span className="pc-wordmark app-brand-word">PROOFCORE</span>
+              <Wordmark className="app-brand-word" size={17} animate />
               <span className="app-beta" aria-hidden="true">
                 {t("ws.shell.beta")}
               </span>
@@ -622,8 +624,7 @@ export function AppLayout() {
       <div className="app-frame">
         <header className="app-topbar">
           <NavLink to="/app" className="app-brand-lockup">
-            <Mark size={30} />
-            <span className="pc-wordmark app-brand-word">PROOFCORE</span>
+            <Wordmark className="app-brand-word" size={17} animate />
             <span className="app-beta" aria-hidden="true">
               {t("ws.shell.beta")}
             </span>
@@ -872,8 +873,7 @@ export function AppLayout() {
         >
           <div className="app-mobile-head">
             <div className="app-brand-lockup">
-              <Mark size={34} />
-              <span className="pc-wordmark app-brand-word">PROOFCORE</span>
+              <Wordmark className="app-brand-word" size={17} animate />
             </div>
             <button
               type="button"

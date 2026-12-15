@@ -2,15 +2,17 @@
  * Direction « encre et rouge ».
  *
  * It extends the existing system: ink, proof paper, one signal red, hard corners. What it
- * adds is a display voice (Archivo, already served from /fonts), semantic statuses that are
+ * adds is a display voice (Funnel Display, served from /fonts), semantic statuses that are
  * shapes before they are colours, and the painted object of the home page.
  * Nothing in global.css is replaced; see docs/design/DA.md.
  */
 :root {
-  --v2-display: "Archivo", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --v2-display: "Funnel Display", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  /* The name, results and short labels: the face of a test report. */
+  --v2-report: "Martian Mono", "JetBrains Mono", ui-monospace, monospace;
   --v2-measure: 62ch;
   --v2-gutter: clamp(1.25rem, 4vw, 4rem);
-  --v2-step-display: clamp(3.4rem, 10.2vw, 10rem);
+  --v2-step-display: clamp(3rem, 7.6vw, 7.5rem);
   --v2-step-title: clamp(2.1rem, 5vw, 4.6rem);
   --v2-step-section: clamp(1.5rem, 2.4vw, 2.1rem);
   --v2-step-lede: clamp(1.1rem, 1.45vw, 1.35rem);
@@ -43,15 +45,14 @@
 .v2-title,
 .v2-heading {
   font-family: var(--v2-display);
-  font-weight: 800;
+  font-weight: 700;
   text-wrap: balance;
 }
 .v2-display {
   font-size: var(--v2-step-display);
   font-stretch: 88%;
-  line-height: 0.88;
-  letter-spacing: -0.035em;
-  word-spacing: 0.06em;
+  line-height: 0.94;
+  letter-spacing: -0.04em;
 }
 .v2-display > span {
   display: block;
@@ -311,7 +312,7 @@
   padding-block: 7rem 5rem;
 }
 .home-chapter {
-  min-height: 125svh;
+  min-height: 100svh;
 }
 .home-lede,
 .home-body {
@@ -351,7 +352,7 @@
   border-bottom: 2px solid #0b0b0b;
   font-family: var(--v2-display);
   font-size: 1.5rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .proof-sheet li {
@@ -411,7 +412,7 @@
   font-family: var(--v2-display);
   font-size: clamp(3.5rem, 8vw, 7.5rem);
   font-stretch: 84%;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 0.9;
 }
@@ -479,6 +480,12 @@
   .home-hero,
   .home-chapter {
     align-items: flex-end;
+  }
+  .home-hero,
+  .st-hero[data-painted] {
+    /* Room for the painted object, above the words. */
+    padding-top: calc(21.5svh + 25vw);
+    align-items: flex-start;
   }
   .home-chapter {
     min-height: 112svh;
@@ -586,7 +593,7 @@
   font-family: var(--v2-display);
   font-size: clamp(1.9rem, 4.5vw, 3rem);
   font-stretch: 92%;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
@@ -734,7 +741,7 @@
   text-transform: none;
 }
 .app-shell .app-page-title {
-  font-weight: 800;
+  font-weight: 700;
   font-stretch: 92%;
   letter-spacing: -0.03em;
   text-wrap: balance;
@@ -872,7 +879,7 @@
   font-family: var(--v2-display);
   font-size: 5rem;
   font-stretch: 84%;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 0.95;
 }
@@ -899,7 +906,7 @@
   font-family: var(--v2-display);
   font-size: clamp(2.2rem, 3.4vw, 3rem);
   font-stretch: 88%;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.035em;
 }
 
@@ -979,7 +986,7 @@
 .module-card h3 {
   font-family: var(--v2-display);
   font-size: 1.5rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
 }
@@ -1086,7 +1093,7 @@
 .app-shell :is(.app-section-title, .app-workbench-title) {
   font-family: var(--v2-display);
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   text-transform: none;
 }

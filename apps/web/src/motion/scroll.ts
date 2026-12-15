@@ -7,7 +7,7 @@ import { prefersReducedMotion } from "./tokens.js";
  * without it, so a slow network costs an effect and never a sentence. An element already
  * on screen when GSAP arrives is left alone, which is what keeps the first screen still.
  *
- * A title comes up line by line, once. What follows it is tied to the scroll and stays quiet.
+ * A title comes up line by line, once. What follows it arrives as soon as it enters the screen.
  */
 export function revealOnScroll(root: HTMLElement): () => void {
   if (prefersReducedMotion()) return () => undefined;
@@ -42,7 +42,7 @@ export function revealOnScroll(root: HTMLElement): () => void {
               stagger: 0.09,
               // The heading goes back to plain text: a later resize wraps it as usual.
               onComplete: () => split.revert(),
-              scrollTrigger: { trigger: element, start: "top 88%", once: true },
+              scrollTrigger: { trigger: element, start: "top 96%", once: true },
             }
           );
           continue;
@@ -50,17 +50,15 @@ export function revealOnScroll(root: HTMLElement): () => void {
         const order = Number(element.dataset.rise) || 0;
         gsap.fromTo(
           element,
-          { y: 56 + order * 18, opacity: 0 },
+          { y: 24, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            ease: "power2.out",
-            scrollTrigger: {
-              trigger: element,
-              start: "top 96%",
-              end: `top ${Math.max(76, 84 - order * 3)}%`,
-              scrub: 0.4,
-            },
+            duration: 0.5,
+            delay: Math.min(order, 4) * 0.06,
+            ease: "power3.out",
+            // As soon as it enters: a reader never meets an empty place where a sentence is.
+            scrollTrigger: { trigger: element, start: "top 98%", once: true },
           }
         );
       }

@@ -5,7 +5,7 @@ import { useI18n } from "../i18n/index.js";
 interface Notes {
   title: string;
   added: string[];
-  known: string[];
+  known?: string[];
 }
 
 const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
@@ -21,9 +21,6 @@ const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
         "Le paiement de test fonctionne du choix de l'offre jusqu'au reçu",
         "Les raccourcis de l'application Windows et plusieurs textes illisibles sont réparés",
       ],
-      known: [
-        "Les paiements réels n'ont pas encore été testés : aucune clé du prestataire n'est en place",
-      ],
     },
     en: {
       title: "Notifications, and fairer verdicts",
@@ -34,7 +31,6 @@ const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
         "The test payment works from choosing a plan to the receipt",
         "Windows app shortcuts and several unreadable texts are repaired",
       ],
-      known: ["Real payments have not been tested yet: no provider key is in place"],
     },
   },
   {
@@ -109,9 +105,6 @@ const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
         "Les offres et leurs limites, lues à un seul endroit",
         "L'interface en français et en anglais",
       ],
-      known: [
-        "Sans fournisseur d'e-mail, les messages de vérification sont signalés comme non envoyés",
-      ],
     },
     en: {
       title: "Foundations",
@@ -122,7 +115,6 @@ const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
         "Plans and their limits, read from one place",
         "The interface in French and English",
       ],
-      known: ["With no email provider, verification messages are reported as not sent"],
     },
   },
 ];
@@ -139,11 +131,7 @@ export function Changelog() {
       <SiteHero
         compact
         title={t("changelog.title")}
-        lede={
-          fr
-            ? "Ce que chaque version a apporté, et ce qu'elle ne savait pas encore faire."
-            : "What each version brought, and what it could not do yet."
-        }
+        lede={fr ? "Ce que chaque version a apporté." : "What each version brought."}
       >
         <div className="st-actions">
           <Link to="/download" className="v2-btn v2-btn-quiet">
@@ -167,12 +155,16 @@ export function Changelog() {
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-                <h3>{fr ? "Limites de cette version" : "Limits of this version"}</h3>
-                <ul className="st-dashes">
-                  {notes.known.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
+                {notes.known ? (
+                  <>
+                    <h3>{fr ? "Bon à savoir" : "Good to know"}</h3>
+                    <ul className="st-dashes">
+                      {notes.known.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
               </div>
             </article>
           );

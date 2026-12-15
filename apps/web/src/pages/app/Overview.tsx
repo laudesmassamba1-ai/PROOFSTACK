@@ -5,6 +5,7 @@ import { StackedBars } from "../../components/app/charts.js";
 import { ModulePassRates } from "../../components/app/Insights.js";
 import { KpiCard } from "../../components/app/KpiCards.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
+import { Mark } from "../../components/brand/Logo.js";
 import { PaintedShape } from "../../components/brand/PaintedShape.js";
 import { ScanField } from "../../components/v2/ScanField.js";
 import { ScoreDisc } from "../../components/v2/ScoreDisc.js";
@@ -311,11 +312,17 @@ export function Overview() {
             onScan={(url) => navigate(scanPath(url), { state: { run: true } })}
           />
         </div>
-        <ScoreDisc
-          rate={sealRate}
-          label={fr ? "réussis, hors alertes" : "passed, warnings aside"}
-          empty={fr ? "Non testé" : "Not tested"}
-        />
+        {hasRuns ? (
+          <ScoreDisc
+            rate={sealRate}
+            label={fr ? "réussis, hors alertes" : "passed, warnings aside"}
+            empty={fr ? "Non testé" : "Not tested"}
+          />
+        ) : (
+          <div className="situation-mark" aria-hidden="true">
+            <Mark size={250} animate />
+          </div>
+        )}
       </section>
 
       <div className="kpi-grid app-kpi-grid">{kpiCards}</div>
@@ -469,7 +476,7 @@ export function Overview() {
                     <th>{fr ? "Constats" : "Findings"}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="ws-arrive">
                   {data.recentRuns.map((run) => (
                     <tr key={run.id}>
                       <td>

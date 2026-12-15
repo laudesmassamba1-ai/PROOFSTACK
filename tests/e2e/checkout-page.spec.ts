@@ -39,6 +39,14 @@ async function noCardField(page: Page): Promise<void> {
   await expect(page.getByLabel(/numéro de carte|card number|cvv|cvc|expir/i)).toHaveCount(0);
 }
 
+/** Nobody pays without ticking the terms of sale: the button stays closed until then. */
+async function acceptTerms(page: Page): Promise<void> {
+  const submit = page.locator(".pay-submit");
+  await expect(submit).toBeDisabled();
+  await page.getByRole("checkbox", { name: /conditions de vente|terms of sale/ }).check();
+  await expect(submit).toBeEnabled();
+}
+
 async function noOverflow(page: Page): Promise<void> {
   const extra = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -65,6 +73,7 @@ test("card: test notice, secure-page wording, settle, plan active", async ({ pag
   await page.getByRole("button", { name: "Un mois" }).click();
   await expect(amount).toHaveText(monthly);
 
+  await acceptTerms(page);
   await page.getByRole("button", { name: "Payer par carte sur la page sécurisée" }).click();
   await expect(page).toHaveURL(/\/checkout\/return\?intent=/);
   await expect(page.getByRole("heading", { name: "Paiement en attente" })).toBeVisible();
@@ -88,12 +97,14 @@ test("card: a cancelled payment grants nothing and can be started again", async 
   await open(page, "pay-cancel", "en");
   await page.goto("/app/billing/checkout?plan=developer&period=monthly");
   const pay = page.getByRole("button", { name: "Pay by card on the secure page" });
+  await acceptTerms(page);
   await pay.click();
   await page.getByRole("button", { name: "cancelled", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Payment cancelled" })).toBeVisible();
   await expect(page.getByText(/plan activated/)).toHaveCount(0);
 
   await page.getByRole("link", { name: "Start the payment again" }).click();
+  await acceptTerms(page);
   await pay.click();
   await expect(page.getByRole("heading", { name: "Payment pending" })).toBeVisible();
   await page.getByRole("button", { name: "success", exact: true }).click();
@@ -111,6 +122,7 @@ test("mobile money: keyboard choice, phone errors, then a request to the phone",
 
   const send = page.getByRole("button", { name: "Envoyer la demande sur mon téléphone" });
   const phone = page.getByLabel("Numéro de téléphone");
+  await acceptTerms(page);
   await send.click();
   await expect(page.getByText("Saisissez le numéro du compte Mobile Money.")).toBeVisible();
   await expect(phone).toBeFocused();
@@ -147,11 +159,13 @@ test("a non-empty provider URL is followed; an unsafe one is not", async ({ page
   );
   const pay = page.getByRole("button", { name: "Pay by card on the secure page" });
   await page.goto("/app/billing/checkout?plan=developer&period=monthly");
+  await acceptTerms(page);
   await pay.click();
   await expect(page.getByRole("heading", { name: "Payment not found" })).toBeVisible();
 
   redirectUrl = "https://pay.saspay.me/checkout/stub";
   await page.goto("/app/billing/checkout?plan=developer&period=monthly");
+  await acceptTerms(page);
   await pay.click();
   await expect(page.getByRole("heading", { name: "Hosted page stub" })).toBeVisible();
 });
@@ -188,6 +202,7 @@ test("the checkout holds at 1440, 768 and 390 px", async ({ page }, info) => {
     await expect(page.getByRole("radio", { name: /Carte bancaire/ })).toBeChecked();
     await shoot("carte", width);
     await page.getByRole("radio", { name: /Mobile Money/ }).check();
+    await acceptTerms(page);
     await page.getByRole("button", { name: /Envoyer la demande/ }).click();
     await expect(page.getByText("Saisissez le numéro du compte Mobile Money.")).toBeVisible();
     await shoot("mobile-money", width);
