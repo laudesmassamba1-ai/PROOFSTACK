@@ -210,6 +210,8 @@ interface SharedTab {
   lastUsed: number;
 }
 
+/** Pages drawn at once in one session: four tabs on the same site, as a person might have. */
+const READING_TABS = 4;
 const SHARED_IDLE_MS = 5 * 60_000;
 
 /** Addresses a page may make our browser reach: public ones, unless this run allows more. */
@@ -438,10 +440,23 @@ async function agentOf(page: SharedTab["page"]): Promise<{ userAgent?: string }>
   return typeof agent === "string" && agent ? { userAgent: agent } : {};
 }
 
+interface Reader {
+  id: string;
+  page: SessionPage;
+  busy: boolean;
+  /** Settles when the page it is reading is done. */
+  idle: Promise<unknown>;
+}
+
 export function createSessionRenderer<P extends SessionPage>(
   host: TabHost<P>
 ): PageRenderer & { close(): Promise<void> } {
   let shared: SharedTab | null = null;
+  /** More tabs of the same session, for pages that only have to be read. */
+  let readers: Reader[] = [];
+  const queue: (() => void)[] = [];
+  /** The site keeps its session in one tab's own storage: no other tab is signed in. */
+  let oneTab = false;
   /** Where this session has proved a sign-in, and the cookie it got there. */
   let provedOrigin: string | null = null;
   /** The session's cookies as the browser holds them now, without the analytics ones. */
@@ -451,6 +466,31 @@ export function createSessionRenderer<P extends SessionPage>(
       .map((item) => `${item.name}=${item.value}`)
       .join("; ");
 
+  async function closeTabs(): Promise<void> {
+    const open = [...readers.map((reader) => reader.id), ...(shared ? [shared.id] : [])];
+    readers = [];
+    shared = null;
+    // The session's own tab goes last: the others live in it.
+    for (const id of open) await host.close(id).catch(() => undefined);
+  }
+
+  /**
+   * A browser draws only its front tab: behind a reading tab, the session's own tab never
+   * finishes a click or a picture. Whoever acts in it sends the reading tabs away first.
+   */
+  async function inFront(): Promise<SharedTab> {
+    const current = await tab();
+    while (readers.length > 0) {
+      const leaving = readers;
+      await Promise.all(leaving.map((reader) => reader.idle));
+      readers = readers.filter((reader) => !leaving.includes(reader));
+      for (const reader of leaving) await host.close(reader.id).catch(() => undefined);
+    }
+    // Pages that were waiting for one of those tabs open their own.
+    for (const wake of queue.splice(0)) wake();
+    return current;
+  }
+
   async function tab(): Promise<SharedTab> {
     // A signed-in tab is never retired for being idle: a long crawl over HTTP leaves it alone
     // for minutes, and closing it would sign the scan out of the site.
@@ -458,7 +498,7 @@ export function createSessionRenderer<P extends SessionPage>(
       shared.lastUsed = Date.now();
       return shared;
     }
-    if (shared) await host.close(shared.id).catch(() => undefined);
+    if (shared) await closeTabs();
     const opened = await host.open();
     shared = { id: opened.id, page: opened.page, lastUsed: Date.now() };
     return shared;
@@ -480,14 +520,57 @@ export function createSessionRenderer<P extends SessionPage>(
     return next;
   }
 
+  /**
+   * Read a page in any free tab of the session. Each tab does one page at a time, so a page
+   * is still the page it claims to be; several tabs do several pages.
+   */
+  async function reading<T>(work: (page: SessionPage) => Promise<T>): Promise<T> {
+    if (oneTab) return serialize(async () => work((await tab()).page));
+    const owner = await serialize(tab);
+    for (;;) {
+      const free = readers.find((reader) => !reader.busy);
+      if (free) {
+        free.busy = true;
+        const done = work(free.page);
+        free.idle = done.catch(() => undefined);
+        try {
+          return await done;
+        } finally {
+          free.busy = false;
+          queue.shift()?.();
+        }
+      }
+      if (readers.length < READING_TABS) {
+        // Its place is taken before it is open, so two pages never open the same one.
+        const opening = host.open(owner.id);
+        const reader: Reader = {
+          id: "",
+          page: owner.page,
+          busy: true,
+          idle: opening.catch(() => undefined),
+        };
+        readers.push(reader);
+        try {
+          Object.assign(reader, await opening);
+        } catch (error) {
+          readers = readers.filter((other) => other !== reader);
+          queue.shift()?.();
+          throw error;
+        } finally {
+          reader.busy = false;
+        }
+        continue;
+      }
+      await new Promise<void>((resolve) => queue.push(resolve));
+    }
+  }
+
   return {
     async close() {
       await browserWork;
-      if (!shared) return;
-      const { id } = shared;
-      shared = null;
+      await closeTabs();
       provedOrigin = null;
-      await host.close(id).catch(() => undefined);
+      oneTab = false;
     },
 
     visit(input) {
@@ -526,8 +609,8 @@ export function createSessionRenderer<P extends SessionPage>(
     },
 
     render(input) {
-      return serialize(async () => {
-        const current = await tab();
+      return reading(async (page) => {
+        const current = { page };
         const state = await current.page.navigate(input.url, {
           timeoutMs: input.timeoutMs ?? 20_000,
           settle: false,
@@ -582,7 +665,7 @@ export function createSessionRenderer<P extends SessionPage>(
 
     signIn(input) {
       return serialize(async () => {
-        const current = await tab();
+        const current = await inFront();
         await current.page.navigate(input.url, {
           timeoutMs: input.timeoutMs ?? 20_000,
           settle: true,
@@ -721,6 +804,9 @@ export function createSessionRenderer<P extends SessionPage>(
         const after = { hasPassword: (await traces(current.page))?.hasPassword === true };
         if (ok) {
           provedOrigin = new URL(landedOn).origin;
+          oneTab =
+            (await current.page.evaluateScript("sessionStorage.length > 0").catch(() => true)) ===
+            true;
         }
         if (ok) await tell("landed");
         return {
@@ -749,7 +835,7 @@ export function createSessionRenderer<P extends SessionPage>(
      */
     explore(input) {
       return serialize(async () => {
-        const current = await tab();
+        const current = await inFront();
         await current.page.navigate(input.url, {
           timeoutMs: input.timeoutMs ?? 20_000,
           settle: true,

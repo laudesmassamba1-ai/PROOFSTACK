@@ -347,6 +347,8 @@ export interface ScanOptions {
     bytes: number;
     durationMs: number;
     contentType?: string;
+    /** What the server sent, when a browser has already drawn `html` from it. */
+    served?: { html: string; bytes: number };
   };
 }
 
@@ -1479,7 +1481,10 @@ export async function scanPage(rawUrl: string, options: ScanOptions = {}): Promi
   // called at most once, only for shells, and a failure keeps the server response.
   let rendered = false;
   let served: { html: string; bytes: number } | undefined;
-  if (html && options.renderer) {
+  if (html && options.document?.served) {
+    served = options.document.served;
+    rendered = true;
+  } else if (html && options.renderer) {
     try {
       const view = await options.renderer.render({
         url: finalUrl.toString(),

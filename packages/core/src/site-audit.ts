@@ -767,6 +767,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       ...(renderer === undefined ? {} : { renderer }),
       // Public pages are read again for the links only a member sees, outside the budget.
       ...(base.maxPages === undefined ? {} : { maxPages: base.maxPages + known.length }),
+      known: new Map(known.map((page) => [normalizeUrl(page.url), page])),
       exclude: [...(base.exclude ?? []), ...forms.map((page) => exactly(page.url))],
       // A signed-in landing page is a seed, not a link from the public home: without it a
       // private application is invisible to the crawl even though the session is valid.
@@ -889,6 +890,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           ...(options.modules === undefined ? {} : { modules: options.modules }),
           document: {
             html: page.html,
+            ...(page.served === undefined ? {} : { served: page.served }),
             headers: new Headers(page.headers ?? {}),
             url: page.finalUrl,
             status: page.status,

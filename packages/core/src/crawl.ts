@@ -32,6 +32,8 @@ export interface CrawlPage {
   durationMs: number;
   depth: number;
   html: string;
+  /** What the server sent, when `html` is the document a browser drew from it. */
+  served?: { html: string; bytes: number };
   /**
    * Response headers, kept so the page can be measured without a second request.
    * `set-cookie` is reduced to its flags: a cookie value is a session, not evidence.
@@ -56,6 +58,11 @@ export interface CrawlOptions {
   maxBytesPerPage?: number;
   /** Follow links outside the start origin. Off by default. */
   allowExternal?: boolean;
+  /**
+   * Pages read before this session, by address. One the server still answers with the same
+   * links shows nothing new to this account: its drawn document is reused.
+   */
+  known?: ReadonlyMap<string, CrawlPage>;
   /** Extra URLs to read before following links (a sitemap, a known path). */
   seedUrls?: string[];
   /**
@@ -355,7 +362,14 @@ export async function crawlSite(
       // A single-page application serves the same shell for every route and keeps its
       // links in the JavaScript-rendered DOM. Without a browser the crawl sees no link
       // and stops at one page; with one, read the real document and follow its routes.
-      if (options.renderer && (hashRoute || isClientShell(text))) {
+      const before = options.known?.get(normalizeUrl(url));
+      const linksOf = (html: string) =>
+        readLinks(html, response.url || url, origin, followHashRoutes).internal.join();
+      if (before?.served && !hashRoute && linksOf(before.served.html) === linksOf(text)) {
+        documentHtml = before.html;
+        page.html = before.html;
+        page.served = before.served;
+      } else if (options.renderer && (hashRoute || isClientShell(text))) {
         try {
           const view = await options.renderer.render({
             url: response.url || url,
@@ -364,6 +378,7 @@ export async function crawlSite(
           });
           if (view && (hashRoute || view.html.length > text.length)) {
             documentHtml = view.html;
+            page.served = { html: text, bytes };
             page.html = view.html;
             page.finalUrl = view.finalUrl;
             page.status = view.status;

@@ -103,10 +103,16 @@ function cookieProblems(cookie: string): string[] {
   return problems;
 }
 
+/** One expression per attribute name: a long page asks for the same few thousands of times. */
+const ATTRIBUTE = new Map<string, RegExp>();
+
 function attrValue(tag: string, name: string): string | null {
-  const match = tag.match(
-    new RegExp(`\\s${name}\\s*=\\s*(?:(["'])([\\s\\S]*?)\\1|([^\\s>]+))`, "i")
-  );
+  let expression = ATTRIBUTE.get(name);
+  if (expression === undefined) {
+    expression = new RegExp(`\\s${name}\\s*=\\s*(?:(["'])([\\s\\S]*?)\\1|([^\\s>]+))`, "i");
+    ATTRIBUTE.set(name, expression);
+  }
+  const match = tag.match(expression);
   return match ? (match[2] ?? match[3] ?? "") : null;
 }
 
