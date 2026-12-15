@@ -1,4 +1,3 @@
-import { maskForPreview } from "./free-preview.js";
 import {
   buildFinding,
   compareFindings,
@@ -7,6 +6,7 @@ import {
   type FindingStatus,
   findingKey,
 } from "@proofcore/core";
+import { maskForPreview } from "./free-preview.js";
 import type { Services } from "./http/services.js";
 import type { AnalysisRecord } from "./store/app-store.js";
 
@@ -238,8 +238,10 @@ function pack(findings: Finding[], analysis: AnalysisRecord, mask = true) {
  */
 export async function findingsForAnalysis(
   services: Services,
-  analysis: AnalysisRecord
+  analysis: AnalysisRecord,
+  options: { mask?: boolean } = {}
 ): Promise<{ findings: Finding[]; measuredModules: string[]; loaded: boolean }> {
+  const mask = options.mask !== false;
   if (analysis.pageAuditId) {
     const row = await services.store.getPageAudit(analysis.workspaceId, analysis.pageAuditId);
     if (!row) return { findings: [], measuredModules: [], loaded: false };
@@ -247,7 +249,7 @@ export async function findingsForAnalysis(
     return pack(
       findingsFromPayload(payload, analysis, targetUrl(analysis)),
       analysis,
-      !alreadyPreviewed(payload)
+      mask && !alreadyPreviewed(payload)
     );
   }
   // An analysis created through the API or the CLI carries its result on the row itself.
@@ -258,14 +260,14 @@ export async function findingsForAnalysis(
     const packed = pack(
       findingsFromPayload(analysis.result, analysis, targetUrl(analysis)),
       analysis,
-      !alreadyPreviewed(analysis.result)
+      mask && !alreadyPreviewed(analysis.result)
     );
     if (packed.findings.length > 0) return packed;
   }
   if (analysis.runId) {
     const report = await services.store.getReportByRunId(analysis.workspaceId, analysis.runId);
     if (!report) return { findings: [], measuredModules: [], loaded: false };
-    return pack(findingsFromPayload(report, analysis, targetUrl(analysis)), analysis);
+    return pack(findingsFromPayload(report, analysis, targetUrl(analysis)), analysis, mask);
   }
   return { findings: [], measuredModules: [], loaded: false };
 }

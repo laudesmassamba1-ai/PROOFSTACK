@@ -170,8 +170,10 @@ export async function isWithheld(
 ): Promise<boolean> {
   const analysis = analysisId ? await services.store.getAnalysis(workspaceId, analysisId) : null;
   if (!analysis) return false;
+  // `all` must be the unmasked list: a finding the free offer withholds must still be
+  // found here, or the tool answers "not found" instead of naming the withholding.
   const [all, readable] = await Promise.all([
-    findingsForAnalysis(services, analysis),
+    findingsForAnalysis(services, analysis, { mask: false }),
     readableFindings(services, analysis),
   ]);
   return (
