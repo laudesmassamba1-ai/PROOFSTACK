@@ -110,6 +110,15 @@ export interface PageRenderer {
     timeoutMs?: number;
   }): Promise<{ name: string; url: string; html: string; status: number }[]>;
   /**
+   * Show one crawled page as the browser sees it, in the session of the scan: the report
+   * says a page was examined, and the person can see which one.
+   */
+  look?(input: {
+    url: string;
+    allowPrivate?: boolean;
+    timeoutMs?: number;
+  }): Promise<{ picture: string; url: string } | null>;
+  /**
    * Use the page like a person: scroll, keyboard, phone, menus, journeys. See `visit.ts`.
    * A deployment without a browser leaves it out, and the report says no gesture was made.
    */

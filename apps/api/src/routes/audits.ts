@@ -225,46 +225,74 @@ const scanSchema = z
 const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
 
 /**
- * The engine's progress, in French.
- *
- * The engine emits `{step, page, done, total, status}` in English; the app writes its own
- * sentence from those fields. Printing the engine's string here would leak English into a
- * French interface — the same defect the billing page had with its usage labels.
+ * The phases of a whole-site scan that deserve a line of their own: signing in, finding the
+ * pages, examining each one. Everything here is a count or a path the engine reported.
  */
-function progressLine(
-  event: {
-    step: string;
-    page?: string;
-    done?: number;
-    total?: number;
-    status?: number;
-    ok?: boolean;
-  },
-  withLogin: boolean
-): string {
-  const path = event.page === undefined ? null : safePath(event.page);
-  switch (event.step) {
-    case "login":
-      if (event.ok === true) {
-        return "connexion établie, la session est vérifiée sur une page qui l'exige";
-      }
-      return event.ok === false
-        ? "connexion refusée : le scan couvre la surface publique"
-        : "connexion en cours";
-    case "scan":
-      return "mesure de la page demandée, tous les contrôles";
-    case "crawl":
-      return `lecture de ${path ?? "la racine"}${event.status === undefined ? "" : ` (HTTP ${event.status})`}${
-        event.done === undefined ? "" : ` · ${event.done} adresse(s) vues`
-      }`;
-    case "measure":
-      if (event.done === 0) return `${event.total ?? 0} autre(s) page(s) à mesurer`;
-      return `mesure de ${path ?? "la page"}${event.done === undefined ? "" : ` (${event.done}/${event.total ?? "?"})`}`;
-    case "score":
-      return "calcul de la note et de la couverture";
-    default:
-      return withLogin ? "lecture du site" : "lecture de la page";
+export function sitePhase(event: {
+  step: string;
+  page?: string;
+  done?: number;
+  total?: number;
+  ok?: boolean;
+}): {
+  id: string;
+  label: string;
+  labelEn: string;
+  status: "running" | "done" | "failed";
+  detail?: string;
+  detailEn?: string;
+} | null {
+  const path = event.page === undefined ? "" : safePath(event.page);
+  if (event.step === "login") {
+    const status = event.ok === undefined ? "running" : event.ok ? "done" : "failed";
+    return {
+      id: "login",
+      label: "Se connecte au site",
+      labelEn: "Signs in to the site",
+      status,
+      ...(event.ok === undefined
+        ? {}
+        : event.ok
+          ? { detail: "Session ouverte", detailEn: "Session open" }
+          : {
+              detail: "Connexion refusée : seules les pages publiques seront lues",
+              detailEn: "Sign-in refused: only the public pages will be read",
+            }),
+    };
   }
+  if (event.step === "crawl" && event.done !== undefined) {
+    return {
+      id: "crawl",
+      label: "Cherche les pages du site",
+      labelEn: "Looks for the pages of the site",
+      status: "running",
+      detail: `${path} · ${plural(event.done, "adresse vue", "adresses vues")}`,
+      detailEn: `${path} · ${event.done === 1 ? "1 address" : `${event.done} addresses`} seen`,
+    };
+  }
+  // With pictures, the page being shown leads; the measurement itself is much faster.
+  if (event.step === "look" && event.done !== undefined) {
+    return {
+      id: "look",
+      label: `Regarde ${path}`,
+      labelEn: `Looks at ${path}`,
+      status: "running",
+      detail: `${event.done} sur ${event.total}`,
+      detailEn: `${event.done} of ${event.total}`,
+    };
+  }
+  if (event.step === "measure" && event.done !== undefined && event.total) {
+    const finished = event.done >= event.total;
+    return {
+      id: "measure",
+      label: "Contrôle chaque page",
+      labelEn: "Checks every page",
+      status: finished ? "done" : "running",
+      detail: `${event.done} sur ${event.total}`,
+      detailEn: `${event.done} of ${event.total}`,
+    };
+  }
+  return null;
 }
 
 function safePath(url: string): string {
@@ -423,6 +451,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       const login = await withRendererSession(services.renderer, (renderer) =>
         detectLoginWall(target.toString(), {
           timeoutMs: 10_000,
+          allowPrivate: ALLOW_PRIVATE_SCANS,
           ...(renderer === undefined ? {} : { renderer }),
         })
       );
@@ -565,6 +594,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
       ) => emit({ type: "step", id, label, status, ...(detail ? { detail } : {}) });
 
       let stored = false;
+      let closePhases = async (_status: "done" | "failed") => {};
       try {
         const scanStartedAt = services.clock().toISOString();
         await emit({ type: "start", browser: services.renderer?.visit !== undefined });
@@ -580,15 +610,31 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
         const plan = services.renderer?.visit
           ? await visitPlanner(services, { workspaceId: workspace.id, userId: user.id })
           : undefined;
+        const phases = new Map<string, NonNullable<ReturnType<typeof sitePhase>>>();
+        /** The engine has answered, or failed: no phase of it is still running. */
+        closePhases = async (status: "done" | "failed") => {
+          for (const phase of phases.values()) {
+            await emit({
+              type: "step",
+              ...phase,
+              status,
+              ...(phase.id === "look"
+                ? { label: "Regarde les pages", labelEn: "Looks at the pages" }
+                : {}),
+            }).catch(() => undefined);
+          }
+          phases.clear();
+        };
         const run = await runScan(
           body,
           target,
           (event) => {
-            void step(
-              "fetch",
-              `  ${progressLine(event, body.login !== undefined)}`,
-              "running"
-            ).catch(() => undefined);
+            const own = sitePhase(event);
+            // Anything else is part of reading the page, a line already on screen.
+            if (!own) return;
+            if (own.status === "running") phases.set(own.id, own);
+            else phases.delete(own.id);
+            void emit({ type: "step", ...own }).catch(() => undefined);
           },
           services.renderer,
           {
@@ -612,6 +658,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
             },
           }
         );
+        await closePhases("done");
         const fullResult = run.result;
         const report = isFree ? buildPreview(fullResult) : fullResult;
         const preview = isFree ? (report as ReturnType<typeof buildPreview>).preview : null;
@@ -811,6 +858,7 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           comparison,
         });
       } catch (error) {
+        await closePhases("failed");
         if (!stored) await free.release();
         const status = error instanceof HttpError ? error.status : 502;
         const code = error instanceof HttpError ? error.code : "scan_failed";

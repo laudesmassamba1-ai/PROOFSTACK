@@ -219,6 +219,28 @@ function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<vo
         }
       });
     },
+    look(input) {
+      return serialize(async () => {
+        const owner = await tab();
+        // The picture goes back to whoever asked: a tab of its own, behind the same network
+        // rule as the visit, so a page cannot have an internal address photographed.
+        const opened = await browsers.open({
+          url: "about:blank",
+          headless: true,
+          timeoutMs: 25_000,
+          sessionOf: owner.id,
+        });
+        try {
+          const page = await visitPage(opened.page, input.allowPrivate === true);
+          await page.goto(input.url, input.timeoutMs ?? 12_000);
+          const picture = await page.picture();
+          return picture === null ? null : { picture, url: opened.page.url || input.url };
+        } finally {
+          await browsers.close(opened.id).catch(() => undefined);
+        }
+      });
+    },
+
     render(input) {
       return serialize(async () => {
         const current = await tab();
@@ -288,7 +310,7 @@ function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<vo
             try { for (let i = 0; i < sessionStorage.length; i += 1) out.push(sessionStorage.key(i) ?? ''); } catch {}
             return {
               ui: /d\u00e9connexion|sign out|logout|mon profil|my profile|dashboard|param\u00e8tres|settings/i.test(text)
-                && !/se connecters*[\u2192\u00bb]?|sign ins*[\u2192\u00bb]?/i.test(text),
+                && !/se connecter\\s*[\u2192\u00bb]?|sign in\\s*[\u2192\u00bb]?/i.test(text),
               storage: out.some((key) => /firebase|auth|token|session|user/i.test(key)),
             };
           })()`

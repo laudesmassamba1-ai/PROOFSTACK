@@ -104,7 +104,7 @@ export function QuickDock() {
         {
           icon: <ScanLine size={15} />,
           label: fr ? "Scanner une adresse" : "Scan an address",
-          onClick: go("/app/scan"),
+          onClick: go("/app/start"),
         },
         {
           icon: <Boxes size={15} />,

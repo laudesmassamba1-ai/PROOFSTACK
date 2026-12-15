@@ -38,6 +38,19 @@ import {
   siteScore,
 } from "./site-scan.js";
 
+function sameDocument(a: string, b: string): boolean {
+  try {
+    const left = new URL(a);
+    const right = new URL(b);
+    return left.origin === right.origin && left.pathname === right.pathname;
+  } catch {
+    return false;
+  }
+}
+
+/** Crawled pages shown while the site is examined. Every page is measured all the same. */
+const MAX_LOOKS = 12;
+
 export interface SiteAuditOptions {
   url: string;
   /** Present only when the product is behind a login. */
@@ -79,7 +92,7 @@ export interface SiteAuditOptions {
    * structured fields, which is why the French app never prints these English strings.
    */
   onProgress?: (event: {
-    step: "login" | "scan" | "crawl" | "measure" | "score";
+    step: "login" | "scan" | "crawl" | "look" | "measure" | "score";
     message: string;
     page?: string;
     done?: number;
@@ -180,7 +193,12 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
             : { passwordField: options.login.passwordField }),
           timeoutMs: options.timeoutMs ?? 15_000,
         });
-        if (browserAttempt.ok && browserAttempt.landedOn) {
+        // A single sign-on can land on the identity provider: that is not this site.
+        if (
+          browserAttempt.ok &&
+          browserAttempt.landedOn &&
+          new URL(browserAttempt.landedOn).origin === start.origin
+        ) {
           signedInLanding = browserAttempt.landedOn;
         }
         loginReport = {
@@ -237,6 +255,12 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       });
       loginReport = attempt.report;
       if (attempt.report.ok) {
+        // Same rule as the browser sign-in: the page the session landed on is where the
+        // member pages are linked from, not the public home.
+        const landing = attempt.report.landedOn ?? options.login.verifyUrl ?? null;
+        if (landing !== null && new URL(landing).origin === start.origin) {
+          signedInLanding = landing;
+        }
         cookieHeader = (url: string) => attempt.jar.header(new URL(url));
         authorization = attempt.authorization;
         options.onProgress?.({
@@ -436,7 +460,39 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       });
     }
   };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, toMeasure.length) }, worker));
+  /** A picture costs a page load: enough of them to recognise the site, not an album. */
+  const looks = async (): Promise<void> => {
+    const look = options.renderer?.look;
+    const onView = options.visit?.onView;
+    if (!look || !onView) return;
+    // A session opened over HTTP lives in a cookie jar, not in the browser: its pictures
+    // would show the sign-in page under the name of a member page.
+    if (loginReport?.ok && options.renderer?.signIn === undefined) return;
+    const shown = toMeasure
+      .filter((page) => page.status < 400 && /html/i.test(page.contentType ?? "html"))
+      .slice(0, MAX_LOOKS);
+    for (const [index, page] of shown.entries()) {
+      options.onProgress?.({
+        step: "look",
+        message: `looking at ${new URL(page.finalUrl).pathname}`,
+        page: page.finalUrl,
+        done: index + 1,
+        total: shown.length,
+      });
+      // The picture illustrates the measurement; losing one never costs the page.
+      const view = await look({
+        url: page.finalUrl,
+        timeoutMs: 12_000,
+        ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
+      }).catch(() => null);
+      // A redirect elsewhere (to the sign-in page, typically) is not a picture of this page.
+      if (view && sameDocument(view.url, page.finalUrl)) onView({ ...view, device: "desktop" });
+    }
+  };
+  await Promise.all([
+    looks(),
+    ...Array.from({ length: Math.min(CONCURRENCY, toMeasure.length) }, worker),
+  ]);
   measured.push(...results.filter((entry): entry is MeasuredPage => entry !== undefined));
 
   // ------------------------------------------- member screens behind a control

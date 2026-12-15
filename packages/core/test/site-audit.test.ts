@@ -84,6 +84,14 @@ async function serve(): Promise<string> {
         response.end();
         return;
       }
+      // A public home that links only to the sign-in page, like most products.
+      if (url.pathname === "/welcome") {
+        send(
+          200,
+          '<!doctype html><html lang="en"><head><title>Welcome</title></head><body><main><h1>Welcome</h1><a href="/login">Sign in</a></main></body></html>'
+        );
+        return;
+      }
       // Everything below requires a session.
       if (!signedIn) {
         response.writeHead(302, { location: "/login" });
@@ -127,6 +135,20 @@ afterEach(async () => {
 });
 
 describe("auditing a site behind a login", () => {
+  it("starts the crawl again where the sign-in landed, without a browser", async () => {
+    const base = await serve();
+    const result = await auditSite({
+      url: `${base}/welcome`,
+      allowPrivate: true,
+      crawl: { maxPages: 10, maxDepth: 2 },
+      login: { loginPageUrl: `${base}/login`, email: "qa@example.com", password: "correct horse" },
+    });
+    expect(result.login?.ok).toBe(true);
+    const read = result.site.pages.map((page) => new URL(page.url).pathname);
+    expect(read).toContain("/dashboard");
+    expect(read).toContain("/settings");
+  });
+
   it("signs in, crawls the private area, and finds the site-level defects", async () => {
     const base = await serve();
     const result = await auditSite({

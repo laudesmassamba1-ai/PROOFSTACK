@@ -286,7 +286,7 @@ export function AnalysisWindow({
                     aria-label={fr ? "Images de la visite" : "Pictures of the visit"}
                   >
                     {views.map((entry, index) => (
-                      <li key={`${entry.device}-${entry.caption.fr}`}>
+                      <li key={`${entry.device}-${entry.caption.fr}-${entry.url}`}>
                         <button
                           type="button"
                           aria-pressed={index === at}

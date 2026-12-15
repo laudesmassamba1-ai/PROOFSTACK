@@ -1,0 +1,251 @@
+/* Signing in to the scanned site, and its results page by page. Design: docs/design/DA.md, version 3. */
+
+.site-login {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: 24px;
+  background: var(--ws-1);
+  box-shadow: var(--ws-float);
+  color: var(--ws-text);
+  font-family: var(--font-sans);
+}
+.site-login::backdrop {
+  background: rgb(5 6 5 / 66%);
+}
+.site-login[open] {
+  transition:
+    opacity 280ms var(--ws-out),
+    transform 280ms var(--ws-out);
+}
+@starting-style {
+  .site-login[open] {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+.site-login-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.5rem;
+}
+.site-login header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.site-login h2 {
+  font-size: 1.5rem;
+  font-weight: 680;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.site-login-host {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.site-login label {
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 560;
+}
+.site-login input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-r-control);
+  background: var(--ws-bg);
+  color: var(--ws-text);
+  font-size: 1rem;
+}
+.site-login input:focus-visible {
+  outline: 2px solid var(--ws-text);
+  outline-offset: 1px;
+}
+.site-login input[aria-invalid="true"] {
+  border-color: var(--ws-hot);
+}
+.site-login-password {
+  position: relative;
+  display: block;
+}
+.site-login-password input {
+  padding-right: 3.25rem;
+}
+.site-login-password .ws-icon {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  translate: 0 -50%;
+}
+.site-login details {
+  margin-top: 0.75rem;
+}
+.site-login details label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.site-login summary {
+  padding-block: 0.5rem;
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.site-login-refusal {
+  margin-top: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--ws-r-control);
+  background: color-mix(in srgb, var(--ws-hot) 13%, transparent);
+  overflow-wrap: anywhere;
+}
+.site-login-promise {
+  margin-top: 0.75rem;
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.site-login footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+@media (max-width: 34rem) {
+  .site-login footer > * {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .site-login footer > :last-child {
+    order: -1;
+  }
+}
+
+.site-pages {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2.5rem;
+  scroll-margin-top: 5.5rem;
+}
+.site-pages-shared {
+  padding-inline: 1rem;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-r);
+  background: var(--ws-1);
+}
+.site-pages h2 {
+  font-size: 1.5rem;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.site-pages > ul {
+  border-top: 1px solid var(--ws-line);
+}
+.site-pages > ul > li {
+  border-bottom: 1px solid var(--ws-line);
+}
+.site-page-row,
+.site-pages details:not(.site-pages-skipped) > summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.6rem 0.25rem;
+}
+.site-page-row {
+  padding-right: calc(0.25rem + 18px + 1rem);
+}
+.site-pages details:not(.site-pages-skipped) > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.site-pages summary::-webkit-details-marker {
+  display: none;
+}
+.site-pages summary > svg {
+  flex: none;
+  color: var(--ws-soft);
+  transition: rotate 180ms var(--ws-out);
+}
+.site-pages details[open] > summary > svg {
+  rotate: 180deg;
+}
+.site-page-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.site-page-name strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.site-page-name small,
+.site-page-findings small {
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.site-page-status,
+.site-page-summary {
+  flex: none;
+  color: var(--ws-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.site-page-summary[data-bad] {
+  color: var(--ws-hot);
+}
+.site-page-findings {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0.25rem 0.25rem 1.25rem;
+}
+.site-pages .site-page-findings > li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 1rem;
+}
+.site-pages .site-page-findings > li > span:last-child {
+  display: grid;
+}
+.site-pages > .app-btn {
+  justify-self: start;
+}
+.site-pages details.site-pages-skipped > summary {
+  padding-block: 0.5rem;
+  color: var(--ws-soft);
+  cursor: pointer;
+}
+.site-pages .site-pages-skipped > ul > li {
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .site-page-row,
+  .site-pages details:not(.site-pages-skipped) > summary {
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+  .site-page-name {
+    flex-basis: calc(100% - 3rem);
+  }
+  .site-pages .site-page-findings > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-login[open],
+  .site-pages summary > svg {
+    transition: none;
+  }
+}

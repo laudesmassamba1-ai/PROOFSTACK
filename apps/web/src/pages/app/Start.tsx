@@ -13,6 +13,8 @@ import { ModulePicker } from "../../components/app/ModulePicker.js";
 import { Paywall } from "../../components/app/Paywall.js";
 import { ReportExport } from "../../components/app/ReportExport.js";
 import { ScanReport } from "../../components/app/ScanReport.js";
+import { type LoginWall, type SiteCredentials, SiteLogin } from "../../components/app/SiteLogin.js";
+import { SitePages } from "../../components/app/SitePages.js";
 import { ErrorState } from "../../components/app/ui.js";
 import { normalizeTarget } from "../../components/v2/ScanField.js";
 import { useI18n } from "../../i18n/index.js";
@@ -25,6 +27,7 @@ import { scanQuestion } from "../../lib/scanQuestion.js";
 import { type ScanStep, streamScan } from "../../lib/scanStream.js";
 import { useSession } from "../../lib/session.js";
 import { useControls } from "../../lib/useControls.js";
+import type { ControlCopy } from "./Scan.js";
 
 /**
  * One address, the checks that matter, a report.
@@ -77,6 +80,8 @@ interface ScanSite {
     depth: number;
     measured: boolean;
     error: string | null;
+    title?: string | null;
+    findings?: GuidedFinding[];
   }[];
   skipped: { url: string; reason: string }[];
   truncated: boolean;
@@ -101,7 +106,17 @@ interface GuidedScan {
   /** Compté sur le document mesuré : sections, titres, images, dimensions. */
   structure?: AnalysisStructure | null;
   site?: ScanSite;
+  /** How the sign-in went, when one was asked for. */
+  login?: { attempted: boolean; ok: boolean; reason?: string } | null;
 }
+
+const hostOf = (target: string) => {
+  try {
+    return new URL(target).host;
+  } catch {
+    return "";
+  }
+};
 
 /** The facts the model reads. Same shape as the scan page, kept short on purpose. */
 function report(scan: GuidedScan): string {
@@ -151,14 +166,17 @@ export function StartPage(): React.ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
   const [url, setUrl] = useState(() => search.get("target") ?? "");
-  const [choice, setChoice] = useState<"page" | "site">("page");
+  /** `null` until the person chooses: the widest scan their plan includes. */
+  const [chosen, setChosen] = useState<"page" | "site" | null>(null);
+  const [entitled, setEntitled] = useState<boolean | null>(null);
+  const choice = chosen ?? (entitled ? "site" : "page");
   /** Empty means every module. An address that names modules wins over the saved choice. */
   const [modules, setModules] = useState<AnyModule[]>(() =>
     search.has("modules") ? parseModules(search.get("modules")) : preferredModules()
   );
   const [invalid, setInvalid] = useState(false);
   /** A crawl asks the target for several pages: the budget is chosen, not guessed. */
-  const [maxPages, setMaxPages] = useState(2000);
+  const [maxPages, setMaxPages] = useState(100);
   const [scan, setScan] = useState<GuidedScan | null>(null);
   const [preview, setPreview] = useState<ScanPreview | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
@@ -168,6 +186,15 @@ export function StartPage(): React.ReactElement {
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState<string | null>(null);
   const controls = useControls(locale);
+  /** The sign-in dialog: why it is open, and for which site. */
+  const [signIn, setSignIn] = useState<{
+    host: string;
+    wall: LoginWall | null;
+    refusal: string | null;
+  } | null>(null);
+  const [checking, setChecking] = useState(false);
+  /** Sites the person chose to scan from the outside: they are not asked twice. */
+  const publicOnly = useRef(new Set<string>());
   /**
    * La fenêtre d'analyse : ouverte au départ de la requête, fermée quand la personne le
    * décide. `respondedAt` est l'heure réelle de la réponse, pas une estimation.
@@ -215,8 +242,53 @@ export function StartPage(): React.ReactElement {
     [session.workspaceId, fr]
   );
 
-  const run = async () => {
-    if (!session.workspaceId || busy) return;
+  const plan = useCallback(async (): Promise<boolean> => {
+    if (!session.workspaceId) return false;
+    try {
+      const body = await apiFetch<{ subscription: { entitled: boolean } }>(
+        `/api/v1/billing?workspaceId=${session.workspaceId}`
+      );
+      setEntitled(body.subscription.entitled);
+      return body.subscription.entitled;
+    } catch {
+      // Unknown is not "subscribed": the server decides when the scan is asked.
+      return false;
+    }
+  }, [session.workspaceId]);
+  useEffect(() => {
+    void plan();
+  }, [plan]);
+
+  /** One read of the page, before anything is spent: does it ask for an account? */
+  const findLogin = async (target: string): Promise<LoginWall | null> => {
+    setChecking(true);
+    try {
+      const body = await apiFetch<{ login: LoginWall }>("/api/v1/audits/login-check", {
+        method: "POST",
+        body: { workspaceId: session.workspaceId, url: target },
+        timeoutMs: 60_000,
+      });
+      return body.login.detected ? body.login : null;
+    } catch {
+      // The question is a help, never a gate: without an answer the scan runs as asked.
+      return null;
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  /** One scan at a time: the state below arrives a render late, a second click does not. */
+  const running = useRef(false);
+  const run = async (credentials?: SiteCredentials) => {
+    if (!session.workspaceId || busy || checking || running.current) return;
+    running.current = true;
+    try {
+      await runOnce(credentials);
+    } finally {
+      running.current = false;
+    }
+  };
+  const runOnce = async (credentials?: SiteCredentials) => {
     const target = normalizeTarget(url);
     if (!target) {
       setInvalid(true);
@@ -224,6 +296,16 @@ export function StartPage(): React.ReactElement {
       return;
     }
     setInvalid(false);
+    const host = hostOf(target);
+    const included = entitled ?? (await plan());
+    const scope = credentials ? "site" : (chosen ?? (included ? "site" : "page"));
+    if (!credentials && !publicOnly.current.has(host)) {
+      const wall = await findLogin(target);
+      if (wall) {
+        setSignIn({ host, wall, refusal: null });
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     setScan(null);
@@ -249,12 +331,14 @@ export function StartPage(): React.ReactElement {
           workspaceId: session.workspaceId,
           url: target,
           ...(modules.length > 0 ? { modules } : {}),
-          ...(choice === "site" ? { crawl: { maxPages } } : {}),
+          ...(scope === "site" ? { crawl: { maxPages } } : {}),
+          ...(credentials ? { login: credentials } : {}),
         },
         {
           onStart: (start) => setBrowser(start.browser),
           onStep: (step) => {
-            if (step.status === "running") {
+            // Pages are checked while others are shown: only the one shown names a picture.
+            if (step.status === "running" && step.id !== "measure") {
               gesture = { fr: step.label, en: step.en?.label ?? step.label };
             }
             setSteps((current) => {
@@ -265,9 +349,26 @@ export function StartPage(): React.ReactElement {
           },
           onView: (view) => {
             const caption = gesture;
-            setViews((current) => [...current, { ...view, caption }].slice(-12));
+            setViews((current) => [...current, { ...view, caption }].slice(-24));
           },
         }
+      );
+      const refused = credentials !== undefined && body.audit.login?.ok === false;
+      setSignIn(
+        refused
+          ? {
+              host,
+              wall: {
+                detected: true,
+                loginUrl: credentials.url,
+                emailField: credentials.emailField ?? null,
+                passwordField: credentials.passwordField ?? null,
+              },
+              refusal: fr
+                ? "Le site a refusé la connexion. Vérifiez l'identifiant, le mot de passe et la page de connexion. Le rapport affiché ne porte que sur les pages publiques."
+                : "The site refused the sign-in. Check the username, the password and the login page. The report on screen covers the public pages only.",
+            }
+          : null
       );
       setScan(body.audit);
       setPreview(body.preview ?? null);
@@ -279,6 +380,7 @@ export function StartPage(): React.ReactElement {
       void interpret(body.audit);
     } catch (caught) {
       respond();
+      setSignIn(null);
       setError(caught as ApiError);
     } finally {
       setBusy(false);
@@ -331,7 +433,6 @@ export function StartPage(): React.ReactElement {
     />
   );
   const site = scan?.site;
-  const measured = site?.pages.filter((page) => page.measured).length ?? 0;
 
   return (
     <div className="app-page ws-start">
@@ -377,11 +478,23 @@ export function StartPage(): React.ReactElement {
             <button
               type="submit"
               className="app-btn app-btn-primary app-btn-lg"
-              disabled={busy}
-              aria-busy={busy || undefined}
+              disabled={busy || checking}
+              aria-busy={busy || checking || undefined}
             >
-              {busy ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
-              {busy ? (fr ? "Scan en cours" : "Scanning") : fr ? "Lancer le scan" : "Run the scan"}
+              {busy || checking ? (
+                <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+              ) : null}
+              {checking
+                ? fr
+                  ? "Lecture de l'accès"
+                  : "Reading the access"
+                : busy
+                  ? fr
+                    ? "Scan en cours"
+                    : "Scanning"
+                  : fr
+                    ? "Lancer le scan"
+                    : "Run the scan"}
             </button>
           </div>
           {invalid ? (
@@ -403,7 +516,7 @@ export function StartPage(): React.ReactElement {
                 key={scope}
                 type="button"
                 aria-pressed={choice === scope}
-                onClick={() => setChoice(scope)}
+                onClick={() => setChosen(scope)}
               >
                 {scope === "page"
                   ? fr
@@ -432,15 +545,32 @@ export function StartPage(): React.ReactElement {
           <p className="ws-muted">
             {choice === "site"
               ? fr
-                ? "Réservé aux abonnements. Les pages non lues seront listées."
-                : "For subscriptions. Pages left unread will be listed."
+                ? entitled === false
+                  ? "Réservé aux abonnements."
+                  : "Chaque page est ouverte et contrôlée."
+                : entitled === false
+                  ? "For subscriptions."
+                  : "Every page is opened and checked."
               : fr
                 ? "Un navigateur utilise la page comme un visiteur. Rien n'est envoyé, payé ni supprimé."
                 : "A browser uses the page like a visitor. Nothing is sent, paid or deleted."}
           </p>
-          <Link to="/app/scan" className="ws-link">
-            {fr ? "Page derrière une connexion" : "Page behind a login"}
-          </Link>
+          <button
+            type="button"
+            className="ws-link"
+            disabled={busy || checking}
+            onClick={() => {
+              const target = normalizeTarget(url);
+              if (!target) {
+                setInvalid(true);
+                document.getElementById("start-url")?.focus();
+                return;
+              }
+              setSignIn({ host: hostOf(target), wall: null, refusal: null });
+            }}
+          >
+            {fr ? "Se connecter au site" : "Sign in to the site"}
+          </button>
         </div>
       </form>
 
@@ -449,6 +579,24 @@ export function StartPage(): React.ReactElement {
       ) : error ? (
         <ErrorState error={error} onRetry={() => void run()} />
       ) : null}
+
+      <SiteLogin
+        open={signIn !== null && !busy}
+        host={signIn?.host ?? ""}
+        wall={signIn?.wall ?? null}
+        refusal={signIn?.refusal ?? null}
+        included={entitled === true}
+        onSubmit={(credentials) => void run(credentials)}
+        onPublic={() => {
+          const host = signIn?.host;
+          setSignIn(null);
+          if (!host) return;
+          publicOnly.current.add(host);
+          // After a refusal the public report is already on screen.
+          if (!signIn?.refusal) void run();
+        }}
+        onClose={() => setSignIn(null)}
+      />
 
       {analysis}
 
@@ -503,41 +651,6 @@ export function StartPage(): React.ReactElement {
               ) : null}
             </section>
 
-            {site ? (
-              <section className="ws-panel">
-                <h3>{fr ? "Pages lues" : "Pages read"}</h3>
-                <p className="ws-muted">
-                  {fr
-                    ? `${measured} sur ${site.pages.length + site.skipped.length} découvertes. Une page non lue n'est pas une page saine.`
-                    : `${measured} of ${site.pages.length + site.skipped.length} discovered. A page left unread is not a healthy page.`}
-                </p>
-                <ul className="ws-pages">
-                  {site.pages.slice(0, 20).map((page) => (
-                    <li key={page.url}>
-                      <code>{page.url.replace(/^https?:\/\//, "")}</code>
-                      <span>{page.measured ? page.status : fr ? "non lue" : "unread"}</span>
-                    </li>
-                  ))}
-                </ul>
-                {site.skipped.length > 0 ? (
-                  <details>
-                    <summary>
-                      {fr
-                        ? `Adresses laissées de côté : ${site.skipped.length}`
-                        : `Addresses left out: ${site.skipped.length}`}
-                    </summary>
-                    <ul className="ws-pages">
-                      {site.skipped.slice(0, 30).map((page) => (
-                        <li key={page.url}>
-                          <code>{page.url.replace(/^https?:\/\//, "")}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ) : null}
-              </section>
-            ) : null}
-
             <section className="ws-panel">
               <h3>{fr ? "Garder ce rapport" : "Keep this report"}</h3>
               <ReportExport
@@ -551,7 +664,7 @@ export function StartPage(): React.ReactElement {
                         pages: scan.site.pages.map((page) => ({
                           ...page,
                           finalUrl: page.url,
-                          title: null,
+                          title: page.title ?? null,
                           bytes: 0,
                           durationMs: 0,
                         })),
@@ -562,7 +675,8 @@ export function StartPage(): React.ReactElement {
                       }
                     : undefined,
                 }}
-                controls={{}}
+                // The same `/api/v1/controls` answer: it carries the fixes the exports print.
+                controls={controls as unknown as Record<string, ControlCopy>}
                 fr={fr}
               />
             </section>
@@ -596,6 +710,15 @@ export function StartPage(): React.ReactElement {
             </section>
           </div>
         </ScanReport>
+      ) : null}
+
+      {site ? (
+        <SitePages
+          pages={site.pages}
+          skipped={site.skipped}
+          truncated={site.truncated}
+          controls={controls}
+        />
       ) : null}
     </div>
   );

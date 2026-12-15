@@ -5,6 +5,7 @@ import { createApp } from "../src/app.js";
 
 import { migrate } from "../src/db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "../src/db/node-sqlite.js";
+import { privateSite } from "./private-site.js";
 
 /**
  * The API as end-to-end tests run it: the real server, plus one address the suite owns.
@@ -110,6 +111,7 @@ serve(
         // A missing file answers like a site that lost a page, not like our bug.
         return new Response("not found", { status: 404 });
       }
+      if (url.pathname.startsWith("/__private/")) return privateSite(request);
       if (url.pathname.startsWith("/__model/")) return scriptedModel();
       return app.fetch(request);
     },
