@@ -456,8 +456,8 @@ const CONTRAST = `(() => { ${VISIBLE}
     if (/dark/.test(getComputedStyle(document.documentElement).colorScheme)) return null;
     return { owner: null, color: layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255]) }; };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const done = new Set(); const suspects = []; let read = 0, unread = 0;
-  while (walker.nextNode() && done.size < 600) { const el = walker.currentNode.parentElement; const text = walker.currentNode.nodeValue.replace(/s+/g, ' ').trim();
-    if (!el || done.has(el) || !/[p{L}p{N}]{2}/u.test(text)) continue; done.add(el);
+  while (walker.nextNode() && done.size < 600) { const el = walker.currentNode.parentElement; const text = walker.currentNode.nodeValue.replace(/\\s+/g, ' ').trim();
+    if (!el || done.has(el) || !/[\\p{L}\\p{N}]{2}/u.test(text)) continue; done.add(el);
     if (!visible(el) || el.closest('[disabled],[aria-disabled="true"],[inert],[aria-hidden="true"],svg,select,script,style,noscript')) continue;
     const r = el.getBoundingClientRect(), s = getComputedStyle(el); if (r.width < 3 || r.height < 3) continue;
     const under = backdrop(el); const color = rgba(s.webkitTextFillColor || s.color); if (!under || color[3] < 0.05) { unread += 1; continue; }
@@ -488,7 +488,7 @@ const CUT = `const cut = () => [...document.querySelectorAll('body *')].filter((
 const MARK_CUT = `(() => { ${VISIBLE} ${CUT} window.__visitCut = new Set(cut()); })()`;
 const ENLARGED = `(() => { ${VISIBLE} ${WIDE} ${CUT}
   const before = window.__visitCut || new Set(); const boxes = cut().filter((box) => !before.has(box));
-  return { ...overflow(), cut: boxes.length, names: boxes.slice(0, 3).map((box) => box.innerText.replace(/s+/g, ' ').trim().slice(0, 30)) };
+  return { ...overflow(), cut: boxes.length, names: boxes.slice(0, 3).map((box) => box.innerText.replace(/\\s+/g, ' ').trim().slice(0, 30)) };
 })()`;
 
 /**
@@ -498,13 +498,13 @@ const ENLARGED = `(() => { ${VISIBLE} ${WIDE} ${CUT}
  * there: no submit event, so no script of the page can send anything.
  */
 const MANDATORY = `(() => { ${VISIBLE}
-  const nameOf = (el) => String((el.labels && el.labels[0] ? el.labels[0].innerText : '') || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || el.type).replace(/[*s]+/g, ' ').trim().slice(0, 40);
+  const nameOf = (el) => String((el.labels && el.labels[0] ? el.labels[0].innerText : '') || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || el.type).replace(/[*\\s]+/g, ' ').trim().slice(0, 40);
   let own = 0;
   for (const form of [...document.forms].slice(0, 10)) {
     const send = [...form.elements].find((el) => /^(submit|image)$/.test(el.type) && visible(el));
     const fields = [...form.elements].filter((el) => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(hidden|submit|button|reset|image)$/.test(el.type) && !el.disabled);
     if (!send || !fields.some(visible)) continue;
-    const marked = fields.filter((el) => visible(el) && !el.value && (el.required || el.getAttribute('aria-required') === 'true' || /*s*$|obligatoire|\brequired\b|\bmandatory\b/i.test(el.labels && el.labels[0] ? el.labels[0].innerText.trim() : '')));
+    const marked = fields.filter((el) => visible(el) && !el.value && (el.required || el.getAttribute('aria-required') === 'true' || /\\*\\s*$|obligatoire|\\brequired\\b|\\bmandatory\\b/i.test(el.labels && el.labels[0] ? el.labels[0].innerText.trim() : '')));
     const stuck = fields.find((el) => el.required && !el.checkValidity() && el.getClientRects().length === 0);
     if (form.noValidate || send.formNoValidate) { if (marked.length > 0) own += 1; continue; }
     if (stuck) return { kind: 'stuck', name: nameOf(stuck) };
@@ -522,7 +522,7 @@ const LEAVE_FORM =
 
 /** Read the page in its own direction, then mirrored. */
 const DIRECTION = `(() => { ${VISIBLE} ${WIDE}
-  const root = document.documentElement; const rtl = /^(ar|he|fa|ur)\b/i;
+  const root = document.documentElement; const rtl = /^(ar|he|fa|ur)\\b/i;
   const offered = rtl.test(root.lang) || [...document.querySelectorAll('link[hreflang],a[hreflang],a[lang]')].some((el) => rtl.test(el.getAttribute('hreflang') || el.getAttribute('lang') || ''));
   const own = getComputedStyle(document.body).direction; const before = overflow();
   if (own === 'rtl') return { own, offered: true, before, after: before };
@@ -558,7 +558,7 @@ const SELECTION = `(() => {
   return { text: Math.min(text, (root.innerText || '').trim().length), selected: (s.userSelect || s.webkitUserSelect) === 'none' ? 0 : selected, refused };
 })()`;
 
-/** Four writing systems, accents and a right-to-left name: what real customers type. */
+/** Three writing systems, accents and a right-to-left name: what real customers type. */
 const WORLD_NAME = "Zoë Nguyễn 王小明 محمد";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -787,7 +787,8 @@ export async function runVisit(
     const own = arrival.requests.filter(
       (entry) =>
         sameOrigin(entry.url, origin) &&
-        !entry.canceled &&
+        // Canceled by the page itself, unless the server had already refused.
+        (!entry.canceled || entry.status >= 400) &&
         !/\/favicon\.ico(?:\?|$)/.test(entry.url) &&
         // "Who am I?" answered by 401 is how an application greets an anonymous visitor.
         !CLOSED.has(entry.status) &&
@@ -1009,8 +1010,8 @@ export async function runVisit(
       "visit:name",
       "world",
       {
-        fr: "Écrit un nom en quatre alphabets",
-        en: "Types a name in four scripts",
+        fr: "Écrit un nom en trois écritures",
+        en: "Types a name in three scripts",
       },
       async () => {
         const field = await run<{ x: number; y: number; name: string } | null>(TEXT_FIELD);
@@ -1278,7 +1279,11 @@ export async function runVisit(
         await goBack(gone, name);
       }
     }
-    if (wants("flow") && !outcomes.some(({ outcome }) => outcome.kind === "moved")) {
+    // Out of time, "no button to press" would be a claim about a page nobody looked at.
+    const tried = journeyModules.filter(
+      (module) => !reason || outcomes.some(({ journey }) => journey.module === module)
+    );
+    if (wants("flow") && !reason && !outcomes.some(({ outcome }) => outcome.kind === "moved")) {
       add(
         "flow",
         "visit_back",
@@ -1287,7 +1292,7 @@ export async function runVisit(
         BACK_WHY
       );
     }
-    judgeJourneys(journeyModules, outcomes, add);
+    judgeJourneys(tried, outcomes, add);
   }
 
   // ------------------------------------------------------------------ on a phone

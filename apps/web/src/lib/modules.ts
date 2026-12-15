@@ -4,9 +4,10 @@
  * One source for the public site and the workspace: a module that asks one question on the
  * home page and another in the app is two products.
  *
- * `scan` says what reading a page really checks. `deeper` says what needs more than a page,
- * and where that runs. The two are kept apart on purpose: announcing a round-trip import on
- * a screen that only reads a page would be a lie with good intentions.
+ * `body` says what a scan really does: it reads the page, then a browser visits it. `deeper`
+ * says what still needs more, and where that runs. The two are kept apart on purpose:
+ * announcing a round-trip import on a screen that only visits a page would be a lie with good
+ * intentions. A gesture named here exists in `packages/core/src/visit.ts`.
  */
 export const LEAD_MODULES = ["world", "flow", "exit", "fail", "clean"] as const;
 export type LeadModule = (typeof LEAD_MODULES)[number];
@@ -19,9 +20,9 @@ type Copy = { fr: string; en: string };
 export interface ModuleInfo {
   name: Copy;
   question: Copy;
-  /** What a page scan checks. Also the text of the home page. */
+  /** What a scan reads and tries. Also the text of the home page. */
   body: Copy;
-  /** What a page cannot show, and what does it instead. */
+  /** What a scan cannot show, and what does it instead. */
   deeper: Copy;
   command: string;
 }
@@ -34,12 +35,12 @@ export const MODULE_COPY: Record<AnyModule, ModuleInfo> = {
       en: "Does your page speak to everyone?",
     },
     body: {
-      fr: "Langue annoncée, encodage des accents, versions traduites, dates ambiguës, format des prix, sens d'écriture. Ce qui gêne en premier un visiteur venu d'ailleurs.",
-      en: "Declared language, accent encoding, translated versions, ambiguous dates, price format, writing direction. What first trips a visitor from elsewhere.",
+      fr: "Langue annoncée, versions traduites, dates ambiguës, format des prix. Le visiteur écrit un nom en trois écritures et retourne la page de droite à gauche.",
+      en: "Declared language, translated versions, ambiguous dates, price format. The visitor types a name in three scripts and mirrors the page for right-to-left reading.",
     },
     deeper: {
-      fr: "Les noms, téléphones et adresses de plusieurs pays se testent sur vos formulaires, avec la CLI.",
-      en: "Names, phone numbers and addresses from several countries are tested on your forms, with the CLI.",
+      fr: "Les téléphones et adresses de plusieurs pays se testent avec la CLI. Le scan essaie un seul nom, sans l'envoyer.",
+      en: "Phone numbers and addresses from several countries are tested with the CLI. The scan tries one name, without sending it.",
     },
     command: "proofcore world",
   },
@@ -50,12 +51,12 @@ export const MODULE_COPY: Record<AnyModule, ModuleInfo> = {
       en: "Is the way to payment in place?",
     },
     body: {
-      fr: "L'entrée du parcours et sa réponse, les moyens de paiement annoncés, la protection du formulaire, le chemin de remboursement. Aucun paiement n'est déclenché.",
-      en: "The way in and whether it answers, the payment methods shown, the form protection, the refund path. No payment is triggered.",
+      fr: "Le visiteur suit vos boutons d'achat, revient en arrière, ouvre le menu du téléphone et laisse un champ obligatoire vide. Rien n'est envoyé, rien n'est payé.",
+      en: "The visitor follows your purchase buttons, goes back, opens the phone menu and leaves a mandatory field empty. Nothing is sent, nothing is paid.",
     },
     deeper: {
-      fr: "Pour rejouer un parcours clic par clic, enregistrez‑le dans l'éditeur de parcours.",
-      en: "To replay a journey click by click, record it in the journey editor.",
+      fr: "Le scan s'arrête avant tout envoi. Pour rejouer un parcours clic par clic, enregistrez‑le dans l'éditeur de parcours.",
+      en: "The scan stops before anything is sent. To replay a journey click by click, record it in the journey editor.",
     },
     command: "proofcore flow",
   },
@@ -66,8 +67,8 @@ export const MODULE_COPY: Record<AnyModule, ModuleInfo> = {
       en: "Can your users take their data with them?",
     },
     body: {
-      fr: "Export proposé, données structurées, version imprimable, plan du site. Le scan voit si la porte de sortie existe.",
-      en: "An export on offer, structured data, a printable version, a sitemap. The scan sees whether the way out exists.",
+      fr: "Export proposé, données structurées, version imprimable. Le visiteur copie le texte et suit le lien d'export ou de contact, pour voir s'il mène quelque part.",
+      en: "An export on offer, structured data, a printable version. The visitor copies the text and follows the export or contact link, to see whether it leads somewhere.",
     },
     deeper: {
       fr: "Pour savoir si un export revient intact, la CLI le réimporte et compare chaque ligne.",
@@ -82,8 +83,8 @@ export const MODULE_COPY: Record<AnyModule, ModuleInfo> = {
       en: "What does an attacker see first?",
     },
     body: {
-      fr: "Chiffrement, en-têtes de protection, cookies, clés oubliées dans la page. Une lecture passive, sans intrusion.",
-      en: "Encryption, protection headers, cookies, keys left in the page. A passive reading, with no intrusion.",
+      fr: "Chiffrement, en-têtes de protection, cookies, clés oubliées dans la page, requêtes parties sans chiffrement. Une lecture passive, sans intrusion.",
+      en: "Encryption, protection headers, cookies, keys left in the page, requests sent without encryption. A passive reading, with no intrusion.",
     },
     deeper: {
       fr: "Ce contrôle ne remplace pas un test d'intrusion mené par une personne.",
@@ -98,12 +99,12 @@ export const MODULE_COPY: Record<AnyModule, ModuleInfo> = {
       en: "Is the page clean and accessible?",
     },
     body: {
-      fr: "Titres, langue, textes d'images, étiquettes de formulaires, poids. Ce qu'un lecteur d'écran et un moteur de recherche lisent vraiment.",
-      en: "Headings, language, image text, form labels, weight. What a screen reader and a search engine actually read.",
+      fr: "Titres, textes d'images, étiquettes de formulaires. Le visiteur avance au clavier, mesure le contraste, agrandit la page à 200 % et recommence sur un téléphone.",
+      en: "Headings, image text, form labels. The visitor moves with the keyboard, measures contrast, enlarges the page to 200% and starts again on a phone.",
     },
     deeper: {
-      fr: "Le contraste et la navigation au clavier demandent un navigateur : ce scan ne les juge pas.",
-      en: "Contrast and keyboard navigation need a browser: this scan does not judge them.",
+      fr: "Un texte posé sur une photo n'est pas jugé. L'écoute avec un vrai lecteur d'écran reste à faire par une personne.",
+      en: "Text over a photograph is not judged. Listening with a real screen reader still takes a person.",
     },
     command: "proofcore clean <url>",
   },

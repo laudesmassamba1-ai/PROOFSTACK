@@ -11,67 +11,16 @@ import {
   downloadText,
   openPrintReport,
   reportFileStem,
+  type ScanResultLike,
 } from "../../lib/report-export.js";
 import type { ControlCopy } from "../../pages/app/Scan.js";
-
-interface ScanResultLike {
-  id?: string;
-  projectId?: string | null;
-  ownership?: string;
-  url: string;
-  finalUrl: string;
-  status: number;
-  bytes: number;
-  durationMs: number;
-  scannedAt: string;
-  findings: { module: string; id: string; status: string; observed: string; why: string }[];
-  modules: {
-    module: string;
-    passed: number;
-    warnings: number;
-    failed: number;
-    skipped: number;
-    score: number;
-    verdict: string;
-  }[];
-  clientRendered: boolean;
-  site?: {
-    pages: {
-      url: string;
-      finalUrl: string;
-      status: number;
-      title: string | null;
-      bytes: number;
-      durationMs: number;
-      depth: number;
-      measured: boolean;
-      error: string | null;
-    }[];
-    skipped: { url: string; reason: string }[];
-    robots: { found: boolean } | null;
-    sitemap: { found: boolean } | null;
-    truncated: boolean;
-    truncatedBy: string | null;
-    requests: number;
-    durationMs: number;
-    findings: {
-      module: string;
-      id: string;
-      status: string;
-      observed: string;
-      why: string;
-      pages: string[];
-    }[];
-  };
-  score?: { score: number; coverage: number; provisional: boolean };
-}
 
 export function ReportExport({
   scan,
   controls,
   fr,
 }: {
-  scan: ScanResultLike & { id?: string; projectId?: string | null };
+  scan: ScanResultLike;
   controls: Record<string, ControlCopy>;
   fr: boolean;
 }) {
@@ -169,9 +118,9 @@ export function ReportExport({
                 : `${stem}.${done}`}
           </>
         ) : fr ? (
-          "PDF réel, hiérarchie des URL, pages, constats, méthode et glossaire — sans recalcul"
+          "Constats, visite du navigateur et contrôles non faits, avec leur raison"
         ) : (
-          "Real PDF, URL hierarchy, pages, findings, method and glossary — nothing recomputed"
+          "Findings, the browser visit, and the checks not done, each with its reason"
         )}
       </span>
     </fieldset>

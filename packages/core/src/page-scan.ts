@@ -1025,8 +1025,13 @@ function analyse(body: {
     finding(
       "world",
       "rtl_support",
-      /dir=["'](?:rtl|auto)["']/i.test(html) ? "PASS" : "PASS",
-      /dir=["']rtl["']/i.test(html) ? "rtl declared" : "no direction declared: browser default LTR",
+      "PASS",
+      // One Arabic link in a list of languages does not make the page right-to-left.
+      [htmlTags[0], attrTags(html, "body")[0]].some(
+        (tag) => tag !== undefined && attr(tag, "dir")?.toLowerCase() === "rtl"
+      )
+        ? "rtl declared"
+        : "no direction declared: browser default LTR",
       "Arabic and Hebrew need a direction, or the whole layout mirrors wrongly."
     )
   );
@@ -1252,6 +1257,11 @@ function redactObservation(item: ScanFinding): string {
       : "no entry point to the journey was found on this page";
   }
   if (item.id === "journey_reachable") {
+    if (item.observed.startsWith("the entry point refuses")) {
+      return "the entry point refuses an anonymous visitor (status withheld)";
+    }
+    // "There is none" and "it was not asked" are not "it does not answer".
+    if (/^no(?:t probed)? /.test(item.observed)) return item.observed;
     return item.status === "PASS"
       ? "the entry point answers (exact location and status withheld)"
       : "the entry point does not answer";

@@ -297,7 +297,9 @@ export class BrowserPage {
           if (method === "Network.loadingFailed") {
             record.failed = true;
             if (params.canceled === true) record.canceled = true;
-            record.status = 0;
+            // A script answered by 404 is refused, then reported as canceled: the answer is
+            // the fact, the cancellation only its consequence.
+            if (record.status < 400) record.status = 0;
           }
           this.networkLog.push(record);
           if (this.networkLog.length > MAX_NETWORK) this.networkLog.shift();

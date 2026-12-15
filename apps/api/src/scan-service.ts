@@ -371,7 +371,8 @@ export async function executeScan(
     url: result.url,
     finalUrl: result.finalUrl,
     status: result.status,
-    durationMs: result.durationMs,
+    // The time the person waited, visit included; the page alone is in the payload.
+    durationMs: result.totalDurationMs,
     worstVerdict,
     failed,
     warnings,
@@ -400,7 +401,7 @@ export async function executeScan(
     url: result.url,
     startedAt: scanStartedAt,
     endedAt: services.clock().toISOString(),
-    result,
+    result: { ...result, durationMs: result.totalDurationMs },
     freePreview: isFree,
   });
 

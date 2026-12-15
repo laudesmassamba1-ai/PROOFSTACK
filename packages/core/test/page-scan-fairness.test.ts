@@ -155,4 +155,24 @@ describe("page scan — what is said to someone who has not proven the site is t
     });
     expect(of("journey_entry")).toBe("PASS no entry point to the journey was found on this page");
   });
+
+  it("does not call a whole page right-to-left for one Arabic link", async () => {
+    const { of } = await scan('<main><h1>Langues</h1><a lang="ar" dir="rtl">العربية</a></main>');
+    expect(of("rtl_support")).toBe("PASS no direction declared: browser default LTR");
+  });
+
+  it("does not turn 'no entry point' into 'it does not answer' when it withholds locations", async () => {
+    const remote = { ownershipHint: "remote" as const };
+    const bare = await scan("<main><h1>Article</h1></main>", { extra: remote });
+    expect(bare.of("journey_reachable")).toBe(
+      "SKIPPED no checkout entry point was found on this page"
+    );
+    const closed = await scan('<main><a href="/checkout">Commander</a></main>', {
+      answer: (path) => (path === "/checkout" ? new Response("", { status: 401 }) : null),
+      extra: remote,
+    });
+    expect(closed.of("journey_reachable")).toBe(
+      "SKIPPED the entry point refuses an anonymous visitor (status withheld)"
+    );
+  });
 });
