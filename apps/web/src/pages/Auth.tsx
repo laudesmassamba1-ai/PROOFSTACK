@@ -2,6 +2,7 @@ import { findPlan } from "@proofcore/billing";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { OAuthButtons, oauthErrorText } from "../components/auth/OAuthButtons.js";
 import { Field } from "../components/marketing/Field.js";
 import { ModernLoginSignup } from "../components/ui/modern-login-signup.js";
 import { useI18n } from "../i18n/index.js";
@@ -138,9 +139,25 @@ export function Auth({ mode }: { mode: Mode }) {
     // A corrected field stops complaining at once; the next submit judges it again.
     if (errors[field]) setErrors(({ [field]: _gone, ...rest }) => rest);
   };
-  const other = params.size > 0 ? `?${params}` : "";
+  const kept = new URLSearchParams(params);
+  kept.delete("oauth_error");
+  const other = kept.size > 0 ? `?${kept}` : "";
+  // What a return from Google or GitHub left to say, until the form has something newer.
+  const oauthProblem =
+    state === "idle" && Object.keys(errors).length === 0
+      ? oauthErrorText(params.get("oauth_error"), fr)
+      : "";
   const problem =
-    message || (probe.status === "unreachable" ? t(`auth.unreachable.${mode}` as const) : "");
+    message ||
+    (probe.status === "unreachable" ? t(`auth.unreachable.${mode}` as const) : oauthProblem);
+  const asked = params.get("next");
+  // Same order as the e-mail form. Without either, the server picks: the onboarding for a
+  // new account, the workspace for a known one.
+  const oauthNext = asked?.startsWith("/app")
+    ? asked
+    : plan
+      ? `/app/billing?plan=${plan.key}`
+      : undefined;
 
   return (
     <ModernLoginSignup
@@ -180,6 +197,8 @@ export function Auth({ mode }: { mode: Mode }) {
             : "You pay for it in the next step, under Billing."}
         </p>
       ) : null}
+
+      <OAuthButtons next={oauthNext} />
 
       <form ref={form} onSubmit={submit} className="st-form" noValidate>
         {mode === "up" ? (

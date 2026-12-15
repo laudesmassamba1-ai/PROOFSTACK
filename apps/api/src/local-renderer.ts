@@ -157,8 +157,220 @@ function reachable(raw: string, allowPrivate: boolean): boolean {
   }
 }
 
+/**
+ * A picture of the sign-in tab, for the live view, or nothing.
+ *
+ * The sign-in tab is the session tab, not a guarded one: a page there may have loaded
+ * something from an internal address. The picture is therefore refused unless the page
+ * and every request the tab has made so far are addresses this run may reach. Every
+ * credential field is masked for the time of the shot — the password never leaves the
+ * browser, not even as pixels.
+ */
+async function signInPicture(
+  page: SharedTab["page"],
+  allowPrivate: boolean,
+  masked: string[] = []
+): Promise<string | undefined> {
+  if (!reachable(page.url, allowPrivate)) return undefined;
+  if (!page.network.every((entry) => reachable(entry.url, allowPrivate))) return undefined;
+  const mask = `(() => {
+    const style = document.createElement('style');
+    style.id = '__proofcore_mask';
+    style.textContent = 'input[type=password],[data-proofcore-mask]{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;background:repeating-linear-gradient(135deg,#8d918d 0 6px,#bfc3bf 6px 12px)!important;}';
+    (document.head || document.documentElement).appendChild(style);
+    for (const selector of ${JSON.stringify(masked)}) {
+      try { const field = document.querySelector(selector); if (field) field.setAttribute('data-proofcore-mask', ''); } catch {}
+    }
+    return true;
+  })()`;
+  const unmask = `(() => {
+    document.getElementById('__proofcore_mask')?.remove();
+    for (const field of document.querySelectorAll('[data-proofcore-mask]')) field.removeAttribute('data-proofcore-mask');
+    return true;
+  })()`;
+  // Without the mask in place, no picture: an unmasked form is never photographed.
+  const ready = await page.evaluateScript(mask).catch(() => false);
+  if (ready !== true) return undefined;
+  try {
+    const shot = await page.screenshot({ format: "jpeg", quality: 58 });
+    if (shot.data.length > 400_000) return undefined;
+    return `data:${shot.mimeType};base64,${shot.data.toString("base64")}`;
+  } catch {
+    return undefined;
+  } finally {
+    await page.evaluateScript(unmask).catch(() => undefined);
+  }
+}
+
+const USER_FIELD = '[data-proofcore-field="user"]';
+const PASSWORD_FIELD = '[data-proofcore-field="password"]';
+const LOGIN_PATH = /\/(log-?in|sign-?in|connexion|auth|account|compte|session)/i;
+const PROVIDER = /google|github|gitlab|facebook|apple|microsoft|linkedin|twitter|\bsso\b/i;
+const ANALYTICS_COOKIE = /^_ga|^_gid|^_fbp/i;
+
+/**
+ * Mark the two credential fields a person would see, and say which exist.
+ *
+ * The password is the visible password input (or a text field called so); the username is
+ * the field just before it in the same form, whatever its name: "Email", "Username",
+ * "Identifiant", "Customer number". Alone on its screen, it must look like an account name,
+ * or a search box would be taken for one.
+ */
+function findFieldsScript(userName?: string, passwordName?: string): string {
+  return `(() => {
+    const shown = (el) => {
+      const style = getComputedStyle(el);
+      return style.visibility !== 'hidden' && style.display !== 'none' && el.getClientRects().length > 0 && !el.disabled && !el.readOnly;
+    };
+    const words = (el) => [el.name, el.id, el.placeholder, el.autocomplete, el.getAttribute('aria-label'), ...[...(el.labels || [])].map((label) => label.textContent)].join(' ');
+    const named = (name) => name ? inputs.find((el) => el.name === name || el.id === name) : undefined;
+    for (const el of document.querySelectorAll('[data-proofcore-field]')) el.removeAttribute('data-proofcore-field');
+    const inputs = [...document.querySelectorAll('input')].filter(shown);
+    const password = named(${JSON.stringify(passwordName ?? "")})
+      || inputs.find((el) => el.type === 'password')
+      || inputs.find((el) => /text/.test(el.type) && /mot de passe|password|passwort|contrase/i.test(words(el)));
+    const text = inputs.filter((el) => el !== password && /^(text|email|tel|)$/.test(el.type));
+    const account = (el) => el.type === 'email' || /e-?mail|courriel|identifiant|user|login|account|compte|usuario|benutzer/i.test(words(el));
+    let user = named(${JSON.stringify(userName ?? "")});
+    if (!user && password) {
+      const near = text.filter((el) => el.form === password.form && (el.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING));
+      user = near.filter(account).at(-1) || near.at(-1);
+    }
+    // Alone: an address to type before the password, never a newsletter.
+    if (!user && !password) {
+      const near = (el) => ((el.closest('form, main, section, dialog') || document.body).innerText || '').slice(0, 600);
+      user = text.find((el) => account(el) && (/username/.test(el.autocomplete) || /sign in|log in|connect|identifi|anmelden|iniciar|next|suivant|continue/i.test(near(el))) && !/newsletter|subscribe|abonne/i.test(near(el)));
+    }
+    if (user) user.setAttribute('data-proofcore-field', 'user');
+    if (password) password.setAttribute('data-proofcore-field', 'password');
+    return { user: Boolean(user), password: Boolean(password) };
+  })()`;
+}
+
+/**
+ * Press the button of the form that owns this field.
+ *
+ * A welcome screen can keep its own "Sign in" button in the DOM, and "Continue with Google"
+ * often sits beside the form: neither submits what was typed.
+ */
+function pressSubmitScript(selector: string): string {
+  return `(() => {
+    const field = document.querySelector(${JSON.stringify(selector)});
+    if (!field) return false;
+    const form = field.closest('form');
+    const name = (el) => (el.textContent || '') + ' ' + (el.getAttribute('value') || '') + ' ' + (el.getAttribute('aria-label') || '');
+    const buttons = [...(form ?? document).querySelectorAll('button, input[type=submit], [role=button]')]
+      .filter((el) => el.getClientRects().length > 0 && !${PROVIDER}.test(name(el)));
+    const button =
+      buttons.find((el) => /se connecter|s'identifier|sign in|log in|login|connexion|continue|suivant|next|valider|anmelden|entrar|iniciar/i.test(name(el))) ??
+      buttons.find((el) => el.type === 'submit') ?? (form ? buttons[0] : undefined);
+    if (button instanceof HTMLElement) { button.click(); return true; }
+    if (form) { form.requestSubmit(); return true; }
+    return false;
+  })()`;
+}
+
+interface Traces {
+  url: string;
+  hasPassword: boolean;
+  asksCode: boolean;
+  text: string;
+  /** Storage entries that could hold a session, with their size: names alone prove nothing. */
+  storage: Record<string, number>;
+  cookies: Record<string, string>;
+  /** Requests that sent something, oldest first: the answer to the form is among them. */
+  sent: { status: number }[];
+}
+
+async function traces(page: SharedTab["page"]): Promise<Traces | null> {
+  const seen = (await page
+    .evaluateScript(
+      `(() => {
+        const shown = (el) => { const style = getComputedStyle(el); return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0; };
+        const storage = {};
+        for (const area of ['localStorage', 'sessionStorage']) {
+          try { const store = window[area]; for (let i = 0; i < store.length; i += 1) { const key = store.key(i) || ''; storage[key] = (store.getItem(key) || '').length; } } catch {}
+        }
+        return {
+          url: location.href,
+          hasPassword: [...document.querySelectorAll('input[type=password], ${PASSWORD_FIELD}')].some(shown),
+          asksCode: [...document.querySelectorAll('input')].some((el) => shown(el) && (el.autocomplete === 'one-time-code' || /otp|one-?time|totp|2fa|mfa|verification.?code|code.de.(v|s)/i.test([el.name, el.id, el.placeholder, ...[...(el.labels || [])].map((label) => label.textContent)].join(' ')))),
+          text: (document.body ? document.body.innerText : '').slice(0, 4000),
+          storage,
+        };
+      })()`
+    )
+    // Between two pages there is no document to read.
+    .catch(() => null)) as Omit<Traces, "cookies" | "sent"> | null;
+  if (!seen) return null;
+  const jar = await page.cookies().catch(() => []);
+  return {
+    ...seen,
+    sent: page.network
+      .filter((entry) => !/^(GET|HEAD|OPTIONS)$/i.test(entry.method))
+      .map((entry) => ({ status: entry.status ?? 0 })),
+    cookies: Object.fromEntries(
+      jar.filter((item) => !ANALYTICS_COOKIE.test(item.name)).map((item) => [item.name, item.value])
+    ),
+  };
+}
+
+/**
+ * Is the visitor signed in? Only what CHANGED since the form was sent is a proof.
+ *
+ * The form must be gone, and something must have appeared: another page, a signed-in
+ * interface, a session cookie or a token. A refusal written on the page outweighs a new
+ * cookie: servers set those for failed attempts too.
+ */
+function judge(
+  before: Traces | null,
+  after: Traces | null,
+  formUrl: string
+): "signed_in" | "waiting" | "second_factor" {
+  if (!after) return "waiting";
+  if (after.asksCode) return "second_factor";
+  if (after.hasPassword) return "waiting";
+  const form = new URL(formUrl);
+  const now = new URL(after.url);
+  const moved = now.origin !== form.origin || now.pathname !== form.pathname;
+  const signedInUi =
+    /d\u00e9connexion|se d\u00e9connecter|sign out|log ?out|mon profil|my profile|cerrar sesi|abmelden/i.test(
+      after.text
+    );
+  if (signedInUi) return "signed_in";
+  const refused =
+    /incorrect|invalid|wrong|not correct|erron\u00e9|refus\u00e9|inconnu|introuvable|n'existe pas|does ?n[o']t (exist|match)|too many|trop de tentatives/i.test(
+      after.text
+    );
+  if (moved && !LOGIN_PATH.test(now.pathname)) return "signed_in";
+  if (refused) return "waiting";
+  const newToken = Object.entries(after.storage).some(
+    ([key, size]) =>
+      size > 0 &&
+      /firebase|supabase|auth|token|session|user/i.test(key) &&
+      !/cache/i.test(key) &&
+      before?.storage[key] !== size
+  );
+  const newCookie = Object.entries(after.cookies).some(
+    ([name, value]) =>
+      before?.cookies[name] !== value && !/csrf|xsrf|consent|locale|lang/i.test(name)
+  );
+  // The same session renewed leaves the same cookie and token: then the site's own answer to
+  // what was sent is the proof. Any refusal among the answers cancels it.
+  const answers = after.sent.slice(before?.sent.length ?? 0).map((entry) => entry.status);
+  const accepted =
+    answers.some((status) => status >= 200 && status < 400) &&
+    !answers.some((status) => status >= 400);
+  return newToken || newCookie || (accepted && after.text.trim().length > 0)
+    ? "signed_in"
+    : "waiting";
+}
+
 function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<void> } {
   let shared: SharedTab | null = null;
+  /** Where this session has proved a sign-in, and the cookie it got there. */
+  let provedOrigin: string | null = null;
+  let provedCookie: string | null = null;
 
   async function tab(): Promise<SharedTab> {
     if (shared && Date.now() - shared.lastUsed < SHARED_IDLE_MS) {
@@ -282,67 +494,86 @@ function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<vo
         // so the login detection reported "no field" on a page that has one.
         await settle(current.page);
         await settleForContent(current.page);
+        const allowPrivate = input.allowPrivate === true;
+        /** Each step of the sign-in, for the live view. Never given a credential. */
+        const tell = async (stage: "open" | "fill" | "submit" | "landed", masked?: string[]) => {
+          if (!input.onStage) return;
+          const picture =
+            stage === "submit"
+              ? undefined
+              : await signInPicture(current.page, allowPrivate, masked);
+          input.onStage({
+            stage,
+            url: current.page.url,
+            ...(picture === undefined ? {} : { picture }),
+          });
+        };
+        await tell("open");
         const readFields = async () => {
-          const snapshot = (await current.page.snapshot({ maxElements: 200 })) as {
-            elements?: { selector: string; type?: string; name: string; role: string }[];
-          };
-          const elements = snapshot.elements ?? [];
+          const found = (await current.page
+            .evaluateScript(findFieldsScript(input.emailField, input.passwordField))
+            .catch(() => null)) as { user?: boolean; password?: boolean } | null;
           return {
-            elements,
-            email:
-              elements.find((field) => field.type === "email") ??
-              elements.find((field) => /email|identifiant|mail/i.test(field.name)),
-            password:
-              elements.find((field) => field.type === "password") ??
-              elements.find((field) => /mot de passe|password/i.test(field.name)),
+            user: found?.user ? { selector: USER_FIELD } : undefined,
+            password: found?.password ? { selector: PASSWORD_FIELD } : undefined,
           };
         };
-        let { elements, email, password } = await readFields();
-        // An audit can sign in more than once (a site audit then a page scan). The shared
-        // tab is already authenticated: there is no form to fill, and demanding one would
-        // report a false refusal on every run after the first.
-        if (!email || !password) {
-          const signedIn = (await current.page.evaluateScript(
-            `(() => {
-            const text = (document.body ? document.body.innerText : '').slice(0, 4000);
-            const out = [];
-            try { for (let i = 0; i < localStorage.length; i += 1) out.push(localStorage.key(i) ?? ''); } catch {}
-            try { for (let i = 0; i < sessionStorage.length; i += 1) out.push(sessionStorage.key(i) ?? ''); } catch {}
-            return {
-              ui: /d\u00e9connexion|sign out|logout|mon profil|my profile|dashboard|param\u00e8tres|settings/i.test(text)
-                && !/se connecter\\s*[\u2192\u00bb]?|sign in\\s*[\u2192\u00bb]?/i.test(text),
-              storage: out.some((key) => /firebase|auth|token|session|user/i.test(key)),
-            };
-          })()`
-          )) as { ui: boolean; storage: boolean };
-          if (signedIn.ui || signedIn.storage) {
-            return { ok: true, landedOn: current.page.url, cookie: null, reason: null };
+        /** Read again until there is a field, or the time is up: forms are often drawn late. */
+        const waitForFields = async (ceilingMs: number, needed: "any" | "password" = "any") => {
+          const limit = Date.now() + ceilingMs;
+          let fields = await readFields();
+          while (!fields.password && !(needed === "any" && fields.user) && Date.now() < limit) {
+            await delay(POLL_MS);
+            fields = await readFields();
           }
+          return fields;
+        };
+        const looksLikeLogin = LOGIN_PATH.test(new URL(current.page.url).pathname);
+        let { user, password } = await waitForFields(looksLikeLogin ? MAX_SETTLE_MS : 1_500);
+        // An audit can sign in more than once (a site audit then a page scan). Only a sign-in
+        // this very session has proved counts: a storage key called "session" does not, plenty
+        // of sites write one for every anonymous visitor.
+        if (!password && !user && provedOrigin === new URL(current.page.url).origin) {
+          return { ok: true, landedOn: current.page.url, cookie: provedCookie, reason: null };
         }
-        if (!email || !password) {
+        if (!password && !user) {
           // Many sites open on a welcome screen and only render the form after a
           // "Sign in" control. Click it before declaring that the page has no form.
           // The control that opens the form is not always called "Se connecter": a site
           // can say "Mon compte", "Espace membre", "Accéder", or show only an icon with an
-          // accessible name. The list below is the vocabulary actually seen in the wild,
-          // and the match is anchored so "Se connecter avec Google" is not preferred over
-          // the plain one.
-          const trigger = elements.find(
+          // accessible name. The match is anchored so "Se connecter avec Google" is not
+          // preferred over the plain one.
+          const snapshot = (await current.page.snapshot({ maxElements: 200 })) as {
+            elements?: { selector: string; name: string; role: string }[];
+          };
+          const controls = (snapshot.elements ?? []).filter(
             (element) =>
               (element.role === "button" || element.role === "link") &&
-              /^(se connecter|s'identifier|s identifier|sign in|signin|log in|login|connexion|connecter|mon compte|my account|espace membre|espace client|acc[eé]der|continuer)\b/i.test(
+              !PROVIDER.test(element.name) &&
+              /^(se connecter|s'identifier|s identifier|sign in|signin|log in|login|connexion|connecter|mon compte|my account|espace membre|espace client|acc[e\u00e9]der|iniciar sesi[o\u00f3]n|entrar|anmelden|accedi|continuer)(?![a-z\u00e0-\u00ff])/i.test(
                 element.name.trim()
               )
           );
+          const trigger = controls[0];
           if (trigger) {
             await current.page.click({ selector: trigger.selector });
             await delay(800);
             await settle(current.page);
-            await settleForContent(current.page);
-            ({ elements, email, password } = await readFields());
+            ({ user, password } = await waitForFields(MAX_SETTLE_MS));
           }
         }
-        if (!email || !password) {
+        const typeInto = (selector: string, value: string) =>
+          current.page.evaluateScript(buildSetValueExpression({ selector, value }));
+        // Address first, password on the next screen: what most large providers do.
+        if (user && !password) {
+          await typeInto(user.selector, input.email);
+          await tell("fill", [user.selector]);
+          if (await current.page.evaluateScript(pressSubmitScript(user.selector))) {
+            ({ password } = await waitForFields(MAX_SETTLE_MS, "password"));
+            user = undefined;
+          }
+        }
+        if (!password) {
           return {
             ok: false,
             landedOn: current.page.url,
@@ -350,37 +581,12 @@ function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<vo
             reason: "no email/password field in the rendered form",
           };
         }
-        await current.page.evaluateScript(
-          buildSetValueExpression({ selector: email.selector, value: input.email })
-        );
-        await current.page.evaluateScript(
-          buildSetValueExpression({ selector: password.selector, value: input.password })
-        );
-        // Submit inside the form that owns the password field. A welcome screen can
-        // keep its own "Sign in" button in the DOM; clicking that one again would
-        // re-render the form instead of submitting it.
-        const submitted = await current.page.evaluateScript(`(() => {
-        const password = document.querySelector(${JSON.stringify(password.selector)});
-        if (!password) return false;
-        const form = password.closest("form");
-        const scope = form ?? document;
-        const buttons = [...scope.querySelectorAll("button, input[type=submit], [role=button]")];
-        const button =
-          buttons.find((candidate) =>
-            /se connecter|sign in|log in|login|connexion|continue/i.test(
-              (candidate.textContent || "") + " " + (candidate.getAttribute("value") || "")
-            )
-          ) ?? buttons[0];
-        if (button instanceof HTMLElement) {
-          button.click();
-          return true;
-        }
-        if (form) {
-          form.requestSubmit();
-          return true;
-        }
-        return false;
-      })()`);
+        const formUrl = current.page.url;
+        const before = await traces(current.page);
+        if (user) await typeInto(user.selector, input.email);
+        await typeInto(password.selector, input.password);
+        await tell("fill", [...(user ? [user.selector] : []), password.selector]);
+        const submitted = await current.page.evaluateScript(pressSubmitScript(password.selector));
         if (!submitted) {
           return {
             ok: false,
@@ -389,65 +595,46 @@ function createRenderer(isolated: boolean): PageRenderer & { close(): Promise<vo
             reason: "no submit button in the rendered form",
           };
         }
-        const readAfter = async () =>
-          (await current.page.evaluateScript(
-            `(() => ({
-        hasPassword: (() => {
-          const field = document.querySelector('input[type=password]');
-          if (!field) return false;
-          const style = getComputedStyle(field);
-          return style.display !== 'none' && style.visibility !== 'hidden' && field.getClientRects().length > 0;
-        })(),
-        text: (document.body ? document.body.innerText : '').slice(0, 4000),
-        storage: (() => {
-          const out = [];
-          try { for (let i = 0; i < localStorage.length; i += 1) out.push(localStorage.key(i) ?? ''); } catch {}
-          try { for (let i = 0; i < sessionStorage.length; i += 1) out.push(sessionStorage.key(i) ?? ''); } catch {}
-          return out;
-        })(),
-      }))()`
-          )) as { hasPassword: boolean; text: string; storage: string[] };
-        // Supabase and similar providers exchange the password over the network before
-        // they write the session. Three seconds was enough for a local fixture and not
-        // for a real CDN round-trip, so wait for the form to actually disappear.
-        let after = await readAfter();
+        await tell("submit");
+        // Supabase and similar providers exchange the password over the network before they
+        // write the session: wait for the form to go, then for what proves the session.
         const deadline = Date.now() + 15_000;
-        while (after.hasPassword && Date.now() < deadline) {
-          await delay(750);
-          after = await readAfter();
+        let verdict = judge(before, await traces(current.page), formUrl);
+        while (verdict === "waiting" && Date.now() < deadline) {
+          await delay(500);
+          verdict = judge(before, await traces(current.page), formUrl);
+        }
+        // A form can disappear for an instant between two screens: ask once more.
+        if (verdict === "signed_in") {
+          await settle(current.page);
+          await settleForContent(current.page, 3_000);
+          const again = judge(before, await traces(current.page), formUrl);
+          if (again !== "waiting") verdict = again;
         }
         const landedOn = current.page.url;
         const cookies = await current.page.cookies().catch(() => []);
         const cookie = cookies
-          .filter((item) => !/^_ga|^_gid|^_fbp/i.test(item.name))
+          .filter((item) => !ANALYTICS_COOKIE.test(item.name))
           .map((item) => `${item.name}=${item.value}`)
           .join("; ");
-        // Firebase and other JavaScript auth providers keep the session in browser storage,
-        // not in an HTTP cookie. A cookie is one proof among three, not a requirement: a
-        // password form that disappeared, a dashboard that appeared, or an auth token in
-        // storage each proves the visitor is signed in.
-        const leftLogin = !/\/login|\/signin|\/connexion/i.test(new URL(landedOn).pathname);
-        const signedInUi =
-          /d\u00e9connexion|sign out|logout|mon profil|my profile|dashboard|param\u00e8tres|settings/i.test(
-            after.text
-          ) && !/se connecter\s*[\u2192\u00bb]?|sign in\s*[\u2192\u00bb]?/i.test(after.text);
-        const authStorage = after.storage.some((key) =>
-          /firebase|auth|token|session|user/i.test(key)
-        );
-        // Staying on the same URL after submitting proves nothing: an SPA can dismiss its
-        // modal whether the credentials worked or not. Require a real change: a different
-        // page, a signed-in interface, auth storage, or a session cookie.
-        const ok =
-          !after.hasPassword && (leftLogin || signedInUi || authStorage || cookies.length > 0);
+        const ok = verdict === "signed_in";
+        const after = { hasPassword: (await traces(current.page))?.hasPassword === true };
+        if (ok) {
+          provedOrigin = new URL(landedOn).origin;
+          provedCookie = cookie || null;
+        }
+        if (ok) await tell("landed");
         return {
           ok,
           landedOn,
           cookie: cookie || null,
           reason: ok
             ? null
-            : after.hasPassword
-              ? "the page still shows a password form after submitting: credentials refused or JavaScript auth did not complete"
-              : "no proof of a session: no cookie, no auth storage and the login page did not change",
+            : verdict === "second_factor"
+              ? "the site asks for a second factor (a code): sign-in cannot continue without you"
+              : after.hasPassword
+                ? "the page still shows a password form after submitting: credentials refused or JavaScript auth did not complete"
+                : "no proof of a session: no cookie, no auth storage and the login page did not change",
         };
       });
     },

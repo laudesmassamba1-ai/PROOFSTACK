@@ -1,8 +1,10 @@
 import { ArrowUpRight, Globe, Timer, X } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AnyModule, isModule, MODULE_COPY } from "../../lib/modules.js";
 import type { ScanStep } from "../../lib/scanStream.js";
+import { closeTrail, pagePosition, type TrailEntry } from "../../lib/scanTrail.js";
 import { ModuleShape } from "../brand/ModuleShape.js";
+import { ScanTrail } from "./ScanTrail.js";
 
 /**
  * La visite en direct.
@@ -14,6 +16,9 @@ import { ModuleShape } from "../brand/ModuleShape.js";
  *    ordinateur, l'endroit où mène chaque bouton, la page sur un téléphone. Une fois la
  *    visite finie, chaque image se revoit ;
  *  - à droite, chaque geste, avec le module qui l'a demandé et ce qu'il a donné.
+ *
+ * Sur un site entier, un parcours s'ajoute : la connexion étape par étape, puis chaque page
+ * ouverte. Une étape photographiée se revoit d'un clic.
  *
  * Un serveur sans navigateur lit la page sans l'utiliser. La fenêtre le dit, et montre le
  * site dans un cadre quand celui-ci l'accepte.
@@ -57,6 +62,8 @@ export interface AnalysisView {
   device: "desktop" | "phone";
   url: string;
   caption: { fr: string; en: string };
+  /** L'étape du parcours que cette image montre, sur un scan de site. */
+  key?: string;
 }
 
 interface Props {
@@ -70,6 +77,8 @@ interface Props {
   /** Les étapes envoyées par le serveur, dans l'ordre où il les a atteintes. */
   steps: ScanStep[];
   views: AnalysisView[];
+  /** Le parcours d'un scan de site ; `null` quand une seule page est lue. */
+  trail?: TrailEntry[] | null;
   /** `null` tant que le serveur n'a pas dit s'il dispose d'un navigateur. */
   browser: boolean | null;
   error: string | null;
@@ -136,6 +145,7 @@ export function AnalysisWindow({
   facts,
   steps,
   views,
+  trail: sent = null,
   browser,
   error,
   fr,
@@ -169,6 +179,21 @@ export function AnalysisWindow({
     frame.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   }, [startedAt, started]);
 
+  const failed = error !== null;
+  const over = respondedAt !== null;
+  const trail = useMemo(
+    () => (sent === null ? null : over ? closeTrail(sent, failed) : sent),
+    [sent, over, failed]
+  );
+  const pictured = useMemo(
+    () => new Set(views.flatMap((entry) => (entry.key ? [entry.key] : []))),
+    [views]
+  );
+  const choose = useCallback(
+    (key: string) => setChosen(views.findIndex((entry) => entry.key === key)),
+    [views]
+  );
+
   if (!open) return null;
 
   const structure = facts?.structure ?? null;
@@ -192,6 +217,56 @@ export function AnalysisWindow({
         : "";
   const address = (view?.url || target).replace(/^https?:\/\//, "").replace(/\/$/, "");
   const gestures = steps.filter((step) => step.module !== undefined);
+
+  // Le parcours d'un site. La page demandée garde la légende des gestes : elle en reçoit
+  // plusieurs, les autres pages n'ont qu'une image.
+  const walking = trail?.find((entry) => entry.status === "running" && entry.kind !== "measure");
+  const now = walking ?? trail?.find((entry) => entry.status === "running");
+  const gesturing = walking?.kind === "page" && walking.index === undefined;
+  const liveCaption = now && !gesturing ? (fr ? now.label : now.labelEn) : caption;
+  const position = trail ? pagePosition(trail) : null;
+  const measuring = trail?.find((entry) => entry.kind === "measure" && entry.total);
+  const progress = !position
+    ? null
+    : done
+      ? fr
+        ? `${position.at} ${position.at > 1 ? "pages ouvertes" : "page ouverte"}`
+        : `${position.at} ${position.at > 1 ? "pages" : "page"} opened`
+      : fr
+        ? `Page ${position.at} sur ${position.known}`
+        : `Page ${position.at} of ${position.known}`;
+  const checks =
+    !measuring || done
+      ? null
+      : fr
+        ? `${measuring.done ?? 0} sur ${measuring.total} contrôlées`
+        : `${measuring.done ?? 0} of ${measuring.total} checked`;
+  const film = views
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => trail === null || entry.key === view?.key);
+  const outcome = !done ? "running" : failed ? "failed" : "done";
+  const steplist = trail ? (
+    <section className="scan-trail-box">
+      <div className="scan-trail-head">
+        <h3>{fr ? "Parcours" : "Path taken"}</h3>
+        {progress ? (
+          <p className="scan-trail-progress">
+            {progress}
+            {checks ? <span>{checks}</span> : null}
+          </p>
+        ) : null}
+      </div>
+      <ScanTrail
+        trail={trail}
+        pictured={pictured}
+        shown={view?.key ?? null}
+        following={chosen === null}
+        outcome={outcome}
+        fr={fr}
+        onChoose={choose}
+      />
+    </section>
+  ) : null;
 
   return (
     <div className="analysis-overlay" ref={frame}>
@@ -239,7 +314,16 @@ export function AnalysisWindow({
 
         <div className="analysis-body">
           <div className="analysis-stage">
-            {browser === false ? (
+            {browser === false && steplist ? (
+              <>
+                <p className="analysis-note scan-trail-note">
+                  {fr
+                    ? "Les images demandent le moteur local et son navigateur. Ce serveur lit chaque page sans l'afficher."
+                    : "Pictures need the local engine and its browser. This server reads each page without displaying it."}
+                </p>
+                {steplist}
+              </>
+            ) : browser === false ? (
               <div className="analysis-preview">
                 <FramedSite key={target} target={target} fr={fr} />
               </div>
@@ -278,15 +362,24 @@ export function AnalysisWindow({
                   </div>
                 </div>
                 <p className="analysis-caption" aria-live="polite">
-                  {caption}
+                  {trail && chosen === null && !done ? liveCaption : caption}
                 </p>
-                {views.length > 1 ? (
+                {trail && chosen !== null && !done ? (
+                  <button
+                    type="button"
+                    className="app-btn app-btn-sm scan-trail-live"
+                    onClick={() => setChosen(null)}
+                  >
+                    {fr ? "Revenir au direct" : "Back to live"}
+                  </button>
+                ) : null}
+                {film.length > 1 ? (
                   <ol
                     className="analysis-film"
                     aria-label={fr ? "Images de la visite" : "Pictures of the visit"}
                   >
-                    {views.map((entry, index) => (
-                      <li key={`${entry.device}-${entry.caption.fr}-${entry.url}`}>
+                    {film.map(({ entry, index }) => (
+                      <li key={`${index}-${entry.url}`}>
                         <button
                           type="button"
                           aria-pressed={index === at}
@@ -306,6 +399,12 @@ export function AnalysisWindow({
           </div>
 
           <div className="analysis-steps">
+            {browser === false ? null : steplist}
+            {trail ? (
+              <h3 className="scan-trail-title">
+                {fr ? "Contrôles et gestes" : "Checks and gestures"}
+              </h3>
+            ) : null}
             <ol className="analysis-list">
               {steps.length === 0 ? (
                 <li className="analysis-step" data-done="running">

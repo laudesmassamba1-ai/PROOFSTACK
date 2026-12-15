@@ -5,6 +5,7 @@ import { Check, ChevronDown, Minus } from "lucide-react";
 import { type CSSProperties, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { type MessageKey, useI18n } from "../../i18n/index.js";
+import { useSession } from "../../lib/session.js";
 import { Band } from "./Site.js";
 
 type Period = "monthly" | "yearly";
@@ -303,6 +304,9 @@ function PlanColumn({
   number: (value: number) => string;
 }) {
   const { t, locale } = useI18n();
+  // Someone already signed in has an account: send them to pay, not to sign up again.
+  const signedIn = useSession().user !== null;
+  const order = `plan=${plan.key}&period=${period}&currency=${currency}`;
   const featured = plan.key === FEATURED;
   return (
     <article>
@@ -322,7 +326,7 @@ function PlanColumn({
         </p>
       )}
       <Link
-        to={`/signup?plan=${plan.key}&period=${period}&currency=${currency}`}
+        to={signedIn ? `/app/billing/checkout?${order}` : `/signup?${order}`}
         className={`v2-btn ${featured ? "v2-btn-primary" : "v2-btn-quiet"}`}
       >
         {t("pricing.cta").replace("{plan}", plan.name)}

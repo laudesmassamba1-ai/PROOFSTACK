@@ -188,13 +188,16 @@ function Address() {
         style={{
           position: "absolute",
           left: FIELD.x,
-          top: FIELD.y - 68,
+          top: FIELD.y - 68 - 62,
           fontFamily: SANS,
           fontWeight: 620,
           fontSize: 36,
           color: PAPER,
         }}
       >
+        <span style={{ display: "block", marginBottom: 14, fontWeight: 540, color: "#a9ada7" }}>
+          Dans votre espace PROOFCORE
+        </span>
         L’adresse de votre site
       </div>
       <div

@@ -1,18 +1,11 @@
-import { ChevronDown, Download, Loader2, RefreshCw, X } from "lucide-react";
-import type React from "react";
+import { ChevronDown, Download, Loader2, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch, postJson } from "../../lib/api.js";
-import {
-  periodLabel,
-  planLabel,
-  providerNote,
-  sandboxOutcomeLabel,
-  statusLabel,
-} from "../../lib/appLabels.js";
+import { periodLabel, planLabel, providerNote, statusLabel } from "../../lib/appLabels.js";
 import { formatDate, formatDay, formatMinor } from "../../lib/format.js";
 import { useSession } from "../../lib/session.js";
 
@@ -208,6 +201,7 @@ const PLAN_COPY_FR: Record<string, string> = {
 
 export function Billing() {
   const { workspaceId } = useSession();
+  const navigate = useNavigate();
   const { locale, t } = useI18n();
   const fr = locale === "fr";
   const [data, setData] = useState<BillingData | null>(null);
@@ -215,15 +209,7 @@ export function Billing() {
   const [error, setError] = useState<ApiError | Error | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
-  const [celebrate, setCelebrate] = useState<{ planKey: string } | null>(null);
   const [trialBusy, setTrialBusy] = useState<string | null>(null);
-  const [checkout, setCheckout] = useState<{
-    intentId: string;
-    planKey: string;
-    redirectUrl?: string;
-    sandbox: boolean;
-  } | null>(null);
-
   const load = useCallback(async () => {
     if (!workspaceId) return;
     setError(null);
@@ -324,7 +310,7 @@ export function Billing() {
   };
 
   /**
-   * An upgrade is a new charge, so it starts a checkout. A downgrade is queued at the
+   * An upgrade is a new charge, so it opens the checkout page. A downgrade is queued at the
    * API and takes effect at the period boundary. Sending both to change-plan would
    * produce an upgrade that is "scheduled" but never paid for.
    */
@@ -351,87 +337,7 @@ export function Billing() {
       );
       return;
     }
-    setBusy(plan.key);
-    setNotice(null);
-    try {
-      const currency = price.amount.currency;
-      const start = await postJson<{ intent: { id: string }; redirectUrl?: string }>(
-        "/api/v1/checkout/start",
-        {
-          workspaceId,
-          planKey: plan.key,
-          period: "monthly",
-          currency,
-          returnUrl: `${window.location.origin}/app/billing`,
-        }
-      );
-      setCheckout({
-        intentId: start.intent.id,
-        planKey: plan.key,
-        ...(start.redirectUrl ? { redirectUrl: start.redirectUrl } : {}),
-        sandbox: data?.provider.slug === "sandbox",
-      });
-      setNotice({
-        tone: "ok",
-        text: fr
-          ? "Paiement ouvert. L'offre ne change que lorsque le fournisseur confirme le paiement au serveur."
-          : "Checkout opened. The plan changes only when the provider confirms the payment to the server.",
-      });
-    } catch (caught) {
-      setNotice({ tone: "bad", text: caught instanceof Error ? caught.message : String(caught) });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const checkStatus = async () => {
-    if (!workspaceId || !checkout) return;
-    setBusy("status");
-    try {
-      const status = await apiFetch<{ state: string; entitled: boolean; message: string }>(
-        `/api/v1/checkout/${checkout.intentId}?workspaceId=${workspaceId}`
-      );
-      setNotice({ tone: status.entitled ? "ok" : "bad", text: status.message });
-      if (status.entitled) {
-        setCheckout(null);
-        setCelebrate({ planKey: checkout.planKey ?? "paid" });
-      }
-      await load();
-    } catch (caught) {
-      setNotice({ tone: "bad", text: caught instanceof Error ? caught.message : String(caught) });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /**
-   * Sandbox only. It exists so the whole payment lifecycle is exercisable without
-   * credentials; the resulting state still comes from provider verification.
-   */
-  const settleSandbox = async (outcome: "success" | "declined" | "cancelled" | "expired") => {
-    if (!workspaceId || !checkout) return;
-    setBusy("settle");
-    try {
-      const result = await postJson<{ outcome: string; state: string }>(
-        `/api/v1/checkout/${checkout.intentId}/sandbox/settle?workspaceId=${workspaceId}`,
-        { outcome }
-      );
-      setNotice({
-        tone: result.outcome === "credited" ? "ok" : "bad",
-        text: fr
-          ? `Le fournisseur sandbox a renvoyé ${result.state}. L'abonnement a été recalculé depuis cet état vérifié.`
-          : `Sandbox provider reported ${result.state}. The subscription was recalculated from that verified state.`,
-      });
-      if (result.outcome === "credited") {
-        setCheckout(null);
-        setCelebrate({ planKey: checkout.planKey ?? "paid" });
-      }
-      await load();
-    } catch (caught) {
-      setNotice({ tone: "bad", text: caught instanceof Error ? caught.message : String(caught) });
-    } finally {
-      setBusy(null);
-    }
+    navigate(`/app/billing/checkout?plan=${plan.key}&period=monthly`);
   };
 
   // No workspace means no request was made. A spinner would be a lie the user cannot
@@ -492,134 +398,10 @@ export function Billing() {
         }
       />
 
-      {celebrate ? (
-        <div className="scr-celebrate pk-celebrate" role="status">
-          {/* confetti burst: purely decorative */}
-          <span aria-hidden className="pointer-events-none absolute inset-0">
-            {Array.from({ length: 16 }, (_, i) => {
-              const angle = (i / 16) * Math.PI * 2;
-              const distance = 60 + (i % 4) * 28;
-              // Charte §2 : un seul rouge. La fête se fait en encre et en rouge.
-              const colors = ["#B3120F", "#0B0B0B", "#6E6558"];
-              return (
-                <span
-                  key={`${Math.round(Math.cos(angle) * 100)}-${distance}-${Math.round((angle * 180) / Math.PI)}`} // position-encoded, stable
-                  className="pk-confetti-piece"
-                  style={
-                    {
-                      "--cx": `${Math.cos(angle) * distance}px`,
-                      "--cy": `${Math.sin(angle) * distance + 20}px`,
-                      "--cr": `${(i % 2 ? 1 : -1) * 240}deg`,
-                      "--pd": `${(i % 5) * 70}ms`,
-                      backgroundColor: colors[i % colors.length],
-                    } as React.CSSProperties
-                  }
-                />
-              );
-            })}
-          </span>
-          <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden>
-            <circle
-              cx="24"
-              cy="24"
-              r="21"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              opacity="0.4"
-            />
-            <path
-              d="M15 24.5 L21.5 31 L33 18.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="pk-celebrate-path"
-            />
-          </svg>
-          <div>
-            <p className="scr-celebrate-title">
-              {fr
-                ? `Abonnement ${planLabel(celebrate.planKey, celebrate.planKey, true)} activé`
-                : `${celebrate.planKey} plan activated`}
-            </p>
-            <p>
-              {fr
-                ? "Paiement vérifié auprès du fournisseur. Vos nouvelles limites s'appliquent maintenant."
-                : "Payment verified with the provider. Your new limits apply now."}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="ws-icon"
-            data-haptic="light"
-            onClick={() => setCelebrate(null)}
-            aria-label={fr ? "Fermer" : "Dismiss"}
-          >
-            <X size={18} aria-hidden />
-          </button>
-        </div>
-      ) : null}
-
       {notice ? (
         <p className="scr-note" data-tone={notice.tone} role="status">
           {notice.text}
         </p>
-      ) : null}
-
-      {checkout ? (
-        <section className="ws-panel scr-checkout" aria-labelledby="checkout-title">
-          <h2 id="checkout-title">{fr ? "Paiement en cours" : "Checkout in progress"}</h2>
-          <p className="ws-muted">
-            {fr ? "Offre" : "Plan"}{" "}
-            <strong>{planLabel(checkout.planKey, checkout.planKey, fr)}</strong>.{" "}
-            {fr
-              ? "Elle s'active quand notre serveur a vérifié le paiement auprès du fournisseur, jamais avant."
-              : "It starts once our server has verified the payment with the provider, never before."}
-          </p>
-          <p className="scr-ref">
-            {fr ? "Référence" : "Reference"} <code>{checkout.intentId}</code>
-          </p>
-          <div className="scr-actions">
-            {checkout.sandbox ? (
-              <>
-                <span className="ws-hint">{fr ? "Résultat sandbox :" : "Sandbox outcome:"}</span>
-                {(["success", "declined", "cancelled", "expired"] as const).map((outcome) => (
-                  <button
-                    key={outcome}
-                    type="button"
-                    className={`app-btn ${outcome === "success" ? "app-btn-primary" : ""}`}
-                    data-haptic="selection"
-                    disabled={busy !== null}
-                    onClick={() => void settleSandbox(outcome)}
-                  >
-                    {sandboxOutcomeLabel(outcome, fr)}
-                  </button>
-                ))}
-              </>
-            ) : checkout.redirectUrl ? (
-              <a
-                className="app-btn app-btn-primary"
-                data-haptic="selection"
-                href={checkout.redirectUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {fr ? "Continuer vers le paiement" : "Continue to payment"}
-              </a>
-            ) : null}
-            <button
-              type="button"
-              className="app-btn"
-              data-haptic="light"
-              disabled={busy !== null}
-              onClick={() => void checkStatus()}
-            >
-              {fr ? "J'ai payé, vérifier l'état" : "I have paid, check status"}
-            </button>
-          </div>
-        </section>
       ) : null}
 
       <section
@@ -920,6 +702,17 @@ export function Billing() {
                         <StatusBadge status={payment.state} />
                         {payment.failureReason ? (
                           <span className="ws-hint"> {payment.failureReason}</span>
+                        ) : null}
+                        {payment.state === "PENDING" || payment.state === "PROCESSING" ? (
+                          <>
+                            {" "}
+                            <Link
+                              className="ws-link"
+                              to={`/app/billing/checkout/return?intent=${payment.id}`}
+                            >
+                              {fr ? "Suivre" : "Follow"}
+                            </Link>
+                          </>
                         ) : null}
                       </td>
                       <td data-label={fr ? "Crédité" : "Credited"}>

@@ -1,3 +1,4 @@
+import type { Database } from "../db/types.js";
 import type { Services } from "./services.js";
 
 /**
@@ -73,6 +74,18 @@ function localDecision(
     remaining: Math.max(0, input.limit - entry.count),
     degraded: true,
   };
+}
+
+/**
+ * Delete counters whose window is over.
+ *
+ * Every visitor address, host and account leaves one row. An expired row has no effect —
+ * the next hit restarts it at 1 — but nothing removed it, so the table grew with every
+ * address ever seen.
+ */
+export async function purgeExpiredRateLimits(db: Database, now: string): Promise<number> {
+  const result = await db.prepare("DELETE FROM rate_limits WHERE expires_at <= ?").bind(now).run();
+  return result.changes;
 }
 
 /** Only for tests: the fallback map must not leak between cases. */

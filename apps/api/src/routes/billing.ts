@@ -1,9 +1,11 @@
+import type { PaymentNetwork } from "@proofcore/adapter-payments";
 import {
   assertSubscriptionTransition,
   checkEntitlement,
   findPlan,
   findPrice,
   planRank,
+  RETURN_INTENT_TOKEN,
   resolveEntitlements,
 } from "@proofcore/billing";
 import type { BillingPeriod } from "@proofcore/contracts";
@@ -28,8 +30,23 @@ const startCheckoutSchema = z
     network: z.string().max(32).optional(),
     phone: z.string().min(6).max(24).optional(),
     returnUrl: z.string().url().optional(),
+    /**
+     * The checkout page names the method. `card` always goes to the provider's hosted
+     * page: the card number is typed there and never reaches this API. `mobile_money`
+     * is a push to the phone and requires a valid phone, country and network.
+     */
+    method: z.enum(["card", "mobile_money"]).optional(),
+    /** `checkout` sends the payer back to the checkout return page of this intent. */
+    returnTo: z.literal("checkout").optional(),
   })
   .strict();
+
+/** Digits with an optional leading +, 8 to 15 digits (E.164 length), separators allowed. */
+const PHONE_PATTERN = /^\+?[0-9]{8,15}$/;
+
+export function normalizePhone(raw: string): string {
+  return raw.replace(/[\s.\-()]/g, "");
+}
 
 const cancelSchema = z
   .object({ workspaceId: z.string().min(1), atPeriodEnd: z.boolean().default(true) })
@@ -111,10 +128,56 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
         `No configured price exists for this plan and period in ${body.currency ?? "a supported currency"}.`
       );
     }
-    const push =
-      body.network && body.country && capability.pushToPhone
+    let push =
+      body.method !== "card" && body.network && body.country && capability.pushToPhone
         ? { country: body.country.toUpperCase(), network: body.network }
         : undefined;
+    let phone = body.phone;
+
+    if (body.method === "card" && !(capability.card && capability.hostedCheckout)) {
+      throw new HttpError(
+        400,
+        "card_not_available",
+        "The configured payment provider does not offer card payment on a hosted page."
+      );
+    }
+    if (body.method === "mobile_money") {
+      if (!capability.pushToPhone) {
+        throw new HttpError(
+          400,
+          "mobile_money_not_available",
+          "The configured payment provider does not offer a mobile-money push."
+        );
+      }
+      const fields: Record<string, string> = {};
+      const normalized = body.phone ? normalizePhone(body.phone) : "";
+      if (!normalized) fields.phone = "required";
+      else if (!PHONE_PATTERN.test(normalized)) fields.phone = "invalid";
+      const country = body.country?.toUpperCase();
+      if (!country) fields.country = "required";
+      else if (!capability.countries.includes(country)) fields.country = "unsupported";
+      if (!body.network) fields.network = "required";
+      else if (country && !fields.country) {
+        const networks = await networksFor(services);
+        const network = networks.find((n) => n.code === body.network && n.country === country);
+        if (!network) fields.network = "unsupported";
+        // A wallet in Benin is charged in XOF, one in Congo in XAF: the provider would
+        // refuse the other one after the intent was already opened.
+        else if (network.currency && network.currency !== currency) fields.currency = "mismatch";
+      }
+      if (Object.keys(fields).length > 0) {
+        throw new HttpError(422, "invalid_payment_details", "Some payment details are invalid.", {
+          fields,
+        });
+      }
+      push = { country: country as string, network: body.network as string };
+      phone = normalized;
+    }
+
+    const returnUrl =
+      body.returnTo === "checkout"
+        ? `${services.config.webOrigin}/app/billing/checkout/return?intent=${RETURN_INTENT_TOKEN}`
+        : (body.returnUrl ?? `${services.config.webOrigin}/app/billing`);
 
     const current = await services.billing.liveSubscription(workspace.id);
     const result = await services.checkout.start({
@@ -125,15 +188,27 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       customer: {
         email: user.email,
         name: user.name,
-        ...(body.phone ? { phone: body.phone } : {}),
+        ...(phone ? { phone } : {}),
       },
       provider: capability.provider,
       flow: push ? "push" : "hosted",
       ...(push ? { push } : {}),
-      returnUrl: body.returnUrl ?? `${services.config.webOrigin}/app/billing`,
+      returnUrl,
       ...(current ? { existingSubscriptionId: current.id } : {}),
       now: services.clock(),
     });
+
+    // A card payment needs the hosted page. If this billing period already has a push
+    // payment open, the engine reuses it (one charge per period) and there is no page to
+    // send the payer to: say so instead of answering as if a card page were waiting.
+    if (body.method === "card" && !result.checkoutUrl && capability.provider !== "sandbox") {
+      throw new HttpError(
+        409,
+        "payment_in_progress",
+        "A payment for this plan and period is already in progress. Follow it until it completes or expires.",
+        { intentId: result.intentId, state: result.state }
+      );
+    }
 
     return c.json(
       {
@@ -155,6 +230,43 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       },
       201
     );
+  });
+
+  /**
+   * What the checkout page may offer. Card is always the provider's hosted page; the
+   * page never shows a field for a card number. Mobile money lists the networks the
+   * provider itself returns, never a hard-coded list.
+   */
+  app.get("/checkout/methods", async (c) => {
+    await requireWorkspace(c, services, c.req.query("workspaceId"));
+    const capability = services.provider.getCapabilities();
+    const sandbox = capability.provider === "sandbox";
+    let networks: PaymentNetwork[] = [];
+    let networksUnavailable = false;
+    if (capability.pushToPhone) {
+      try {
+        networks = await networksFor(services);
+      } catch {
+        networksUnavailable = true;
+      }
+    }
+    const countries = [...new Set(networks.map((network) => network.country))].filter((country) =>
+      capability.countries.includes(country)
+    );
+    return c.json({
+      provider: capability.provider,
+      providerName: capability.displayName,
+      sandbox,
+      paymentAvailable: !sandbox || sandboxBillingAllowed(services),
+      currencies: capability.currencies,
+      card: { available: capability.card && capability.hostedCheckout },
+      mobileMoney: {
+        available: capability.pushToPhone && networks.length > 0,
+        ...(networksUnavailable ? { reason: "networks_unavailable" } : {}),
+        countries,
+        networks: networks.filter((network) => countries.includes(network.country)),
+      },
+    });
   });
 
   /**
@@ -184,12 +296,19 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     return c.json({
       intentId: fresh.id,
       state: fresh.state,
+      planKey: fresh.planKey,
+      period: fresh.period,
+      amount: { currency: fresh.currency, minor: fresh.amountMinor },
+      sandbox: isSandbox(services.provider),
       ...(fresh.failureReason ? { providerStatus: fresh.failureReason } : {}),
       verifiedAt: fresh.credited ? fresh.updatedAt : undefined,
       entitled,
       message: messageFor(fresh.state, entitled),
       nextAction: nextActionFor(fresh.state, entitled),
-      ...(fresh.providerCheckoutUrl ? { redirectUrl: fresh.providerCheckoutUrl } : {}),
+      // The sandbox URL is synthetic and has no page behind it (see /checkout/start).
+      ...(fresh.providerCheckoutUrl && !isSandbox(services.provider)
+        ? { redirectUrl: fresh.providerCheckoutUrl }
+        : {}),
     });
   });
 
@@ -608,6 +727,22 @@ export async function notifyFinalize(
         : `The payment for ${planKey} was not credited. No paid access was granted.`,
     link: "/app/billing",
   });
+}
+
+/**
+ * The provider's networks, cached for ten minutes per provider instance: the list is a
+ * reference table, and the checkout page must not call the provider on every render.
+ */
+const networkCache = new WeakMap<object, { at: number; networks: PaymentNetwork[] }>();
+async function networksFor(services: Services): Promise<PaymentNetwork[]> {
+  const provider = services.provider;
+  if (!provider.listNetworks) return [];
+  const cached = networkCache.get(provider);
+  const now = Date.now();
+  if (cached && now - cached.at < 10 * 60_000) return cached.networks;
+  const networks = await provider.listNetworks();
+  networkCache.set(provider, { at: now, networks });
+  return networks;
 }
 
 function sandboxBillingAllowed(services: Services): boolean {

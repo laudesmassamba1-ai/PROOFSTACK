@@ -273,3 +273,155 @@ describe("webhooks", () => {
     expect(stale.reason).toMatch(/300 second window/);
   });
 });
+
+describe("hosted checkout session (card)", () => {
+  it("creates a /checkout-sessions/ with a decimal-string amount and the spec's fields only", async () => {
+    const { instance, calls } = provider({
+      "POST /checkout-sessions/": {
+        status: 201,
+        body: {
+          id: "c9a17e2c-4b1a-4f0e-9c3d-2a1b3c4d5e6f",
+          slug: "kZ2v9rT4bQxL8mNpYw==",
+          checkout_url: "https://pay.saspay.me/checkout/kZ2v9rT4bQxL8mNpYw==",
+          status: "PENDING",
+        },
+      },
+    });
+    const result = await instance.createCheckout({
+      amount: Money.of("XOF", 5900n),
+      description: "PROOFCORE Developer (monthly)",
+      idempotencyKey: "intent-key-1",
+      flow: "hosted",
+      returnUrl: "http://localhost:5173/app/billing/checkout/return?intent=abc",
+      customer: { email: "payer@example.com", name: "Ada Lovelace" },
+      metadata: { intent_id: "abc" },
+    });
+    const call = calls[0];
+    expect(call?.path).toBe("/api/v1/checkout-sessions/");
+    const body = call?.body as Record<string, unknown>;
+    expect(body.amount).toBe("5900.00");
+    expect(typeof body.amount).toBe("string");
+    expect(body.return_url).toBe("http://localhost:5173/app/billing/checkout/return?intent=abc");
+    // Every key sent exists in the spec's request schema for POST /checkout-sessions/.
+    const allowed = [
+      "amount",
+      "currency",
+      "description",
+      "country",
+      "customer_email",
+      "customer_name",
+      "customer_phone",
+      "return_url",
+      "metadata",
+      "fee_charge_mode",
+      "expires_at",
+    ];
+    for (const key of Object.keys(body)) expect(allowed).toContain(key);
+    // The spec says this endpoint does not take an Idempotency-Key (a session debits
+    // nothing); the anti-double-charge anchor is the intent, reused per billing period.
+    expect(call?.headers["idempotency-key"]).toBeUndefined();
+    expect(result.checkoutUrl).toBe("https://pay.saspay.me/checkout/kZ2v9rT4bQxL8mNpYw==");
+  });
+
+  it("returns no checkout URL when the provider sends an empty one", async () => {
+    const { instance } = provider({
+      "POST /payments/softpay/": { body: { id: "pay_x", status: "PENDING", checkout_url: "" } },
+    });
+    const result = await instance.createCheckout({
+      amount: Money.of("XOF", 5900n),
+      description: "Developer",
+      idempotencyKey: "idem-empty",
+      flow: "push",
+      push: { country: "BJ", network: "mtn_bj" },
+      customer: { email: "payer@example.com", name: "Ada Lovelace", phone: "+22997000000" },
+      metadata: {},
+    });
+    expect(result.checkoutUrl).toBeUndefined();
+  });
+
+  it("reports an unpaid session as PENDING without calling /verify/ with a session id", async () => {
+    const session = "c9a17e2c-4b1a-4f0e-9c3d-2a1b3c4d5e6f";
+    const { instance, calls } = provider({
+      [`GET /checkout-sessions/${session}/status/`]: {
+        body: { id: session, status: "PENDING", transaction_id: null },
+      },
+      [`GET /checkout-sessions/${session}/`]: {
+        body: { id: session, amount: "5900.00", currency: "XOF", status: "PENDING" },
+      },
+    });
+    const verified = await instance.verifyTransaction(session);
+    expect(verified.state).toBe("PENDING");
+    expect(verified.amount.toProviderDecimal()).toBe("5900.00");
+    expect(calls.some((call) => call.path.includes("/verify/"))).toBe(false);
+  });
+
+  it("never reads PAID without a transaction as a success", async () => {
+    const session = "d9a17e2c-4b1a-4f0e-9c3d-2a1b3c4d5e6f";
+    const { instance } = provider({
+      [`GET /checkout-sessions/${session}/status/`]: {
+        body: { id: session, status: "PAID", transaction_id: null },
+      },
+      [`GET /checkout-sessions/${session}/`]: {
+        body: { id: session, amount: "5900.00", currency: "XOF", status: "PAID" },
+      },
+    });
+    expect((await instance.verifyTransaction(session)).state).toBe("PENDING");
+  });
+
+  it("reads the money truth from /verify/ once the session has a transaction", async () => {
+    const session = "e9a17e2c-4b1a-4f0e-9c3d-2a1b3c4d5e6f";
+    const { instance, calls } = provider({
+      [`GET /checkout-sessions/${session}/status/`]: {
+        body: {
+          id: session,
+          status: "PAID",
+          transaction_id: "tx-1",
+          transaction_status: "SUCCESS",
+        },
+      },
+      "GET /payments/tx-1/verify/": {
+        body: { id: "tx-1", status: "SUCCESS", currency: "XOF", requested_amount: "5900.00" },
+      },
+    });
+    const verified = await instance.verifyTransaction(session);
+    expect(verified.state).toBe("SUCCEEDED");
+    expect(calls.at(-1)?.path).toBe("/api/v1/payments/tx-1/verify/");
+  });
+});
+
+describe("networks", () => {
+  it("lists active networks with their ISO country, from /countries/ and /networks/", async () => {
+    const { instance, calls } = provider({
+      "GET /countries/": {
+        body: [
+          { id: "c-bj", iso_code: "BJ", name: "Bénin", default_currency: "XOF" },
+          { id: "c-ci", iso_code: "CI", name: "Côte d'Ivoire", default_currency: "XOF" },
+        ],
+      },
+      "GET /networks/": {
+        body: {
+          count: 3,
+          next: null,
+          previous: null,
+          results: [
+            {
+              id: "n1",
+              country: "c-bj",
+              code: "mtn_bj",
+              name: "MTN Mobile Money",
+              is_active: true,
+            },
+            { id: "n2", country: "c-ci", code: "old_ci", name: "Retired", is_active: false },
+            { id: "n3", country: "c-zz", code: "orphan", name: "Unknown country", is_active: true },
+          ],
+        },
+      },
+    });
+    const networks = await instance.listNetworks();
+    expect(networks).toEqual([
+      { code: "mtn_bj", name: "MTN Mobile Money", country: "BJ", currency: "XOF" },
+    ]);
+    expect(calls.map((call) => call.path)).toEqual(["/api/v1/countries/", "/api/v1/networks/"]);
+    expect(calls[1]?.headers.authorization).toBe(`Bearer ${KEY}`);
+  });
+});

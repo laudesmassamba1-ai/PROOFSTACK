@@ -1,4 +1,5 @@
 import { API_BASE, ApiError } from "./api.js";
+import type { TrailEntry } from "./scanTrail.js";
 
 /**
  * Le scan, lu en flux.
@@ -26,16 +27,28 @@ export interface ScanView {
   picture: string;
   url: string;
   device: "desktop" | "phone";
+  /** The trail entry this picture belongs to. Absent on the gestures of the visit. */
+  key?: string;
 }
 
 export interface ScanStreamEvents {
   onStep: (step: ScanStep) => void;
   onView?: (view: ScanView) => void;
+  /** One step of a site scan: the sign-in, then each page opened. */
+  onTrail?: (entry: TrailEntry) => void;
   /** Whether a real browser will use the page, known before the first gesture. */
   onStart?: (start: { browser: boolean }) => void;
 }
 
 type StreamMessage = {
+  key?: string;
+  kind?: string;
+  title?: string;
+  httpStatus?: number;
+  index?: number;
+  known?: number;
+  done?: number;
+  total?: number;
   labelEn?: string;
   detailEn?: string;
   module?: string | null;
@@ -59,6 +72,22 @@ export interface ScanStreamResult<TAudit, TComparison, TPreview> {
   audit: TAudit;
   comparison: TComparison | null;
   preview: TPreview | null;
+}
+
+/** A trail event with everything the window needs, or `null`. */
+function readTrail(message: StreamMessage): TrailEntry | null {
+  const { key, kind, status, label } = message;
+  if (!key || !label) return null;
+  if (kind !== "login" && kind !== "page" && kind !== "measure") return null;
+  if (status !== "running" && status !== "done" && status !== "failed") return null;
+  const entry: TrailEntry = { key, kind, status, label, labelEn: message.labelEn ?? label };
+  if (message.url) entry.url = message.url;
+  if (message.title) entry.title = message.title;
+  for (const field of ["httpStatus", "index", "known", "done", "total"] as const) {
+    const value = message[field];
+    if (typeof value === "number") entry[field] = value;
+  }
+  return entry;
 }
 
 export async function streamScan<TAudit, TComparison = null, TPreview = null>(
@@ -128,6 +157,9 @@ export async function streamScan<TAudit, TComparison = null, TPreview = null>(
               }
             : {}),
         });
+      } else if (message.type === "trail") {
+        const entry = readTrail(message);
+        if (entry) events.onTrail?.(entry);
       } else if (message.type === "start") {
         events.onStart?.({ browser: message.browser === true });
       } else if (
@@ -139,6 +171,7 @@ export async function streamScan<TAudit, TComparison = null, TPreview = null>(
           picture: message.picture,
           url: message.url ?? "",
           device: message.device === "phone" ? "phone" : "desktop",
+          ...(message.key ? { key: message.key } : {}),
         });
       } else if (message.type === "error") {
         throw new ApiError(

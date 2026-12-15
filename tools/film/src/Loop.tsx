@@ -24,18 +24,35 @@ const L = {
   back: 226,
 };
 
+const WORDS = {
+  fr: {
+    keys: "Avance au clavier, sans souris",
+    name: "Écrit un nom en trois écritures",
+    link: "Suit « Tarifs »",
+    phone: "Reprend la visite sur un téléphone",
+    tag: "Exemple",
+  },
+  en: {
+    keys: "Moves by keyboard, no mouse",
+    name: "Types a name in three scripts",
+    link: "Follows “Tarifs”",
+    phone: "Starts the visit again on a phone",
+    tag: "Example",
+  },
+} as const;
+
 const GESTURES = [
-  { text: "Avance au clavier, sans souris", module: "clean", from: -20, done: L.near - 4 },
-  { text: "Écrit un nom en trois écritures", module: "world", from: L.near, done: L.far },
+  { text: "keys", module: "clean", from: -20, done: L.near - 4 },
+  { text: "name", module: "world", from: L.near, done: L.far },
   { text: "Suit « Tarifs »", module: "flow", from: L.aim, done: L.arrive + 2 },
   {
-    text: "Reprend la visite sur un téléphone",
+    text: "phone",
     module: "clean",
     from: L.phone - 2,
     done: L.back - 14,
   },
   // The first gesture again, so that the last frame meets the first.
-  { text: "Avance au clavier, sans souris", module: "clean", from: LOOP - 10, done: LOOP * 2 },
+  { text: "keys", module: "clean", from: LOOP - 10, done: LOOP * 2 },
 ] as const;
 
 function stateAt(frame: number): VisitState {
@@ -77,11 +94,11 @@ function stateAt(frame: number): VisitState {
   };
 }
 
-export function Loop() {
+export function Loop({ locale }: { locale: "fr" | "en" }) {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: INK }}>
-      <VisitWindow state={stateAt(frame)} />
+      <VisitWindow state={{ ...stateAt(frame), tag: WORDS[locale].tag }} />
       {GESTURES.map(({ text, module, from, done }, i) => {
         const next = GESTURES[i + 1]?.from ?? LOOP * 2;
         const shown = go(frame, from, 8) - go(frame, next - 4, 6);
@@ -107,7 +124,7 @@ export function Loop() {
             <span style={{ color: frame >= done ? "#e0261d" : "#ff7059", display: "flex" }}>
               <ModuleShape module={module} size={52} outline={frame < done} />
             </span>
-            {text}
+            {WORDS[locale][text]}
           </div>
         );
       })}

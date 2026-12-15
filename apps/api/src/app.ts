@@ -23,6 +23,7 @@ import { deviceRoutes } from "./routes/device.js";
 import { flowStudioRoutes } from "./routes/flow-studio.js";
 import { machineRoutes } from "./routes/machine.js";
 import { notificationRoutes } from "./routes/notifications.js";
+import { oauthRoutes } from "./routes/oauth.js";
 import { onboardingRoutes } from "./routes/onboarding.js";
 import { projectIntelligenceRoutes } from "./routes/project-intelligence.js";
 import { publicScanRoutes } from "./routes/public-scan.js";
@@ -241,6 +242,8 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   });
 
   app.route("/api/auth", authRoutes(services));
+  // Google / GitHub sign-in. Credentials are read from `env` on each request, by name.
+  app.route("/api/auth", oauthRoutes(services, env));
   app.route("/api/account", accountRoutes(services));
   app.route("/api/auth/device", deviceRoutes(services));
   app.route("/api/v1", planRoutes(services));

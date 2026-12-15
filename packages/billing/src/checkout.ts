@@ -42,6 +42,9 @@ import type { BillingStore } from "./store.js";
  * recorded as a failure, because the charge may have succeeded after we stopped reading.
  */
 
+/** Placeholder in `returnUrl` replaced by the intent id. */
+export const RETURN_INTENT_TOKEN = "{intent_id}";
+
 export interface StartCheckoutInput {
   workspaceId: string;
   /** Plan *key* (not id): the catalogue is keyed by the stable slug. */
@@ -52,6 +55,11 @@ export interface StartCheckoutInput {
   provider: ProviderKind;
   flow?: "hosted" | "push";
   push?: { country: string; network: string };
+  /**
+   * Where the provider sends the payer back. The literal `{intent_id}` is replaced by the
+   * id of the intent this call creates, so the return page knows which payment to verify
+   * without trusting anything the provider appends.
+   */
   returnUrl?: string;
   /** Present on a renewal; absent for a first charge. */
   existingSubscriptionId?: string;
@@ -170,7 +178,7 @@ export class CheckoutService {
     // The idempotency key is derived from the *billing period*, not from a random id:
     // starting checkout twice for the same period reuses the same provider session
     // instead of opening a second charge.
-    const idempotencyKey = await this.idempotencyKey(
+    const baseKey = await this.idempotencyKey(
       input.workspaceId,
       subscription.id,
       plan.key,
@@ -178,34 +186,40 @@ export class CheckoutService {
       now
     );
 
-    const existing = await this.store.findIntentByIdempotencyKey(idempotencyKey);
-    // The row was persisted as CREATED later in *this* call, so a CREATED row found here
-    // already existed: it carries a provider session or it is finished.
-    // A cancelled or expired session cannot be paid any more, so it is released and the
-    // provider is asked for a new one — otherwise the person is sent back to a dead page
-    // for the rest of the period. A FAILED one is kept: the provider may still settle it,
-    // and reopening it would let a declined payment be replayed as a fresh attempt.
-    const decision = reuseDecision({
-      state: existing?.state ?? "CREATED",
-      hasProviderReference: Boolean(existing?.providerReference),
-      createdInThisCall: existing === null,
-    });
+    // A cancelled or expired session cannot be paid any more. It stays in the history as
+    // it ended, and the next attempt gets its own key: reusing the old one would hand the
+    // payer the dead page again, or make the provider replay the dead payment. The suffix
+    // is a counter, so two clicks on "retry" still land on the same attempt.
+    // A FAILED one is kept: the provider may still settle it, and reopening it would let a
+    // declined payment be replayed as a fresh attempt.
+    let idempotencyKey = baseKey;
+    let existing = await this.store.findIntentByIdempotencyKey(idempotencyKey);
+    let released: PaymentIntent | null = null;
+    const decide = () =>
+      reuseDecision({
+        state: existing?.state ?? "CREATED",
+        hasProviderReference: Boolean(existing?.providerReference),
+        createdInThisCall: existing === null,
+      });
+    let decision = decide();
+    for (let attempt = 2; existing && decision.action === "release"; attempt += 1) {
+      released = existing;
+      idempotencyKey = `${baseKey}_r${attempt}`;
+      existing = await this.store.findIntentByIdempotencyKey(idempotencyKey);
+      decision = decide();
+    }
+    if (released && !existing) {
+      await this.store.appendAudit({
+        id: uuid(),
+        workspaceId: input.workspaceId,
+        actor: "billing",
+        action: "checkout.session_released",
+        detail: { intentId: released.id, from: released.state },
+        at: iso(now),
+      });
+    }
 
-    if (existing && (decision.action === "reuse" || decision.action === "release")) {
-      const released = decision.action === "release" ? decision.from : null;
-      if (decision.action === "release") {
-        existing.state = decision.to;
-        existing.updatedAt = iso(now);
-        await this.store.saveIntent(existing);
-        await this.store.appendAudit({
-          id: uuid(),
-          workspaceId: input.workspaceId,
-          actor: "billing",
-          action: "checkout.session_released",
-          detail: { intentId: existing.id, from: released, to: decision.to },
-          at: iso(now),
-        });
-      }
+    if (existing && decision.action === "reuse") {
       return {
         intentId: existing.id,
         subscriptionId: existing.subscriptionId,
@@ -259,7 +273,14 @@ export class CheckoutService {
         subscription_id: subscription.id,
         intent_id: intent.id,
       },
-      ...(input.returnUrl ? { returnUrl: input.returnUrl } : {}),
+      ...(input.returnUrl
+        ? {
+            returnUrl: input.returnUrl.replaceAll(
+              RETURN_INTENT_TOKEN,
+              encodeURIComponent(intent.id)
+            ),
+          }
+        : {}),
       ...(input.push ? { push: input.push } : {}),
       flow: input.flow ?? "hosted",
     });

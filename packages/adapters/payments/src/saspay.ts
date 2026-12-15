@@ -4,6 +4,7 @@ import type {
   CheckoutInput,
   CheckoutResult,
   PaymentCapabilities,
+  PaymentNetwork,
   PaymentProvider,
   VerifiedTransaction,
   VerifiedWebhook,
@@ -212,7 +213,15 @@ export class SasPayProvider implements PaymentProvider {
           transaction_status?: string | null;
         };
         sessionStatus = session.status;
-        if (session.transaction_id) transactionId = session.transaction_id;
+        if (session.transaction_id) {
+          transactionId = session.transaction_id;
+        } else {
+          // The payer has not paid yet: the session has no transaction, so there is no
+          // `/payments/{id}/verify/` to read. Asking it with the session id would 404 on
+          // every poll. The session detail gives the amount; the state is never SUCCESS
+          // here, because only a verified transaction can say that.
+          return await this.sessionWithoutTransaction(providerReference, session.status);
+        }
       } catch (error) {
         // Not a session id: fall through and treat the reference as a transaction.
         if (!(error instanceof PaymentProviderError) || error.status !== 404) throw error;
@@ -242,6 +251,76 @@ export class SasPayProvider implements PaymentProvider {
       verifiedAt: iso(),
       raw: { reference: data.reference, status: data.status, currency: data.currency },
     };
+  }
+
+  /**
+   * A hosted session the payer has not paid. PAID without a transaction id is read as
+   * PENDING: the money truth comes from `/payments/{id}/verify/` and nothing else.
+   */
+  private async sessionWithoutTransaction(
+    sessionId: string,
+    status: string | undefined
+  ): Promise<VerifiedTransaction> {
+    const detail = (await this.request(
+      "GET",
+      `/checkout-sessions/${encodeURIComponent(sessionId)}/`
+    )) as { amount?: string | null; currency?: string | null; status?: string };
+    const raw = (status ?? detail.status ?? "PENDING").toUpperCase();
+    const state: PaymentState =
+      raw === "PAID" || raw === "PENDING" ? "PENDING" : mapSessionStatus(raw);
+    if (!detail.amount || !detail.currency) {
+      // A made-up zero would be read as an amount mismatch and quarantine a good payment.
+      throw new PaymentProviderError(
+        "The checkout session detail carries no amount",
+        502,
+        "bad_response",
+        true
+      );
+    }
+    return {
+      providerReference: sessionId,
+      state,
+      providerStatus: `session ${raw}`,
+      amount: Money.fromDecimalString(String(detail.amount), detail.currency),
+      verifiedAt: iso(),
+      raw: { session: sessionId, status: raw },
+    };
+  }
+
+  /**
+   * Mobile-money networks, from the two reference routes of the spec: `GET /networks/`
+   * (authenticated, paginated, `country` is a country UUID) and `GET /countries/`
+   * (public, a raw array, carries `iso_code`). Only active networks are returned.
+   */
+  async listNetworks(): Promise<PaymentNetwork[]> {
+    // The spec documents a raw array here, with no pagination envelope.
+    const countries = (await this.request("GET", "/countries/")) as {
+      id: string;
+      iso_code: string;
+      default_currency?: string;
+    }[];
+    const byId = new Map(countries.map((country) => [country.id, country]));
+
+    const networks: PaymentNetwork[] = [];
+    // page_size is capped at 100 by the spec; five pages is far beyond the catalogue.
+    for (let page = 1; page <= 5; page += 1) {
+      const data = (await this.request("GET", `/networks/?page=${page}&page_size=100`)) as {
+        next?: string | null;
+        results?: { code: string; name: string; country: string; is_active?: boolean }[];
+      };
+      for (const network of data.results ?? []) {
+        const country = byId.get(network.country);
+        if (network.is_active === false || !country) continue;
+        networks.push({
+          code: network.code,
+          name: network.name,
+          country: country.iso_code,
+          ...(country.default_currency ? { currency: country.default_currency } : {}),
+        });
+      }
+      if (!data.next) break;
+    }
+    return networks;
   }
 
   async verifyWebhook(input: {

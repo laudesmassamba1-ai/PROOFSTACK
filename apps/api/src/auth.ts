@@ -5,7 +5,7 @@ import { hmacSha256Hex, sha256Hex, timingSafeEqualHex } from "@proofcore/core";
  *
  * Why not better-auth: it is a good library, but its D1 story requires an adapter and
  * a schema we would then own anyway, and this product's auth surface is deliberately
- * small — email/password, one session cookie, no social login yet. Implementing it
+ * small — email/password, Google/GitHub sign-in (`oauth.ts`), one session cookie. Implementing it
  * with WebCrypto keeps one auditable code path that runs unchanged on Workers and
  * Node. The decision and its trade-offs are recorded in docs/ARCHITECTURE.md.
  *

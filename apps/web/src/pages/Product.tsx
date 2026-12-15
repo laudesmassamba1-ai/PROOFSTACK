@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { PaintedShape } from "../components/brand/PaintedShape.js";
 import { PaintMorph } from "../components/marketing/PaintMorph.js";
 import { Band, ClosingBand, SiteHero, SitePage } from "../components/marketing/Site.js";
+import { VisitLoop } from "../components/marketing/VisitLoop.js";
 import { VisitSample } from "../components/marketing/VisitSample.js";
 import { GESTURES, SAMPLE_JOURNEYS } from "../components/marketing/visit.js";
 import { StatusIcon, StatusMark } from "../components/v2/StatusMark.js";
@@ -16,6 +17,9 @@ const COPY = {
     lede: "Il défile, écrit, appuie, passe au téléphone. PROOFCORE note ce qui casse et vous dit comment le corriger.",
     prices: "Voir les tarifs",
     visitFoot: "Extrait d'une visite réelle de notre site, le 14 décembre 2026, en 24 secondes.",
+    loopTitle: "Il se sert de votre site, comme vos visiteurs",
+    loopLede:
+      "Reconstitution sur un site d'exemple. La visite au navigateur se lance depuis votre compte ; sans compte, le premier scan lit la page.",
     modulesTitle: "Cinq contrôles, cinq questions",
     modulesLede:
       "Chaque module lit la page, puis envoie le navigateur faire ce que la lecture ne peut pas montrer.",
@@ -66,6 +70,9 @@ const COPY = {
     lede: "It scrolls, types, presses, switches to a phone. PROOFCORE records what breaks and tells you how to fix it.",
     prices: "See the prices",
     visitFoot: "Extract from a real visit to our own site, 14 December 2026, in 24 seconds.",
+    loopTitle: "It uses your site the way your visitors do",
+    loopLede:
+      "Reconstruction on an example site. The browser visit starts from your account; without an account, the first scan reads the page.",
     modulesTitle: "Five checks, five questions",
     modulesLede:
       "Each module reads the page, then sends the browser to do what reading cannot show.",
@@ -182,6 +189,16 @@ export function Product() {
             ))}
           </ul>
         </div>
+      </Band>
+
+      <Band>
+        <h2 className="v2-title" data-rise="0">
+          {copy.loopTitle}
+        </h2>
+        <p className="st-lede st-wide" data-rise="1">
+          {copy.loopLede}
+        </p>
+        <VisitLoop />
       </Band>
 
       <Band>

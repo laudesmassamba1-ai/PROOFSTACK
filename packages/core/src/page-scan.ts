@@ -89,6 +89,18 @@ export interface PageRenderer {
     emailField?: string;
     passwordField?: string;
     timeoutMs?: number;
+    /** Internal addresses may appear in a picture only when the run allows them. */
+    allowPrivate?: boolean;
+    /**
+     * Each step of the sign-in, as it happens, for a live view. `picture` is a JPEG data
+     * URL of the page at that step, with every credential field masked; a renderer that
+     * cannot take one safely leaves it out. Never receives a credential.
+     */
+    onStage?: (stage: {
+      stage: "open" | "fill" | "submit" | "landed";
+      url: string;
+      picture?: string;
+    }) => void;
   }): Promise<{
     ok: boolean;
     landedOn: string | null;

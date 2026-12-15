@@ -87,6 +87,12 @@ const TerminalPage = lazy(() =>
 );
 const CliDocs = lazy(() => import("./pages/app/CliDocs.js").then((m) => ({ default: m.CliDocs })));
 const Billing = lazy(() => import("./pages/app/Billing.js").then((m) => ({ default: m.Billing })));
+const Checkout = lazy(() =>
+  import("./pages/app/Checkout.js").then((m) => ({ default: m.Checkout }))
+);
+const CheckoutReturn = lazy(() =>
+  import("./pages/app/Checkout.js").then((m) => ({ default: m.CheckoutReturn }))
+);
 const Notifications = lazy(() =>
   import("./pages/app/Notifications.js").then((m) => ({ default: m.NotificationsPage }))
 );
@@ -242,6 +248,8 @@ export function App() {
           <Route path="terminal" element={<TerminalPage />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="billing" element={<Billing />} />
+          <Route path="billing/checkout" element={<Checkout />} />
+          <Route path="billing/checkout/return" element={<CheckoutReturn />} />
           <Route path="settings" element={<Settings />} />
           <Route path="ai" element={<AiChat />} />
           {/* The local console lives inside the assistant, not as a second AI section. */}

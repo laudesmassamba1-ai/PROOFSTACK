@@ -106,7 +106,17 @@ export interface VisitInput {
     modules: JourneyModule[];
   }) => Promise<VisitJourney[] | null>;
   onStep?: (step: VisitStep) => void | Promise<void>;
-  onView?: (view: { picture: string; url: string; device: "desktop" | "phone" }) => void;
+  /**
+   * A picture, as soon as it is taken. `key` is set by the site audit when the picture
+   * belongs to one entry of its live trail (a sign-in step, a crawled page); a visit's own
+   * pictures leave it out.
+   */
+  onView?: (view: {
+    picture: string;
+    url: string;
+    device: "desktop" | "phone";
+    key?: string;
+  }) => void;
 }
 
 /**

@@ -1048,6 +1048,7 @@ export class AppStore {
       "browser_sessions",
       "email_outbox",
       "workspace_members",
+      "oauth_identities",
     ];
     // Invitations are addressed to a person, not owned by them: drop both directions.
     await this.db

@@ -30,6 +30,7 @@ export function Root() {
         fps={30}
         width={1600}
         height={1000}
+        defaultProps={{ locale: "fr" as const }}
       />
       <Folder name="Bannieres">
         <Still

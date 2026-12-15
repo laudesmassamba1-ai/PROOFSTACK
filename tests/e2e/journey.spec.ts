@@ -297,11 +297,13 @@ test.describe("dashboard", () => {
     await page.goto("/app/billing");
 
     await page.getByRole("button", { name: /Upgrade to Developer/i }).click();
-    await expect(page.getByText("Sandbox outcome:")).toBeVisible();
+    await page.getByRole("button", { name: "Pay by card on the secure page" }).click();
+    await expect(page.getByText("Outcome to simulate")).toBeVisible();
     await page.getByRole("button", { name: /^success$/i }).click();
 
     // The subscription comes from the provider verification, not from the button click.
     await expect(page.getByText(/Developer plan activated/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("link", { name: "View billing" }).click();
     await expect(page.getByText(/Paid access is active/i)).toBeVisible();
   });
 

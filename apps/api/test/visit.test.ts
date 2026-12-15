@@ -64,7 +64,7 @@ const PAGES: Record<string, string> = {
      <div style="position:relative;height:60px"><img src="${PIXEL}" alt="" style="position:absolute;inset:0;width:100%;height:60px;background:#000"><p style="position:relative;color:#fff">Sur une image</p></div></main>`
   ),
   "/loupe": shell(
-    `<main><h1>Loupe</h1><div id="boite" style="height:60px;overflow:hidden"><p>${"Un texte qui remplit sa boite. ".repeat(6)}</p></div>
+    `<main><h1>Loupe</h1><div id="boite" style="height:60px;overflow:hidden"><p>${"Un texte qui remplit sa boite. ".repeat(12)}</p></div>
      <div style="height:20px;overflow:hidden"><p>${"Deja coupe a taille normale. ".repeat(30)}</p></div></main>`
   ),
   "/loupe-large": shell(`<main><h1>Loupe</h1><div id="fixe" style="width:900px">x</div></main>`),

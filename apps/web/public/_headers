@@ -13,10 +13,39 @@
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   Cross-Origin-Opener-Policy: same-origin
+  Cache-Control: no-cache
 
-# Hashed build assets are immutable; HTML must never be cached stale.
+# Caching. Rules apply in file order and a header set twice is joined with a comma, so a
+# narrower rule first detaches (`! Cache-Control`) what `/*` set, then sets its own value.
+# A narrower rule placed above `/*` would be joined into a contradictory header.
+#
+# `/*` above: every page (SPA shell and prerendered pages) is revalidated on each visit,
+# so a deploy is visible at once. The edge still serves it, the browser only checks.
+#
+# Vite names every file under /assets/ by content hash, and the font files carry their
+# own hash: a new version is a new URL, so a year with `immutable` is safe.
 /assets/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/index.html
-  Cache-Control: no-cache
+/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# Media with stable names: a day fresh, then served stale while the edge revalidates.
+# Replace a file under a new name when it must change at once.
+/film/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/og/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/hero/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/brand/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

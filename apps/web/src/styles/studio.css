@@ -3230,3 +3230,114 @@
     display: none;
   }
 }
+
+/* ---- the trail of a site scan: the sign-in, then each page, step by step ---- */
+.scan-trail-box {
+  min-width: 0;
+  margin-bottom: 1.25rem;
+}
+.scan-trail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+}
+:is(.scan-trail-head h3, .scan-trail-title) {
+  color: var(--ws-text);
+  font-size: 1rem;
+  font-weight: 640;
+}
+.scan-trail-title {
+  margin-bottom: 0.35rem;
+}
+.scan-trail-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  color: var(--ws-text);
+  font-size: 0.9063rem;
+  font-variant-numeric: tabular-nums;
+}
+.scan-trail-progress span {
+  color: var(--ws-soft);
+}
+.scan-trail {
+  overflow-y: auto;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  background: var(--ws-bg);
+  list-style: none;
+  overscroll-behavior: auto;
+}
+.scan-trail > li {
+  position: relative;
+  animation: analysis-arrive 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.scan-trail > li::before {
+  position: absolute;
+  top: 1rem;
+  left: 0.75rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--v2-pass);
+  content: "";
+}
+.scan-trail > li[data-status="running"]::before {
+  background: var(--ws-hot);
+}
+.scan-trail > li[data-status="failed"]::before {
+  background: var(--v2-fail);
+}
+.scan-trail > li > :is(button, div) {
+  display: grid;
+  width: 100%;
+  min-height: 2.75rem;
+  align-content: center;
+  padding: 0.45rem 0.75rem 0.45rem 2rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ws-text);
+  text-align: left;
+}
+.scan-trail > li > button {
+  cursor: pointer;
+}
+.scan-trail > li > button[aria-pressed="true"] {
+  background: var(--ws-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .scan-trail > li > button:hover {
+    background: var(--ws-2);
+  }
+  .scan-trail > li > button[aria-pressed="true"]:hover {
+    background: var(--ws-3);
+  }
+}
+.scan-trail-name {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.scan-trail-facts {
+  color: var(--ws-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.scan-trail-live {
+  justify-self: center;
+}
+.scan-trail-note {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* A fade only: nothing moves here in the first place. */
+  .scan-trail > li {
+    animation-duration: 120ms;
+  }
+}

@@ -113,7 +113,24 @@ export interface RefundResult {
   providerStatus: string;
 }
 
+/** A mobile-money network the payer can be charged on, as the provider names it. */
+export interface PaymentNetwork {
+  /** The value sent as `network` on a push (softpay) payment. */
+  code: string;
+  name: string;
+  /** ISO 3166-1 alpha-2. */
+  country: string;
+  /** ISO 4217, when the provider states it for the country. */
+  currency?: string;
+}
+
 export interface PaymentProvider {
+  /**
+   * The networks a push payment can target. Optional: a provider that cannot list them
+   * leaves it out, and the application then offers no push payment at all rather than
+   * asking a person to type a network code.
+   */
+  listNetworks?(): Promise<PaymentNetwork[]>;
   createCheckout(input: CheckoutInput & { flow: CheckoutFlow }): Promise<CheckoutResult>;
   verifyTransaction(providerReference: string): Promise<VerifiedTransaction>;
   verifyWebhook(input: { body: string; headers: Record<string, string> }): Promise<VerifiedWebhook>;

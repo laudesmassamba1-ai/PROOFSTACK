@@ -91,15 +91,39 @@ export interface SiteAuditOptions {
    * callers. A surface that shows progress to people writes its own sentence from the
    * structured fields, which is why the French app never prints these English strings.
    */
-  onProgress?: (event: {
-    step: "login" | "scan" | "crawl" | "look" | "measure" | "score";
-    message: string;
-    page?: string;
-    done?: number;
-    total?: number;
-    status?: number;
-    ok?: boolean;
-  }) => void;
+  onProgress?: (event: SiteProgressEvent) => void;
+}
+
+/**
+ * One progress event of a site audit.
+ *
+ * The fields after `ok` were added for the live trail: they only describe what the engine
+ * did (a sign-in step reached, a page read, a picture taken) and never carry a credential.
+ */
+export interface SiteProgressEvent {
+  step: "login" | "scan" | "crawl" | "look" | "measure" | "score";
+  message: string;
+  page?: string;
+  done?: number;
+  total?: number;
+  status?: number;
+  ok?: boolean;
+  /** A sign-in step, in the order a person would see it. Absent on the final login event. */
+  stage?: "open" | "fill" | "submit" | "landed";
+  /**
+   * The trail entry this event belongs to: `login:<stage>` for a sign-in step,
+   * `page:<address>` for a page. A picture taken for that entry carries the same key.
+   */
+  key?: string;
+  /** The page's own title, as read by the crawl. */
+  title?: string | null;
+  /** Pages read plus addresses queued, at the time of a crawl event. */
+  known?: number;
+}
+
+/** The key that ties a page's trail entry to its picture. */
+export function pageKey(url: string): string {
+  return `page:${normalize(url)}`;
 }
 
 export interface SiteAsset {
@@ -170,10 +194,44 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   )?.[1];
   if (options.login) {
     options.onProgress?.({ step: "login", message: "signing in" });
+    const loginPage =
+      options.login.loginPageUrl ??
+      options.login.loginUrl ??
+      (options.login as { url?: string }).url ??
+      start.toString();
+    /** Only the target's own pages are named or shown: a provider elsewhere is not. */
+    const own = (url: string | null | undefined): string | undefined => {
+      if (!url) return undefined;
+      try {
+        return new URL(url).origin === start.origin ? url : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const stage = (name: NonNullable<SiteProgressEvent["stage"]>, page?: string) => {
+      const named = own(page);
+      options.onProgress?.({
+        step: "login",
+        stage: name,
+        key: `login:${name}`,
+        message:
+          name === "open"
+            ? "opening the sign-in page"
+            : name === "fill"
+              ? "filling in the form"
+              : name === "submit"
+                ? "submitting the form"
+                : "landed after signing in",
+        ...(named === undefined ? {} : { page: named }),
+      });
+    };
+    stage("open", loginPage);
     // A JavaScript form (Firebase, Supabase, a custom fetch) has no HTTP action. When the
     // renderer can drive a browser, let it sign in and carry its session into the crawl;
     // otherwise the HTTP ladder reports exactly why it could not establish a session.
     if (options.renderer?.signIn) {
+      /** The picture of the landing, held until the engine knows the session is real. */
+      let landedPicture: { picture: string; url: string } | null = null;
       try {
         const browserAttempt = await options.renderer.signIn({
           // `url` is the field every caller already fills (the API maps `login.url` to it);
@@ -192,6 +250,24 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
             ? {}
             : { passwordField: options.login.passwordField }),
           timeoutMs: options.timeoutMs ?? 15_000,
+          ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
+          onStage: (reached) => {
+            // "open" was said before the browser started; "landed" waits for the verdict.
+            if (reached.stage === "fill" || reached.stage === "submit") {
+              stage(reached.stage, reached.url);
+            }
+            if (reached.picture === undefined || own(reached.url) === undefined) return;
+            if (reached.stage === "landed") {
+              landedPicture = { picture: reached.picture, url: reached.url };
+              return;
+            }
+            options.visit?.onView?.({
+              picture: reached.picture,
+              url: reached.url,
+              device: "desktop",
+              key: `login:${reached.stage}`,
+            });
+          },
         });
         // A single sign-on can land on the identity provider: that is not this site.
         if (
@@ -225,6 +301,13 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
             return target.origin === start.origin ? pasted : null;
           };
         }
+        if (browserAttempt.ok) {
+          stage("landed", browserAttempt.landedOn ?? undefined);
+          const shown = landedPicture as { picture: string; url: string } | null;
+          if (shown !== null) {
+            options.visit?.onView?.({ ...shown, device: "desktop", key: "login:landed" });
+          }
+        }
         options.onProgress?.({
           step: "login",
           message: browserAttempt.ok
@@ -246,12 +329,30 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
           mfaRequired: false,
           requests: 0,
         };
+        // Without this the live view would close a sign-in that crashed as if it had worked.
+        options.onProgress?.({
+          step: "login",
+          message: "login refused: browser sign-in failed",
+          ok: false,
+        });
       }
     } else {
+      const callerStep = options.login.onStep;
+      let submitted = false;
       const attempt = await signIn({
         ...options.login,
         fetchImpl: doFetch,
         timeoutMs: options.timeoutMs ?? 15_000,
+        onStep: (request) => {
+          callerStep?.(request);
+          // Over HTTP the form is read, filled and posted in one go: both steps are said
+          // once the post has been answered, never before.
+          if (!submitted && request.step.startsWith("submit-login")) {
+            submitted = true;
+            stage("fill", loginPage);
+            stage("submit", request.url);
+          }
+        },
       });
       loginReport = attempt.report;
       if (attempt.report.ok) {
@@ -263,6 +364,7 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
         }
         cookieHeader = (url: string) => attempt.jar.header(new URL(url));
         authorization = attempt.authorization;
+        stage("landed", signedInLanding ?? attempt.report.landedOn ?? undefined);
         options.onProgress?.({
           step: "login",
           message: `signed in with the ${attempt.report.method} flow`,
@@ -293,7 +395,12 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   };
 
   // ------------------------------------------------- measure the named page first
-  options.onProgress?.({ step: "scan", message: "measuring the page" });
+  options.onProgress?.({
+    step: "scan",
+    message: "measuring the page",
+    page: start.toString(),
+    key: pageKey(start.toString()),
+  });
   const scanOptions: ScanOptions = {
     fetchImpl: doFetch,
     allowPrivate: options.allowPrivate,
@@ -308,6 +415,61 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
   };
   const scope = scanScope(options.modules);
   const scan = await scanPage(start.toString(), scanOptions);
+
+  // ----------------------------------------------------------------- pictures
+  // A picture costs a page load: enough of them to recognise the site, not an album. They
+  // are taken in crawl order, as each page is read, so the person sees the site being
+  // walked instead of an album delivered at the end.
+  const look = options.renderer?.look;
+  const onView = options.visit?.onView;
+  const lookBudget = Math.min(MAX_LOOKS, options.maxMeasuredPages ?? MAX_LOOKS);
+  // A session opened over HTTP lives in a cookie jar, not in the browser: its pictures
+  // would show the sign-in page under the name of a member page.
+  const canLook =
+    look !== undefined &&
+    onView !== undefined &&
+    !(loginReport?.ok && options.renderer?.signIn === undefined);
+  const lookedAt = new Set<string>();
+  let looksQueued = 0;
+  let lookQueue: Promise<void> = Promise.resolve();
+  const queueLook = (page: CrawlPage): void => {
+    if (!canLook || looksQueued >= lookBudget) return;
+    if (page.status === 0 || page.status >= 400) return;
+    if (!/html/i.test(page.contentType ?? "html")) return;
+    // The named page has its own pictures, from the visit.
+    if (
+      normalize(page.finalUrl) === normalize(scan.finalUrl) ||
+      normalize(page.url) === normalize(start.toString())
+    ) {
+      return;
+    }
+    if (lookedAt.has(normalize(page.finalUrl))) return;
+    lookedAt.add(normalize(page.finalUrl));
+    looksQueued += 1;
+    const index = looksQueued;
+    lookQueue = lookQueue
+      .then(async () => {
+        options.onProgress?.({
+          step: "look",
+          message: `looking at ${new URL(page.finalUrl).pathname}`,
+          page: page.finalUrl,
+          done: index,
+          key: pageKey(page.url),
+          title: page.title,
+        });
+        // The picture illustrates the measurement; losing one never costs the page.
+        const view = await look({
+          url: page.finalUrl,
+          timeoutMs: 12_000,
+          ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
+        }).catch(() => null);
+        // A redirect elsewhere (to the sign-in page, typically) is not a picture of this page.
+        if (view && sameDocument(view.url, page.finalUrl)) {
+          onView({ ...view, device: "desktop", key: pageKey(page.url) });
+        }
+      })
+      .catch(() => undefined);
+  };
 
   // --------------------------------------------------------------------- crawl
   const crawlOptions: CrawlOptions = {
@@ -329,14 +491,18 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       ? {}
       : { allowExternal: options.crawl.allowExternal }),
     ...(options.crawl?.exclude === undefined ? {} : { exclude: options.crawl.exclude }),
-    onPage: (page, discovered) => {
+    onPage: (page, discovered, known) => {
       options.onProgress?.({
         step: "crawl",
         message: `read ${new URL(page.url).pathname} (${page.status})`,
         page: page.url,
         done: discovered,
         status: page.status,
+        key: pageKey(page.url),
+        title: page.title,
+        known,
       });
+      queueLook(page);
     },
   };
   options.onProgress?.({ step: "crawl", message: "reading the site" });
@@ -460,37 +626,8 @@ export async function auditSite(options: SiteAuditOptions): Promise<SiteAuditRes
       });
     }
   };
-  /** A picture costs a page load: enough of them to recognise the site, not an album. */
-  const looks = async (): Promise<void> => {
-    const look = options.renderer?.look;
-    const onView = options.visit?.onView;
-    if (!look || !onView) return;
-    // A session opened over HTTP lives in a cookie jar, not in the browser: its pictures
-    // would show the sign-in page under the name of a member page.
-    if (loginReport?.ok && options.renderer?.signIn === undefined) return;
-    const shown = toMeasure
-      .filter((page) => page.status < 400 && /html/i.test(page.contentType ?? "html"))
-      .slice(0, MAX_LOOKS);
-    for (const [index, page] of shown.entries()) {
-      options.onProgress?.({
-        step: "look",
-        message: `looking at ${new URL(page.finalUrl).pathname}`,
-        page: page.finalUrl,
-        done: index + 1,
-        total: shown.length,
-      });
-      // The picture illustrates the measurement; losing one never costs the page.
-      const view = await look({
-        url: page.finalUrl,
-        timeoutMs: 12_000,
-        ...(options.allowPrivate === undefined ? {} : { allowPrivate: options.allowPrivate }),
-      }).catch(() => null);
-      // A redirect elsewhere (to the sign-in page, typically) is not a picture of this page.
-      if (view && sameDocument(view.url, page.finalUrl)) onView({ ...view, device: "desktop" });
-    }
-  };
   await Promise.all([
-    looks(),
+    lookQueue,
     ...Array.from({ length: Math.min(CONCURRENCY, toMeasure.length) }, worker),
   ]);
   measured.push(...results.filter((entry): entry is MeasuredPage => entry !== undefined));

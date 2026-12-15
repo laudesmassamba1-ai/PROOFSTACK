@@ -1,0 +1,40 @@
+.oauth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.oauth .oauth-btn {
+  width: 100%;
+  min-height: 3.25rem;
+  border-color: #7c8279;
+  background: #ffffff;
+  color: var(--st-ink);
+}
+.oauth-btn svg {
+  flex: none;
+}
+/* On this sheet the paint that crosses a quiet button is ink: the words turn to paper. */
+@media (hover: hover) and (pointer: fine) {
+  .st-auth .oauth .oauth-btn:hover {
+    color: #ffffff;
+  }
+}
+.oauth-or {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  color: var(--st-soft-paper);
+  font-size: 0.9375rem;
+}
+.oauth-or::before,
+.oauth-or::after {
+  flex: 1;
+  height: 1px;
+  background: #b9beb5;
+  content: "";
+}
+.oauth + .st-form {
+  margin-top: 1.25rem;
+}

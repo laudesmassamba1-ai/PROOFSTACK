@@ -234,6 +234,7 @@ export function sitePhase(event: {
   done?: number;
   total?: number;
   ok?: boolean;
+  stage?: string;
 }): {
   id: string;
   label: string;
@@ -243,6 +244,8 @@ export function sitePhase(event: {
   detailEn?: string;
 } | null {
   const path = event.page === undefined ? "" : safePath(event.page);
+  // A sign-in step has its own line in the trail; the phase stays "signing in".
+  if (event.step === "login" && event.stage !== undefined) return null;
   if (event.step === "login") {
     const status = event.ok === undefined ? "running" : event.ok ? "done" : "failed";
     return {
@@ -277,8 +280,13 @@ export function sitePhase(event: {
       label: `Regarde ${path}`,
       labelEn: `Looks at ${path}`,
       status: "running",
-      detail: `${event.done} sur ${event.total}`,
-      detailEn: `${event.done} of ${event.total}`,
+      // Pictures are taken while the crawl still finds pages: the total is not known yet.
+      ...(event.total === undefined
+        ? { detail: `Image ${event.done}`, detailEn: `Picture ${event.done}` }
+        : {
+            detail: `${event.done} sur ${event.total}`,
+            detailEn: `${event.done} of ${event.total}`,
+          }),
     };
   }
   if (event.step === "measure" && event.done !== undefined && event.total) {
@@ -293,6 +301,141 @@ export function sitePhase(event: {
     };
   }
   return null;
+}
+
+/**
+ * One entry of the live trail: what the scan did, in the order it did it.
+ *
+ * The trail is what the window shows step by step — the sign-in page, the form filled,
+ * the page reached, then each page opened. An entry names an address of the target
+ * (origin and path, never the query, never a user name in the URL) and a title the page
+ * wrote itself. It never names a credential: the engine never sends one in an event.
+ */
+export interface TrailEntry {
+  key: string;
+  kind: "login" | "page" | "measure";
+  status: "running" | "done" | "failed";
+  label?: string;
+  labelEn?: string;
+  url?: string;
+  title?: string;
+  httpStatus?: number;
+  /** For a page: its rank in the crawl, and how many pages are known at that moment. */
+  index?: number;
+  known?: number;
+  done?: number;
+  total?: number;
+}
+
+export function trailEntry(event: {
+  step: string;
+  page?: string;
+  done?: number;
+  total?: number;
+  ok?: boolean;
+  stage?: string;
+  key?: string;
+  title?: string | null;
+  known?: number;
+  status?: number;
+}): TrailEntry | null {
+  const url = event.page === undefined ? undefined : trailUrl(event.page);
+  const path = event.page === undefined ? "" : safePath(event.page);
+  const title =
+    typeof event.title === "string" && event.title.trim().length > 0
+      ? event.title.trim().slice(0, 160)
+      : undefined;
+  if (event.step === "login" && event.stage !== undefined) {
+    const words: Record<string, [string, string]> = {
+      open: ["Ouvre la page de connexion", "Opens the sign-in page"],
+      fill: [
+        "Remplit l'identifiant et le mot de passe (masqués)",
+        "Fills in the username and password (masked)",
+      ],
+      submit: ["Envoie le formulaire", "Submits the form"],
+      landed: [
+        path ? `Connecté : arrive sur ${path}` : "Connecté",
+        path ? `Signed in: lands on ${path}` : "Signed in",
+      ],
+    };
+    const said = words[event.stage];
+    if (!said) return null;
+    return {
+      key: `login:${event.stage}`,
+      kind: "login",
+      status: event.stage === "landed" ? "done" : "running",
+      label: said[0],
+      labelEn: said[1],
+      ...(url === undefined ? {} : { url }),
+    };
+  }
+  if (event.step === "login" && event.ok === false) {
+    return {
+      key: "login:result",
+      kind: "login",
+      status: "failed",
+      label: "Connexion refusée : seules les pages publiques seront lues",
+      labelEn: "Sign-in refused: only the public pages will be read",
+    };
+  }
+  if (event.step === "scan" && event.key !== undefined) {
+    return {
+      key: event.key,
+      kind: "page",
+      status: "running",
+      label: "Mesure la page demandée",
+      labelEn: "Measures the page you asked for",
+      ...(url === undefined ? {} : { url }),
+    };
+  }
+  if (event.step === "crawl" && event.key !== undefined && event.done !== undefined) {
+    return {
+      key: event.key,
+      kind: "page",
+      status: event.status === 0 ? "failed" : "done",
+      label: `Ouvre ${path}`,
+      labelEn: `Opens ${path}`,
+      ...(url === undefined ? {} : { url }),
+      ...(title === undefined ? {} : { title }),
+      ...(event.status === undefined || event.status === 0 ? {} : { httpStatus: event.status }),
+      index: event.done,
+      ...(event.known === undefined ? {} : { known: event.known }),
+    };
+  }
+  if (event.step === "look" && event.key !== undefined) {
+    return {
+      key: event.key,
+      kind: "page",
+      status: "running",
+      // The same words as when the page was read: now the browser opens it.
+      label: `Ouvre ${path}`,
+      labelEn: `Opens ${path}`,
+      ...(url === undefined ? {} : { url }),
+      ...(title === undefined ? {} : { title }),
+    };
+  }
+  if (event.step === "measure" && event.done !== undefined && event.total) {
+    return {
+      key: "measure",
+      kind: "measure",
+      status: event.done >= event.total ? "done" : "running",
+      label: "Contrôle chaque page",
+      labelEn: "Checks every page",
+      done: event.done,
+      total: event.total,
+    };
+  }
+  return null;
+}
+
+/** Origin and path: no query string, no fragment, no user name or password. */
+function trailUrl(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return undefined;
+  }
 }
 
 function safePath(url: string): string {
@@ -629,6 +772,8 @@ export function auditRoutes(services: Services): Hono<AppEnv> {
           body,
           target,
           (event) => {
+            const entry = trailEntry(event);
+            if (entry) void emit({ type: "trail", ...entry }).catch(() => undefined);
             const own = sitePhase(event);
             // Anything else is part of reading the page, a line already on screen.
             if (!own) return;

@@ -13,6 +13,15 @@ export const PUBLIC_SCANS_TOTAL = 600;
 /** Scans one hostname may receive in an hour, so the form cannot be aimed at someone. */
 export const PUBLIC_SCANS_PER_HOST = 30;
 
+/**
+ * Anonymous scans one process runs at the same time. The hourly counters bound the total,
+ * not a burst: without this, the whole hour's budget could land in one second and slow the
+ * signed-in work that shares the process.
+ */
+export const PUBLIC_SCANS_IN_FLIGHT = 20;
+/** A slot is given back after this long even if its request was cut off mid-scan. */
+const SLOT_LEASE_MS = 60_000;
+
 const HOUR = 60 * 60_000;
 
 const schema = z.object({ url: z.string().trim().min(4).max(2048) }).strict();
@@ -45,6 +54,19 @@ export function publicScanRoutes(services: Services): Hono<AppEnv> {
     });
   };
 
+  /** Start times of the running scans: a lease, so an aborted request cannot leak a slot. */
+  const running = new Map<symbol, number>();
+  const takeSlot = (): (() => void) | null => {
+    const now = Date.now();
+    for (const [slot, startedAt] of running) {
+      if (now - startedAt > SLOT_LEASE_MS) running.delete(slot);
+    }
+    if (running.size >= PUBLIC_SCANS_IN_FLIGHT) return null;
+    const slot = Symbol("public-scan");
+    running.set(slot, now);
+    return () => running.delete(slot);
+  };
+
   app.post("/scan", async (c) => {
     const parsed = schema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) {
@@ -65,61 +87,76 @@ export function publicScanRoutes(services: Services): Hono<AppEnv> {
       );
     }
 
-    const address = clientAddress({ get: (name) => c.req.header(name) });
-    const remaining = await spend(
-      c,
-      "public_scan:address",
-      address,
-      PUBLIC_SCANS_PER_ADDRESS,
-      "You have used the scans available without an account for this hour."
-    );
-    await spend(
-      c,
-      "public_scan:host",
-      target.hostname,
-      PUBLIC_SCANS_PER_HOST,
-      "This site has already been scanned many times this hour."
-    );
-    await spend(
-      c,
-      "public_scan:total",
-      "all",
-      PUBLIC_SCANS_TOTAL,
-      "Too many visitors are scanning right now."
-    );
-
-    let result: Awaited<ReturnType<typeof runScan>>["result"];
-    try {
-      // No renderer: a browser per anonymous request would be a lever against the service.
-      // A page drawn in JavaScript is reported as not measured, never as healthy.
-      ({ result } = await runScan({ url: target.toString() }, target, undefined, undefined));
-    } catch (error) {
-      throw new HttpError(502, "scan_failed", `Could not reach ${target.hostname}.`, {
-        reason: error instanceof Error ? error.message : "unknown error",
-      });
+    // Before the counters: a visitor turned away for lack of room keeps their allowance.
+    const release = takeSlot();
+    if (!release) {
+      c.header("Retry-After", "5");
+      throw new HttpError(
+        503,
+        "public_scan_busy",
+        "Too many visitors are scanning right now. Try again in a few seconds.",
+        { retryAfterSeconds: 5 }
+      );
     }
+    try {
+      const address = clientAddress({ get: (name) => c.req.header(name) });
+      const remaining = await spend(
+        c,
+        "public_scan:address",
+        address,
+        PUBLIC_SCANS_PER_ADDRESS,
+        "You have used the scans available without an account for this hour."
+      );
+      await spend(
+        c,
+        "public_scan:host",
+        target.hostname,
+        PUBLIC_SCANS_PER_HOST,
+        "This site has already been scanned many times this hour."
+      );
+      await spend(
+        c,
+        "public_scan:total",
+        "all",
+        PUBLIC_SCANS_TOTAL,
+        "Too many visitors are scanning right now."
+      );
 
-    const report = buildPreview(result);
-    return c.json({
-      scan: {
-        url: report.url,
-        finalUrl: report.finalUrl,
-        status: report.status,
-        bytes: report.bytes,
-        durationMs: report.durationMs,
-        scannedAt: report.scannedAt,
-        title: report.title,
-        clientRendered: report.clientRendered,
-        findings: report.findings.map(({ module, id, status, observed }) => ({
-          module,
-          id,
-          status,
-          observed,
-        })),
-      },
-      preview: report.preview,
-      remaining,
-    });
+      let result: Awaited<ReturnType<typeof runScan>>["result"];
+      try {
+        // No renderer: a browser per anonymous request would be a lever against the service.
+        // A page drawn in JavaScript is reported as not measured, never as healthy.
+        ({ result } = await runScan({ url: target.toString() }, target, undefined, undefined));
+      } catch (error) {
+        throw new HttpError(502, "scan_failed", `Could not reach ${target.hostname}.`, {
+          reason: error instanceof Error ? error.message : "unknown error",
+        });
+      }
+
+      const report = buildPreview(result);
+      return c.json({
+        scan: {
+          url: report.url,
+          finalUrl: report.finalUrl,
+          status: report.status,
+          bytes: report.bytes,
+          durationMs: report.durationMs,
+          scannedAt: report.scannedAt,
+          title: report.title,
+          clientRendered: report.clientRendered,
+          findings: report.findings.map(({ module, id, status, observed }) => ({
+            module,
+            id,
+            status,
+            observed,
+          })),
+        },
+        preview: report.preview,
+        remaining,
+      });
+    } finally {
+      release();
+    }
   });
 
   return app;

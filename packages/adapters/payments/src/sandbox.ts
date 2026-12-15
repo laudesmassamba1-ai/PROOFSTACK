@@ -4,6 +4,7 @@ import type {
   CheckoutInput,
   CheckoutResult,
   PaymentCapabilities,
+  PaymentNetwork,
   PaymentProvider,
   RefundInput,
   RefundResult,
@@ -40,7 +41,9 @@ export class SandboxProvider implements PaymentProvider {
       displayName: "PROOFCORE sandbox",
       automatedRecurring: false,
       hostedCheckout: true,
-      pushToPhone: false,
+      // Simulated: a "push" here sends nothing to any phone. It exists so the
+      // mobile-money path of the checkout page can be exercised without credentials.
+      pushToPhone: true,
       card: true,
       refunds: true,
       payouts: false,
@@ -48,7 +51,7 @@ export class SandboxProvider implements PaymentProvider {
       webhookSignatureScheme: "saspay-hmac-sha256-v1",
       currencies: ["USD", "EUR", "XOF", "XAF"],
       countries: ["BJ", "CG", "FR", "US", "DE"],
-      networks: ["sandbox_card"],
+      networks: ["sandbox_card", "sandbox_mobile_bj", "sandbox_mobile_cg"],
       apiVersion: "sandbox-1",
       rateLimitPerMinute: 6000,
       notes: [
@@ -56,6 +59,14 @@ export class SandboxProvider implements PaymentProvider {
         "Refunds are supported here so the refund state machine is testable; that does NOT mean the production provider supports refunds.",
       ],
     };
+  }
+
+  /** Test networks only. Their codes say so, and no real operator is named. */
+  async listNetworks(): Promise<PaymentNetwork[]> {
+    return [
+      { code: "sandbox_mobile_bj", name: "Réseau de test Bénin", country: "BJ", currency: "XOF" },
+      { code: "sandbox_mobile_cg", name: "Réseau de test Congo", country: "CG", currency: "XAF" },
+    ];
   }
 
   async createCheckout(

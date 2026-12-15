@@ -113,9 +113,8 @@ export function recommendPlan(profile: PurchaseProfile): PurchaseRecommendation 
  * retry, and wrong for a cancelled or expired session: reusing it would send the customer
  * back to a dead page and the payment could never succeed within this period.
  *
- * So a cancelled or expired attempt is moved back to `CREATED` before its provider session
- * is replaced — a transition `PAYMENT_TRANSITIONS` already allows (CANCELLED → CREATED and
- * EXPIRED → CREATED are both legal). A `FAILED` attempt is *not* released: the provider may
+ * So a cancelled or expired attempt is left as it ended, and the checkout opens the next
+ * attempt with its own key. A `FAILED` attempt is *not* released: the provider may
  * still settle it, and reopening it would let a declined payment be replayed as a fresh one.
  */
 export const REUSABLE_PAYMENT_STATES: readonly PaymentState[] = [

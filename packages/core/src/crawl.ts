@@ -97,7 +97,12 @@ export interface CrawlOptions {
    * and the response is a shell, the DOM is read instead — links included.
    */
   renderer?: PageRenderer;
-  onPage?: (page: CrawlPage, discovered: number) => void;
+  /**
+   * Called for each page read. `discovered` is how many pages were read so far; `known`
+   * adds the addresses already queued and not yet read, so a live view can say "page 3
+   * of 7 known so far" without guessing the end.
+   */
+  onPage?: (page: CrawlPage, discovered: number, known: number) => void;
 }
 
 export interface CrawlResult {
@@ -434,6 +439,45 @@ export async function crawlSite(
     return !disallowed.some((rule) => rule.length > 0 && path.startsWith(rule));
   };
 
+  /** Addresses that were or will be opened: what a live view can count without guessing. */
+  const expected = new Set<string>();
+  const expect = (url: string): void => {
+    if (allowedByRobots(url) && !shouldSkip(url, options.exclude)) expected.add(normalizeUrl(url));
+  };
+  for (const seed of seeds) expect(seed);
+  const enqueue = (url: string, depth: number): void => {
+    frontier.push({ url, depth });
+    expect(url);
+  };
+  /** Queue the links of a page that was just read. */
+  const follow = (page: CrawlPage): void => {
+    if (page.error !== null) return;
+    if (page.depth + 1 > maxDepth) {
+      // Only call it a depth truncation when links were dropped for that reason.
+      if (page.links.length > 0 && truncatedBy === null) truncatedBy = "depth";
+      return;
+    }
+    for (const link of page.links) {
+      if (seen.has(normalizeUrl(link))) continue;
+      const path = safeUrl(link)?.pathname ?? "";
+      if (
+        prefix &&
+        normalizePrefixPath(path) !== normalizePrefixPath(prefix) &&
+        !normalizePrefixPath(path).startsWith(`${normalizePrefixPath(prefix)}/`)
+      ) {
+        skipped.push({ url: link, reason: "outside path prefix" });
+        continue;
+      }
+      enqueue(link, page.depth + 1);
+    }
+    if (options.allowExternal) {
+      for (const link of page.externalLinks) {
+        if (seen.has(normalizeUrl(link))) continue;
+        enqueue(link, page.depth + 1);
+      }
+    }
+  };
+
   while (frontier.length > 0 && pages.length < maxPages) {
     const batch = frontier.splice(0, concurrency);
     const results = await Promise.all(
@@ -459,6 +503,7 @@ export async function crawlSite(
             url: item.url,
             reason: `redirected outside the site to ${landed.origin}`,
           });
+          expected.delete(key);
           return null;
         }
         return fetched.page;
@@ -473,33 +518,12 @@ export async function crawlSite(
         continue;
       }
       pages.push(page);
-      options.onPage?.(page, pages.length);
-
-      if (page.error !== null) continue;
-      if (page.depth + 1 > maxDepth) {
-        // Only call it a depth truncation when links were dropped for that reason.
-        if (page.links.length > 0 && truncatedBy === null) truncatedBy = "depth";
-        continue;
-      }
-      for (const link of page.links) {
-        if (seen.has(normalizeUrl(link))) continue;
-        const path = safeUrl(link)?.pathname ?? "";
-        if (
-          prefix &&
-          normalizePrefixPath(path) !== normalizePrefixPath(prefix) &&
-          !normalizePrefixPath(path).startsWith(`${normalizePrefixPath(prefix)}/`)
-        ) {
-          skipped.push({ url: link, reason: "outside path prefix" });
-          continue;
-        }
-        frontier.push({ url: link, depth: page.depth + 1 });
-      }
-      if (options.allowExternal) {
-        for (const link of page.externalLinks) {
-          if (seen.has(normalizeUrl(link))) continue;
-          frontier.push({ url: link, depth: page.depth + 1 });
-        }
-      }
+      follow(page);
+      options.onPage?.(
+        page,
+        pages.length,
+        Math.max(pages.length, Math.min(maxPages, expected.size))
+      );
     }
 
     if (crawlDelayMs !== null && frontier.length > 0) {

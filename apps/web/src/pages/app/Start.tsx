@@ -25,6 +25,7 @@ import { paywallOffer } from "../../lib/paywall.js";
 import { announceDataChanged } from "../../lib/refresh.js";
 import { scanQuestion } from "../../lib/scanQuestion.js";
 import { type ScanStep, streamScan } from "../../lib/scanStream.js";
+import { addToTrail, pictureTaken, type TrailEntry } from "../../lib/scanTrail.js";
 import { useSession } from "../../lib/session.js";
 import { useControls } from "../../lib/useControls.js";
 import type { ControlCopy } from "./Scan.js";
@@ -201,6 +202,8 @@ export function StartPage(): React.ReactElement {
    */
   const [steps, setSteps] = useState<ScanStep[]>([]);
   const [views, setViews] = useState<AnalysisView[]>([]);
+  /** The steps of a site scan; `null` while a single page is scanned. */
+  const [trail, setTrail] = useState<TrailEntry[] | null>(null);
   const [browser, setBrowser] = useState<boolean | null>(null);
   const [live, setLive] = useState<{
     target: string;
@@ -317,6 +320,13 @@ export function StartPage(): React.ReactElement {
     setSteps([]);
     setViews([]);
     setBrowser(null);
+    /** The same trail, readable at once: a picture must find its step in the same tick. */
+    let walked: TrailEntry[] = [];
+    const walk = (next: TrailEntry[]) => {
+      walked = next;
+      setTrail(next);
+    };
+    setTrail(scope === "site" ? walked : null);
     let gesture = { fr: "Ouvre la page", en: "Opens the page" };
     const respond = () =>
       setLive((current) =>
@@ -347,9 +357,19 @@ export function StartPage(): React.ReactElement {
               return current.map((entry, position) => (position === index ? step : entry));
             });
           },
+          onTrail: (entry) => walk(addToTrail(walked, entry)),
           onView: (view) => {
-            const caption = gesture;
-            setViews((current) => [...current, { ...view, caption }].slice(-24));
+            // A gesture's picture belongs to the page the browser is using.
+            const step = walked.find((entry) =>
+              view.key
+                ? entry.key === view.key
+                : entry.kind === "page" && entry.status === "running"
+            );
+            const caption = view.key && step ? { fr: step.label, en: step.labelEn } : gesture;
+            if (view.key) walk(pictureTaken(walked, view.key));
+            setViews((current) =>
+              [...current, { ...view, caption, ...(step ? { key: step.key } : {}) }].slice(-48)
+            );
           },
         }
       );
@@ -407,6 +427,7 @@ export function StartPage(): React.ReactElement {
       respondedAt={live?.respondedAt ?? null}
       steps={steps}
       views={views}
+      trail={trail}
       browser={browser}
       facts={
         scan

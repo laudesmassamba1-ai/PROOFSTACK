@@ -1,0 +1,209 @@
+/*
+ * Paying for a plan: /app/billing/checkout and its return page.
+ * Scoped under `.pay`; colours and radii come from the --ws-* tokens of studio.css.
+ */
+.pay-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+/* The order is read first; on a wide screen it sits beside the choice. */
+.pay-order {
+  grid-column: 2;
+  grid-row: 1;
+}
+.pay-method {
+  grid-column: 1;
+  grid-row: 1;
+}
+.pay-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin-block: 0.75rem 1rem;
+}
+.pay-amount strong {
+  font-family: var(--v2-display);
+  font-size: 2.125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.pay-amount span {
+  color: var(--ws-soft);
+}
+.pay-period {
+  margin-bottom: 1rem;
+}
+.pay-period button {
+  min-height: 2.75rem;
+}
+.pay-order .ws-hint {
+  margin-top: 0.9rem;
+}
+
+/* ---- method: two radio cards, the native input keeps the keyboard ---- */
+.pay-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.pay-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: 12px;
+  background: var(--ws-2);
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+.pay-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.pay-option:has(input:checked) {
+  border-color: var(--ws-text);
+  box-shadow: inset 0 0 0 1px var(--ws-text);
+}
+.pay-option:has(input:focus-visible) {
+  outline: 2px solid var(--ws-text);
+  outline-offset: 3px;
+}
+.pay-option[data-disabled] {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.pay-option-icon {
+  padding-top: 0.1rem;
+}
+.pay-option-text {
+  display: grid;
+  gap: 0.25rem;
+}
+.pay-option-text strong {
+  font-weight: 640;
+}
+.pay-option-text span {
+  color: var(--ws-soft);
+  font-size: 0.9063rem;
+  line-height: 1.45;
+}
+.pay-option-dot {
+  position: relative;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.15rem;
+  border: 1.5px solid var(--ws-soft);
+  border-radius: 50%;
+}
+.pay-option-dot::after {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--ws-text);
+  content: "";
+  transform: scale(0);
+  transition: transform 160ms var(--ws-out);
+}
+.pay-option input:checked ~ .pay-option-dot::after {
+  transform: scale(1);
+}
+
+/* ---- what the chosen method needs ---- */
+.pay-panel {
+  margin-block: 1.25rem;
+  animation: pay-in 200ms var(--ws-out);
+}
+@keyframes pay-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.pay-safe {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  max-width: 65ch;
+  line-height: 1.55;
+}
+.pay-safe svg {
+  margin-top: 0.2rem;
+}
+.pay-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.pay-fields :is(.app-input, .app-select) {
+  width: 100%;
+}
+.pay-phone {
+  grid-column: 1 / -1;
+}
+.pay-phone [aria-invalid="true"] {
+  border-color: var(--ws-hot);
+}
+.pay-phone :is(.ws-hint, .ws-field-error) {
+  margin-top: 0.4rem;
+}
+
+/* ---- return ---- */
+.pay-result {
+  max-width: 44rem;
+}
+.pay-active {
+  margin-bottom: 0.75rem;
+  color: var(--v2-pass);
+  font-family: var(--v2-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.pay-sandbox {
+  margin-bottom: 1.1rem;
+}
+.pay-sandbox legend {
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .pay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-order,
+  .pay-method {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+@media (max-width: 560px) {
+  .pay-options,
+  .pay-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-submit {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pay-panel {
+    animation: none;
+  }
+  .pay-option-dot::after {
+    transition: none;
+  }
+}

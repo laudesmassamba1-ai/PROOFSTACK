@@ -8,6 +8,7 @@ import { createApp } from "./app.js";
 import { migrate } from "./db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "./db/node-sqlite.js";
 import { localRenderer } from "./local-renderer.js";
+import { startRetentionSweep } from "./retention-sweep.js";
 import { startScanWorker } from "./scan-worker.js";
 
 /**
@@ -144,6 +145,14 @@ async function main(): Promise<void> {
             );
           },
         });
+
+  // The Worker has a cron trigger for this; here the process is the only clock there is.
+  startRetentionSweep(services, (error) => {
+    console.error(
+      "[server] retention sweep failed:",
+      error instanceof Error ? (error.stack ?? error.message) : error
+    );
+  });
 
   const server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
     console.log(`[server] listening on ${host}:${info.port}`);
