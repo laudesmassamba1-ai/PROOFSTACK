@@ -6,15 +6,15 @@ valeurs « mesuré » viennent du VPS `104.237.11.45` le 2026-12-14 ; les valeur
 
 ## 1. Le point de départ, mesuré — pas supposé
 
-| Mesure | Valeur | Comment |
-| --- | --- | --- |
-| Débit Node direct (`/health`, sans cache) | **7 272 req/s** | générateur dans le conteneur, 50 conn. |
-| Débit nginx → app, HTML micro-caché | **5 791 req/s** | idem, 200 conn. |
-| RTT depuis un poste France → VPS | **227 ms** | `ping` |
-| RAM du conteneur au repos | 127 MiB / 2 GiB | `docker stats` |
-| Swap | **impossible** | `swapon` → EPERM (LXC) |
-| Disque | 15 Go libres / 30 Go | après nettoyage |
-| Modèle « simultané » retenu | 1 requête / 3 s / utilisateur | hypothèse explicite |
+| Mesure                                    | Valeur                        | Comment                                |
+| ----------------------------------------- | ----------------------------- | -------------------------------------- |
+| Débit Node direct (`/health`, sans cache) | **7 272 req/s**               | générateur dans le conteneur, 50 conn. |
+| Débit nginx → app, HTML micro-caché       | **5 791 req/s**               | idem, 200 conn.                        |
+| RTT depuis un poste France → VPS          | **227 ms**                    | `ping`                                 |
+| RAM du conteneur au repos                 | 127 MiB / 2 GiB               | `docker stats`                         |
+| Swap                                      | **impossible**                | `swapon` → EPERM (LXC)                 |
+| Disque                                    | 15 Go libres / 30 Go          | après nettoyage                        |
+| Modèle « simultané » retenu               | 1 requête / 3 s / utilisateur | hypothèse explicite                    |
 
 Les 5 791 req/s sont une **borne basse** : le générateur de charge tournait sur les
 mêmes 4 vCPU, donc il volait de la capacité à la cible. Le chiffre réel est
@@ -26,14 +26,14 @@ ce qui suppose un tir de charge réel — non fait).
 Documenté, [Workers — Limits](https://developers.cloudflare.com/workers/platform/limits/)
 et [D1 — Limits](https://developers.cloudflare.com/d1/platform/limits/) :
 
-| | Workers Free | Workers Paid (5 $/mois) |
-| --- | --- | --- |
-| **Requêtes Worker** | **100 000 / jour** | **sans limite** |
-| CPU par requête | **10 ms** | 5 min |
-| D1 : taille par base | 500 Mo | 10 Go |
-| D1 : stockage compte | 5 Go | 1 To |
-| D1 : requêtes par invocation | 50 | 1 000 |
-| Subrequests / requête | 50 | 10 000 |
+|                              | Workers Free       | Workers Paid (5 $/mois) |
+| ---------------------------- | ------------------ | ----------------------- |
+| **Requêtes Worker**          | **100 000 / jour** | **sans limite**         |
+| CPU par requête              | **10 ms**          | 5 min                   |
+| D1 : taille par base         | 500 Mo             | 10 Go                   |
+| D1 : stockage compte         | 5 Go               | 1 To                    |
+| D1 : requêtes par invocation | 50                 | 1 000                   |
+| Subrequests / requête        | 50                 | 10 000                  |
 
 Conséquence arithmétique, et c'est le cœur du sujet :
 
@@ -89,13 +89,13 @@ Containers), et réserver le Worker aux routes de lecture courtes.
 
 Fly.io, documenté ([pricing](https://docs.fly.io/about/pricing)) :
 
-| Machine | Prix |
-| --- | --- |
-| shared-cpu-1x 256 Mo | **2,19 $/mois** |
-| shared-cpu-2x 2 Go | **13,39 $/mois** |
-| performance-2x 4 Go | **66 $/mois** |
-| volume | 0,15 $/Go/mois |
-| sortie réseau | 0,02 $/Go (EU/NA) |
+| Machine              | Prix              |
+| -------------------- | ----------------- |
+| shared-cpu-1x 256 Mo | **2,19 $/mois**   |
+| shared-cpu-2x 2 Go   | **13,39 $/mois**  |
+| performance-2x 4 Go  | **66 $/mois**     |
+| volume               | 0,15 $/Go/mois    |
+| sortie réseau        | 0,02 $/Go (EU/NA) |
 
 20 instances shared-cpu-2x ≈ **268 $/mois** — souvent plus intéressant qu'un VPS
 unique qui ne peut pas être répliqué. Facturation à la seconde : un worker de scan
@@ -129,13 +129,13 @@ Le VPS actuel devient : **plan de secours + Workers de scan**, pas le point d'en
 
 ## 5. Ordre d'exécution recommandé
 
-| # | Action | Coût | Débloque | Prérequis vérifiable |
-| --- | --- | --- | --- | --- |
-| 1 | Pousser le cache vers l'edge (`s-maxage`, `SWR`) | 0 | ÷20 sur l'origine | `X-Cache-Status: HIT` sur 95 % des assets |
-| 2 | Activer Redis (déjà installé, **inutilisé** : `DBSIZE`=0) pour sessions + rate-limit | 0 | retire l'état du process Node | `keyspace_hits` > 0, sessions partagées entre 2 instances |
-| 3 | Workers Paid | 5 $/mois | supprime le plafond de 100 k/jour | aucune erreur 1027 en charge |
-| 4 | Sharding D1 par tenant | 0 + temps | lève le mono-thread de la base | test d'intégration multi-tenant |
-| 5 | Workers de scan sur Fly, à la seconde | ~130–270 $/mois | scale le calcul indépendamment | file drainée à N jobs/s |
+| #   | Action                                                                               | Coût            | Débloque                          | Prérequis vérifiable                                      |
+| --- | ------------------------------------------------------------------------------------ | --------------- | --------------------------------- | --------------------------------------------------------- |
+| 1   | Pousser le cache vers l'edge (`s-maxage`, `SWR`)                                     | 0               | ÷20 sur l'origine                 | `X-Cache-Status: HIT` sur 95 % des assets                 |
+| 2   | Activer Redis (déjà installé, **inutilisé** : `DBSIZE`=0) pour sessions + rate-limit | 0               | retire l'état du process Node     | `keyspace_hits` > 0, sessions partagées entre 2 instances |
+| 3   | Workers Paid                                                                         | 5 $/mois        | supprime le plafond de 100 k/jour | aucune erreur 1027 en charge                              |
+| 4   | Sharding D1 par tenant                                                               | 0 + temps       | lève le mono-thread de la base    | test d'intégration multi-tenant                           |
+| 5   | Workers de scan sur Fly, à la seconde                                                | ~130–270 $/mois | scale le calcul indépendamment    | file drainée à N jobs/s                                   |
 
 Étape 2 est **gratuite et déjà payée** — Redis tourne pour rien aujourd'hui.
 

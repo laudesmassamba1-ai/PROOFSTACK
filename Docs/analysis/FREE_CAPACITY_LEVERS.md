@@ -8,17 +8,17 @@ Date : 2026-12-14. VPS : `104.237.11.45`, 4 vCPU / 6 Go, LXC (swap impossible).
 
 ## État mesuré avant modification
 
-| Élément | Valeur constatée |
-| --- | --- |
-| Résolution DNS de `proofcore.online` | **`104.237.11.45` en direct** — pas de CDN |
-| En-tête `cf-cache-status` | **absent** (trafic non proxifié) |
-| HTML : `Cache-Control` | `no-cache` (aucun `s-maxage`) |
-| Assets : `Cache-Control` | `public, max-age=31536000, immutable` + `X-Cache-Status: HIT` |
-| Micro-cache HTML | TTL **10 s**, zone 512 Mo, `inactive=2m` |
-| Upstream `keepalive` | **64** pour 4 workers (16/worker) |
-| Conteneur `mem_limit` | **2 Go** (hôte : 6 Go, n8n ≈ 270 Mo) |
-| Débit nginx → app (local) | 5 791 req/s |
-| Redis | installé, configuré, **inutilisé** (`DBSIZE`=0) |
+| Élément                              | Valeur constatée                                              |
+| ------------------------------------ | ------------------------------------------------------------- |
+| Résolution DNS de `proofcore.online` | **`104.237.11.45` en direct** — pas de CDN                    |
+| En-tête `cf-cache-status`            | **absent** (trafic non proxifié)                              |
+| HTML : `Cache-Control`               | `no-cache` (aucun `s-maxage`)                                 |
+| Assets : `Cache-Control`             | `public, max-age=31536000, immutable` + `X-Cache-Status: HIT` |
+| Micro-cache HTML                     | TTL **10 s**, zone 512 Mo, `inactive=2m`                      |
+| Upstream `keepalive`                 | **64** pour 4 workers (16/worker)                             |
+| Conteneur `mem_limit`                | **2 Go** (hôte : 6 Go, n8n ≈ 270 Mo)                          |
+| Débit nginx → app (local)            | 5 791 req/s                                                   |
+| Redis                                | installé, configuré, **inutilisé** (`DBSIZE`=0)               |
 
 ## Levier 1 — CDN Cloudflare devant l'origine (GRATUIT, le plus fort)
 
@@ -105,10 +105,10 @@ cache local.
 Deux scripts équivalents existent. Ils font la même chose et sont tous deux
 idempotents ; choisissez selon **d'où** vous l'exécutez.
 
-| Script | S'exécute depuis | À utiliser quand |
-| --- | --- | --- |
+| Script                             | S'exécute depuis                 | À utiliser quand                                                                 |
+| ---------------------------------- | -------------------------------- | -------------------------------------------------------------------------------- |
 | `scripts/apply-capacity-levers.sh` | **votre machine** (a la clé SSH) | cas normal. Il teste la config **candidate sur le serveur** avant de l'installer |
-| `deploy/apply-capacity-tuning.sh` | **le VPS**, en root | si vous êtes déjà connecté au serveur, sans accès SSH entrant |
+| `deploy/apply-capacity-tuning.sh`  | **le VPS**, en root              | si vous êtes déjà connecté au serveur, sans accès SSH entrant                    |
 
 ```bash
 # Depuis votre machine — recommandé
@@ -147,15 +147,14 @@ laisse la production sur l'ancienne configuration.
 
 Sert de référence pour prouver que le changement a bien eu lieu.
 
-| Élément | Valeur constatée |
-| --- | --- |
-| `md5` de `/etc/nginx/nginx.conf` | `7df0936240c915a112061f5f051eef3f` |
+| Élément                                | Valeur constatée                   |
+| -------------------------------------- | ---------------------------------- |
+| `md5` de `/etc/nginx/nginx.conf`       | `7df0936240c915a112061f5f051eef3f` |
 | `md5` de `snippets/proofcore-ops.conf` | `46c040ac48372767267495c7b711187b` |
-| Zone micro-cache | `max_size=512m inactive=2m` |
-| Micro-cache HTML | `proxy_cache_valid 200 10s` |
-| En-tête HTML | `cache-control: no-cache` |
-| Upstream keepalive | `keepalive 64;` |
-| Mémoire conteneur | `2147483648` (2 Go) |
+| Zone micro-cache                       | `max_size=512m inactive=2m`        |
+| Micro-cache HTML                       | `proxy_cache_valid 200 10s`        |
+| En-tête HTML                           | `cache-control: no-cache`          |
+| Upstream keepalive                     | `keepalive 64;`                    |
+| Mémoire conteneur                      | `2147483648` (2 Go)                |
 
 Après application, chacun de ces sept points doit changer.
-
