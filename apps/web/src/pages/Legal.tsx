@@ -31,6 +31,12 @@ function Contact() {
   return <a href={`mailto:${OPERATOR.contactEmail}`}>{OPERATOR.contactEmail}</a>;
 }
 
+/** The publisher's own site, linked once the domain is theirs. */
+function PublisherSite() {
+  const { website, websiteLive } = OPERATOR;
+  return websiteLive ? <a href={`https://${website}`}>{website}</a> : <strong>{website}</strong>;
+}
+
 /** Who publishes PROOFCORE: the brand, then each registered fact there is. */
 function Publisher() {
   const { locale } = useI18n();
@@ -50,6 +56,12 @@ function Publisher() {
           ? `PROOFCORE est une marque de ${OPERATOR.tradeName}, fondée par trois associés. Pour toute question : `
           : `PROOFCORE is a brand of ${OPERATOR.tradeName}, founded by three partners. For any question: `}
         <Contact />.
+      </p>
+      <p>
+        {fr
+          ? `PROOFCORE appartient à ${OPERATOR.tradeName}. Pour en savoir plus sur ${OPERATOR.tradeName} : `
+          : `PROOFCORE belongs to ${OPERATOR.tradeName}. To know more about ${OPERATOR.tradeName}: `}
+        <PublisherSite />.
       </p>
       {facts.length > 0 ? (
         <dl className="st-facts">

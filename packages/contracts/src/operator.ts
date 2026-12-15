@@ -20,6 +20,10 @@ export interface Operator {
   readonly address: string | null;
   readonly country: string | null;
   readonly contactEmail: string;
+  /** Where the publisher presents itself. Shown as text: see `websiteLive`. */
+  readonly website: string;
+  /** Link it only once KICHUB owns the domain: until then anybody could buy it and answer. */
+  readonly websiteLive: boolean;
   /**
    * The three partners' decision to sell. Publishing who runs the service must not open
    * payments by itself: a free opening also needs a name and an address.
@@ -38,6 +42,8 @@ export const OPERATOR: Operator = {
   address: null,
   country: null,
   contactEmail: "support@proofcore.online",
+  website: "kichub.com",
+  websiteLive: false,
   salesOpen: false,
 };
 
