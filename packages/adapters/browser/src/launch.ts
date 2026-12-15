@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { ProofCoreError } from "@proofcore/core";
 import { browserWebSocketUrl, CdpConnection } from "./cdp.js";
 import { type ChromiumLookup, chromiumMissingMessage, findChromium } from "./discovery.js";
+import { guardBrowser } from "./guard.js";
 
 /**
  * Starting a browser.
@@ -183,6 +184,9 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Launch
     // to Chromium and has broken launches in environments that set it globally.
     env: { ...process.env, NODE_OPTIONS: "" },
   });
+  const dismissGuard = guardBrowser(child.pid, ownsProfile ? profile : "");
+  // Once the browser is gone its process id may be given to another program.
+  child.once("exit", dismissGuard);
   child.stderr?.on("data", (chunk: Buffer) => {
     output += chunk.toString("utf8").slice(0, 200_000);
   });
