@@ -1,0 +1,468 @@
+/*
+ * PROOFCORE : une cible de test en quatre quartiers, dont le dernier est un curseur.
+ * Les quartiers arrivent, puis le curseur vise le noyau. Seuls transform, opacity et
+ * clip-path bougent. Dans un SVG, 1px de CSS vaut une unité du dessin.
+ */
+.pc-quarter {
+  transform-origin: 120px 120px;
+}
+.pc-word {
+  display: block;
+  flex: none;
+  width: auto;
+  overflow: visible;
+}
+
+.pcm {
+  --pcm-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pcm-fail: var(--da-accent);
+  display: inline-flex;
+  font-size: var(--pcm-size, 64px);
+  line-height: 1;
+  color: inherit;
+}
+/* Sur encre, le rouge plein ne tient que 2,8:1. On prend le rouge de texte de la charte. */
+.pcm[data-on="ink"] {
+  --pcm-fail: var(--da-accent-text);
+}
+.pcm-symbol {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  overflow: visible;
+}
+.pcm .pc-pointer {
+  transition: fill 160ms linear;
+}
+.pcm[data-state="proof"][data-tone="fail"] .pc-pointer {
+  fill: var(--pcm-fail);
+}
+.pcm[data-state="proof"][data-tone="warn"] .pc-pointer {
+  fill: var(--v2-warn);
+}
+
+/* Arrivée : la cible se met en place, le curseur vient sur son noyau. 760 ms, une fois. */
+:is(.pcm[data-state="enter"], .pc-mark--animate, .pc-word--animate) .pc-quarter {
+  animation: pc-quarter-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+:is(.pcm[data-state="enter"], .pc-mark--animate, .pc-word--animate) .pc-quarter + .pc-quarter {
+  animation-delay: 70ms;
+}
+:is(.pcm[data-state="enter"], .pc-mark--animate, .pc-word--animate)
+  .pc-quarter
+  + .pc-quarter
+  + .pc-quarter {
+  animation-delay: 140ms;
+}
+:is(.pcm[data-state="enter"], .pc-mark--animate, .pc-word--animate) .pc-pointer {
+  animation: pc-aim 420ms cubic-bezier(0.32, 0.72, 0, 1) 340ms backwards;
+}
+
+/* Test en cours : chaque quartier s'écarte à son tour, le curseur frappe, tout se referme. */
+.pcm[data-state="loading"] :is(.pc-quarter, .pc-pointer) {
+  animation: pc-check 1300ms cubic-bezier(0.65, 0, 0.35, 1) var(--pcm-cycles, 10);
+}
+.pcm .pc-quarter {
+  --out: -26px, 26px;
+}
+.pcm .pc-quarter + .pc-quarter {
+  --out: -26px, -26px;
+  animation-delay: 110ms;
+}
+.pcm .pc-quarter + .pc-quarter + .pc-quarter {
+  --out: 26px, -26px;
+  animation-delay: 220ms;
+}
+.pcm .pc-pointer {
+  --out: 46px, 46px;
+}
+.pcm[data-state="loading"] .pc-pointer {
+  animation-delay: 330ms;
+}
+
+/* Résultat : le curseur frappe le noyau, la cible encaisse. 380 ms. */
+.pcm[data-state="proof"] .pc-pointer {
+  animation: pc-strike 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.pcm[data-state="proof"] .pc-quarter {
+  animation: pc-take 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms;
+}
+
+.pcm[data-instant] * {
+  animation: none !important;
+  transition: none !important;
+}
+.pcm-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes pc-quarter-in {
+  from {
+    opacity: 0;
+    transform: rotate(-40deg) scale(0.9);
+  }
+}
+@keyframes pc-aim {
+  from {
+    opacity: 0;
+    transform: translate(70px, 70px);
+  }
+}
+@keyframes pc-check {
+  0%,
+  55%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  26% {
+    opacity: 0.45;
+    transform: translate(var(--out));
+  }
+}
+@keyframes pc-strike {
+  0% {
+    transform: none;
+  }
+  45% {
+    transform: translate(34px, 34px);
+  }
+}
+@keyframes pc-take {
+  35% {
+    transform: scale(0.95);
+  }
+}
+/*
+ * Le mot s'assemble : les fûts tombent, les panses roulent jusqu'à eux, les O rebondissent.
+ * La cible se forme, le curseur frappe, et le choc parcourt les lettres. Les pièces arrivent
+ * rouges, comme la peinture, et prennent la couleur du mot en se posant.
+ */
+.pc-piece {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.pc-word--animate .pc-piece {
+  animation: pc-drop 620ms cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--i) * 45ms) backwards;
+}
+.pc-word--animate .pc-piece + .pc-piece {
+  animation-name: pc-roll;
+  animation-delay: calc(var(--i) * 45ms + 150ms);
+}
+.pc-word--animate .pc-piece + .pc-piece + .pc-piece {
+  animation-name: pc-rise;
+  animation-delay: calc(var(--i) * 45ms + 230ms);
+}
+.pc-word--animate .pc-piece:only-child {
+  animation: pc-ball 820ms linear calc(var(--i) * 45ms) backwards;
+}
+.pc-word.pc-word--animate .pc-quarter {
+  animation-delay: 420ms;
+}
+.pc-word.pc-word--animate .pc-quarter + .pc-quarter {
+  animation-delay: 490ms;
+}
+.pc-word.pc-word--animate .pc-quarter + .pc-quarter + .pc-quarter {
+  animation-delay: 560ms;
+}
+.pc-word.pc-word--animate .pc-pointer {
+  animation: pc-hit 420ms cubic-bezier(0.5, 0, 0.2, 1) 760ms backwards;
+}
+.pc-word--animate .pc-letter {
+  animation: pc-hop 460ms cubic-bezier(0.3, 0.7, 0.3, 1) calc(1020ms + var(--far) * 38ms);
+}
+@keyframes pc-drop {
+  from {
+    opacity: 0;
+    fill: var(--da-accent);
+    transform: translateY(-170%) scaleY(1.5);
+  }
+  55% {
+    fill: var(--da-accent);
+  }
+}
+@keyframes pc-roll {
+  from {
+    opacity: 0;
+    fill: var(--da-accent);
+    transform: translateX(150%) rotate(150deg);
+  }
+  60% {
+    fill: var(--da-accent);
+  }
+}
+@keyframes pc-rise {
+  from {
+    opacity: 0;
+    fill: var(--da-accent);
+    transform: translateY(190%) rotate(-40deg);
+  }
+  60% {
+    fill: var(--da-accent);
+  }
+}
+@keyframes pc-ball {
+  0% {
+    opacity: 0;
+    fill: var(--da-accent);
+    transform: translateY(-190%) scale(0.92, 1.12);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.22, 0.74);
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1);
+  }
+  62% {
+    fill: var(--da-accent);
+    transform: translateY(-44%) scale(0.97, 1.04);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  84% {
+    transform: scale(1.08, 0.91);
+  }
+}
+@keyframes pc-hit {
+  from {
+    opacity: 0;
+    fill: var(--da-accent);
+    transform: translate(190px, 190px);
+  }
+  62% {
+    opacity: 1;
+    fill: var(--da-accent);
+    transform: translate(-22px, -22px);
+  }
+}
+@keyframes pc-hop {
+  35% {
+    transform: translateY(-24px);
+  }
+  70% {
+    transform: translateY(5px);
+  }
+}
+@keyframes pc-wave {
+  35% {
+    transform: translateY(-24px);
+  }
+  70% {
+    transform: translateY(5px);
+  }
+}
+
+/* Le mot en pied de page : une pièce à la fois, sur toute la largeur. */
+.st-foot-word {
+  margin-top: clamp(2.5rem, 5vw, 4.5rem);
+  overflow: clip;
+  overflow-clip-margin: 1rem;
+}
+.st-foot-word .pc-word {
+  width: 100%;
+  height: auto;
+}
+.st-foot-word:not([data-seen]) .pc-word {
+  opacity: 0;
+}
+
+/* Un espace neuf : le symbole peint, et les cinq formes pleines. Rien n'y manque. */
+.situation-mark {
+  justify-self: center;
+  color: var(--da-accent);
+}
+@media (max-width: 760px) {
+  .situation-mark {
+    display: none;
+  }
+}
+.empty-shapes {
+  color: var(--da-accent);
+}
+.empty-shapes svg {
+  animation: pc-settle-in 420ms cubic-bezier(0.22, 1.25, 0.36, 1) backwards;
+}
+.empty-shapes svg:nth-child(2) {
+  animation-delay: 50ms;
+}
+.empty-shapes svg:nth-child(3) {
+  animation-delay: 95ms;
+}
+.empty-shapes svg:nth-child(4) {
+  animation-delay: 135ms;
+}
+.empty-shapes svg:nth-child(5) {
+  animation-delay: 170ms;
+}
+@keyframes pc-settle-in {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) rotate(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-foot-word:not([data-seen]) .pc-word {
+    opacity: 1;
+  }
+  .pcm *,
+  .empty-shapes svg,
+  .pc-mark--animate *,
+  .pc-word--animate * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Le logo répond au survol : le curseur recule, puis l'onde repart. La première animation
+   reste dans la liste : la retirer ferait rejouer l'arrivée en quittant le mot. */
+.pc-word .pc-pointer {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.st-nav-home, .st-auth-home, .app-brand-lockup, .st-foot-word):hover .pc-word .pc-pointer {
+    transform: translate(22px, 22px);
+  }
+  :is(.st-nav-home, .st-auth-home, .app-brand-lockup, .st-foot-word):hover
+    .pc-word--animate
+    .pc-letter {
+    animation:
+      pc-hop 460ms cubic-bezier(0.3, 0.7, 0.3, 1) calc(1020ms + var(--far) * 38ms),
+      pc-wave 460ms cubic-bezier(0.3, 0.7, 0.3, 1) calc(var(--far) * 38ms);
+  }
+}
+
+/* ------------------------------------------------------------------------------------
+ * Où la marque bouge : accueil, attente, fin de scan.
+ * ---------------------------------------------------------------------------------- */
+/* Une attente plus courte qu'un battement ne montre rien : pas d'éclair de logo. */
+.pc-wait {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  animation: pc-appear 200ms linear 180ms backwards;
+}
+
+/* Scan public : le même symbole, à la même place, de la demande au résultat. */
+.scan-mark {
+  margin-bottom: 1.5rem;
+}
+.scan-mark + .scan-running {
+  padding-block: 0 12vh;
+}
+.scan-mark ~ :is(.scan-verdict, .scan-facts, .scan-filters, .scan-next) {
+  animation: pc-arrive 260ms cubic-bezier(0.23, 1, 0.32, 1) 120ms backwards;
+}
+
+.analysis-found {
+  flex: none;
+  color: var(--da-accent-text);
+  font-weight: 640;
+}
+
+/* Les lignes d'une liste arrivent l'une après l'autre ; celles déjà là ne bougent pas. */
+.pc-arrive > * {
+  animation: pc-arrive 220ms cubic-bezier(0.23, 1, 0.32, 1) 160ms backwards;
+}
+.pc-arrive > :nth-child(2) {
+  animation-delay: 195ms;
+}
+.pc-arrive > :nth-child(3) {
+  animation-delay: 220ms;
+}
+.pc-arrive > :nth-child(n + 4) {
+  animation-delay: 240ms;
+}
+.pc-arrive[data-quiet] > * {
+  animation: none;
+}
+
+/* Un nombre qui change se pose ; il est juste dès la première image. */
+.pc-settle {
+  display: inline-block;
+  animation: pc-settle 200ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+/* Le rapport s'installe sous la fenêtre du scan, partie par partie. */
+.ws-start .ws-report > * {
+  animation: pc-arrive 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.ws-start .ws-report > :nth-child(2) {
+  animation-delay: 45ms;
+}
+.ws-start .ws-report > :nth-child(n + 3) {
+  animation-delay: 80ms;
+}
+
+@keyframes pc-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pc-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pc-settle {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+}
+
+/* Tarifs : la marque du choix glisse (lib/shell-motion.ts). */
+.st-segment button {
+  position: relative;
+  isolation: isolate;
+}
+.st-segment button[aria-pressed="true"] {
+  background: none;
+}
+.st-segment button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--st-paper);
+  transform-origin: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-arrive > *,
+  .ws-start .ws-report > *,
+  .scan-mark ~ :is(.scan-verdict, .scan-facts, .scan-filters, .scan-next) {
+    animation: pc-appear 160ms linear backwards;
+  }
+  .pc-settle {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------
+ * La règle du rouge (charte, « La règle du rouge ») : sur un écran qui affiche un verdict,
+ * le rouge ne dit que l'échec. L'action principale y passe en papier sur encre, et en encre
+ * sur papier dans les bandes claires.
+ * ---------------------------------------------------------------------------------- */
+.app-shell :is(.app-overview, .ws-start) :is(.app-btn-primary, .v2-btn-primary) {
+  border-color: transparent;
+  background: var(--ws-text);
+  box-shadow: none;
+  color: var(--ws-bg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-shell
+    :is(.app-overview, .ws-start)
+    :is(.app-btn-primary, .v2-btn-primary):hover:not(:disabled) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--ws-text) 88%, var(--ws-bg));
+    color: var(--ws-bg);
+  }
+}

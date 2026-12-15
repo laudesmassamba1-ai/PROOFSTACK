@@ -2,27 +2,26 @@
  * The files a desktop needs in order to show a clickable application: an icon, and the
  * entry that points at it.
  *
- * The icon is the product's mark — the same four arms the site uses, rasterised from the
+ * The icon is the product's mark, the same drawing the site uses, rasterised from the
  * same geometry (`apps/web/src/components/brand/logoGeometry.ts`), so the window, the menu
  * entry, the installer and the browser tab cannot become four different logos. Nothing here
  * is checked in: the desktop icons, the CLI icons and the web icons are all generated from
  * that one file, and regenerating is a build step rather than an artist's afternoon.
  *
- * No image library: a stroke is a chain of capsules, coverage is computed from the distance
- * to the segment, and the result is a PNG through `packaging/png.mjs`. That is exact
+ * No image library: coverage is computed from the distance to the mark's outline, and the
+ * result is a PNG through `packaging/png.mjs`. That is exact
  * anti-aliasing at any size, and the same bytes on every machine.
  */
 
 import {
   LOGO_COLORS,
   LOGO_VIEWBOX,
-  logoArms,
-  logoStrokeWidth,
+  logoDistance,
 } from "../apps/web/src/components/brand/logoGeometry.ts";
 import { encodeIco, encodePng } from "./png.mjs";
 
-/** How much of the tile the mark spans, as a fraction. The source plate used 0.72. */
-const MARK_SPAN = 0.84;
+/** How much of the tile the mark's square spans. At 16 px, 0.75 is 12 whole pixels. */
+const MARK_SPAN = 0.75;
 
 /** Corner radius of the tile, as a fraction of the side. iOS uses 22 %, and so do we. */
 const TILE_RADIUS = 0.22;
@@ -38,20 +37,6 @@ function rgb(hex) {
 
 const INK = rgb(LOGO_COLORS.ink);
 const PAPER = rgb(LOGO_COLORS.paper);
-
-/** Distance from a point to a segment: the capsule radius test, in one expression. */
-function distanceToSegment(px, py, ax, ay, bx, by) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lengthSquared = dx * dx + dy * dy;
-  const t =
-    lengthSquared === 0
-      ? 0
-      : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
-  const cx = ax + t * dx;
-  const cy = ay + t * dy;
-  return Math.hypot(px - cx, py - cy);
-}
 
 /** Coverage of a rounded rectangle, soft over one pixel so the corners are not staircases. */
 function plateCoverage(px, py, size, radius) {
@@ -79,73 +64,34 @@ function plateCoverage(px, py, size, radius) {
  *
  * @param {number} size            side of the square, in pixels
  * @param {object} [options]
- * @param {number} [options.span]  fraction of the tile the mark spans (0.7 for maskable safe zones)
- * @param {number} [options.padding] extra inset, as a fraction of the side
+ * @param {number} [options.span]  fraction of the tile the mark spans (0.54 for a round crop)
+ * @param {number} [options.radius] corner radius as a fraction; 0 for a full-bleed tile
  * @param {boolean} [options.transparent] drop the tile and keep only the mark
  */
 export function markPixels(size, options = {}) {
-  const { span = MARK_SPAN, padding = 0, transparent = false } = options;
-  const strokeWidth = logoStrokeWidth(undefined, size);
+  const { span = MARK_SPAN, radius = TILE_RADIUS, transparent = false } = options;
   const scale = (size * span) / LOGO_VIEWBOX;
   const offset = (size - LOGO_VIEWBOX * scale) / 2;
-  // Each arm is one capsule per sampled segment. 16 per cubic is plenty up to 256 px and
-  // keeps a 512 px icon under a second; the 1024 px desktop icon gets 24.
-  const arms = logoArms(size >= 256 ? 24 : 16).map(({ points }) =>
-    points.map(([x, y]) => [offset + x * scale, offset + y * scale])
-  );
-  const half = (strokeWidth * scale) / 2;
-  const radius = size * TILE_RADIUS;
   const pixels = Buffer.alloc(size * size * 4);
-  const markShift = padding * size;
-  /** Per-pixel stroke coverage, accumulated as a max over every capsule. */
-  const cover = new Float32Array(size * size);
-
-  // Segments outer, pixels inner, and only the pixels a capsule can reach: the whole point
-  // of a capsule is that its support is a box. This is what keeps the 1024 px icon a build
-  // step instead of a coffee break.
-  for (const points of arms) {
-    for (let index = 1; index < points.length; index += 1) {
-      const a = points[index - 1];
-      const b = points[index];
-      if (a === undefined || b === undefined) continue;
-      const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - half - 1));
-      const x1 = Math.min(size - 1, Math.ceil(Math.max(a[0], b[0]) + half + 1));
-      const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - half - 1));
-      const y1 = Math.min(size - 1, Math.ceil(Math.max(a[1], b[1]) + half + 1));
-      for (let y = y0; y <= y1; y += 1) {
-        for (let x = x0; x <= x1; x += 1) {
-          const cell = y * size + x;
-          if (cover[cell] === 1) continue;
-          const distance = distanceToSegment(x + 0.5, y + 0.5, a[0], a[1], b[0], b[1]);
-          const value = Math.min(1, half + 0.5 - distance);
-          if (value > (cover[cell] ?? 0)) cover[cell] = value;
-        }
-      }
-    }
-  }
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const cell = y * size + x;
-      const mark = cover[cell] ?? 0;
-      const plate = transparent
-        ? 0
-        : plateCoverage(x + 0.5 - markShift, y + 0.5 - markShift, size - markShift * 2, radius);
-      if (mark === 0 && plate === 0) continue;
-      // The mark is drawn ON the plate, so any coverage wins. Comparing the two
-      // coverages (`mark > plate`) never selected the mark: inside the tile the plate is
-      // fully covered (1), and a stroke's coverage also tops out at 1, so the comparison
-      // was false everywhere and every icon came out as a plain ink square. A threshold
-      // is the honest test — a pixel belongs to the mark when the stroke covers it.
-      const onMark = mark > 0.5;
-      const colour = onMark ? PAPER : INK;
-      const offset4 = cell * 4;
-      pixels[offset4] = colour[0];
-      pixels[offset4 + 1] = colour[1];
-      pixels[offset4 + 2] = colour[2];
-      // Alpha: the plate's coverage, lifted to 1 where the stroke is solid, so the mark's
-      // own anti-aliased edge does not punch a translucent hole in the tile.
-      pixels[offset4 + 3] = Math.round(Math.min(1, Math.max(plate, mark)) * 255);
+      const ux = (x + 0.5 - offset) / scale;
+      const uy = (y + 0.5 - offset) / scale;
+      const mark = Math.max(0, Math.min(1, 0.5 - logoDistance(ux, uy) * scale));
+      let plate = 1;
+      if (transparent) plate = 0;
+      else if (radius > 0) plate = plateCoverage(x + 0.5, y + 0.5, size, size * radius);
+      const alpha = Math.max(plate, mark);
+      if (alpha === 0) continue;
+      const cell = (y * size + x) * 4;
+      // On the tile the edge of the mark is a blend of the two tones; without a tile it is
+      // the mark's own tone, fading out.
+      const blend = transparent ? 1 : mark;
+      for (let channel = 0; channel < 3; channel += 1) {
+        pixels[cell + channel] = Math.round(INK[channel] + (PAPER[channel] - INK[channel]) * blend);
+      }
+      pixels[cell + 3] = Math.round(alpha * 255);
     }
   }
   return { width: size, height: size, pixels };

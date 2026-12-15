@@ -20,6 +20,7 @@
  *   public/brand/icon.svg           the app icon, plate with radius
  *   public/brand/icon-maskable.svg  the same, padded for a maskable crop
  *   public/brand/avatar.svg         a tight square for social profiles
+ *   public/brand/word-*.svg         the drawn word, on ink and on paper
  *   public/brand/logo-animated.svg  the entrance, as a standalone SVG
  *
  * `og.png` is the one file a canvas cannot produce honestly (it needs type), so it is drawn
@@ -30,13 +31,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  LOGO_ARM,
-  LOGO_CENTER,
   LOGO_COLORS,
-  LOGO_TURNS,
+  LOGO_POINTER,
+  LOGO_QUARTERS,
   LOGO_VIEWBOX,
-  LOGO_WEIGHTS,
   logoSvg,
+  WORD_VIEWBOX,
+  wordMarkup,
 } from "../../apps/web/src/components/brand/logoGeometry.ts";
 import { iconPng } from "../../packaging/assets.mjs";
 import { encodeIco } from "../../packaging/png.mjs";
@@ -70,17 +71,8 @@ const ink = LOGO_COLORS.ink;
 
 // ── Static SVGs ────────────────────────────────────────────────────────────────
 
-// The tab. A 96-unit SVG is rendered at 16–32 px by the browser, so it gets the heavy
-// weight: at the regular one the gaps close and the mark reads as a blob.
-emit(
-  "favicon.svg",
-  logoSvg({
-    size: 96,
-    weight: LOGO_WEIGHTS.small,
-    plate: { background: ink, radius: 0.22 },
-    title: "PROOFCORE",
-  })
-);
+// The tab: the mark spans most of the plate, so that it holds at 16 px.
+emit("favicon.svg", logoSvg({ size: 96, plate: { radius: 0.2, span: 0.875 }, title: "PROOFCORE" }));
 
 // The brand sheet: the drawing without a plate, in both tones and in one colour.
 emit("brand/logo-dark.svg", logoSvg({ variant: "default", size: 200, title: "PROOFCORE on ink" }));
@@ -91,56 +83,47 @@ emit(
 emit("brand/logo-mono.svg", logoSvg({ variant: "mono", size: 200, title: "PROOFCORE mono" }));
 
 // The app icon: the plate, drawn at the radius iOS and Android both round to.
-emit(
-  "brand/icon.svg",
-  logoSvg({ size: 512, plate: { background: ink, radius: 0.22 }, title: "PROOFCORE" })
-);
+emit("brand/icon.svg", logoSvg({ size: 512, plate: {}, title: "PROOFCORE" }));
 
 // The maskable icon: a launcher may crop this to a circle, so the mark keeps to the inner
 // 80 % and the plate bleeds to every edge.
 emit(
   "brand/icon-maskable.svg",
-  logoSvg({
-    size: 512,
-    plate: { background: ink, radius: 0, padding: 0 },
-    weight: 7.6,
-    title: "PROOFCORE maskable",
-  })
+  logoSvg({ size: 512, plate: { radius: 0, span: 0.54 }, title: "PROOFCORE maskable" })
 );
 
 // A tight square, for the places that show a face-sized image.
-emit("brand/avatar.svg", logoSvg({ size: 200, plate: { background: ink, radius: 0.22 } }));
+emit("brand/avatar.svg", logoSvg({ size: 200, plate: {} }));
 
-/**
- * The entrance, as a file.
- *
- * The component animates with CSS like this; shipping the same choreography as a standalone
- * SVG means a README, a slide or a mail signature can carry the moving mark without React.
- * Each arm is drawn by its own dash offset, 70 ms apart, then the whole thing turns 90° into
- * place — the mark's own geometry, not a fade.
- */
-const animated = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOGO_VIEWBOX} ${LOGO_VIEWBOX}" width="200" height="200" fill="none" stroke="${paper}" stroke-width="${LOGO_WEIGHTS.regular}" stroke-linecap="round">
+/** The entrance, as a file: the target, quarter by quarter, then the pointer on its core. */
+const animated = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOGO_VIEWBOX} ${LOGO_VIEWBOX}" width="200" height="200" fill="${paper}">
   <title>PROOFCORE</title>
   <style>
-    @keyframes pc-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-    @keyframes pc-settle { from { transform: rotate(-12deg) scale(0.94); } to { transform: rotate(0deg) scale(1); } }
-    path { stroke-dasharray: 100; stroke-dashoffset: 0; animation: pc-draw 760ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    g { transform-origin: ${LOGO_CENTER}px ${LOGO_CENTER}px; animation: pc-settle 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    path:nth-of-type(1) { animation-delay: 0ms; }
-    path:nth-of-type(2) { animation-delay: 70ms; }
-    path:nth-of-type(3) { animation-delay: 140ms; }
-    path:nth-of-type(4) { animation-delay: 210ms; }
-    @media (prefers-reduced-motion: reduce) { path, g { animation: none; } }
+    path { transform-origin: 120px 120px; }
+    @keyframes in { from { opacity: 0; transform: rotate(-40deg) scale(0.9); } }
+    @keyframes aim { from { opacity: 0; transform: translate(70px, 70px); } }
+    .q { animation: in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+    .q + .q { animation-delay: 70ms; }
+    .q + .q + .q { animation-delay: 140ms; }
+    .p { animation: aim 420ms cubic-bezier(0.32, 0.72, 0, 1) 340ms backwards; }
+    @media (prefers-reduced-motion: reduce) { path { animation: none; } }
   </style>
-  <g>
-    ${LOGO_TURNS.map(
-      (turn) =>
-        `<path d="${LOGO_ARM}" pathLength="100"${turn === 0 ? "" : ` transform="rotate(${turn} ${LOGO_CENTER} ${LOGO_CENTER})"`}/>`
-    ).join("\n    ")}
-  </g>
+  ${LOGO_QUARTERS.map((d) => `<path class="q" d="${d}"/>`).join("\n  ")}
+  <path class="p" d="${LOGO_POINTER}"/>
 </svg>
 `;
 emit("brand/logo-animated.svg", animated);
+
+// The drawn word, for slides, mail signatures and partners.
+for (const [name, tone] of [
+  ["dark", paper],
+  ["light", ink],
+]) {
+  emit(
+    `brand/word-${name}.svg`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WORD_VIEWBOX}" height="108" fill="${tone}"><title>PROOFCORE</title>${wordMarkup()}</svg>`
+  );
+}
 
 // ── PNGs ──────────────────────────────────────────────────────────────────────
 
@@ -148,11 +131,11 @@ emit("icon-32.png", iconPng(32));
 emit("icon-192.png", iconPng(192));
 emit("icon-512.png", iconPng(512));
 
-// Maskable: the mark at 72 % of the tile, so a circular or squircle crop never clips an arm.
-emit("icon-maskable-512.png", iconPng(512, { span: 0.72, padding: 0.02 }));
+// Maskable: full bleed, and the mark inside the circle a launcher may cut.
+emit("icon-maskable-512.png", iconPng(512, { span: 0.54, radius: 0 }));
 
 // iOS masks the corners itself; handing it a pre-rounded plate would round twice.
-emit("apple-touch-icon.png", iconPng(180, { span: 0.78, padding: 0.04 }));
+emit("apple-touch-icon.png", iconPng(180, { radius: 0 }));
 
 emit("favicon.ico", encodeIco([16, 32, 48].map((size) => ({ size, png: iconPng(size) }))));
 
@@ -163,31 +146,27 @@ if (check) {
   if (!existsSync(join(out, "og.png"))) written.push("og.png");
 } else {
   const { chromium } = await import("@playwright/test");
-  const markSvg = logoSvg({ size: 300, plate: { background: ink, radius: 0.22 }, title: null });
+  const mark = logoSvg({ size: 560, title: null });
+  const small = `<svg viewBox="${WORD_VIEWBOX}" height="46" fill="${paper}">${wordMarkup()}</svg>`;
   const font = (file) => readFileSync(join(out, "fonts", file)).toString("base64");
-  const display = font("instrument-sans-latin-2ee17598a98d.woff2");
-  const mono = font("jetbrains-mono-latin-18be452724bf.woff2");
   const page = await chromium.launch().then((browser) => browser.newPage());
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>
-    @font-face { font-family: "Display"; src: url(data:font/woff2;base64,${display}) format("woff2"); font-weight: 100 900; }
-    @font-face { font-family: "Mono"; src: url(data:font/woff2;base64,${mono}) format("woff2"); font-weight: 100 800; }
+    @font-face { font-family: "Title"; src: url(data:font/woff2;base64,${font("funnel-display-latin-c7d6c1438efb.woff2")}) format("woff2"); font-weight: 300 800; }) format("woff2"); font-weight: 100 800; }
+    @font-face { font-family: "Text"; src: url(data:font/woff2;base64,${font("instrument-sans-latin-2ee17598a98d.woff2")}) format("woff2"); font-weight: 400 700; }
     * { margin: 0; box-sizing: border-box; }
-    body { width: 1200px; height: 630px; background: ${ink}; color: ${paper};
-           font-family: "Display", sans-serif; display: grid; grid-template-columns: 1fr auto;
-           align-items: center; padding: 0 96px; gap: 56px; }
-    h1 { font-size: 92px; font-weight: 680; letter-spacing: -0.03em; line-height: 0.94; }
-    p { margin-top: 26px; font-size: 26px; line-height: 1.4; color: #a7aca5; max-width: 17em; }
-    .k { margin-top: 40px; font-family: "Mono", monospace; font-size: 17px; letter-spacing: 0.14em;
-         text-transform: uppercase; color: ${paper}; opacity: 0.62; }
+    body { width: 1200px; height: 630px; background: ${ink}; color: ${paper}; overflow: hidden;
+           font-family: "Text", sans-serif; display: flex; flex-direction: column;
+           justify-content: space-between; padding: 60px 80px 64px; }
+    .lockup { display: flex; align-items: center; gap: 16px; }
+    h1 { font: 700 92px/1 "Title"; letter-spacing: -0.04em; }
+    p { margin-top: 24px; font-size: 26px; color: #a7aca5; }
+    .big { position: absolute; right: 36px; top: 35px; }
     svg { display: block; }
   </style>
-  <div>
-    <h1>Proof, not<br/>an opinion.</h1>
-    <p>Global compatibility, transaction reliability and data portability from one engine.</p>
-    <div class="k">PROOFCORE — WORLD · FLOW · EXIT</div>
-  </div>
-  <div>${markSvg.replace('width="300" height="300"', 'width="300" height="300"')}</div>
+  <div class="lockup">${small}</div>
+  <div><h1>It works.<br/>Prove it.</h1><p>proofcore.online</p></div>
+  <div class="big">${mark}</div>
   `);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(120);

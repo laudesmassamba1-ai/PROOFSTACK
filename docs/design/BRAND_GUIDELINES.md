@@ -1,5 +1,7 @@
 # Brand guidelines (ProofCore)
 
+> **Deprecated since 2026-12-15.** The brand is defined by [`docs/brand/CHARTE.md`](../brand/CHARTE.md), and its use on screen by [`DA.md`](./DA.md). This file is kept as a record: do not apply its palette, typefaces or particle system.
+
 Color palette:
 
 - Primary brand: --brand-black, --brand-deep
