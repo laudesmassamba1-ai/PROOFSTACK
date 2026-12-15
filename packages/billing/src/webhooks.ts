@@ -109,6 +109,15 @@ export class WebhookProcessor {
 
     try {
       const result = await this.checkout.finalize(intent.id, { source: "webhook" });
+      if (result.outcome === "verification_unavailable") {
+        // The provider could not confirm: calling this event done would stop its redelivery
+        // and leave a payer waiting.
+        throw new ProofCoreError({
+          message: "the payment could not be verified with the provider yet",
+          category: "PROVIDER",
+          code: "verification_unavailable",
+        });
+      }
       await this.store.saveWebhook({
         ...record,
         processingState: "PROCESSED",

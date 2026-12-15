@@ -401,7 +401,9 @@ export async function verifyHmacWebhook(
   } catch {
     return { valid: false, reason: "body is not JSON" };
   }
-  const type = eventHeader ?? parsed.event;
+  // The signature covers the body, not this header: a replayed call with another header must
+  // not pass for a new event. The header only fills in for a body without a name.
+  const type = typeof parsed.event === "string" ? parsed.event : eventHeader;
   if (!type) return { valid: false, reason: "no event name in header or body" };
 
   const data = (parsed.data ?? {}) as Record<string, unknown>;
