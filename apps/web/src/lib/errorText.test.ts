@@ -2,6 +2,53 @@ import { describe, expect, it } from "vitest";
 import { errorText } from "./errorText.js";
 
 /**
+ * The French interface speaks to one person, as "tu".
+ *
+ * `errorText` is the last translation layer before a sentence reaches the screen, and it
+ * had drifted: the session line said "Reconnecte-toi" and the role line said "Votre rôle"
+ * in the same page. The voice is a product decision, not a per-case one — so it is pinned
+ * here, for every code that carries a French sentence, once for all.
+ */
+
+/** Codes whose French text is produced here, not by the API. */
+const FRENCH_CODES = [
+  "rate_limited",
+  "account_locked",
+  "too_many_attempts",
+  "not_authenticated",
+  "invalid_session",
+  "session_expired",
+  "insufficient_role",
+  "workspace_not_empty",
+  "workspace_not_found",
+  "project_not_found",
+  "workspace_limit_reached",
+  "ai_not_configured",
+  "managed_ai_quota",
+  "ai_rate_limited",
+  "cross_origin_denied",
+  "network_unreachable",
+];
+
+/** Every form of address that only belongs to "vous". */
+const VOUS =
+  /\b(vous|votre|vos|Vous|Votre|Vos)\b|-(?:vous)\b|Connectez|Reconnectez|Transférez|Réessayez|Ajoutez|Vérifiez/;
+
+describe("errorText: the French voice is tutoiement", () => {
+  it("never addresses the reader with 'vous'", () => {
+    for (const code of FRENCH_CODES) {
+      const text = errorText({ code, details: { managed: false, minutes: 5 } }, true);
+      expect(text, `${code} still uses the "vous" voice: "${text}"`).not.toMatch(VOUS);
+    }
+  });
+
+  it("leaves the English text untouched", () => {
+    // The voice rule is French-only: "you" has no tutoiement.
+    expect(errorText({ code: "insufficient_role" }, false)).not.toMatch(VOUS);
+  });
+});
+
+/**
  * The assistant's two "no AI" situations must not be told as one.
  *
  * A deployment that never configured a provider is a product fact the user cannot fix
@@ -32,7 +79,7 @@ describe("errorText: assistant availability", () => {
     );
     expect(text).toContain("(300 demandes)");
     expect(text).toContain("12 min");
-    expect(text).toContain("votre propre clé");
+    expect(text).toContain("ta propre clé");
   });
 
   it("falls back to the API message in English", () => {
