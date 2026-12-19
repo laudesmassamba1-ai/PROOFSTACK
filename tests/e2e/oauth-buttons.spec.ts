@@ -24,7 +24,9 @@ async function speak(page: Page, locale: "fr" | "en") {
 
 test.describe("without credentials", () => {
   for (const path of ["/signin", "/signup"]) {
-    test(`${path} offers the e-mail form alone`, async ({ page }) => {
+    test(`${path} shows both buttons, and a click says the sign-in is not open yet`, async ({
+      page,
+    }) => {
       await speak(page, "fr");
       const answer = await page.request.get(`${API}/api/auth/providers`);
       expect((await answer.json()).providers).toEqual({ google: false, github: false });
@@ -36,8 +38,19 @@ test.describe("without credentials", () => {
       await asked;
       await page.waitForLoadState("networkidle");
       await expect(page.locator("#auth-email")).toBeVisible();
+      // Decided on 2026-12-19: the buttons are always shown. Without keys none of them is a
+      // link, so nothing leads to an error page: the click answers in place.
       await expect(page.getByRole("link", { name: /Google|GitHub/ })).toHaveCount(0);
-      await expect(page.getByText("ou avec votre e-mail")).toHaveCount(0);
+      const google = page.getByRole("button", { name: "Continuer avec Google", exact: true });
+      await expect(google).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Continuer avec GitHub", exact: true })
+      ).toBeVisible();
+      await google.click();
+      await expect(
+        page.getByRole("status").getByText(/Google n'est pas encore ouverte/)
+      ).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
     });
   }
 

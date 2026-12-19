@@ -51,14 +51,15 @@ const MARKS: Record<Provider, ReactNode> = {
 /**
  * "Continuer avec Google" and "Continuer avec GitHub".
  *
- * A button exists only when the server says its provider is configured: while the answer
- * is unknown, or if it never comes, the e-mail form stands alone. They are links, because
- * the provider has to take over the whole page. The native window opens other sites in the
- * system browser, where the session would land in the wrong place: no button there.
+ * Both are always there. A configured provider is a link, because the provider has to take
+ * over the whole page. One the server has no keys for stays a button that says so in place:
+ * a click never lands on an error page. The native window opens other sites in the system
+ * browser, where the session would land in the wrong place: no button there.
  */
 export function OAuthButtons({ next }: { next?: string }) {
   const { locale } = useI18n();
   const [answer, setAnswer] = useState<ProvidersAnswer | null>(null);
+  const [unavailable, setUnavailable] = useState<Provider | null>(null);
 
   useEffect(() => {
     if (window.proofcoreDesktop) return;
@@ -74,24 +75,42 @@ export function OAuthButtons({ next }: { next?: string }) {
     return () => controller.abort();
   }, []);
 
-  const shown = answer
-    ? (Object.keys(LABELS) as Provider[]).filter((provider) => answer.providers[provider] === true)
-    : [];
-  if (!answer || shown.length === 0) return null;
+  if (typeof window !== "undefined" && window.proofcoreDesktop) return null;
+  const fr = locale === "fr";
   const query = `?${new URLSearchParams({ lang: locale, ...(next ? { next } : {}) })}`;
 
   return (
     <div className="oauth">
-      {shown.map((provider) => (
-        <a
-          key={provider}
-          className="v2-btn v2-btn-quiet oauth-btn"
-          href={`${answer.callbackOrigin}/api/auth/oauth/${provider}/start${query}`}
-        >
-          {MARKS[provider]}
-          <span>{LABELS[provider][locale === "fr" ? "fr" : "en"]}</span>
-        </a>
-      ))}
+      {(Object.keys(LABELS) as Provider[]).map((provider) =>
+        answer?.providers[provider] === true ? (
+          <a
+            key={provider}
+            className="v2-btn v2-btn-quiet oauth-btn"
+            href={`${answer.callbackOrigin}/api/auth/oauth/${provider}/start${query}`}
+          >
+            {MARKS[provider]}
+            <span>{LABELS[provider][fr ? "fr" : "en"]}</span>
+          </a>
+        ) : (
+          <button
+            key={provider}
+            type="button"
+            className="v2-btn v2-btn-quiet oauth-btn"
+            aria-describedby={unavailable === provider ? "oauth-unavailable" : undefined}
+            onClick={() => setUnavailable(provider)}
+          >
+            {MARKS[provider]}
+            <span>{LABELS[provider][fr ? "fr" : "en"]}</span>
+          </button>
+        )
+      )}
+      {unavailable ? (
+        <p id="oauth-unavailable" className="oauth-unavailable" role="status">
+          {fr
+            ? `La connexion avec ${unavailable === "google" ? "Google" : "GitHub"} n'est pas encore ouverte. Utilisez votre e-mail en attendant.`
+            : `Signing in with ${unavailable === "google" ? "Google" : "GitHub"} is not open yet. Use your email for now.`}
+        </p>
+      ) : null}
       <p className="oauth-or">{locale === "fr" ? "ou avec votre e-mail" : "or with your email"}</p>
     </div>
   );
