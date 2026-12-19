@@ -25,6 +25,8 @@ export const AI_TOOL_PERMISSIONS: Record<string, PermissionClass> = {
   propose_scan: "read",
   project_code: "read",
   read_repo: "read",
+  // The linked repository of the tenant's own project, with the workspace's GitHub account.
+  project_code_read: "read",
   capabilities: "read",
   list_analyses: "read",
   analysis_details: "read",
@@ -63,6 +65,8 @@ export const AI_TOOL_PERMISSIONS: Record<string, PermissionClass> = {
   remember: "write",
   open_remediation: "write",
   verify_remediation: "write",
+  // A new branch and a pull request; never an existing branch, never a merge.
+  project_code_change: "write",
 };
 
 export function permissionOf(name: string): PermissionClass {

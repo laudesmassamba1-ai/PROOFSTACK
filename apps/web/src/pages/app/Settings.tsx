@@ -1,6 +1,7 @@
 import { ChevronDown, Moon, RefreshCw, Sun, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { GitHubConnection } from "../../components/app/GitHubConnection.js";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
@@ -812,6 +813,19 @@ export function Settings() {
             </div>
           </section>
 
+          {session.workspaceId ? (
+            <section id="github" className="scr-section" aria-labelledby="github-title">
+              <header className="scr-head">
+                <h2 id="github-title">GitHub</h2>
+                <p>
+                  {fr
+                    ? "Pour que l'assistant corrige le code de vos projets en pull request."
+                    : "So the assistant can fix your projects' code through pull requests."}
+                </p>
+              </header>
+              <GitHubConnection workspaceId={session.workspaceId} canManage={canManage} fr={fr} />
+            </section>
+          ) : null}
           <section id="developers" className="scr-section" aria-labelledby="developers-title">
             <header className="scr-head">
               <h2 id="developers-title">{fr ? "Développeurs" : "Developers"}</h2>

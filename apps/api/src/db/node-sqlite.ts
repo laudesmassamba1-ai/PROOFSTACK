@@ -104,6 +104,7 @@ export function migrationFiles(): { id: string; sql: string }[] {
     "0042_scan_questions.sql",
     "0050_email_delivery.sql",
     "0051_webhook_deliveries.sql",
+    "0052_github.sql",
   ];
   return names.map((name) => ({ id: name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 }

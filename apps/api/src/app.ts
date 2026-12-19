@@ -21,6 +21,7 @@ import { capabilityRoutes } from "./routes/capabilities.js";
 import { controlRoutes } from "./routes/controls.js";
 import { deviceRoutes } from "./routes/device.js";
 import { flowStudioRoutes } from "./routes/flow-studio.js";
+import { githubRoutes } from "./routes/github.js";
 import { machineRoutes } from "./routes/machine.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { oauthRoutes } from "./routes/oauth.js";
@@ -266,6 +267,7 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   app.route("/api/v1", analysisRoutes(services));
   app.route("/api/v1", capabilityRoutes(services));
   app.route("/api/v1", remediationRoutes(services));
+  app.route("/api/v1", githubRoutes(services, env));
   app.route("/api/v1", onboardingRoutes(services));
   app.route("/api/v1", auditRoutes(services));
   app.route("/api/v1", flowStudioRoutes(services));

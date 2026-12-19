@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ProjectAiPanel, ProjectMetricsPanel } from "../../components/app/ProjectIntelligence.js";
+import { ProjectRepository } from "../../components/app/ProjectRepository.js";
 import { Empty, ErrorState, Loading, StatusBadge } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
@@ -292,6 +293,9 @@ export function ProjectDetail() {
         ))}
       </div>
 
+      {tab === "ai" && workspaceId ? (
+        <ProjectRepository workspaceId={workspaceId} projectId={project.id} fr={fr} />
+      ) : null}
       {tab === "ai" ? <ProjectAiPanel projectId={project.id} /> : null}
       {tab === "metrics" ? <ProjectMetricsPanel projectId={project.id} /> : null}
 

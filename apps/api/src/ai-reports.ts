@@ -57,6 +57,7 @@ export interface AssistantToolResult {
 
 /** Tools that change the workspace or spend its quota: a viewer has neither right. */
 const MEMBER_TOOLS = new Set([
+  "project_code_change",
   "module_configure",
   "module_run",
   "save_scenario",

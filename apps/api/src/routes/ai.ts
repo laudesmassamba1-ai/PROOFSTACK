@@ -46,6 +46,12 @@ import { suggestAnalysisProfile } from "../analysis-profile-suggest.js";
 import { type AgentAction, type AgentView, createCloudflareAgent } from "../browser-agent.js";
 import { browsePage, describeBrowsedPage } from "../browser-render.js";
 import { prepareCodePatch } from "../code-patch.js";
+import {
+  asHttpError as asGitHubHttpError,
+  branchName,
+  checkChanges,
+  projectCode as linkedRepository,
+} from "../github.js";
 import { isBlockedHost } from "../http/blocked-hosts.js";
 import { quotaErrorFromDecision } from "../http/entitlement-http.js";
 import { clientAddress, HttpError } from "../http/errors.js";
@@ -1094,6 +1100,53 @@ const TOOLS: { name: string; description: string; parameters: Record<string, unk
     },
   },
   {
+    name: "project_code_read",
+    description:
+      "Read the code of a project whose GitHub repository is linked to PROOFCORE, private repositories included: without path, the list of files; with path, that file. Use it before proposing a change, to base the change on the real code.",
+    parameters: {
+      type: "object",
+      properties: {
+        projectId: { type: "string" },
+        path: { type: "string", description: "File to read. Omit to list the files." },
+        ref: { type: "string", description: "Branch or commit. Defaults to the default branch." },
+      },
+      required: ["projectId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "project_code_change",
+    description:
+      "Fix a project's code on GitHub: commits the given files on a NEW branch and opens a pull request into the default branch. It never writes to an existing branch and never merges: a person reviews and merges. Give each changed file's whole new content, after reading it with project_code_read. Workflows (.github/workflows) are refused. Set confirm:true only when the user asked to propose or apply the fix.",
+    parameters: {
+      type: "object",
+      properties: {
+        projectId: { type: "string" },
+        title: { type: "string", description: "Pull request title, imperative and short." },
+        summary: {
+          type: "string",
+          description: "What was wrong, what changed and how to check it, for the reviewer.",
+        },
+        files: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string" },
+              content: { type: "string", description: "The whole new content of the file." },
+              delete: { type: "boolean" },
+            },
+            required: ["path"],
+            additionalProperties: false,
+          },
+        },
+        confirm: { type: "boolean", description: "Must be true: the user asked for the fix." },
+      },
+      required: ["projectId", "title", "summary", "files", "confirm"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "browse_url",
     description:
       "Open the URL in the user's integrated browser panel and navigate the real remote Chromium session there, so the user can continue clicking and browsing. Also return the observed title, headings, visible text and a screenshot for the chat. Use this when the user asks to open or visit a URL. Reports whether it was rendered or only fetched; never pretend a fetched shell is a rendered page.",
@@ -1548,6 +1601,10 @@ function systemPrompt(
     "  refusal. Only after the user explicitly asks to keep it, call `save_scenario` with",
     "  confirm:true. Saving is not running: never say a saved journey passed.",
     "- Run a module only when the user asked to run it, with `module_run` and confirm:true.",
+    "- A project whose GitHub repository is linked can be fixed: read the real files with",
+    "  `project_code_read`, then propose the fix with `project_code_change` and confirm:true",
+    "  once the user asked for it. It opens a pull request on a new branch; say it is",
+    "  proposed, give the link, and never say it is merged, live or verified.",
     "  A run spends the workspace's monthly test-run quota and hits the customer's app.",
     "- After a run, call `analyze_run` (or read the run id it returned) before explaining.",
     "  Report failed and errored cases, then skipped cases with their exact reason. A",
@@ -3827,6 +3884,102 @@ async function executeTool(
           content: stableStringify(view, 2),
           summary: `${view.label} · ${view.blocking.length} blocker(s)`,
         };
+      }
+      case "project_code_read": {
+        const projectId = typeof args.projectId === "string" ? args.projectId : "";
+        try {
+          const code = await linkedRepository(services, workspaceId, projectId);
+          const ref = typeof args.ref === "string" && args.ref ? args.ref : code.defaultBranch;
+          const path = typeof args.path === "string" ? args.path.replace(/^\/+/, "") : "";
+          const repository = `${code.ref.owner}/${code.ref.repo}`;
+          if (path) {
+            const file = await code.client.file(code.ref, path, ref);
+            return {
+              content: stableStringify({ repository, ref, ...file }),
+              summary: `${path} (${file.bytes} o)`,
+            };
+          }
+          const tree = await code.client.tree(code.ref, ref);
+          return {
+            content: stableStringify({ repository, ref, ...tree }),
+            summary: `${repository} · ${tree.files.length} fichier(s)`,
+          };
+        } catch (error) {
+          throw asGitHubHttpError(error);
+        }
+      }
+      case "project_code_change": {
+        if (args.confirm !== true) {
+          return {
+            content: stableStringify({
+              error: "confirm must be true, and only when the user asked for the fix",
+            }),
+            summary: "not confirmed",
+          };
+        }
+        const projectId = typeof args.projectId === "string" ? args.projectId : "";
+        const title = typeof args.title === "string" ? args.title.trim().slice(0, 120) : "";
+        const summary = typeof args.summary === "string" ? args.summary.trim().slice(0, 4000) : "";
+        if (!projectId || !title) {
+          return {
+            content: stableStringify({ error: "projectId and title are required" }),
+            summary: "invalid change",
+          };
+        }
+        const files = checkChanges(args.files);
+        try {
+          const code = await linkedRepository(services, workspaceId, projectId);
+          const branch = branchName(title);
+          const pull = await code.client.propose(
+            code.ref,
+            {
+              base: code.defaultBranch,
+              branch,
+              message: title,
+              title,
+              body: `${summary}\n\n---\nProposed by the PROOFCORE assistant at the request of a member of this workspace. Review it before merging: PROOFCORE never merges.`,
+            },
+            files
+          );
+          await services.db
+            .prepare(
+              `INSERT INTO repository_changes
+                 (id, workspace_id, project_id, user_id, branch, pull_number, pull_url, title, files, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              `rch_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`,
+              workspaceId,
+              projectId,
+              userId,
+              branch,
+              pull.number,
+              pull.url,
+              title,
+              files.length,
+              services.clock().toISOString()
+            )
+            .run();
+          await services.store.appendAudit({
+            workspaceId,
+            actor: userId,
+            action: "github.pull_request_opened",
+            detail: { projectId, number: pull.number, files: files.length },
+          });
+          return {
+            content: stableStringify({
+              pullRequest: pull.url,
+              number: pull.number,
+              branch,
+              base: code.defaultBranch,
+              files: files.map((file) => file.path),
+              next: "Give the link. The fix is proposed, not live: it is live once a person merges it and deploys, and verified only when a new scan shows it.",
+            }),
+            summary: `pull request #${pull.number} ouverte`,
+          };
+        } catch (error) {
+          throw asGitHubHttpError(error);
+        }
       }
       case "module_configure": {
         if (args.confirm !== true) {

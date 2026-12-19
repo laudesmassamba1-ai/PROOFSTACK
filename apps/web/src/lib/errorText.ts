@@ -33,6 +33,22 @@ export function errorText(error: unknown, fr: boolean): string {
   const minutes = retryMinutes(candidate?.details);
 
   switch (code) {
+    case "github_token_invalid":
+      return "GitHub refuse ce jeton. Vérifie-le, ou crée-en un nouveau.";
+    case "github_not_connected":
+      return "GitHub n'est pas encore relié à cet espace : relie-le dans les réglages.";
+    case "github_not_found":
+      return "Dépôt introuvable, ou ce compte GitHub n'y a pas accès.";
+    case "github_rate_limited":
+      return "GitHub limite les appels pour l'instant. Réessaie dans quelques minutes.";
+    case "github_unreachable":
+      return "GitHub ne répond pas. Réessaie dans un instant.";
+    case "repository_invalid":
+      return "Donne l'adresse d'un dépôt GitHub : github.com/propriétaire/dépôt.";
+    case "repository_read_only":
+      return "Le compte GitHub relié ne peut pas écrire dans ce dépôt.";
+    case "encryption_not_configured":
+      return "Ce serveur ne peut pas encore garder un jeton en sécurité.";
     case "invalid_credentials":
       return "E-mail ou mot de passe incorrect.";
     case "invalid_password":
