@@ -6,7 +6,7 @@ Aucun de ces points ne bloque la refonte. Ne collez jamais un secret dans une co
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Identité du vendeur (voir plus bas)         | Les pages légales affichent « À compléter » en production                                                                                                  | Le texte est dans `apps/web/src/pages/Legal.tsx`. Donnez-moi les mentions, je les pose     |
 | Confirmation de l'adresse du serveur nginx  | `TRUSTED_PROXY_IPS` vaut l'adresse publique de proofcore.online. Si nginx sort par une autre adresse, tous les visiteurs partagent la même limite de scans | `apps/api/wrangler.toml`                                                                   |
-| Service d'envoi d'e-mails                   | Sans lui, pas de vérification d'adresse ni de réinitialisation                                                                                             | `wrangler secret put` pour la clé choisie                                                  |
+| DMARC et DKIM du domaine                    | Sans eux, les reçus et les liens de connexion risquent d'arriver en indésirables                                                                           | Section « E-mails » plus bas                                                               |
 | Secrets GitHub de sauvegarde                | La sauvegarde quotidienne de la base échoue                                                                                                                | Réglages du dépôt, Secrets and variables, Actions                                          |
 | Publication npm 0.6.3                       | npm sert encore 0.6.0                                                                                                                                      | `npm publish` depuis votre compte                                                          |
 | Offres commerciales définitives             | La page Tarifs affiche les offres du code                                                                                                                  | Validation des montants                                                                    |
@@ -48,9 +48,8 @@ Une OAuth App GitHub se règle avec une seule adresse de retour : créez-en deux
 | `GITHUB_CLIENT_ID`     | Client ID de l'application     |
 | `GITHUB_CLIENT_SECRET` | Client secret de l'application |
 
-- **Production** (Worker Cloudflare), depuis `apps/api`, une commande par variable, la valeur est demandée sans s'afficher : `npx wrangler secret put GOOGLE_CLIENT_ID`, puis les trois autres.
-- `OAUTH_CALLBACK_ORIGIN` vaut déjà `https://proofcore.online` dans `apps/api/wrangler.toml`. Ce n'est pas un secret. S'il change, changez aussi les adresses de retour ci-dessus.
-- Avant de déployer l'API, appliquez les migrations : `npx wrangler d1 migrations apply proofcore --remote`. Elles contiennent `0035_oauth_identities.sql`.
+- **Production** : sur le serveur, avec la commande de la section « Poser un secret sur le serveur » plus bas, une fois par variable. Puis redémarrez le conteneur (même section).
+- `OAUTH_CALLBACK_ORIGIN` vaut `https://proofcore.online` par défaut dans `docker-compose.yml`. Ce n'est pas un secret. Ne le posez que s'il change, et changez alors aussi les adresses de retour ci-dessus.
 - **Local** : les mêmes noms dans `.env` à la racine (ignoré par Git), avec l'application GitHub « local ». L'API ne lit pas ce fichier seule : lancez `set -a; source .env; set +a` dans le terminal avant `pnpm dev:stack`. Ne posez pas `OAUTH_CALLBACK_ORIGIN`.
 
 ### 4. Vérifier
@@ -60,7 +59,9 @@ Une OAuth App GitHub se règle avec une seule adresse de retour : créez-en deux
 
 ### 5. À savoir
 
-Un compte existant dont l'adresse n'a jamais été confirmée n'est pas relié automatiquement : sinon, quelqu'un pourrait créer un compte avec l'adresse d'un autre et garder l'accès. La personne confirme d'abord son adresse avec « Mot de passe oublié », ce qui demande le service d'envoi d'e-mails listé plus haut. Sans lui, vos comptes actuels à mot de passe ne pourront pas utiliser ces boutons, les nouveaux si.
+Un compte existant dont l'adresse n'a jamais été confirmée n'est pas relié automatiquement : sinon, quelqu'un pourrait créer un compte avec l'adresse d'un autre et garder l'accès. La personne confirme d'abord son adresse avec « Mot de passe oublié ».
+
+Quand un bouton est relié à un compte existant, le titulaire reçoit un e-mail. Un compte créé avec Google ou GitHub n'a pas de mot de passe : pour supprimer son compte, la personne en choisit d'abord un avec « Mot de passe oublié ».
 
 ## Paiement par carte avec SasPay
 
@@ -73,7 +74,7 @@ Ce que dit leur documentation officielle, relue le 15 décembre 2026 :
 
 Un vrai paiement reste **NON VÉRIFIÉ**. Il me faut :
 
-1. **Clé de test** (`sk_test_...`, droit `PAYIN` ou `BOTH`) et **secret de webhook** : `npx wrangler secret put SASPAY_API_KEY` et `npx wrangler secret put SASPAY_WEBHOOK_SECRET`, depuis `apps/api`.
+1. **Clé de test** (`sk_test_...`, droit `PAYIN` ou `BOTH`) et **secret de webhook**, dans leur tableau de bord. Posez `SASPAY_API_KEY` et `SASPAY_WEBHOOK_SECRET` sur le serveur avec la commande de la section « Poser un secret sur le serveur », puis redémarrez le conteneur.
 2. Dans leur tableau de bord, le webhook `https://proofcore.online/api/webhooks/saspay` (adresse à comparer avec `docs/deployment/CONNECTIONS.md`).
 3. Demandez-leur si la carte est active sur votre compte, et si l'API de test est `sandbox-api.saspay.me` (leur spécification) ou `api.saspay.me` (`AGENTS.md`). Dans le second cas, posez `SASPAY_BASE_URL`.
 4. La clé réelle `sk_live_` attend l'identité du vendeur : voir `docs/launch/KICHUB-JURIDIQUE.md`.
@@ -92,8 +93,38 @@ Avant d'encaisser un vrai paiement, la loi demande en général un nom, une adre
 
 ## E-mails
 
-Le domaine `proofcore.online` a déjà une messagerie SpaceMail. Il manque :
+Les envois partent déjà du serveur par SMTP. Les réglages `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` et `MAIL_FROM` vivent dans `/opt/proofcore/secrets.env`. La console `/app/admin/emails` montre chaque message, ses échecs, et envoie un essai à votre propre adresse.
 
-1. La boîte `support@proofcore.online` : le site et les e-mails la donnent comme contact.
-2. Les réglages d'envoi du Worker, une commande par valeur depuis `apps/api` : `npx wrangler secret put SMTP_HOST`, puis `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` et `MAIL_FROM`.
-3. Les enregistrements DKIM et DMARC, donnés par SpaceMail, à poser chez votre gestionnaire de domaine. Sans eux, vos reçus risquent d'arriver en indésirables.
+Il vous reste trois choses, chez votre gestionnaire de domaine (là où sont les DNS de `proofcore.online`) :
+
+1. **La boîte `support@proofcore.online`** : le site et les e-mails la donnent comme contact. Vérifiez qu'elle existe dans SpaceMail.
+2. **SPF et DKIM** : copiez les enregistrements que SpaceMail affiche pour `proofcore.online` (rubrique domaine ou DNS). Je ne les recopie pas ici : leurs valeurs viennent de votre compte.
+3. **DMARC** : ajoutez cet enregistrement, au caractère près.
+
+| Type  | Nom (hôte) | Valeur                                                                   |
+| ----- | ---------- | ------------------------------------------------------------------------ |
+| `TXT` | `_dmarc`   | `v=DMARC1; p=none; rua=mailto:support@proofcore.online; adkim=r; aspf=r` |
+
+Certains gestionnaires veulent le nom complet : `_dmarc.proofcore.online`. Gardez `p=none` deux semaines : vous recevez des rapports sans rien bloquer. Si les rapports montrent que vos envois passent SPF ou DKIM, remplacez `p=none` par `p=quarantine`.
+
+Pour vérifier, depuis n'importe quel terminal : `dig +short TXT _dmarc.proofcore.online`.
+
+Variable facultative : `MAIL_MAX_PER_MINUTE` (30 par défaut) limite les messages confiés au serveur SMTP par minute. Le reste attend son tour, sans se perdre.
+
+## Poser un secret sur le serveur
+
+Connectez-vous au serveur comme d'habitude (`ssh`), puis lancez ceci, en remplaçant `NOM` par le nom de la variable (par exemple `GOOGLE_CLIENT_SECRET`). La valeur est demandée sans s'afficher, et n'entre ni dans l'historique ni dans le dépôt.
+
+```bash
+sudo bash -c 'n=NOM; f=/opt/proofcore/secrets.env; read -rsp "Valeur de $n : " v; echo; sed -i "/^$n=/d" "$f"; printf "%s=%s\n" "$n" "'"'"'$v'"'"'" >> "$f"; chmod 600 "$f"; echo "$n posé."'
+```
+
+La valeur est enregistrée entre apostrophes, pour que `docker compose` ne touche pas aux caractères comme `$`. Elle ne doit donc pas contenir d'apostrophe (les clés Google, GitHub et SasPay n'en ont pas).
+
+Après la dernière variable, redémarrez le conteneur pour qu'il les lise :
+
+```bash
+cd /opt/proofcore/app && sudo docker compose --env-file /opt/proofcore/secrets.env up -d --no-build
+```
+
+Pour vérifier qu'une variable est posée sans afficher sa valeur : `sudo grep -c '^NOM=' /opt/proofcore/secrets.env` doit répondre `1`.
