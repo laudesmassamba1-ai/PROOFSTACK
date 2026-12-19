@@ -16,7 +16,7 @@ type LocalPage = Awaited<ReturnType<typeof browsers.open>>["page"];
  * How many customers' sessions this machine's Chromium serves at once. Each one is a tab
  * with its own memory; past this number a scan waits its turn instead of slowing them all.
  */
-const MAX_SESSIONS = 3;
+const MAX_SESSIONS = Math.max(1, Number(process.env.SCAN_BROWSER_SESSIONS ?? 3));
 let openSessions = 0;
 const waiting: (() => void)[] = [];
 

@@ -216,3 +216,84 @@ describe("the public network", () => {
     expect(hits).not.toHaveBeenCalled();
   });
 });
+
+describe("the engine with a crowd", () => {
+  it("reads a site once for everyone who asks for it at the same time", async () => {
+    let homes = 0;
+    const counted: typeof fetch = async (input, init) => {
+      if (new URL(String(input)).pathname === "/") homes += 1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return site(input, init);
+    };
+    const { scan } = engine(SECRET, counted);
+    const target = new URL(`${ORIGIN}/`);
+    const results = await Promise.all(
+      Array.from({ length: 30 }, () => scan({ url: `${ORIGIN}/` }, target))
+    );
+    expect(results.every((run) => run.result.findings.length > 0)).toBe(true);
+    expect(new Set(results.map((run) => run.result.findings.length)).size).toBe(1);
+    expect(homes).toBeLessThanOrEqual(3);
+  });
+
+  it("never shares a scan that carries an account or a token", async () => {
+    const { shareKey } = await import("../src/scan-engine.js");
+    const plain = { body: { url: `${ORIGIN}/` }, login: false, plan: false };
+    expect(shareKey(plain)).not.toBeNull();
+    expect(shareKey({ ...plain, login: true })).toBeNull();
+    expect(shareKey({ ...plain, body: { url: `${ORIGIN}/`, ownershipToken: "t" } })).toBeNull();
+    expect(shareKey({ ...plain, body: { url: `${ORIGIN}/`, headers: { a: "b" } } })).toBeNull();
+  });
+
+  it("puts the scans past its limit in line instead of turning them away", async () => {
+    vi.resetModules();
+    vi.stubEnv("SCAN_ENGINE_ACTIVE", "2");
+    const fresh = await import("../src/scan-engine.js");
+    vi.unstubAllEnvs();
+    let open = 0;
+    let most = 0;
+    const slow: typeof fetch = async (input, init) => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      open -= 1;
+      return site(input, init);
+    };
+    const app = fresh.scanEngine({ secret: SECRET, network: slow });
+    const scan = fresh.remoteScan({
+      url: "https://engine.test",
+      secret: SECRET,
+      fetchImpl: async (input, init) => app.request(String(input), init),
+    });
+    const told: string[] = [];
+    // Each with its own headers: nothing to share, every scan has to be read.
+    const runs = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        scan({ url: `${ORIGIN}/`, headers: { "x-n": String(index) } }, new URL(`${ORIGIN}/`), (e) =>
+          told.push(e.message)
+        )
+      )
+    );
+    expect(runs).toHaveLength(8);
+    expect(told.some((message) => /scan\(s\) ahead/.test(message))).toBe(true);
+    expect(most).toBeLessThanOrEqual(2 * 4);
+  });
+});
+
+describe("a reading without a browser", () => {
+  it("is asked for when the caller brings no browser, and never shares with one that does", async () => {
+    const { shareKey } = await import("../src/scan-engine.js");
+    const light = { body: { url: `${ORIGIN}/` }, login: false, plan: false, render: false };
+    expect(shareKey(light)).not.toBe(shareKey({ ...light, render: true }));
+    const sent: unknown[] = [];
+    const scan = remoteScan({
+      url: "https://engine.test",
+      secret: SECRET,
+      fetchImpl: async (_input, init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return new Response(null, { status: 503 });
+      },
+    });
+    await expect(scan({ url: `${ORIGIN}/` }, new URL(`${ORIGIN}/`))).rejects.toThrow(/great many/);
+    expect(sent).toMatchObject([{ render: false }]);
+  });
+});

@@ -23,6 +23,15 @@ export const PUBLIC_SCANS_IN_FLIGHT = 20;
 const SLOT_LEASE_MS = 60_000;
 
 const HOUR = 60 * 60_000;
+/** How long one reading of a page answers everyone else who asks for the same page. */
+export const PUBLIC_SCAN_SHARE_MS = 5 * 60_000;
+const MAX_SHARED = 2_000;
+
+/** A deployment with room for more sets these; the defaults suit one small process. */
+const setting = (name: string, fallback: number) => {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
 
 const schema = z.object({ url: z.string().trim().min(4).max(2048) }).strict();
 
@@ -54,6 +63,19 @@ export function publicScanRoutes(services: Services): Hono<AppEnv> {
     });
   };
 
+  type Reading = Awaited<ReturnType<typeof runScan>>["result"];
+  /**
+   * Readings by address, finished or under way. Ten thousand people asking about one page
+   * cost that page one visit: the per-site counter is about what the site receives.
+   */
+  const readings = new Map<string, { at: number; result: Promise<Reading> }>();
+  const fresh = (key: string) => {
+    const known = readings.get(key);
+    if (known && Date.now() - known.at < PUBLIC_SCAN_SHARE_MS) return known;
+    readings.delete(key);
+    return null;
+  };
+
   /** Start times of the running scans: a lease, so an aborted request cannot leak a slot. */
   const running = new Map<symbol, number>();
   const takeSlot = (): (() => void) | null => {
@@ -61,7 +83,7 @@ export function publicScanRoutes(services: Services): Hono<AppEnv> {
     for (const [slot, startedAt] of running) {
       if (now - startedAt > SLOT_LEASE_MS) running.delete(slot);
     }
-    if (running.size >= PUBLIC_SCANS_IN_FLIGHT) return null;
+    if (running.size >= setting("PUBLIC_SCANS_IN_FLIGHT", PUBLIC_SCANS_IN_FLIGHT)) return null;
     const slot = Symbol("public-scan");
     running.set(slot, now);
     return () => running.delete(slot);
@@ -108,26 +130,40 @@ export function publicScanRoutes(services: Services): Hono<AppEnv> {
         PUBLIC_SCANS_PER_ADDRESS,
         "You have used the scans available without an account for this hour."
       );
-      await spend(
-        c,
-        "public_scan:host",
-        target.hostname,
-        PUBLIC_SCANS_PER_HOST,
-        "This site has already been scanned many times this hour."
-      );
-      await spend(
-        c,
-        "public_scan:total",
-        "all",
-        PUBLIC_SCANS_TOTAL,
-        "Too many visitors are scanning right now."
-      );
+      const key = target.toString();
+      const shared = fresh(key);
+      if (!shared) {
+        await spend(
+          c,
+          "public_scan:host",
+          target.hostname,
+          PUBLIC_SCANS_PER_HOST,
+          "This site has already been scanned many times this hour."
+        );
+        await spend(
+          c,
+          "public_scan:total",
+          "all",
+          setting("PUBLIC_SCANS_PER_HOUR", PUBLIC_SCANS_TOTAL),
+          "Too many visitors are scanning right now."
+        );
+      }
 
-      let result: Awaited<ReturnType<typeof runScan>>["result"];
+      let result: Reading;
       try {
         // No renderer: a browser per anonymous request would be a lever against the service.
         // A page drawn in JavaScript is reported as not measured, never as healthy.
-        ({ result } = await runScan({ url: target.toString() }, target, undefined, undefined));
+        const reading =
+          (shared ?? fresh(key))?.result ??
+          (services.scanEngine ?? runScan)({ url: key }, target, undefined, undefined).then(
+            (run) => run.result
+          );
+        if (!readings.has(key)) {
+          if (readings.size >= MAX_SHARED) readings.delete(readings.keys().next().value as string);
+          readings.set(key, { at: Date.now(), result: reading });
+          reading.catch(() => readings.delete(key));
+        }
+        result = await reading;
       } catch (error) {
         throw new HttpError(502, "scan_failed", `Could not reach ${target.hostname}.`, {
           reason: error instanceof Error ? error.message : "unknown error",

@@ -89,7 +89,36 @@ describe("public scan", () => {
     const h = await bootstrap();
     let last = 0;
     for (let index = 0; index <= PUBLIC_SCANS_PER_HOST; index += 1) {
-      last = (await h.request("/api/public/scan", post("https://example.com", `198.18.0.${index}`)))
+      // A different page each time: the same page is read once and shared (next test).
+      last = (
+        await h.request(
+          "/api/public/scan",
+          post(`https://example.com/page-${index}`, `198.18.0.${index}`)
+        )
+      ).status;
+    }
+    expect(last).toBe(429);
+  });
+
+  it("reads a page once for everyone who asks about it, and still counts each visitor", async () => {
+    const fetchStub = servePage();
+    const h = await bootstrap();
+    const asked = Array.from({ length: 200 }, (_, index) =>
+      h.request(
+        "/api/public/scan",
+        post("https://example.com/", `198.19.${index >> 8}.${index & 255}`)
+      )
+    );
+    const statuses = (await Promise.all(asked)).map((response) => response.status);
+    expect(statuses.filter((status) => status === 200).length).toBeGreaterThanOrEqual(20);
+    const pageVisits = fetchStub.mock.calls.filter(
+      ([input]) => new URL(String(input)).pathname === "/"
+    ).length;
+    expect(pageVisits).toBeLessThanOrEqual(2);
+
+    let last = 0;
+    for (let index = 0; index <= PUBLIC_SCANS_PER_ADDRESS; index += 1) {
+      last = (await h.request("/api/public/scan", post("https://example.com/", "203.0.113.77")))
         .status;
     }
     expect(last).toBe(429);

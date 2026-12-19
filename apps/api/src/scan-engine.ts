@@ -37,18 +37,71 @@ type Line =
   | { type: "result"; outcome: Outcome }
   | { type: "error"; message: string };
 
-interface EngineRequest {
+export interface EngineRequest {
   body: ScanBody & { modules?: ScanModule[] };
   /** What the caller can answer. The engine asks for nothing else. */
   login: boolean;
   plan: boolean;
+  /** False for a reading without a browser: what a crowd of free previews asks for. */
+  render?: boolean;
 }
 
 const PULSE_MS = 15_000;
 /** Longer than the person's own delay (180 s): the API always closes the question first. */
 const ANSWER_MS = 200_000;
-/** Scans read at once. Past this number the engine says it is busy. */
-const MAX_SCANS = 12;
+/**
+ * Scans read at once. Most of a scan waits for the network, so this is not the number of
+ * browsers (those are counted in `local-renderer.ts`); the others wait their turn in line.
+ */
+const MAX_SCANS = Math.max(1, Number(process.env.SCAN_ENGINE_ACTIVE ?? 24));
+/** A line this long is a machine in trouble: past it the engine says it is busy. */
+const MAX_WAITING = 30_000;
+/** How long a finished scan answers the same request again, for the next person. */
+const SHARE_MS = 5 * 60_000;
+const MAX_KEPT = 100;
+/** Lines a late viewer is replayed; pictures beyond the last few are not worth the memory. */
+const REPLAY_LINES = 400;
+const REPLAY_VIEWS = 4;
+const POSITION_MS = 5_000;
+
+export class EngineBusy extends Error {
+  constructor() {
+    super("PROOFCORE is reading a great many sites right now: try again in a minute.");
+    this.name = "EngineBusy";
+  }
+}
+
+/**
+ * A scan anyone could have asked for — an address, its modules, how deep — is the same scan
+ * for everyone who asks it at the same time. A scan with an account, headers, a token or a
+ * question to answer belongs to one person and is never shared.
+ */
+export function shareKey(request: EngineRequest): string | null {
+  if (request.login || request.plan) return null;
+  const { url, crawl, modules, projectId: _project, ...rest } = request.body;
+  if (Object.values(rest).some((value) => value !== undefined)) return null;
+  let address: string;
+  try {
+    address = new URL(url).toString();
+  } catch {
+    return null;
+  }
+  return JSON.stringify([
+    address,
+    crawl ?? null,
+    modules ? [...modules].sort() : null,
+    request.render !== false,
+  ]);
+}
+
+interface SharedRun {
+  lines: Line[];
+  listeners: Set<(line: Line) => void>;
+  viewers: number;
+  done: Promise<void>;
+  finishedAt: number | null;
+  stop: AbortController;
+}
 
 async function sameSecret(given: string, expected: string): Promise<boolean> {
   const digest = async (value: string) =>
@@ -76,8 +129,138 @@ export function scanEngine(options: EngineOptions): Hono {
   const app = new Hono();
   const waiting = new Map<string, (value: unknown) => void>();
   let running = 0;
+  const queue: (() => void)[] = [];
+  const shared = new Map<string, SharedRun>();
 
-  app.get("/engine/health", (c) => c.json({ status: "ok", running }));
+  /** A place among the scans being read, after those that came first. */
+  async function turn(position: (ahead: number) => void, signal: AbortSignal): Promise<() => void> {
+    if (running >= MAX_SCANS) {
+      if (queue.length >= MAX_WAITING) throw new EngineBusy();
+      await new Promise<void>((resolve, reject) => {
+        const go = () => {
+          clearInterval(timer);
+          signal.removeEventListener("abort", leave);
+          resolve();
+        };
+        const leave = () => {
+          clearInterval(timer);
+          const at = queue.indexOf(go);
+          if (at >= 0) queue.splice(at, 1);
+          reject(signal.reason);
+        };
+        queue.push(go);
+        position(queue.length);
+        const timer = setInterval(() => position(queue.indexOf(go) + 1), POSITION_MS);
+        signal.addEventListener("abort", leave, { once: true });
+      });
+    }
+    running += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      running -= 1;
+      queue.shift()?.();
+    };
+  }
+
+  const inLine = (ahead: number): Line => ({
+    type: "progress",
+    event: { step: "scan", message: `waiting for its turn: ${ahead} scan(s) ahead` },
+  });
+
+  function forget(): void {
+    const now = Date.now();
+    const finished = [...shared].filter(([, run]) => run.finishedAt !== null);
+    for (const [key, run] of finished) {
+      if (now - (run.finishedAt as number) > SHARE_MS) shared.delete(key);
+    }
+    const kept = finished.filter(([key]) => shared.has(key));
+    for (const [key] of kept.slice(0, Math.max(0, kept.length - MAX_KEPT))) shared.delete(key);
+  }
+
+  function startShared(key: string, request: EngineRequest, target: URL): SharedRun {
+    const run: SharedRun = {
+      lines: [],
+      listeners: new Set(),
+      viewers: 0,
+      done: Promise.resolve(),
+      finishedAt: null,
+      stop: new AbortController(),
+    };
+    const broadcast = (line: Line, keep = true) => {
+      if (keep) {
+        run.lines.push(line);
+        const views = run.lines.filter((kept) => kept.type === "view");
+        if (views.length > REPLAY_VIEWS) run.lines.splice(run.lines.indexOf(views[0] as Line), 1);
+        if (run.lines.length > REPLAY_LINES) run.lines.splice(0, run.lines.length - REPLAY_LINES);
+      }
+      for (const listener of run.listeners) listener(line);
+    };
+    const network: typeof fetch = (input, init) => {
+      run.stop.signal.throwIfAborted();
+      return options.network(input, init);
+    };
+    run.done = (async () => {
+      let release: (() => void) | null = null;
+      try {
+        release = await turn((ahead) => broadcast(inLine(ahead), false), run.stop.signal);
+        const outcome = await runScan(
+          request.body,
+          target,
+          (event) => broadcast({ type: "progress", event }),
+          request.render === false ? undefined : options.renderer,
+          {
+            onStep: (step) => broadcast({ type: "step", step }),
+            onView: (view) => broadcast({ type: "view", view }),
+          },
+          undefined,
+          network
+        );
+        broadcast({ type: "result", outcome });
+        run.finishedAt = Date.now();
+      } catch (error) {
+        shared.delete(key);
+        broadcast({
+          type: "error",
+          message: error instanceof Error ? error.message : "unknown error",
+        });
+      } finally {
+        release?.();
+      }
+    })();
+    shared.set(key, run);
+    return run;
+  }
+
+  /** Everything the scan said so far, then the rest as it comes. */
+  async function follow(
+    key: string,
+    run: SharedRun,
+    send: (line: Line) => void,
+    signal: AbortSignal
+  ): Promise<void> {
+    for (const line of run.lines) send(line);
+    if (run.finishedAt !== null) return;
+    run.viewers += 1;
+    run.listeners.add(send);
+    const left = new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+    try {
+      await Promise.race([run.done, left]);
+    } finally {
+      run.listeners.delete(send);
+      run.viewers -= 1;
+      // Nobody is waiting for it any more: the scan stops, and the next person starts afresh.
+      if (run.viewers === 0 && run.finishedAt === null) {
+        run.stop.abort(new Error("Nobody is waiting for this scan any more."));
+        if (shared.get(key) === run) shared.delete(key);
+      }
+    }
+  }
+
+  app.get("/engine/health", (c) =>
+    c.json({ status: "ok", running, waiting: queue.length, shared: shared.size })
+  );
 
   app.use("/engine/*", async (c, next) => {
     const given = c.req.header("authorization")?.replace(/^Bearer /, "") ?? "";
@@ -139,8 +322,12 @@ export function scanEngine(options: EngineOptions): Hono {
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : "refused" }, 400);
     }
-    if (running >= MAX_SCANS) return c.json({ error: "busy" }, 503);
-    running += 1;
+    forget();
+    const key = shareKey(request);
+    const joins = key !== null && shared.has(key);
+    if (!joins && running >= MAX_SCANS && queue.length >= MAX_WAITING) {
+      return c.json({ error: "busy" }, 503);
+    }
     c.header("content-type", "application/x-ndjson");
     c.header("X-Accel-Buffering", "no");
 
@@ -175,12 +362,25 @@ export function scanEngine(options: EngineOptions): Hono {
         return options.network(input, init);
       };
 
+      let release: (() => void) | null = null;
       try {
+        if (key !== null) {
+          // In order, and all of it written before the stream closes.
+          let written: Promise<void> = Promise.resolve();
+          const inOrder = (line: Line) => {
+            written = written.then(() => send(line)).catch(() => undefined);
+          };
+          const run = shared.get(key) ?? startShared(key, request, target);
+          await follow(key, run, inOrder, gone.signal);
+          await written;
+          return;
+        }
+        release = await turn((ahead) => tell(inLine(ahead)), gone.signal);
         const outcome = await runScan(
           request.body,
           target,
           (event) => tell({ type: "progress", event }),
-          options.renderer,
+          request.render === false ? undefined : options.renderer,
           {
             onStep: (step) => tell({ type: "step", step }),
             onView: (view) => tell({ type: "view", view }),
@@ -197,7 +397,7 @@ export function scanEngine(options: EngineOptions): Hono {
         await send({ type: "error", message }).catch(() => undefined);
       } finally {
         clearInterval(pulse);
-        running -= 1;
+        release?.();
       }
     });
   });
@@ -285,13 +485,16 @@ export function remoteScan(engine: Engine): RunScan {
       body: { ...body, url: target.toString() },
       login: askLogin !== undefined,
       plan: visit.plan !== undefined,
+      render: shared !== undefined,
     };
     const response = await post("/engine/scan", request).catch(() => null);
     if (!response?.ok || !response.body) {
+      await response?.body?.cancel().catch(() => undefined);
+      // A busy engine is not a missing one: scanning here would take the API down with it.
+      if (response?.status === 503) throw new EngineBusy();
       console.error(
         `[scan] engine unavailable (${response?.status ?? "no answer"}), scanning here`
       );
-      await response?.body?.cancel().catch(() => undefined);
       return runScan(body, target, onProgress, shared, visit, askLogin);
     }
 
