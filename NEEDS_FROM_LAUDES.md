@@ -128,3 +128,12 @@ cd /opt/proofcore/app && sudo docker compose --env-file /opt/proofcore/secrets.e
 ```
 
 Pour vérifier qu'une variable est posée sans afficher sa valeur : `sudo grep -c '^NOM=' /opt/proofcore/secrets.env` doit répondre `1`.
+
+## Relier GitHub pour que l'assistant corrige un projet (facultatif)
+
+La fonction est en ligne. Pour l'essayer sur un vrai dépôt, j'ai besoin que vous fassiez ceci (je ne peux pas le faire à votre place, et le jeton ne doit jamais passer par le chat) :
+
+1. Créez un jeton à accès limité : https://github.com/settings/personal-access-tokens/new. Choisissez seulement le dépôt voulu, avec « Contents » et « Pull requests » en lecture et écriture.
+2. Collez-le dans PROOFCORE, **Réglages → GitHub**, puis reliez le dépôt sur la page du projet.
+
+Tant que ce n'est pas fait, le passage par le vrai GitHub reste NON VÉRIFIÉ : les tests utilisent un faux GitHub.
