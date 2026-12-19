@@ -56,17 +56,14 @@ la clé après.
 | Ce qu'il faut           | Où le trouver                                                                                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SASPAY_API_KEY`        | Dashboard SasPay → **API keys** → la clé `sk_live_…` (ou `sk_test_…` pour tester sans encaisser)                                                      |
-| `SASPAY_WEBHOOK_SECRET` | Dashboard SasPay → **Webhooks** → créer `https://proofcore-api.laudesmassamba1.workers.dev/api/webhooks/saspay` → le secret n'est affiché qu'une fois |
+| `SASPAY_WEBHOOK_SECRET` | Dashboard SasPay → **Webhooks** → créer `https://proofcore.online/api/webhooks/saspay` → le secret n'est affiché qu'une fois |
 
 Format : `sk_live_` + 32+ caractères ; le secret webhook est une chaîne opaque.
 
-```bash
-cd /home/laudes/Documents/PROOFSTACK/apps/api
-npx wrangler secret put SASPAY_API_KEY
-npx wrangler secret put SASPAY_WEBHOOK_SECRET
-```
+Le site tourne sur le VPS : posez les deux valeurs avec la commande « Poser un secret sur le
+serveur » de `NEEDS_FROM_LAUDES.md`, puis redémarrez le conteneur.
 
-Vérification : `curl -s https://proofcore-api.laudesmassamba1.workers.dev/health` doit
+Vérification : `curl -s https://proofcore.online/health` doit
 répondre `"payments":{"provider":"saspay","configured":true}`.
 
 Sans ces deux valeurs : fournisseur `sandbox`, affiché comme tel dans `/app/billing`, aucun
