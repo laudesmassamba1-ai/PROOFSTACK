@@ -17,11 +17,12 @@ import {
   sessionExpiry,
   verifyPassword,
 } from "../auth.js";
+import { headerLocale } from "../email-messages.js";
 import { isAdminEmail } from "../env.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { readBody } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
-import { afterResponse, sendWelcomeEmail } from "./account.js";
+import { afterResponse, noticeDevice, sendWelcomeEmail } from "./account.js";
 
 const signUpSchema = z
   .object({
@@ -103,6 +104,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
       emailNormalized,
       name: body.name.trim(),
       passwordHash: await hashPassword(body.password),
+      locale: headerLocale(c.req.header("accept-language")),
     });
 
     const workspace = await services.store.createWorkspace({
@@ -127,6 +129,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
     });
 
     afterResponse(c, sendWelcomeEmail(services, user, { confirm: true }));
+    afterResponse(c, noticeDevice(services, user, userAgent, { announce: false }));
 
     c.header(
       "Set-Cookie",
@@ -210,6 +213,8 @@ export function authRoutes(services: Services): Hono<AppEnv> {
       ...(address !== "local" ? { ip: address } : {}),
     });
 
+    afterResponse(c, noticeDevice(services, user, userAgent, { announce: true }));
+
     const workspaces = await services.store.listWorkspaces(user.id);
     c.header(
       "Set-Cookie",
@@ -284,6 +289,7 @@ export function publicUser(user: {
   createdAt: string;
   emailVerifiedAt: string | null;
   hapticsEnabled: boolean;
+  locale: string | null;
 }) {
   return {
     id: user.id,
@@ -292,6 +298,7 @@ export function publicUser(user: {
     createdAt: user.createdAt,
     emailVerified: user.emailVerifiedAt !== null,
     hapticsEnabled: user.hapticsEnabled,
+    locale: user.locale,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Env } from "./env.js";
+import { drainOutboxes } from "./outbox-worker.js";
 import { sweepExpired, sweepOpenPayments } from "./retention-sweep.js";
 import { type WorkerEnv, workerApp } from "./worker-app.js";
 
@@ -22,6 +23,7 @@ export default {
    */
   async scheduled(event: { scheduledTime?: number }, env: WorkerEnv): Promise<void> {
     const { services } = workerApp(env);
+    await drainOutboxes(services);
     await sweepOpenPayments(services);
     const at = new Date(event?.scheduledTime ?? Date.now());
     // The first quarter after three in the morning (UTC) also cleans up.

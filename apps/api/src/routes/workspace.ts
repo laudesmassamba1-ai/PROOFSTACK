@@ -1,9 +1,10 @@
 import { checkEntitlement, resolveEntitlements } from "@proofcore/billing";
 import type { ModuleId } from "@proofcore/contracts";
 import { moduleIdSchema } from "@proofcore/contracts";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createApiKeyToken } from "../auth.js";
+import { emailMessages, mailLocale } from "../email-messages.js";
 import {
   entitlementMap,
   projectDto,
@@ -16,7 +17,13 @@ import { readBody, requireUser, requireWorkspace } from "../http/guards.js";
 import { pageBody, readPage } from "../http/pagination.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { notifyAudit } from "../notifications.js";
-import { isValidWebhookUrl, WEBHOOK_EVENTS } from "../outbound.js";
+import {
+  isValidWebhookUrl,
+  listDeliveries,
+  retryDelivery,
+  sendTestDelivery,
+  WEBHOOK_EVENTS,
+} from "../outbound.js";
 import { computeProgress } from "../progress.js";
 import {
   blockingIssues,
@@ -165,7 +172,9 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
 
   app.get("/workspaces/:workspaceId/members", async (c) => {
     const { workspace } = await requireWorkspace(c, services, c.req.param("workspaceId"));
-    return c.json({ items: await services.store.listMembers(workspace.id) });
+    // The language of a colleague is theirs: the list does not carry it.
+    const members = await services.store.listMembers(workspace.id);
+    return c.json({ items: members.map(({ locale: _locale, ...member }) => member) });
   });
 
   /**
@@ -271,9 +280,12 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     // either way, and the reply says whether a message was actually accepted by a provider.
     const delivered = await services.email.send({
       to: user.email,
-      subject: `${inviter.name} ${"vous invite"} à rejoindre ${workspace.name}`,
-      text: `${inviter.name} (${inviter.email}) vous invite à rejoindre l'espace de travail "${workspace.name}" sur PROOFCORE, avec le rôle ${body.role}. Ouvrez /app pour accepter ou refuser : rien ne vous est accordé tant que vous n'avez pas répondu.`,
-      kind: "workspace_invitation",
+      ...emailMessages(services.config, mailLocale(user.locale)).invitation({
+        inviter: inviter.name,
+        inviterEmail: inviter.email,
+        workspace: workspace.name,
+        role: body.role,
+      }),
       userId: user.id,
     });
 
@@ -286,7 +298,7 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
           status: invitation.status,
         },
         invitee: { name: user.name, email: user.email },
-        email: { delivered: delivered.status === "sent", status: delivered.status },
+        email: { delivered: delivered.delivered, status: delivered.status },
       },
       201
     );
@@ -929,6 +941,54 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
       },
       201
     );
+  });
+
+  /** The endpoint, for an owner or an admin of its workspace. Anybody else gets a 404. */
+  const ownedWebhook = async (c: Context<AppEnv>) => {
+    const { workspace } = await requireWorkspace(c, services, c.req.query("workspaceId"), [
+      "owner",
+      "admin",
+    ]);
+    const id = c.req.param("webhookId");
+    const webhook = (await services.store.listWorkspaceWebhooks(workspace.id)).find(
+      (entry) => entry.id === id
+    );
+    if (!webhook) throw new HttpError(404, "webhook_not_found", "Webhook not found.");
+    return webhook;
+  };
+
+  /** A person presses these buttons: the limit only stops a script that would flood a receiver. */
+  const limitManual = async (webhookId: string) => {
+    const { count } = await services.store.hitRateLimit({
+      scope: "webhook:manual",
+      key: webhookId,
+      windowMs: 60_000,
+      now: services.clock(),
+    });
+    if (count > 10) {
+      throw new HttpError(429, "too_many_attempts", "Too many deliveries. Wait a minute.");
+    }
+  };
+
+  app.get("/webhooks/:webhookId/deliveries", async (c) => {
+    const webhook = await ownedWebhook(c);
+    return c.json({ items: await listDeliveries(services, webhook.id) });
+  });
+
+  app.post("/webhooks/:webhookId/test", async (c) => {
+    const webhook = await ownedWebhook(c);
+    await limitManual(webhook.id);
+    return c.json({ delivery: await sendTestDelivery(services, webhook) });
+  });
+
+  app.post("/webhooks/:webhookId/deliveries/:deliveryId/retry", async (c) => {
+    const webhook = await ownedWebhook(c);
+    await limitManual(webhook.id);
+    const delivery = await retryDelivery(services, webhook.id, c.req.param("deliveryId"));
+    if (!delivery) {
+      throw new HttpError(409, "delivery_not_failed", "Only a failed delivery can be sent again.");
+    }
+    return c.json({ delivery });
   });
 
   app.delete("/webhooks/:webhookId", async (c) => {

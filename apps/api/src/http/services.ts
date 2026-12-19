@@ -112,32 +112,44 @@ export function createServices(input: {
   const store = new AppStore(input.db, clock);
   const billing = new SqlBillingStore(input.db, clock);
   const checkout = new CheckoutService(billing, input.provider, clock);
-  const email = createEmailSender(store, {
-    ...(input.config.resendApiKey ? { RESEND_API_KEY: input.config.resendApiKey } : {}),
-    ...(input.config.mailFrom ? { MAIL_FROM: input.config.mailFrom } : {}),
-    ...(input.config.smtpHost ? { SMTP_HOST: input.config.smtpHost } : {}),
-    ...(input.config.smtpPort ? { SMTP_PORT: input.config.smtpPort } : {}),
-    ...(input.config.smtpUser ? { SMTP_USER: input.config.smtpUser } : {}),
-    ...(input.config.smtpPass ? { SMTP_PASS: input.config.smtpPass } : {}),
-    ...(input.config.smtpSecure ? { SMTP_SECURE: input.config.smtpSecure } : {}),
-    ...(input.config.smtpFrom ? { SMTP_FROM: input.config.smtpFrom } : {}),
-    ...(input.config.smtpHelo ? { SMTP_HELO: input.config.smtpHelo } : {}),
-    ...(input.config.emailjsServiceId ? { EMAILJS_SERVICE_ID: input.config.emailjsServiceId } : {}),
-    ...(input.config.emailjsTemplateId
-      ? { EMAILJS_TEMPLATE_ID: input.config.emailjsTemplateId }
-      : {}),
-    ...(input.config.emailjsPublicKey ? { EMAILJS_PUBLIC_KEY: input.config.emailjsPublicKey } : {}),
-    ...(input.config.emailjsPrivateKey
-      ? { EMAILJS_PRIVATE_KEY: input.config.emailjsPrivateKey }
-      : {}),
-  });
+  const email = createEmailSender(
+    {
+      db: input.db,
+      store,
+      clock: () => services.clock(),
+      maxPerMinute: input.config.mailMaxPerMinute,
+    },
+    {
+      ...(input.config.resendApiKey ? { RESEND_API_KEY: input.config.resendApiKey } : {}),
+      ...(input.config.mailFrom ? { MAIL_FROM: input.config.mailFrom } : {}),
+      ...(input.config.smtpHost ? { SMTP_HOST: input.config.smtpHost } : {}),
+      ...(input.config.smtpPort ? { SMTP_PORT: input.config.smtpPort } : {}),
+      ...(input.config.smtpUser ? { SMTP_USER: input.config.smtpUser } : {}),
+      ...(input.config.smtpPass ? { SMTP_PASS: input.config.smtpPass } : {}),
+      ...(input.config.smtpSecure ? { SMTP_SECURE: input.config.smtpSecure } : {}),
+      ...(input.config.smtpFrom ? { SMTP_FROM: input.config.smtpFrom } : {}),
+      ...(input.config.smtpHelo ? { SMTP_HELO: input.config.smtpHelo } : {}),
+      ...(input.config.emailjsServiceId
+        ? { EMAILJS_SERVICE_ID: input.config.emailjsServiceId }
+        : {}),
+      ...(input.config.emailjsTemplateId
+        ? { EMAILJS_TEMPLATE_ID: input.config.emailjsTemplateId }
+        : {}),
+      ...(input.config.emailjsPublicKey
+        ? { EMAILJS_PUBLIC_KEY: input.config.emailjsPublicKey }
+        : {}),
+      ...(input.config.emailjsPrivateKey
+        ? { EMAILJS_PRIVATE_KEY: input.config.emailjsPrivateKey }
+        : {}),
+    }
+  );
   const projectKnowledge = createProjectKnowledge(input.config.neonDatabaseUrl);
   const meter = new UsageMeter(billing, {
     now: () => clock().getTime(),
     iso: () => clock().toISOString(),
   });
   const webhooks = new WebhookProcessor(billing, input.provider, checkout, clock);
-  return {
+  const services: Services = {
     db: input.db,
     config: input.config,
     store,
@@ -159,6 +171,7 @@ export function createServices(input: {
       return (input.siteAudit ?? auditSite)(options);
     },
   };
+  return services;
 }
 
 /** Variables set by middleware and read by handlers. */

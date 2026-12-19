@@ -1,7 +1,10 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { notifyPaymentEvent } from "../automation.js";
 import { HttpError } from "../http/errors.js";
 import type { AppEnv, Services } from "../http/services.js";
+import { sweepOpenPayments } from "../retention-sweep.js";
+import { afterResponse } from "./account.js";
 import { notifyFinalize } from "./billing.js";
 
 /**
@@ -41,6 +44,17 @@ export function webhookRoutes(services: Services): Hono<AppEnv> {
   // handshake, same guarantee — no state is read or written.
   app.on(["GET", "HEAD"], "/:provider", (c) => c.json(HANDSHAKE));
 
+  // Counts the bytes as they arrive: `content-length` is optional on a chunked request.
+  app.use(
+    "/:provider",
+    bodyLimit({
+      maxSize: 256_000,
+      onError: () => {
+        throw new HttpError(413, "payload_too_large", "Webhook payload exceeds 256 KB.");
+      },
+    })
+  );
+
   app.post("/:provider", async (c) => {
     const headers: Record<string, string> = {};
     for (const [key, value] of Object.entries(c.req.header())) {
@@ -62,14 +76,7 @@ export function webhookRoutes(services: Services): Hono<AppEnv> {
       );
     }
 
-    const length = Number(c.req.header("content-length") ?? 0);
-    if (length > 256_000)
-      throw new HttpError(413, "payload_too_large", "Webhook payload exceeds 256 KB.");
-
     const body = await c.req.text();
-    // `content-length` is optional on a chunked request, so check the actual body too.
-    if (body.length > 256_000)
-      throw new HttpError(413, "payload_too_large", "Webhook payload exceeds 256 KB.");
 
     try {
       const outcome = await services.webhooks.handle({ body, headers });
@@ -109,6 +116,12 @@ export function webhookRoutes(services: Services): Hono<AppEnv> {
           // Hono's Node adapter has no executionCtx; local dev may await it.
           void task;
         }
+      }
+      if (outcome.status === 404) {
+        // A hosted checkout is known here by its session id, while the event names the
+        // transaction: they cannot be matched. The event is authentic, so ask the provider
+        // about our open payments now instead of at the next quarter of an hour.
+        afterResponse(c, sweepOpenPayments(services));
       }
       return c.json(outcome.body, outcome.status as 200);
     } catch (error) {

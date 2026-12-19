@@ -309,6 +309,7 @@ export const workspaceEn = {
   "admin.signedInAs":
     "Read-only view of the deployment. Signed in as {email}; access is re-checked on every request against ADMIN_EMAILS.",
   "admin.refresh": "Refresh",
+  "admin.emails": "E-mails",
   "admin.loading": "Loading operations…",
   "admin.sandboxBefore": "Payments are running on ",
   "admin.sandboxAfter":
@@ -764,6 +765,7 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "admin.signedInAs":
     "Vue en lecture seule du déploiement. Connecté en tant que {email} ; l'accès est revérifié à chaque requête contre ADMIN_EMAILS.",
   "admin.refresh": "Rafraîchir",
+  "admin.emails": "E-mails",
   "admin.loading": "Chargement des opérations…",
   "admin.sandboxBefore": "Les paiements tournent sur ",
   "admin.sandboxAfter":

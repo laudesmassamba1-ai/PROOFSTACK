@@ -78,7 +78,7 @@ export function OAuthButtons({ next }: { next?: string }) {
     ? (Object.keys(LABELS) as Provider[]).filter((provider) => answer.providers[provider] === true)
     : [];
   if (!answer || shown.length === 0) return null;
-  const query = next ? `?next=${encodeURIComponent(next)}` : "";
+  const query = `?${new URLSearchParams({ lang: locale, ...(next ? { next } : {}) })}`;
 
   return (
     <div className="oauth">

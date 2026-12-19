@@ -65,6 +65,8 @@ export interface AppConfig {
   smtpSecure: string | undefined;
   smtpFrom: string | undefined;
   smtpHelo: string | undefined;
+  /** Messages handed to the mail server per minute; the queue keeps the rest. */
+  mailMaxPerMinute: number;
   emailjsServiceId: string | undefined;
   emailjsTemplateId: string | undefined;
   emailjsPublicKey: string | undefined;
@@ -209,12 +211,13 @@ export function readConfig(env: Env): AppConfig {
     smtpSecure: env.SMTP_SECURE?.trim() || undefined,
     smtpFrom: env.SMTP_FROM?.trim() || undefined,
     smtpHelo: env.SMTP_HELO?.trim() || undefined,
+    mailMaxPerMinute: boundedInt(env.MAIL_MAX_PER_MINUTE, 30, 1, 600),
     emailjsServiceId: env.EMAILJS_SERVICE_ID?.trim() || undefined,
     emailjsTemplateId: env.EMAILJS_TEMPLATE_ID?.trim() || undefined,
     emailjsPublicKey: env.EMAILJS_PUBLIC_KEY?.trim() || undefined,
     emailjsPrivateKey: env.EMAILJS_PRIVATE_KEY?.trim() || undefined,
     neonDatabaseUrl: env.NEON_DATABASE_URL?.trim() || undefined,
-    supportEmail: env.SUPPORT_EMAIL ?? OPERATOR.contactEmail,
+    supportEmail: env.SUPPORT_EMAIL?.trim() || OPERATOR.contactEmail,
     cfAccountId: env.CF_ACCOUNT_ID?.trim() || undefined,
     aiRateLimitPerHour: positiveInt(env.AI_RATE_LIMIT_PER_HOUR, 5000),
     // The turn deadline is a product guarantee (25 s) for hosted providers. An operator

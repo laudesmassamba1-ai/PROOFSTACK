@@ -1,5 +1,6 @@
 import { receiptRows, receiptText } from "@proofcore/contracts";
-import { renderEmail } from "./email.js";
+import { claimOnce, releaseClaim } from "./email.js";
+import { emailMessages, mailLocale } from "./email-messages.js";
 import type { Services } from "./http/services.js";
 
 /**
@@ -19,29 +20,15 @@ const DAY_MS = 24 * 60 * 60_000;
 /** How far back the sweep looks for a receipt or an end-of-period mail that never left. */
 const CATCH_UP_MS = 3 * DAY_MS;
 
-function money(amount: { minor: string; currency: string }): string {
-  const format = new Intl.NumberFormat("fr-FR", { style: "currency", currency: amount.currency });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(Number(amount.minor) / 10 ** digits);
-}
-
 async function sendOnce(
   services: MailServices,
   claimKey: string,
   message: Parameters<Services["email"]["send"]>[0]
 ): Promise<boolean> {
-  const now = services.clock().toISOString();
-  const claimed = await services.db
-    .prepare(
-      "INSERT INTO email_claims (claim_key, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING claim_key"
-    )
-    .bind(claimKey, now)
-    .all<{ claim_key: string }>();
-  if (claimed.length === 0) return false;
+  if (!(await claimOnce(services.db, claimKey, services.clock()))) return false;
   const result = await services.email.send(message);
-  if (result.status === "failed") {
-    await services.db.prepare("DELETE FROM email_claims WHERE claim_key = ?").bind(claimKey).run();
-  }
+  // While the queue still tries, the claim stays: giving it back would send two messages.
+  if (result.status === "failed" && !result.willRetry) await releaseClaim(services.db, claimKey);
   return result.delivered;
 }
 
@@ -50,42 +37,19 @@ async function owners(services: MailServices, workspaceId: string) {
   return members.filter((member) => member.role === "owner");
 }
 
-function day(value: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(
-    new Date(value)
-  );
-}
-
-function billingUrl(services: MailServices): string {
-  return `${services.config.webOrigin.replace(/\/+$/, "")}/app/billing`;
-}
-
-function help(services: MailServices): string {
-  return `Une question ? Écrivez à ${services.config.supportEmail}.`;
-}
-
 export async function sendReceiptEmail(services: MailServices, intentId: string): Promise<void> {
   const invoice = await services.billing.findInvoiceByIntent(intentId);
   if (!invoice) return;
-  const test = invoice.test ?? true;
-  const rendered = renderEmail({
-    heading: test ? "Paiement de démonstration" : "Votre paiement est confirmé",
-    body: test
-      ? "Aucun argent n'a été débité. Votre offre est active pour essayer. Rien ne se renouvelle seul."
-      : "Merci. Votre offre est active dès maintenant. Rien ne se renouvelle seul : nous vous écrivons avant la fin de la période.",
-    receipt: receiptText(receiptRows(invoice, { operator: services.operator, locale: "fr" })),
-    action: {
-      label: "Télécharger mon reçu",
-      url: `${billingUrl(services)}/receipt/${invoice.id}`,
-    },
-    footer: help(services),
-  });
   for (const owner of await owners(services, invoice.workspaceId)) {
+    const locale = mailLocale(owner.locale);
     await sendOnce(services, `receipt:${invoice.id}:${owner.userId}`, {
       to: owner.email,
-      subject: `Votre reçu PROOFCORE ${invoice.number}`,
-      ...rendered,
-      kind: "payment_receipt",
+      ...emailMessages(services.config, locale).receipt({
+        number: invoice.number,
+        invoiceId: invoice.id,
+        test: invoice.test ?? true,
+        receipt: receiptText(receiptRows(invoice, { operator: services.operator, locale })),
+      }),
       userId: owner.userId,
     });
   }
@@ -97,23 +61,13 @@ export async function sendPaymentFailedEmail(
 ): Promise<void> {
   const intent = await services.billing.getIntent(intentId);
   if (!intent || intent.credited) return;
-  const rendered = renderEmail({
-    heading: "Votre paiement n'a pas abouti",
-    body: [
-      `Le paiement de ${money({ minor: intent.amountMinor, currency: intent.currency })} a été refusé. Votre offre n'a pas changé.`,
-      "",
-      "Vérifiez le solde ou le plafond de votre moyen de paiement, puis réessayez. Vous pouvez aussi en choisir un autre.",
-      "Si votre compte a tout de même été débité, répondez à ce message avec la date et le montant.",
-    ].join("\n"),
-    action: { label: "Réessayer", url: billingUrl(services) },
-    footer: help(services),
-  });
   for (const owner of await owners(services, intent.workspaceId)) {
     await sendOnce(services, `payment-failed:${intent.id}:${owner.userId}`, {
       to: owner.email,
-      subject: "Votre paiement PROOFCORE n'a pas abouti",
-      ...rendered,
-      kind: "payment_failed",
+      ...emailMessages(services.config, mailLocale(owner.locale)).paymentFailed({
+        minor: intent.amountMinor,
+        currency: intent.currency,
+      }),
       userId: owner.userId,
     });
   }
@@ -151,28 +105,13 @@ export async function sendDueBillingEmails(services: MailServices): Promise<numb
     // Someone who asked to stop is not asked to renew.
     if (!ended && Number(row.stopped) === 1) continue;
     const step = ended ? "ended" : left <= DAY_MS ? "1d" : "7d";
-    const rendered = renderEmail({
-      heading: ended ? "Votre offre est terminée" : "Votre offre se termine bientôt",
-      body: ended
-        ? "La période payée est arrivée à son terme. Vos données restent dans votre espace, dans la limite de l'offre gratuite. Vous pouvez reprendre une offre à tout moment."
-        : `Votre période payée se termine le ${day(row.ends)}. Elle ne se renouvelle pas seule : sans nouveau paiement, votre espace revient à l'offre gratuite. Aucun débit n'aura lieu sans vous.`,
-      action: {
-        label: ended ? "Reprendre une offre" : "Renouveler mon offre",
-        url: billingUrl(services),
-      },
-      footer: help(services),
-    });
     for (const owner of await owners(services, row.workspace_id)) {
       const delivered = await sendOnce(
         services,
         `period-${step}:${row.id}:${row.ends}:${owner.userId}`,
         {
           to: owner.email,
-          subject: ended
-            ? "Votre offre PROOFCORE est terminée"
-            : `Votre offre PROOFCORE se termine le ${day(row.ends)}`,
-          ...rendered,
-          kind: `period_${step}`,
+          ...emailMessages(services.config, mailLocale(owner.locale)).periodEnding(step, row.ends),
           userId: owner.userId,
         }
       );

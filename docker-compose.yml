@@ -32,11 +32,20 @@ services:
       AI_KEYS_SECRET: ${AI_KEYS_SECRET:-}
       SASPAY_API_KEY: ${SASPAY_API_KEY:-}
       SASPAY_WEBHOOK_SECRET: ${SASPAY_WEBHOOK_SECRET:-}
+      # Vide : l'adresse suit la clé (sk_test_ ou sk_live_).
+      SASPAY_BASE_URL: ${SASPAY_BASE_URL:-}
       # Opérations et analyse de fichiers. Vides : la console d'administration reste fermée,
       # l'analyse de fichiers répond 503 au lieu de faire semblant.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       NEON_DATABASE_URL: ${NEON_DATABASE_URL:-}
-      OAUTH_CALLBACK_ORIGIN: ${WEB_ORIGIN:-https://proofcore.online}
+      # Connexion Google et GitHub. Un bouton n'apparaît que si ses deux valeurs sont posées.
+      # L'adresse de retour enregistrée chez eux commence par cette origine (une seule, même
+      # si WEB_ORIGIN en liste plusieurs).
+      OAUTH_CALLBACK_ORIGIN: ${OAUTH_CALLBACK_ORIGIN:-https://proofcore.online}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       AI_RATE_LIMIT_PER_HOUR: ${AI_RATE_LIMIT_PER_HOUR:-5000}
       # Les pages des autres s'ouvrent dans le conteneur `scan`, jamais ici.
       SCAN_ENGINE_URL: http://scan:3001
@@ -55,6 +64,9 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_HELO: ${SMTP_HELO:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      # Messages confiés au serveur d'envoi par minute. Vide : 30. Le reste attend son tour.
+      MAIL_MAX_PER_MINUTE: ${MAIL_MAX_PER_MINUTE:-}
     networks: [default, scan]
     volumes:
       - proofcore-data:/data

@@ -8,6 +8,7 @@ import { migrationFiles, NodeSqliteDatabase } from "./db/node-sqlite.js";
 import { runLocalScenario } from "./local-browser.js";
 import { createLocalBrowserAgent } from "./local-browser-agent.js";
 import { localRenderer } from "./local-renderer.js";
+import { startOutboxWorker } from "./outbox-worker.js";
 
 /**
  * Local development server.
@@ -41,6 +42,7 @@ async function main(): Promise<void> {
   // The scanner renders JavaScript shells with the same Chromium: a SPA is otherwise
   // measured as an empty page and crawled as a single page.
   services.renderer = localRenderer;
+  startOutboxWorker(services, (error) => console.error("[api] outbox pass failed", error));
   const port = Number(process.env.PORT ?? 8787);
   const capabilities = services.provider.getCapabilities();
 

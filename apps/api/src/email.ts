@@ -1,9 +1,11 @@
-import { ProofCoreError, uuid } from "@proofcore/core";
+import { uuid } from "@proofcore/core";
+import type { Database, Row } from "./db/types.js";
+import { nullableStr, num, str } from "./db/types.js";
 import { type SmtpConfig, sendSmtp, smtpConfigFromEnv } from "./smtp.js";
 import type { AppStore } from "./store/app-store.js";
 
 /**
- * Outbound e-mail.
+ * Outbound e-mail: one queue, one journal (`email_outbox`), one provider per deployment.
  *
  * There is exactly one rule here: what the user is told must match what happened.
  *
@@ -14,6 +16,11 @@ import type { AppStore } from "./store/app-store.js";
  *  - Without either, the message is journalled with status `unconfigured` — never
  *    silently dropped, and the API says so — and an operator can deliver it by hand
  *    from the outbox. The UI never claims "we sent you an email" in that case.
+ *
+ * A message is written down first, then tried at once. A temporary refusal is tried again
+ * later, further and further apart. When the provider may have taken the message but did not
+ * say so, it is NOT tried again: a person decides, from the console, because the machine
+ * cannot tell a lost message from one already delivered.
  */
 
 export interface EmailMessage {
@@ -23,11 +30,15 @@ export interface EmailMessage {
   html?: string;
   kind: string;
   userId?: string | null;
+  /** When the message stops being useful, for instance because its link expires. */
+  expiresAt?: Date;
 }
 
 export interface EmailDelivery {
   delivered: boolean;
-  status: "sent" | "failed" | "unconfigured";
+  status: "sent" | "failed" | "queued" | "unconfigured";
+  /** Not delivered yet, but the queue will try again by itself. */
+  willRetry: boolean;
   provider: string | null;
   /** Present when delivery did not happen, phrased for the end user. */
   message: string;
@@ -35,287 +46,432 @@ export interface EmailDelivery {
 
 export interface EmailSender {
   readonly configured: boolean;
+  readonly provider: string | null;
   send(message: EmailMessage): Promise<EmailDelivery>;
+  /** Try every message whose time has come. Returns how many were delivered. */
+  drain(limit?: number): Promise<number>;
+  /** Give a failed message a fresh start. Null when it is not one that can be sent again. */
+  resend(id: string): Promise<EmailDelivery | null>;
+  /** Resolves when no message is being handed to the provider: a clean stop waits for it. */
+  idle(): Promise<void>;
 }
 
-export function createEmailSender(
-  store: AppStore,
-  env: {
-    RESEND_API_KEY?: string;
-    MAIL_FROM?: string;
-    EMAILJS_SERVICE_ID?: string;
-    EMAILJS_TEMPLATE_ID?: string;
-    EMAILJS_PUBLIC_KEY?: string;
-    EMAILJS_PRIVATE_KEY?: string;
-    SMTP_HOST?: string;
-    SMTP_PORT?: string;
-    SMTP_USER?: string;
-    SMTP_PASS?: string;
-    SMTP_SECURE?: string;
-    SMTP_FROM?: string;
-    SMTP_HELO?: string;
+/** Minutes before each new try. Seven tries over about sixteen hours, then a person decides. */
+export const RETRY_MINUTES = [1, 5, 15, 60, 180, 720] as const;
+/** Longer than the slowest SMTP conversation: past it, the process that held the row died. */
+const LOCK_MS = 5 * 60_000;
+/** These bodies carry a key to an account. Once delivered, the journal has no use for it. */
+const SECRET_KINDS = new Set(["password_reset", "email_verify"]);
+export const ERASED_BODY = "[contenu effacé après l'envoi : il contenait un lien personnel]";
+
+type Attempt =
+  | { ok: true; providerId: string | null }
+  /** `retry` only when the provider certainly did not take the message. */
+  | { ok: false; retry: boolean; detail: string };
+
+interface Transport {
+  name: string;
+  deliver(message: EmailMessage, id: string): Promise<Attempt>;
+}
+
+export interface EmailEnv {
+  RESEND_API_KEY?: string;
+  MAIL_FROM?: string;
+  EMAILJS_SERVICE_ID?: string;
+  EMAILJS_TEMPLATE_ID?: string;
+  EMAILJS_PUBLIC_KEY?: string;
+  EMAILJS_PRIVATE_KEY?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  SMTP_SECURE?: string;
+  SMTP_FROM?: string;
+  SMTP_HELO?: string;
+}
+
+function smtpTransport(smtp: SmtpConfig, replyTo: string): Transport {
+  return {
+    name: "smtp",
+    async deliver(message, id) {
+      const result = await sendSmtp(smtp, {
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        ...(message.html ? { html: message.html } : {}),
+        replyTo,
+        id,
+      });
+      if (result.ok) return { ok: true, providerId: null };
+      const code = result.code ?? 0;
+      // 4xx is "later" by definition. A refused sign-in (530, 534, 535, 538) is our setting
+      // and not the message: it waits for the operator. No answer at all is the network.
+      const temporary = code < 500 || [530, 534, 535, 538].includes(code);
+      return { ok: false, retry: temporary && !result.uncertain, detail: result.detail };
+    },
+  };
+}
+
+/** One HTTP provider call, and what its answer says about trying again. */
+async function callProvider(
+  url: string,
+  init: RequestInit
+): Promise<{ response: Response } | Attempt> {
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "network error";
+    const code = (error as { cause?: { code?: string } })?.cause?.code ?? "";
+    // Only a connection that never opened proves that nothing was sent.
+    const neverSent = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"];
+    return { ok: false, retry: neverSent.includes(code), detail: code || detail };
   }
-): EmailSender {
-  const apiKey = env.RESEND_API_KEY?.trim();
+  if (response.ok) return { response };
+  const body = (await response.text().catch(() => "")).slice(0, 300);
+  return {
+    ok: false,
+    retry: response.status === 429 || response.status >= 500,
+    detail: `HTTP ${response.status}: ${body}`,
+  };
+}
+
+function emailjsTransport(
+  keys: { serviceId: string; templateId: string; publicKey: string; privateKey: string },
+  replyTo: string
+): Transport {
+  return {
+    name: "emailjs",
+    async deliver(message) {
+      const result = await callProvider("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          service_id: keys.serviceId,
+          template_id: keys.templateId,
+          user_id: keys.publicKey,
+          accessToken: keys.privateKey,
+          // The EmailJS template must bind these names. `to_email` is the recipient;
+          // the others are the content this backend already rendered.
+          template_params: {
+            to_email: message.to,
+            to_name: message.to.split("@")[0] ?? message.to,
+            subject: message.subject,
+            message: message.text,
+            html: message.html ?? message.text,
+            from_name: "PROOFCORE",
+            reply_to: replyTo,
+            kind: message.kind,
+          },
+        }),
+      });
+      return "response" in result ? { ok: true, providerId: null } : result;
+    },
+  };
+}
+
+function resendTransport(apiKey: string, from: string): Transport {
+  return {
+    name: "resend",
+    async deliver(message) {
+      const result = await callProvider("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          from,
+          to: [message.to],
+          subject: message.subject,
+          text: message.text,
+          ...(message.html ? { html: message.html } : {}),
+        }),
+      });
+      if (!("response" in result)) return result;
+      const payload = (await result.response.json().catch(() => ({}))) as { id?: string };
+      return { ok: true, providerId: payload.id ?? null };
+    },
+  };
+}
+
+function pickTransport(env: EmailEnv): Transport | null {
   const from = env.MAIL_FROM?.trim() || "PROOFCORE <support@proofcore.online>";
-  const emailjs = {
+  const smtp = smtpConfigFromEnv(env);
+  if (smtp) return smtpTransport(smtp, from);
+  // EmailJS disables its REST API for non-browser clients by default, and the private
+  // key is what proves this call comes from the account owner. All four values are
+  // required together; a public key alone would fail at runtime instead of at startup.
+  const keys = {
     serviceId: env.EMAILJS_SERVICE_ID?.trim() ?? "",
     templateId: env.EMAILJS_TEMPLATE_ID?.trim() ?? "",
     publicKey: env.EMAILJS_PUBLIC_KEY?.trim() ?? "",
     privateKey: env.EMAILJS_PRIVATE_KEY?.trim() ?? "",
   };
-  // EmailJS disables its REST API for non-browser clients by default, and the private
-  // key is what proves this call comes from the account owner. All four values are
-  // required together; a public key alone would fail at runtime instead of at startup.
-  const emailjsReady = Boolean(
-    emailjs.serviceId && emailjs.templateId && emailjs.publicKey && emailjs.privateKey
-  );
-  const smtp: SmtpConfig | null = smtpConfigFromEnv(env);
-  const providerName = smtp ? "smtp" : emailjsReady ? "emailjs" : apiKey ? "resend" : null;
+  if (Object.values(keys).every(Boolean)) return emailjsTransport(keys, from);
+  const apiKey = env.RESEND_API_KEY?.trim();
+  return apiKey ? resendTransport(apiKey, from) : null;
+}
 
-  const journal = async (
-    message: EmailMessage,
-    status: "sent" | "failed" | "unconfigured",
-    provider: string | null,
-    providerId: string | null,
-    error: string | null
-  ): Promise<void> => {
-    await store.enqueueEmail({
-      id: `mail_${uuid().replaceAll("-", "").slice(0, 20)}`,
-      userId: message.userId ?? null,
-      to: message.to,
-      subject: message.subject,
-      text: message.text,
-      html: message.html ?? null,
-      kind: message.kind,
-      status,
-      provider,
-      providerId,
-      error,
+const RETURNED = {
+  sent: "Message accepté par le serveur d'envoi.",
+  queued: "Message en file d'attente : il part dans un instant.",
+  unconfigured:
+    "L'envoi d'e-mails n'est pas configuré sur ce déploiement. Un opérateur peut lire et remettre le message depuis la console.",
+} as const;
+
+export function createEmailSender(
+  deps: {
+    db: Database;
+    store: AppStore;
+    clock: () => Date;
+    /** Messages handed to the provider in one minute. The rest waits its turn. */
+    maxPerMinute?: number;
+  },
+  env: EmailEnv
+): EmailSender {
+  const { db, store, clock } = deps;
+  const maxPerMinute = deps.maxPerMinute ?? 30;
+  const transport = pickTransport(env);
+  const running = new Set<Promise<unknown>>();
+
+  const later = (ms: number) => new Date(clock().getTime() + ms).toISOString();
+
+  const finish = (
+    id: string,
+    status: "sent" | "failed",
+    values: {
+      providerId?: string | null;
+      error?: string | null;
+      next?: string | null;
+      body?: string;
+    }
+  ) =>
+    db
+      .prepare(
+        `UPDATE email_outbox
+            SET status = ?, provider = ?, provider_id = ?, error = ?, next_attempt_at = ?,
+                locked_until = NULL, sent_at = ?,
+                body_text = COALESCE(?, body_text),
+                body_html = CASE WHEN ? IS NULL THEN body_html ELSE NULL END
+          WHERE id = ?`
+      )
+      .bind(
+        status,
+        transport?.name ?? null,
+        values.providerId ?? null,
+        values.error ?? null,
+        values.next ?? null,
+        status === "sent" ? clock().toISOString() : null,
+        values.body ?? null,
+        values.body ?? null,
+        id
+      )
+      .run();
+
+  /** Null when another pass already holds this message, or when it is not due. */
+  const attempt = async (id: string): Promise<EmailDelivery | null> => {
+    if (!transport) return null;
+    const now = clock();
+    if (maxPerMinute > 0) {
+      const { count, resetAt } = await store.hitRateLimit({
+        scope: "mail:minute",
+        key: "all",
+        windowMs: 60_000,
+        now,
+      });
+      if (count > maxPerMinute) {
+        await db
+          .prepare(
+            "UPDATE email_outbox SET next_attempt_at = ? WHERE id = ? AND next_attempt_at IS NOT NULL"
+          )
+          .bind(resetAt, id)
+          .run();
+        return {
+          delivered: false,
+          status: "queued",
+          willRetry: true,
+          provider: transport.name,
+          message: RETURNED.queued,
+        };
+      }
+    }
+    // One conditional statement takes the row: two passes at once send one message.
+    const row = await db
+      .prepare(
+        `UPDATE email_outbox
+            SET status = 'sending', attempts = attempts + 1, next_attempt_at = NULL, locked_until = ?
+          WHERE id = ? AND status IN ('queued', 'failed') AND next_attempt_at <= ?
+          RETURNING *`
+      )
+      .bind(later(LOCK_MS), id, now.toISOString())
+      .first<Row>();
+    if (!row) return null;
+
+    const failed = (detail: string, willRetry: boolean): EmailDelivery => ({
+      delivered: false,
+      status: "failed",
+      willRetry,
+      provider: transport.name,
+      message: detail,
     });
+    const expiresAt = nullableStr(row, "expires_at");
+    if (expiresAt && expiresAt <= now.toISOString()) {
+      const detail = "expiré avant d'avoir pu partir : son lien ne fonctionne plus";
+      await finish(id, "failed", { error: detail });
+      return failed(detail, false);
+    }
+
+    const kind = str(row, "kind");
+    const html = nullableStr(row, "body_html");
+    const result = await transport
+      .deliver(
+        {
+          to: str(row, "to_address"),
+          subject: str(row, "subject"),
+          text: str(row, "body_text"),
+          ...(html ? { html } : {}),
+          kind,
+        },
+        id
+      )
+      .catch(
+        (error: unknown): Attempt => ({
+          ok: false,
+          retry: false,
+          detail: error instanceof Error ? error.message : "unknown failure",
+        })
+      );
+    if (result.ok) {
+      await finish(id, "sent", {
+        providerId: result.providerId,
+        ...(SECRET_KINDS.has(kind) ? { body: ERASED_BODY } : {}),
+      });
+      return {
+        delivered: true,
+        status: "sent",
+        willRetry: false,
+        provider: transport.name,
+        message: RETURNED.sent,
+      };
+    }
+    const minutes = result.retry ? RETRY_MINUTES[num(row, "attempts") - 1] : undefined;
+    const next = minutes === undefined ? null : later(minutes * 60_000);
+    await finish(id, "failed", { error: result.detail, next });
+    return failed(result.detail, next !== null);
+  };
+
+  const tracked = <T>(task: Promise<T>): Promise<T> => {
+    running.add(task);
+    const done = () => running.delete(task);
+    task.then(done, done);
+    return task;
   };
 
   return {
-    configured: providerName !== null,
-    async send(message: EmailMessage): Promise<EmailDelivery> {
-      if (smtp) {
-        const result = await sendSmtp(smtp, {
-          to: message.to,
-          subject: message.subject,
-          text: message.text,
-          ...(message.html ? { html: message.html } : {}),
-          replyTo: from,
-        });
-        if (result.ok) {
-          await journal(message, "sent", "smtp", null, null);
-          return {
-            delivered: true,
-            status: "sent",
-            provider: "smtp",
-            message: `Message accepté par ${smtp.host}.`,
-          };
-        }
-        await journal(message, "failed", "smtp", null, result.detail);
+    configured: transport !== null,
+    provider: transport?.name ?? null,
+
+    async send(message) {
+      const id = `mail_${uuid().replaceAll("-", "").slice(0, 20)}`;
+      await store.enqueueEmail({
+        id,
+        userId: message.userId ?? null,
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html ?? null,
+        kind: message.kind,
+        status: transport ? "queued" : "unconfigured",
+        error: transport ? null : "no e-mail provider is configured",
+        nextAttemptAt: transport ? clock().toISOString() : null,
+        expiresAt: message.expiresAt?.toISOString() ?? null,
+      });
+      if (!transport) {
         return {
           delivered: false,
-          status: "failed",
-          provider: "smtp",
-          message: `Le serveur SMTP a refusé le message : ${result.detail}`,
+          status: "unconfigured",
+          willRetry: false,
+          provider: null,
+          message: RETURNED.unconfigured,
         };
       }
-
-      if (emailjsReady) {
-        try {
-          const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              service_id: emailjs.serviceId,
-              template_id: emailjs.templateId,
-              user_id: emailjs.publicKey,
-              accessToken: emailjs.privateKey,
-              // The EmailJS template must bind these names. `to_email` is the recipient;
-              // the others are the content this backend already rendered.
-              template_params: {
-                to_email: message.to,
-                to_name: message.to.split("@")[0] ?? message.to,
-                subject: message.subject,
-                message: message.text,
-                html: message.html ?? message.text,
-                from_name: "PROOFCORE",
-                reply_to: from,
-                kind: message.kind,
-              },
-            }),
-            signal: AbortSignal.timeout(10_000),
-          });
-
-          if (!response.ok) {
-            const detail = (await response.text().catch(() => "")).slice(0, 300);
-            await journal(message, "failed", "emailjs", null, `HTTP ${response.status}: ${detail}`);
-            return {
-              delivered: false,
-              status: "failed",
-              provider: "emailjs",
-              message: `EmailJS a refusé le message (HTTP ${response.status}). ${detail}`,
-            };
-          }
-
-          await journal(message, "sent", "emailjs", null, null);
-          return {
-            delivered: true,
-            status: "sent",
-            provider: "emailjs",
-            message: "Message accepté par EmailJS.",
-          };
-        } catch (error) {
-          const detail = error instanceof Error ? error.message : "network error";
-          await journal(message, "failed", "emailjs", null, detail);
-          return {
-            delivered: false,
-            status: "failed",
-            provider: "emailjs",
-            message: `EmailJS est injoignable : ${detail}`,
-          };
+      return (
+        (await tracked(attempt(id))) ?? {
+          delivered: false,
+          status: "queued",
+          willRetry: true,
+          provider: transport.name,
+          message: RETURNED.queued,
         }
-      }
-
-      if (apiKey) {
-        try {
-          const response = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${apiKey}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              from,
-              to: [message.to],
-              subject: message.subject,
-              text: message.text,
-              ...(message.html ? { html: message.html } : {}),
-            }),
-            signal: AbortSignal.timeout(10_000),
-          });
-
-          if (!response.ok) {
-            const detail = (await response.text().catch(() => "")).slice(0, 300);
-            await journal(message, "failed", "resend", null, `HTTP ${response.status}: ${detail}`);
-            return {
-              delivered: false,
-              status: "failed",
-              provider: "resend",
-              message: `The mail provider refused the message (HTTP ${response.status}).`,
-            };
-          }
-
-          const payload = (await response.json().catch(() => ({}))) as { id?: string };
-          await journal(message, "sent", "resend", payload.id ?? null, null);
-          return {
-            delivered: true,
-            status: "sent",
-            provider: "resend",
-            message: "Message accepted by the mail provider.",
-          };
-        } catch (error) {
-          const detail = error instanceof Error ? error.message : "network error";
-          await journal(message, "failed", "resend", null, detail);
-          return {
-            delivered: false,
-            status: "failed",
-            provider: "resend",
-            message: `The mail provider could not be reached: ${detail}`,
-          };
-        }
-      }
-
-      await journal(
-        message,
-        "unconfigured",
-        null,
-        null,
-        "EmailJS and RESEND_API_KEY are not configured"
       );
-      return {
-        delivered: false,
-        status: "unconfigured",
-        provider: null,
-        message:
-          "E-mail delivery is not configured on this deployment. An operator can read and deliver the message from the outbox.",
-      };
+    },
+
+    async drain(limit = 50) {
+      if (!transport) return 0;
+      const now = clock().toISOString();
+      // The process stopped in the middle of a send: nobody knows if the message left.
+      await db
+        .prepare(
+          `UPDATE email_outbox
+              SET status = 'failed', locked_until = NULL, next_attempt_at = NULL,
+                  error = 'interrompu pendant l''envoi : peut-être déjà reçu'
+            WHERE status = 'sending' AND locked_until <= ?`
+        )
+        .bind(now)
+        .run();
+      const due = await db
+        .prepare(
+          `SELECT id FROM email_outbox
+            WHERE next_attempt_at <= ? AND status IN ('queued', 'failed')
+            ORDER BY next_attempt_at LIMIT ?`
+        )
+        .bind(now, limit)
+        .all<{ id: string }>();
+      let delivered = 0;
+      for (const { id } of due) {
+        const result = await tracked(attempt(id));
+        if (result?.delivered) delivered += 1;
+        // The minute is full: the others keep their place for the next pass.
+        if (result?.status === "queued") break;
+      }
+      return delivered;
+    },
+
+    async resend(id) {
+      if (!transport) return null;
+      const row = await db
+        .prepare(
+          `UPDATE email_outbox SET status = 'queued', attempts = 0, next_attempt_at = ?, error = NULL
+            WHERE id = ? AND status IN ('failed', 'unconfigured')
+              AND (expires_at IS NULL OR expires_at > ?)
+            RETURNING id`
+        )
+        .bind(clock().toISOString(), id, clock().toISOString())
+        .first<{ id: string }>();
+      if (!row) return null;
+      return tracked(attempt(id));
+    },
+
+    async idle() {
+      while (running.size > 0) await Promise.allSettled([...running]);
     },
   };
 }
 
-/** Shared layout so every transactional message looks like the product. */
-export function renderEmail(input: {
-  heading: string;
-  body: string;
-  /** A till receipt, already laid out in columns. */
-  receipt?: string;
-  action?: { label: string; url: string };
-  footer?: string;
-}): { text: string; html: string } {
-  const lines = [input.heading, "", input.body];
-  if (input.receipt) lines.push("", input.receipt);
-  if (input.action) lines.push("", `${input.action.label}: ${input.action.url}`);
-  if (input.footer) lines.push("", input.footer);
-
-  const html = `<!doctype html>
-<html><body style="margin:0;background:#0a0a0b;font-family:-apple-system,Segoe UI,Roboto,sans-serif">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px">
-    <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-             style="max-width:520px;background:#141412;border-radius:14px;padding:28px;color:#f3f0e8">
-        <tr><td style="font-size:12px;letter-spacing:.18em;color:#b8b3a8;text-transform:uppercase">
-          PROOFCORE
-        </td></tr>
-        <tr><td style="padding-top:14px;font-size:20px;font-weight:600">${escapeHtml(input.heading)}</td></tr>
-        <tr><td style="padding-top:12px;font-size:14px;line-height:1.6;color:#b8b3a8">
-          ${escapeHtml(input.body).replaceAll("\n", "<br/>")}
-        </td></tr>
-        ${
-          input.receipt
-            ? `<tr><td style="padding-top:20px">
-                 <pre style="margin:0;background:#ffffff;color:#141412;padding:20px 14px;border-radius:4px;overflow:auto;font:12px/1.5 'Courier New',Courier,monospace;white-space:pre">${escapeHtml(input.receipt)}</pre>
-               </td></tr>`
-            : ""
-        }
-        ${
-          input.action
-            ? `<tr><td style="padding-top:22px">
-                 <a href="${input.action.url}"
-                    style="display:inline-block;background:#f3f0e8;color:#0a0a0b;text-decoration:none;
-                           padding:12px 20px;border-radius:10px;font-weight:600;font-size:14px">
-                   ${escapeHtml(input.action.label)}
-                 </a>
-               </td></tr>
-               <tr><td style="padding-top:14px;font-size:12px;color:#8a8a82;word-break:break-all">
-                 ${input.action.url}
-               </td></tr>`
-            : ""
-        }
-        ${
-          input.footer
-            ? `<tr><td style="padding-top:24px;font-size:12px;color:#8a8a82;line-height:1.6">
-                 ${escapeHtml(input.footer)}
-               </td></tr>`
-            : ""
-        }
-      </table>
-    </td></tr>
-  </table>
-</body></html>`;
-
-  return { text: lines.join("\n"), html };
+/**
+ * Do something once, ever: the claim is a row, so two processes cannot both win. A claim is
+ * given back with `releaseClaim` when what it protected did not happen.
+ */
+export async function claimOnce(db: Database, key: string, now: Date): Promise<boolean> {
+  const rows = await db
+    .prepare(
+      "INSERT INTO email_claims (claim_key, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING claim_key"
+    )
+    .bind(key, now.toISOString())
+    .all<{ claim_key: string }>();
+  return rows.length > 0;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+export async function releaseClaim(db: Database, key: string): Promise<void> {
+  await db.prepare("DELETE FROM email_claims WHERE claim_key = ?").bind(key).run();
 }
 
 /**
@@ -330,15 +486,4 @@ export function resetUrl(webOrigin: string, token: string): string {
 
 export function verifyUrl(webOrigin: string, token: string): string {
   return `${webOrigin.replace(/\/+$/, "")}/verify-email#token=${encodeURIComponent(token)}`;
-}
-
-export function requireEmailSender(sender: EmailSender | null): EmailSender {
-  if (!sender) {
-    throw new ProofCoreError({
-      message: "no email sender is wired",
-      category: "CONFIGURATION",
-      code: "email_sender_missing",
-    });
-  }
-  return sender;
 }

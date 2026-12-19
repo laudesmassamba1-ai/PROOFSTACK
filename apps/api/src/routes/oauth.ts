@@ -9,6 +9,7 @@ import {
   serializeSessionCookie,
   sessionExpiry,
 } from "../auth.js";
+import { emailMessages, headerLocale, mailLocale } from "../email-messages.js";
 import type { Env } from "../env.js";
 import { clientAddress } from "../http/errors.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -31,7 +32,7 @@ import {
   serializeFlowCookie,
 } from "../oauth.js";
 import type { UserRecord } from "../store/app-store.js";
-import { sendWelcomeEmail } from "./account.js";
+import { afterResponse, noticeDevice, sendWelcomeEmail } from "./account.js";
 
 /**
  * Codes the sign-in page knows how to say in French and English. The page shows a fixed
@@ -158,6 +159,9 @@ export function oauthRoutes(services: Services, env: Env): Hono<AppEnv> {
     const next = safeReturnPath(c.req.query("next"));
     if (next === null) return fail(c, "invalid_request");
 
+    const asked = c.req.query("lang");
+    const locale =
+      asked === "fr" || asked === "en" ? asked : headerLocale(c.req.header("accept-language"));
     const state = randomToken();
     const verifier = randomToken();
     const flow = encodeFlow({
@@ -166,6 +170,7 @@ export function oauthRoutes(services: Services, env: Env): Hono<AppEnv> {
       verifier,
       next,
       expiresAt: services.clock().getTime() + OAUTH_FLOW_TTL_MS,
+      ...(locale ? { locale } : {}),
     });
     c.header("Set-Cookie", serializeFlowCookie(flow, { secure: config.secureCookies }));
     return c.redirect(
@@ -234,7 +239,12 @@ export function oauthRoutes(services: Services, env: Env): Hono<AppEnv> {
     }
     if (!profile.verifiedEmail) return fail(c, "email_unverified");
 
-    const outcome = await resolveUser(services, provider, profile);
+    const outcome = await resolveUser(
+      services,
+      provider,
+      profile,
+      flow.locale === "fr" || flow.locale === "en" ? flow.locale : null
+    );
     if (outcome.kind === "refused") return fail(c, outcome.code);
     const { user, created } = outcome;
 
@@ -249,6 +259,8 @@ export function oauthRoutes(services: Services, env: Env): Hono<AppEnv> {
       ...(userAgent ? { userAgent } : {}),
       ...(address !== "local" ? { ip: address } : {}),
     });
+
+    afterResponse(c, noticeDevice(services, user, userAgent, { announce: !created }));
 
     clearFlow(c);
     c.header("Set-Cookie", serializeSessionCookie(token, { secure: config.secureCookies }), {
@@ -287,7 +299,8 @@ type Resolution =
 async function resolveUser(
   services: Services,
   provider: OAuthProvider,
-  profile: { providerUserId: string; verifiedEmail: string | null; name: string }
+  profile: { providerUserId: string; verifiedEmail: string | null; name: string },
+  locale: "fr" | "en" | null
 ): Promise<Resolution> {
   const email = profile.verifiedEmail;
   if (!email) return { kind: "refused", code: "email_unverified" };
@@ -306,6 +319,16 @@ async function resolveUser(
     if (!existing.emailVerifiedAt) return { kind: "refused", code: "account_exists" };
     await linkIdentity(services, provider, profile.providerUserId, existing.id, email);
     await audit(services, existing.id, "account.identity_linked", { provider });
+    // A new way into the account: its owner hears about it.
+    await services.email
+      .send({
+        to: existing.email,
+        ...emailMessages(services.config, mailLocale(existing.locale)).identityLinked(
+          provider === "google" ? "Google" : "GitHub"
+        ),
+        userId: existing.id,
+      })
+      .catch(() => undefined);
     return { kind: "ok", user: existing, created: false };
   }
 
@@ -317,6 +340,7 @@ async function resolveUser(
       emailNormalized,
       name,
       passwordHash: NO_PASSWORD,
+      locale,
     });
   } catch (error) {
     if (!(error instanceof ProofCoreError) || error.code !== "email_taken") throw error;
@@ -353,7 +377,8 @@ async function linkIdentity(
   await services.db
     .prepare(
       `INSERT INTO oauth_identities (id, provider, provider_user_id, user_id, email, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (provider, provider_user_id) DO NOTHING`
     )
     .bind(
       `oid_${uuid().replaceAll("-", "").slice(0, 20)}`,

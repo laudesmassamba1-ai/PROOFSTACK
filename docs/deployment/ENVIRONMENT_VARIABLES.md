@@ -67,6 +67,7 @@ real values live in the host's secret store (Worker secrets) or a local, ignored
 | `RESEND_API_KEY`                           | optional     | Fallback transactional e-mail through Resend, used only when EmailJS is incomplete. Without either provider, messages are journalled with status `unconfigured`.                                                                                 |
 | `MAIL_FROM`                                | optional     | Verified sender for Resend, e.g. `PROOFCORE <no-reply@example.com>`. Required with the key.                                                                                                                                                      |
 | `SUPPORT_EMAIL`                            | optional     | Address shown to customers and notified of support requests. Default `support@proofcore.dev`.                                                                                                                                                    |
+| `MAIL_MAX_PER_MINUTE`                      | optional     | Messages handed to the mail server per minute (1 to 600, default 30). The rest waits in `email_outbox` and leaves the next minute.                                                                                                               |
 
 On Cloudflare, the database is a binding, not a variable:
 

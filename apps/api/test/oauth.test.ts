@@ -392,6 +392,48 @@ describe("OAuth callback — Google", () => {
     expect((await identities(h)).map((row) => row.user_id)).toEqual([account.userId]);
   });
 
+  it("keeps the language of the page that started a new account", async () => {
+    const h = await bootstrap(CONFIGURED);
+    stubFetch(googleRoutes({ sub: "g-en", email: "en@example.com", email_verified: true }));
+    const begun = await h.request("/api/auth/oauth/google/start?lang=en");
+    const location = new URL(begun.headers.get("location") ?? "");
+    const response = await callback(
+      h,
+      "google",
+      { code: "auth-code-123", state: location.searchParams.get("state") ?? "" },
+      cookieValue(begun, "ps_oauth")
+    );
+    const row = await h.services.db
+      .prepare("SELECT locale FROM users WHERE email = ?")
+      .bind("en@example.com")
+      .first<{ locale: string | null }>();
+    expect(response.status).toBe(302);
+    expect(row?.locale).toBe("en");
+  });
+
+  it("tells the owner when a sign-in is linked to their account", async () => {
+    const h = await bootstrap(CONFIGURED);
+    const account = await h.signUp("ada@example.com");
+    await h.services.store.markEmailVerified(account.userId);
+    stubFetch(googleRoutes({ sub: "g-ada", email: "ada@example.com", email_verified: true }));
+    await fullFlow(h, "google");
+    await h.services.email.idle();
+    const linked = await h.services.db
+      .prepare("SELECT subject FROM email_outbox WHERE kind = 'identity_linked'")
+      .all<{ subject: string }>();
+    expect(linked.map((row) => row.subject)).toEqual([
+      "Google ouvre maintenant votre compte PROOFCORE",
+    ]);
+    // The same link again is not news.
+    stubFetch(googleRoutes({ sub: "g-ada", email: "ada@example.com", email_verified: true }));
+    await fullFlow(h, "google");
+    await h.services.email.idle();
+    const again = await h.services.db
+      .prepare("SELECT COUNT(*) AS n FROM email_outbox WHERE kind = 'identity_linked'")
+      .first<{ n: number }>();
+    expect(Number(again?.n)).toBe(1);
+  });
+
   it("refuses to link an existing account that never verified its address", async () => {
     const h = await bootstrap(CONFIGURED);
     await h.signUp("squatted@example.com");
