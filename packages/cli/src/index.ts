@@ -61,6 +61,7 @@ import { pickPositional, positionalWords } from "./argv.js";
 import { printAuditHelp } from "./audit.js";
 import { commandAuditInteract, printAuditInteractHelp } from "./audit-interact.js";
 import { mapArchitecture } from "./code-tools.js";
+import { runCrowd } from "./crowd.js";
 import { evaluate, findInstalls, inspectMachine, summarize } from "./doctor-env.js";
 import { effortProfile, parseEffort, subagentPrompt } from "./effort.js";
 import { HUB_COMMANDS, hubWebPath, runHub } from "./hub.js";
@@ -433,6 +434,8 @@ async function main(argv: string[]): Promise<number> {
     }
     case "map":
       return commandMap(flags, args);
+    case "crowd":
+      return commandCrowd(flags, args);
     case "index":
     case "search":
     case "devtools":
@@ -4703,6 +4706,64 @@ function readSecret(prompt: string): Promise<string> {
   });
 }
 
+async function commandCrowd(flags: GlobalFlags, args: string[]): Promise<number> {
+  const w = (text: string): void => {
+    stdout.write(`${text}\n`);
+  };
+  const valued = [
+    "--accounts",
+    "--login",
+    "--pages",
+    "--visitors",
+    "--concurrency",
+    "--email-field",
+    "--password-field",
+  ];
+  const target = pickPositional(args, valued);
+  const value = (name: string) => {
+    const at = args.indexOf(name);
+    return at >= 0 ? args[at + 1] : undefined;
+  };
+  if (!target) {
+    err(
+      flags,
+      "usage: proofcore crowd <url> [--accounts accounts.csv --login /login] [--pages /a,/b] [--visitors N] [--concurrency N]"
+    );
+    return 2;
+  }
+  const result = await runCrowd({
+    url: target,
+    ...(value("--accounts") ? { accountsFile: value("--accounts") as string } : {}),
+    ...(value("--login") ? { loginPage: value("--login") as string } : {}),
+    ...(value("--pages") ? { pages: (value("--pages") as string).split(",") } : {}),
+    ...(value("--visitors") ? { visitors: Number(value("--visitors")) } : {}),
+    ...(value("--concurrency") ? { concurrency: Number(value("--concurrency")) } : {}),
+    ...(value("--email-field") ? { emailField: value("--email-field") as string } : {}),
+    ...(value("--password-field") ? { passwordField: value("--password-field") as string } : {}),
+    onProgress: (line) => {
+      if (!flags.json) process.stderr.write(`${line}\n`);
+    },
+  });
+  if (flags.json) {
+    w(JSON.stringify(result, null, 2));
+  } else if (result.ok) {
+    const r = result.report;
+    w(`visitors ${r.visitors} · signed in together ${r.signedInTogether} · refused ${r.refused}`);
+    w(
+      `pages p50 ${r.pages.p50} ms · p95 ${r.pages.p95} ms · p99 ${r.pages.p99} ms · ${r.requestsPerSecond} req/s`
+    );
+    w(`errors ${r.errors} of ${r.requests} · statuses ${JSON.stringify(r.statuses)}`);
+    w(r.mixUps.length ? `SESSION MIX-UPS: ${JSON.stringify(r.mixUps)}` : "no session mix-up seen");
+    if (r.stopped) w(`stopped: ${r.stopped}`);
+  } else if (result.code === "ownership_required") {
+    err(flags, "This site has not published your token yet. Publish one of these, then run again:");
+    for (const line of result.publish) err(flags, `  ${line}`);
+  } else {
+    err(flags, result.message);
+  }
+  return result.ok ? (result.report.mixUps.length || result.report.stopped ? 1 : 0) : 2;
+}
+
 function printHelp(flags: GlobalFlags): void {
   const w = (text: string): void => {
     stdout.write(`${text}\n`);
@@ -4734,6 +4795,7 @@ function printHelp(flags: GlobalFlags): void {
   w("  ai <status|tools|ask|agent>  MCP servers, AI providers and external agents");
   w(bold(flags, "\nAd-hoc scans"));
   w("  scan <url> [--crawl]         every module on one page, or on the whole site");
+  w("  crowd <url> --accounts f.csv many signed-in visitors at once, on a site you own");
   w("  audit fail|clean <url>       FAIL: security scan · CLEAN: UI quality score");
   w("  check <url>                  both of the above, in one run");
   w("  map [dir]                   architecture as a Mermaid dependency diagram");

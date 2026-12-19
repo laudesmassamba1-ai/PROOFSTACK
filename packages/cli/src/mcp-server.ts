@@ -48,6 +48,7 @@ import {
   type ToolContext,
   writeFileWithDiff,
 } from "./code-tools.js";
+import { runCrowd } from "./crowd.js";
 import {
   copyPath,
   deletePath,
@@ -478,6 +479,25 @@ export function mcpToolDescriptors(): McpToolDescriptor[] {
           timeoutMs: { type: "integer", minimum: 1000, maximum: 120000 },
           maxBytes: { type: "integer", minimum: 1000, maximum: 20000000 },
           redirect: { type: "string", enum: ["follow", "manual", "error"] },
+        },
+        required: ["url"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, openWorldHint: true },
+    },
+    {
+      name: "crowd_test",
+      description:
+        "Sign many test accounts in at once on a site you own and read pages as each of them: latency, errors, and two people given the same session. No browser per visitor. A remote site must first publish the token this tool returns. Stops by itself when the site starts failing.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          url: { type: "string" },
+          accountsFile: { type: "string", description: "CSV file, one `email,password` per line." },
+          loginPage: { type: "string" },
+          pages: { type: "array", items: { type: "string" } },
+          visitors: { type: "integer", minimum: 1, maximum: 10000000 },
+          concurrency: { type: "integer", minimum: 1, maximum: 2000 },
         },
         required: ["url"],
         additionalProperties: false,
@@ -1290,6 +1310,17 @@ export async function handleMcpToolCall(
         ...(args.redirect === "follow" || args.redirect === "manual" || args.redirect === "error"
           ? { redirect: args.redirect }
           : {}),
+      });
+    case "crowd_test":
+      return runCrowd({
+        url: String(args.url ?? ""),
+        ...(typeof args.accountsFile === "string"
+          ? { accountsFile: resolve(context.cwd, args.accountsFile) }
+          : {}),
+        ...(typeof args.loginPage === "string" ? { loginPage: args.loginPage } : {}),
+        ...(Array.isArray(args.pages) ? { pages: args.pages.map(String) } : {}),
+        ...(typeof args.visitors === "number" ? { visitors: args.visitors } : {}),
+        ...(typeof args.concurrency === "number" ? { concurrency: args.concurrency } : {}),
       });
     case "web_fetch":
       return webFetch(toolContext(context.cwd), {

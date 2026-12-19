@@ -138,6 +138,7 @@ describe("proofcore MCP server", () => {
       "run_shell",
       "run_sandboxed",
       "http_request",
+      "crowd_test",
       "web_fetch",
       // code intelligence, browser surface, assets and debugging
       "build_semantic_index",
