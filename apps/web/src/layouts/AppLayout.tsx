@@ -429,6 +429,7 @@ export function AppLayout() {
       { to: "/app/funnel", label: locale === "fr" ? "Tunnel" : "Funnel" },
       { to: "/app/terminal", label: "Terminal" },
       { to: "/app/admin", label: t("ws.nav.operations") },
+      { to: "/app/admin/emails", label: t("admin.emails") },
     ];
     const exact = all.find((entry) => entry.to === path);
     if (exact) return exact.label;

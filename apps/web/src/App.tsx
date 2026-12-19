@@ -105,6 +105,9 @@ const Notifications = lazy(() =>
 const Settings = lazy(() =>
   import("./pages/app/Settings.js").then((m) => ({ default: m.Settings }))
 );
+const AdminEmails = lazy(() =>
+  import("./pages/app/AdminEmails.js").then((m) => ({ default: m.AdminEmails }))
+);
 const Admin = lazy(() => import("./pages/app/Admin.js").then((m) => ({ default: m.Admin })));
 const AiChat = lazy(() => import("./pages/app/AiChat.js").then((m) => ({ default: m.AiChatPage })));
 const RemediationsPage = lazy(() =>
@@ -274,6 +277,7 @@ export function App() {
           <Route path="account" element={<Navigate to="/app/settings" replace />} />
           <Route path="local-agent" element={<Navigate to="/app/ai/local" replace />} />
           <Route path="admin" element={<Admin />} />
+          <Route path="admin/emails" element={<AdminEmails />} />
           {/* Known app routes must not fall through to the marketing 404. */}
           <Route path="*" element={<AppNotFound />} />
         </Route>

@@ -137,11 +137,19 @@ export class ApiError extends Error {
   }
 }
 
+/** The language on screen, which is not always the browser's: e-mails follow it. */
+function interfaceLanguage(): Record<string, string> {
+  const lang = typeof document === "undefined" ? "" : document.documentElement.lang;
+  return lang ? { "accept-language": lang } : {};
+}
+
 export async function apiFetch<T>(
   path: string,
   init: { method?: string; body?: unknown; timeoutMs?: number; cache?: RequestCache } = {}
 ): Promise<T> {
   const method = init.method ?? "GET";
+  // "no-store" also means no copy on this machine: some answers carry other people's data.
+  const keepsCopy = method === "GET" && init.cache !== "no-store";
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? 10_000);
   const token = method === "GET" || method === "HEAD" ? undefined : csrfToken();
@@ -150,6 +158,7 @@ export async function apiFetch<T>(
       method,
       headers: {
         accept: "application/json",
+        ...interfaceLanguage(),
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
         ...(token ? { "x-csrf-token": token } : {}),
       },
@@ -168,14 +177,14 @@ export async function apiFetch<T>(
         parsed?.error?.details
       );
     }
-    if ((init.method ?? "GET") === "GET") writeCached(path, text);
+    if (keepsCopy) writeCached(path, text);
     notifyConnection(true);
     return (text.length === 0 ? ({} as T) : JSON.parse(text)) as T;
   } catch (error) {
     if (error instanceof ApiError) {
       // A 5xx is an outage, not a refused input. Serve the last real answer so the
       // workspace remains navigable; 4xx responses must still reach the caller.
-      if ((init.method ?? "GET") === "GET" && error.status >= 500) {
+      if (keepsCopy && error.status >= 500) {
         const cached = readCached<T>(path);
         if (cached !== null) {
           notifyConnection(false, error.message);
@@ -184,7 +193,7 @@ export async function apiFetch<T>(
       }
       throw error;
     }
-    if ((init.method ?? "GET") === "GET") {
+    if (keepsCopy) {
       const cached = readCached<T>(path);
       if (cached !== null) {
         notifyConnection(false, error instanceof Error ? error.message : String(error));

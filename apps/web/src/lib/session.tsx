@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useI18n } from "../i18n/index.js";
 import { ApiError, apiFetch, clearApiCache, postJson } from "./api.js";
 import { setHapticsEnabled } from "./haptics.js";
 
@@ -27,6 +28,8 @@ export interface SessionUser {
   emailVerified: boolean;
   /** Account-scoped; absent only for an API older than the preference itself. */
   hapticsEnabled?: boolean;
+  /** Language of the messages this account receives; null until it is known. */
+  locale?: "fr" | "en" | null;
 }
 
 export interface SessionWorkspace {
@@ -125,6 +128,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("proofcore:connection", onConnection);
     return () => window.removeEventListener("proofcore:connection", onConnection);
   }, [refresh]);
+
+  // E-mails follow the language of the interface. Asked once per change: a refusal must not
+  // loop, and the next visit tries again.
+  const { locale } = useI18n();
+  const askedLocale = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || user.locale === undefined || user.locale === locale) return;
+    const ask = `${user.id}:${locale}`;
+    if (askedLocale.current === ask) return;
+    askedLocale.current = ask;
+    apiFetch("/api/account/preferences", { method: "PATCH", body: { locale } })
+      .then(() =>
+        setUser((current) => (current?.id === user.id ? { ...current, locale } : current))
+      )
+      .catch(() => undefined);
+  }, [user, locale]);
 
   const setWorkspaceId = useCallback((id: string) => {
     setWorkspaceIdState(id);
