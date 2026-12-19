@@ -16,6 +16,9 @@ services:
     build: .
     image: proofcore/app:latest
     container_name: proofcore-app
+    # Une foule tient des dizaines de milliers de connexions ouvertes.
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
     restart: unless-stopped
     ports:
       # Lié explicitement à l'interface locale : un scan réseau depuis
@@ -92,6 +95,9 @@ services:
   scan:
     image: proofcore/app:latest
     container_name: proofcore-scan
+    # Une foule tient des dizaines de milliers de connexions ouvertes.
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
     restart: unless-stopped
     depends_on: [app]
     command:
