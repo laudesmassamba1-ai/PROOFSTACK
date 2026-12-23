@@ -253,7 +253,7 @@ export async function generateRemediationPlan(input: {
     "No uploaded file contains the finding's terms; ask which file implements this control.";
   if (!services.projectKnowledge) {
     codeNote =
-      "No project source store is configured (NEON_DATABASE_URL); no code excerpt is available.";
+      "No project source store is configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY); no code excerpt is available.";
   } else {
     const located = await prepareCodePatch({
       services,

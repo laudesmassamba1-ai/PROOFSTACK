@@ -71,7 +71,10 @@ export interface AppConfig {
   emailjsTemplateId: string | undefined;
   emailjsPublicKey: string | undefined;
   emailjsPrivateKey: string | undefined;
-  /** Neon Postgres holding uploaded project files and AI code-audit results. */
+  /** Supabase (REST) holding uploaded project files and AI code-audit results. */
+  supabaseUrl: string | undefined;
+  supabaseServiceKey: string | undefined;
+  /** Ancienne variable Neon, conservée pour compatibilité de configuration. */
   neonDatabaseUrl: string | undefined;
   /** Address shown to customers for support, and recipient of support notifications. */
   supportEmail: string;
@@ -217,6 +220,8 @@ export function readConfig(env: Env): AppConfig {
     emailjsPublicKey: env.EMAILJS_PUBLIC_KEY?.trim() || undefined,
     emailjsPrivateKey: env.EMAILJS_PRIVATE_KEY?.trim() || undefined,
     neonDatabaseUrl: env.NEON_DATABASE_URL?.trim() || undefined,
+    supabaseUrl: env.SUPABASE_URL?.trim().replace(/\/+$/, "") || undefined,
+    supabaseServiceKey: env.SUPABASE_SERVICE_ROLE_KEY?.trim() || undefined,
     supportEmail: env.SUPPORT_EMAIL?.trim() || OPERATOR.contactEmail,
     cfAccountId: env.CF_ACCOUNT_ID?.trim() || undefined,
     aiRateLimitPerHour: positiveInt(env.AI_RATE_LIMIT_PER_HOUR, 5000),

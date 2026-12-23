@@ -1,17 +1,15 @@
-import { neon } from "@neondatabase/serverless";
 import { uuid } from "@proofcore/core";
 
 /**
- * Project intelligence storage (Neon Postgres).
+ * Project intelligence storage (Supabase, API REST).
  *
  * D1 remains the system of record for identity, billing and test runs. This store owns
  * only the material a person explicitly imports for an AI code audit: sources, text
  * files and the audit results. Keeping it separate avoids a risky rewrite of the whole
  * tenant database while still giving file/project audits a real relational home.
  *
- * The transport is Neon's HTTP driver, which runs in Workers and Node without a socket
- * pool. Every query is parameterised; no file path or file content is interpolated into
- * SQL text.
+ * The transport is Supabase REST (PostgREST) over fetch, which runs in Workers and Node without a socket
+ * pool. Every filter value is URL-encoded; no file path or file content is interpolated into a query string.
  */
 
 export interface ProjectFileInput {
@@ -203,17 +201,41 @@ function auditFrom(row: Row): ProjectAiAuditRecord {
   };
 }
 
-export function createProjectKnowledge(databaseUrl: string | undefined): ProjectKnowledge | null {
-  const url = databaseUrl?.trim();
-  if (!url) return null;
-  const sql = neon(url);
+export function createProjectKnowledge(
+  options: { url?: string; key?: string } | string | undefined
+): ProjectKnowledge | null {
+  const url = typeof options === "string" ? undefined : options?.url?.trim();
+  const key = typeof options === "string" ? undefined : options?.key?.trim();
+  if (!url || !key) return null;
+  const base = `${url.replace(/\/+$/, "")}/rest/v1`;
+  const headers: Record<string, string> = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+  const req = async (path: string, init: RequestInit = {}): Promise<any> => {
+    const res = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { ...headers, ...((init.headers as Record<string, string> | undefined) ?? {}) },
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Supabase ${res.status}: ${text.slice(0, 200)}`);
+    }
+    if (res.status === 204) return null;
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : null;
+  };
+  const enc = encodeURIComponent;
+  const filtre = (workspaceId: string, projectId: string) =>
+    `workspace_id=eq.${enc(workspaceId)}&project_id=eq.${enc(projectId)}`;
 
   return {
     configured: true,
 
     async ping() {
       try {
-        await sql`select 1`;
+        await req("/pc_project_sources?select=id&limit=1");
         return true;
       } catch {
         return false;
@@ -222,73 +244,61 @@ export function createProjectKnowledge(databaseUrl: string | undefined): Project
 
     async createSource(input) {
       const id = `src_${uuid().replaceAll("-", "").slice(0, 20)}`;
-      const source = await sql`
-        insert into pc_project_sources
-          (id, workspace_id, project_id, name, kind, ref, file_count)
-        values
-          (${id}, ${input.workspaceId}, ${input.projectId}, ${input.name}, ${input.kind},
-           ${input.ref ?? null}, ${input.files.length})
-        returning *`;
-      const row = source[0];
-      if (!row) throw new Error("Neon did not return the created source");
+      const created = await req("/pc_project_sources", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          id,
+          workspace_id: input.workspaceId,
+          project_id: input.projectId,
+          name: input.name,
+          kind: input.kind,
+          ref: input.ref ?? null,
+          file_count: input.files.length,
+        }),
+      });
+      const row = Array.isArray(created) ? created[0] : created;
+      if (!row) throw new Error("Supabase n'a pas rendu la source créée");
 
       if (input.files.length > 0) {
-        // One multi-row insert keeps a 250-file import to one round trip. Values are
-        // parameters, never textual SQL, and the unique (source_id, path) constraint
-        // turns a duplicate browser folder into a clear database error.
-        const tuples: string[] = [];
-        const params: unknown[] = [];
-        input.files.forEach((file, index) => {
-          const base = index * 9;
-          tuples.push(
-            `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, ` +
-              `$${base + 6}, $${base + 7}, $${base + 8}, $${base + 9})`
-          );
-          params.push(
-            `fil_${uuid().replaceAll("-", "").slice(0, 20)}`,
-            id,
-            input.workspaceId,
-            input.projectId,
-            file.path,
-            file.language,
-            file.content.length,
-            file.sha256,
-            file.content
-          );
-        });
-        await sql.query(
-          `insert into pc_project_files
-             (id, source_id, workspace_id, project_id, path, language, size, sha256, content)
-           values ${tuples.join(", ")}`,
-          params
-        );
+        const files = input.files.map((file) => ({
+          id: `fil_${uuid().replaceAll("-", "").slice(0, 20)}`,
+          source_id: id,
+          workspace_id: input.workspaceId,
+          project_id: input.projectId,
+          path: file.path,
+          language: file.language,
+          size: file.content.length,
+          sha256: file.sha256,
+          content: file.content,
+        }));
+        const batch = 100;
+        for (let i = 0; i < files.length; i += batch) {
+          await req("/pc_project_files", { method: "POST", body: JSON.stringify(files.slice(i, i + batch)) });
+        }
       }
 
       return sourceFrom(row);
     },
 
     async listSources(workspaceId, projectId) {
-      const rows = await sql`
-        select * from pc_project_sources
-        where workspace_id = ${workspaceId} and project_id = ${projectId}
-        order by created_at desc`;
-      return rows.map((row) => sourceFrom(row));
+      const rows = await req(`/pc_project_sources?${filtre(workspaceId, projectId)}&select=*&order=created_at.desc`);
+      return (Array.isArray(rows) ? rows : []).map((row) => sourceFrom(row));
     },
 
     async deleteSource(workspaceId, projectId, sourceId) {
-      const rows = await sql`
-        delete from pc_project_sources
-        where id = ${sourceId} and workspace_id = ${workspaceId} and project_id = ${projectId}
-        returning id`;
-      return rows.length > 0;
+      const rows = await req(
+        `/pc_project_sources?id=eq.${enc(sourceId)}&${filtre(workspaceId, projectId)}`,
+        { method: "DELETE", headers: { Prefer: "return=representation" } }
+      );
+      return Array.isArray(rows) && rows.length > 0;
     },
 
     async listFiles(workspaceId, projectId, sourceId) {
-      const rows = await sql`
-        select id, path, language, size, sha256 from pc_project_files
-        where workspace_id = ${workspaceId} and project_id = ${projectId} and source_id = ${sourceId}
-        order by path`;
-      return rows.map((row) => ({
+      const rows = await req(
+        `/pc_project_files?${filtre(workspaceId, projectId)}&source_id=eq.${enc(sourceId)}&select=id,path,language,size,sha256&order=path.asc`
+      );
+      return (Array.isArray(rows) ? rows : []).map((row) => ({
         id: str(row, "id"),
         path: str(row, "path"),
         language: nullable(row, "language"),
@@ -298,87 +308,80 @@ export function createProjectKnowledge(databaseUrl: string | undefined): Project
     },
 
     async readFile(workspaceId, projectId, sourceId, path) {
-      const rows = await sql`
-        select path, content from pc_project_files
-        where workspace_id = ${workspaceId} and project_id = ${projectId}
-          and source_id = ${sourceId} and path = ${path}
-        limit 1`;
-      const row = rows[0];
+      const rows = await req(
+        `/pc_project_files?${filtre(workspaceId, projectId)}&source_id=eq.${enc(sourceId)}&path=eq.${enc(path)}&select=path,content&limit=1`
+      );
+      const row = Array.isArray(rows) ? rows[0] : null;
       return row ? { path: str(row, "path"), content: str(row, "content") } : null;
     },
 
     async readFiles(workspaceId, projectId, sourceId) {
-      const rows = await sql`
-        select path, content from pc_project_files
-        where workspace_id = ${workspaceId} and project_id = ${projectId} and source_id = ${sourceId}
-        order by path`;
-      return rows.map((row) => ({ path: str(row, "path"), content: str(row, "content") }));
+      const rows = await req(
+        `/pc_project_files?${filtre(workspaceId, projectId)}&source_id=eq.${enc(sourceId)}&select=path,content&order=path.asc`
+      );
+      return (Array.isArray(rows) ? rows : []).map((row) => ({
+        path: str(row, "path"),
+        content: str(row, "content"),
+      }));
     },
 
     async createAudit(input) {
       const id = `aia_${uuid().replaceAll("-", "").slice(0, 20)}`;
-      const rows = await sql`
-        insert into pc_ai_audits
-          (id, workspace_id, project_id, source_id, scope, mode, status, score, summary,
-           model, provider, files_analyzed, findings, error)
-        values
-          (${id}, ${input.workspaceId}, ${input.projectId}, ${input.sourceId},
-           ${input.scope}, ${input.mode}, ${input.status}, ${input.score ?? null},
-           ${input.summary ?? null}, ${input.model ?? null}, ${input.provider ?? null},
-           ${input.filesAnalyzed}, ${JSON.stringify(input.findings ?? [])}::jsonb,
-           ${input.error ?? null})
-        returning *`;
-      const row = rows[0];
-      if (!row) throw new Error("Neon did not return the created audit");
+      const created = await req("/pc_ai_audits", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          id,
+          workspace_id: input.workspaceId,
+          project_id: input.projectId,
+          source_id: input.sourceId,
+          scope: input.scope,
+          mode: input.mode,
+          status: input.status,
+          score: input.score ?? null,
+          summary: input.summary ?? null,
+          model: input.model ?? null,
+          provider: input.provider ?? null,
+          files_analyzed: input.filesAnalyzed,
+          findings: input.findings ?? [],
+          error: input.error ?? null,
+        }),
+      });
+      const row = Array.isArray(created) ? created[0] : created;
+      if (!row) throw new Error("Supabase n'a pas rendu l'audit créé");
       const files = input.files ?? [];
       if (files.length > 0) {
-        const tuples: string[] = [];
-        const params: unknown[] = [];
-        files.forEach((file, index) => {
-          const base = index * 11;
-          tuples.push(
-            `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, ` +
-              `$${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11})`
-          );
-          params.push(
-            `fia_${uuid().replaceAll("-", "").slice(0, 20)}`,
-            id,
-            input.workspaceId,
-            input.projectId,
-            file.path,
-            file.score,
-            file.summary,
-            file.status,
-            JSON.stringify(file.findings),
-            file.error,
-            file.oversized
-          );
-        });
-        await sql.query(
-          `insert into pc_ai_audit_files
-             (id, audit_id, workspace_id, project_id, path, score, summary, status,
-              findings, error, oversized)
-           values ${tuples.join(", ")}`,
-          params
-        );
+        const payload = files.map((file) => ({
+          id: `fia_${uuid().replaceAll("-", "").slice(0, 20)}`,
+          audit_id: id,
+          workspace_id: input.workspaceId,
+          project_id: input.projectId,
+          path: file.path,
+          score: file.score,
+          summary: file.summary,
+          status: file.status,
+          findings: file.findings,
+          error: file.error,
+          oversized: file.oversized,
+        }));
+        const batch = 100;
+        for (let i = 0; i < payload.length; i += batch) {
+          await req("/pc_ai_audit_files", { method: "POST", body: JSON.stringify(payload.slice(i, i + batch)) });
+        }
       }
       return { ...auditFrom(row), files };
     },
 
     async listAudits(workspaceId, projectId, limit = 20) {
-      const rows = await sql`
-        select * from pc_ai_audits
-        where workspace_id = ${workspaceId} and project_id = ${projectId}
-        order by created_at desc
-        limit ${Math.min(100, Math.max(1, limit))}`;
-      const audits = rows.map((row) => auditFrom(row));
+      const max = Math.min(100, Math.max(1, limit));
+      const rows = await req(`/pc_ai_audits?${filtre(workspaceId, projectId)}&select=*&order=created_at.desc&limit=${max}`);
+      const audits = (Array.isArray(rows) ? rows : []).map((row) => auditFrom(row));
       if (audits.length === 0) return audits;
-      const fileRows = await sql`
-        select * from pc_ai_audit_files
-        where workspace_id = ${workspaceId} and project_id = ${projectId}
-        order by created_at, path`;
+      const fileRows = await req(
+        `/pc_ai_audit_files?${filtre(workspaceId, projectId)}&select=*&order=created_at.asc,path.asc`
+      );
       const filesByAudit = new Map<string, ProjectAuditFileResult[]>();
-      for (const row of fileRows) {
+      for (const row of Array.isArray(fileRows) ? fileRows : []) {
         const auditId = str(row, "audit_id");
         const list = filesByAudit.get(auditId) ?? [];
         list.push(fileFrom(row));
@@ -388,48 +391,41 @@ export function createProjectKnowledge(databaseUrl: string | undefined): Project
     },
 
     async metrics(workspaceId, projectId) {
-      const [countsRows, severityRows, trendRows] = await Promise.all([
-        sql`
-          select
-            (select count(*) from pc_project_sources
-             where workspace_id = ${workspaceId} and project_id = ${projectId}) as sources,
-            (select count(*) from pc_project_files
-             where workspace_id = ${workspaceId} and project_id = ${projectId}) as files,
-            (select count(*) from pc_ai_audits
-             where workspace_id = ${workspaceId} and project_id = ${projectId}) as audits,
-            (select round(avg(score)) from pc_ai_audits
-             where workspace_id = ${workspaceId} and project_id = ${projectId}
-               and status = 'done' and score is not null) as average_score`,
-        sql`
-          select coalesce(finding->>'severity', 'unknown') as severity, count(*)::int as count
-          from pc_ai_audits, jsonb_array_elements(findings) as finding
-          where workspace_id = ${workspaceId} and project_id = ${projectId}
-          group by 1 order by 2 desc`,
-        sql`
-          select id, created_at, score, scope from pc_ai_audits
-          where workspace_id = ${workspaceId} and project_id = ${projectId}
-            and status = 'done' and score is not null
-          order by created_at asc limit 30`,
+      const [sourcesRows, filesRows, auditRows] = await Promise.all([
+        req(`/pc_project_sources?${filtre(workspaceId, projectId)}&select=id`),
+        req(`/pc_project_files?${filtre(workspaceId, projectId)}&select=id`),
+        req(`/pc_ai_audits?${filtre(workspaceId, projectId)}&select=id,score,scope,created_at,status,findings`),
       ]);
-      const counts = countsRows[0] ?? {};
+      const audits: Row[] = Array.isArray(auditRows) ? auditRows : [];
+      const done = audits.filter(
+        (a) => str(a, "status") === "done" && a.score !== null && a.score !== undefined
+      );
+      const scores = done.map((a) => number(a, "score"));
+      const parSeverite = new Map<string, number>();
+      for (const audit of audits) {
+        const findings = Array.isArray(audit.findings) ? audit.findings : [];
+        for (const f of findings) {
+          const sev = String((f as { severity?: unknown })?.severity ?? "unknown");
+          parSeverite.set(sev, (parSeverite.get(sev) ?? 0) + 1);
+        }
+      }
       return {
-        sources: number(counts, "sources"),
-        files: number(counts, "files"),
-        audits: number(counts, "audits"),
-        averageScore:
-          counts.average_score === null || counts.average_score === undefined
-            ? null
-            : Number(counts.average_score),
-        findingsBySeverity: severityRows.map((row) => ({
-          severity: str(row, "severity"),
-          count: number(row, "count"),
-        })),
-        scoreTrend: trendRows.map((row) => ({
-          id: str(row, "id"),
-          createdAt: str(row, "created_at"),
-          score: number(row, "score"),
-          scope: str(row, "scope"),
-        })),
+        sources: Array.isArray(sourcesRows) ? sourcesRows.length : 0,
+        files: Array.isArray(filesRows) ? filesRows.length : 0,
+        audits: audits.length,
+        averageScore: scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+        findingsBySeverity: [...parSeverite.entries()]
+          .map(([severity, count]) => ({ severity, count }))
+          .sort((a, b) => b.count - a.count),
+        scoreTrend: [...done]
+          .sort((a, b) => str(a, "created_at").localeCompare(str(b, "created_at")))
+          .slice(0, 30)
+          .map((a) => ({
+            id: str(a, "id"),
+            createdAt: str(a, "created_at"),
+            score: number(a, "score"),
+            scope: str(a, "scope"),
+          })),
       };
     },
   };

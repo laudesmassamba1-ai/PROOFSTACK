@@ -45,7 +45,7 @@ export interface Services {
   email: EmailSender;
   /** Who sells. Live payments stay closed while a buyer could not read who that is. */
   operator: Operator;
-  /** Absent when NEON_DATABASE_URL is not configured: file audits then answer 503. */
+  /** Absent when SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY is not configured: file audits then answer 503. */
   projectKnowledge: ProjectKnowledge | null;
   /**
    * A real browser on this machine, for the Node server only.
@@ -143,7 +143,10 @@ export function createServices(input: {
         : {}),
     }
   );
-  const projectKnowledge = createProjectKnowledge(input.config.neonDatabaseUrl);
+  const projectKnowledge = createProjectKnowledge({
+    url: input.config.supabaseUrl,
+    key: input.config.supabaseServiceKey,
+  });
   const meter = new UsageMeter(billing, {
     now: () => clock().getTime(),
     iso: () => clock().toISOString(),

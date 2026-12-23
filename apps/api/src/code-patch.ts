@@ -395,7 +395,7 @@ export async function prepareCodePatch(input: {
     return {
       ok: false,
       error: "project_intelligence_not_configured",
-      hint: "This deployment has no project source store (NEON_DATABASE_URL). Uploaded code cannot be read.",
+      hint: "This deployment has no project source store (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY). Uploaded code cannot be read.",
       finding: prepared.finding,
       control,
     };

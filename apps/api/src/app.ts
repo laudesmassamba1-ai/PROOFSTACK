@@ -22,6 +22,7 @@ import { controlRoutes } from "./routes/controls.js";
 import { deviceRoutes } from "./routes/device.js";
 import { flowStudioRoutes } from "./routes/flow-studio.js";
 import { githubRoutes } from "./routes/github.js";
+import { hubRoutes } from "./routes/hub.js";
 import { machineRoutes } from "./routes/machine.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { oauthRoutes } from "./routes/oauth.js";
@@ -260,6 +261,8 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   // Same reason as the release feed: the catalogue is public by design, so it has to be
   // mounted before the workspace router that guards `/api/v1/*`.
   app.route("/api/v1", controlRoutes());
+  // Lecture seule pour le hub KICHUB, protégée par PROOFCORE_HUB_TOKEN.
+  app.route("/api/v1", hubRoutes(services, { token: env.PROOFCORE_HUB_TOKEN }));
   app.route("/api/v1", workspaceRoutes(services));
   app.route("/api/v1", notificationRoutes(services));
   app.route("/api/v1", projectIntelligenceRoutes(services));

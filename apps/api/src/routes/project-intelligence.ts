@@ -290,7 +290,7 @@ export function projectIntelligenceRoutes(services: Services): Hono<AppEnv> {
         503,
         "neon_not_configured",
         "Le stockage des fichiers de projet n'est pas configuré sur ce déploiement.",
-        { env: "NEON_DATABASE_URL" }
+        { env: "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY" }
       );
     }
     return services.projectKnowledge;
