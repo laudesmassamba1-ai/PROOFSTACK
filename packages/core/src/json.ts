@@ -35,6 +35,16 @@ export function stableStringify(value: unknown, indent = 0): string {
       });
     }
     seen.add(node as object);
+    try {
+      return walkValue(node, depth);
+    } finally {
+      // Forgetting the node on the way out is what makes a shared reference ordinary
+      // JSON: only a node that is its own ancestor is a cycle. Keeping it here rejected
+      // `{p: a, q: a}`, where one source array is cited by two findings.
+      seen.delete(node as object);
+    }
+  };
+  const walkValue = (node: object, depth: number): string => {
     const pretty = indent > 0;
     const pad = pretty ? " ".repeat(indent * (depth + 1)) : "";
     const closePad = pretty ? " ".repeat(indent * depth) : "";

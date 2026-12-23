@@ -1,0 +1,47 @@
+[mcp-sdk] SEP-2352: stored OAuth credential has no 'issuer' stamp (pre-upgrade storage or provider not round-tripping the value). SEP-2352 isolation is inactive for this read; ensure your provider round-trips the issuer field.
+**Fenêtre d'abord.** Elle n'est ni dans `Onboarding.tsx` ni dans son CSS : c'est `AnalysisWindow.tsx`, affichée par `Start.tsx`, et les deux sont propres dans git.
+
+- **Masquage (c) :** au dernier commit, c'est un bloc `position: fixed` de 1040 px maximum, posé par-dessus la page. Dans l'arbre actuel, `global.css` a perdu tous les styles `.analysis-*` (56 lignes → 0), donc la fenêtre n'a plus aucun style.
+- **Disparition (d) :** je ne trouve aucune fermeture automatique dans `Start.tsx`. Dans l'onboarding, en revanche, le bloc « scan en cours » est remplacé dès la réponse. Reproduis sur les deux écrans avant de corriger.
+
+## 1) Fichiers
+
+| | Fichiers |
+|---|---|
+| **À toi maintenant** | `components/app/AnalysisWindow.tsx`, `pages/app/Start.tsx`, `tests/e2e/analysis-window.spec.ts`, et un nouveau `components/app/AnalysisWindow.css` importé par le composant (comme `Dock.css`) |
+| **À toi pour l'IA** | nouveaux `apps/api/src/scan-ai.ts` et `apps/api/test/scan-ai.test.ts` |
+| **Réservés** | `Onboarding.tsx`, `onboarding-protocol.css`, `routes/onboarding.ts`, `global.css`, `routes/audits.ts`, `scan-service.ts`, `scan-worker.ts` |
+
+Je ne vois pas si une autre session édite les fichiers réservés. **Demande à l'utilisateur** avant d'y toucher. S'il confirme que personne n'y travaille, tu peux prendre `Onboarding.tsx` et son CSS.
+
+## 2) Comportement de la fenêtre
+
+- **Pendant le scan :** un panneau **dans la page**, sous le formulaire. Plus de portail ni de `position: fixed`, donc rien n'est masqué.
+- **À la fin :** il **reste affiché**, sans fermeture ni réduction automatique. Les étapes se replient en résumé : verdict, échecs, avertissements, durée et « Voir le rapport complet ».
+- **Réduire :** un bouton le ramène à une barre d'une ligne (adresse, état, durée), qui se rouvre au clic. Échap réduit, sans fermer.
+- **Fermer :** uniquement avec la croix. Le rapport reste dans la page.
+- **Erreur :** le panneau reste ouvert, avec le vrai message et « Réessayer ».
+- **Accessibilité :** `role="region"` au lieu de `dialog`, fin du scan annoncée en `aria-live="polite"`, `prefers-reduced-motion` respecté. Retire le texte « derrière cette fenêtre ».
+
+**Preuve E2E, desktop et mobile :** le panneau ne recouvre ni le formulaire ni le rapport, est encore visible 5 s après la fin, se réduit et se rouvre, et ne se ferme qu'à la croix. Garde les assertions existantes. Tu as mon accord pour lancer ce seul fichier E2E, sur des ports dédiés :
+
+```bash
+E2E_WEB_PORT=5274 E2E_API_PORT=8888 pnpm test:e2e tests/e2e/analysis-window.spec.ts
+```
+
+## 3) Ordre
+
+1. **Finis T1**, sans laisser le correctif à moitié fait.
+2. **(c) + (d) ensemble**, c'est le même composant. Fais **T3** juste après : d'autres styles ont pu disparaître de `global.css`.
+3. **(a) Playwright.** Il sert déjà aux tests E2E, et le scan a déjà un moteur de rendu navigateur. Il manque des parcours réels pendant le scan. Pars de `scenario.ts`, `browser-scenario.ts` et `scenario-spec.ts`, sans créer un second moteur. Envoie-moi un plan d'une page avant de coder.
+4. **(b) IA**, qui dépend de (a) :
+   - L'IA lit la page et **propose** des parcours humains. `scenario-spec` les valide, le navigateur les exécute, puis l'IA explique les résultats.
+   - Elle ne décide **jamais** d'un PASS ou d'un FAIL : constats mesurés et interprétation restent séparés.
+   - Aucune action destructive par défaut. Le contenu des pages est une donnée, pas une instruction.
+   - Quota et délai sont bornés. Si l'IA est indisponible, le scan aboutit quand même et le signale.
+
+**À demander à l'utilisateur :**
+- Sur quel écran a-t-il vu la fenêtre disparaître : `/app/start` ou l'onboarding ?
+- « Intégration Playwright » : des parcours exécutés pendant les scans (mon hypothèse), ou plus de tests du dépôt ?
+
+T2 passe après ces chantiers.

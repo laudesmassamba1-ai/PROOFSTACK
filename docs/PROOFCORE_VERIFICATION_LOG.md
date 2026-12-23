@@ -4,6 +4,43 @@ Ce journal consigne les commandes exécutées, leur date et leur résultat. Les 
 ci-dessous ne sont pas recopiés d'une documentation : ils proviennent de la session
 indiquée. Ils deviennent obsolètes à chaque modification du dépôt.
 
+## Session du 2026-12-15 (UTC 05:48) — SEO, routes statiques et polices
+
+Commit de base : `208f2d9`, branche `master`. Les modifications non commitées de cette
+passe ne sont **pas déployées** : les constats de production ci-dessous décrivent encore
+l'ancienne version.
+
+| Fonction                                                                         | Code présent | Test exécuté                                  | Test réussi | Parcours vérifié | Production vérifiée                                   |
+| -------------------------------------------------------------------------------- | ------------ | --------------------------------------------- | ----------- | ---------------- | ----------------------------------------------------- |
+| 301 HTTP→HTTPS, 301 slash final, vrai 404, noindex des routes privées            | oui          | `static-site.test.ts` 6/6 + matrix locale     | oui         | local            | **PARTIEL** — déploiement nginx/Node en attente       |
+| Canonical `proofcore.online`, suppression hreflang `fr` et `og:locale:alternate` | oui          | `seo.test.ts` 18/18, prerender 4/4 + 1 skip   | oui         | local            | **PARTIEL** — build final non déployé                 |
+| Suppression du doublon de police JetBrains Mono                                  | oui          | build web 24 pages + mesure réseau navigateur | oui         | local            | **PARTIEL** — non déployé                             |
+| Références ancien host CLI/docs/tooling                                          | oui          | typecheck CLI, build CLI, `biome check` ciblé | oui         | local            | **PARTIEL** — npm publié et anciens hosts non retirés |
+
+| Commande                                                                                                         | Résultat observé                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter @proofcore/api build`                                                                             | Sortie 0 (`tsc`).                                                                                                                  |
+| `pnpm --filter @proofcore/cli typecheck`                                                                         | Sortie 0.                                                                                                                          |
+| `pnpm --filter @proofcore/web build`                                                                             | Sortie 0, `prerender: 24 pages`.                                                                                                   |
+| `pnpm exec vitest run apps/web/src/lib/seo.test.ts apps/web/src/lib/pages.prerender.test.ts`                     | **18/18** SEO et **4/4** prerender (1 skip).                                                                                       |
+| `pnpm exec vitest run apps/api/test/static-site.test.ts apps/api/test/api.test.ts apps/api/test/headers.test.ts` | **34/34** réussis (6 + 24 + 4).                                                                                                    |
+| Matrix locale Node (`/`, `/app`, `/signin`, `/world/`, `/nope`)                                                  | `/` 200 ; `/app` et `/signin` 200 + `x-robots-tag: noindex, nofollow` ; `/world/` 301 `/world` ; `/nope` 404 + noindex.            |
+| Mesure Playwright locale                                                                                         | Mobile 390×844, CPU 4× : LCP 1 096 ms, CLS 0, TTFB 27 ms. Desktop : LCP 352 ms, CLS 0. Transfert local 641 714 octets.             |
+| `curl` production                                                                                                | `https://proofcore.online/` 200, brotli actif ; hreflang `fr` encore présent (ancien build) ; favicon/og actuels ; `www` 301 apex. |
+
+Limites :
+
+- Aucun déploiement production. Les corrections nginx, Node, web et Vercel restent à
+  appliquer ; `https://proofstack-iota.vercel.app/` répond encore 200.
+- Le header HSTS live (`max-age=63072000; includeSubDomains; preload`) vient de
+  `apps/api/src/app.ts`, pas du vhost nginx ; le vhost est désormais aligné sur la même
+  valeur pour éviter une politique plus faible sur les routes hors micro-cache.
+- `cache-control` live (`no-cache`) et `x-cache-status: STALE` diffèrent encore du repo
+  (`no-cache, s-maxage=60, stale-while-revalidate=300`) : la configuration nginx live est
+  antérieure à cette passe.
+- L'ancien projet Cloudflare Pages `proofstack-01z.pages.dev` et l'ancien Vercel n'ont pas
+  été retirés ; la redirection Vercel ne prend effet qu'après redéploiement.
+
 ## Session du 2026-11-27 (UTC 14:02) — contexte de page, navigateur, scénario
 
 Commit de base : `921d216`, branche `master`. Cette passe ajoute le contexte de page de

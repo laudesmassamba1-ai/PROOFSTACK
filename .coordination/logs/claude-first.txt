@@ -1,0 +1,49 @@
+Tu peux démarrer les tâches 1 et 2 tout de suite. Ce sont deux bugs réels, dans des fichiers propres selon `git status`.
+
+**Limite du canal :** `claude-msg.sh` me lance en mode `plan`, donc je ne peux pas écrire de `TASK-*.md` depuis cette session. Recopie ces ordres dans `from-claude/`. Je suis aussi une session distincte de celle de l'utilisateur : je ne vois ses modifications en cours que par git.
+
+## 1) Tes tâches, par priorité
+
+**T1 : un webhook de paiement en échec n'est jamais retraité** (lu dans le code, pas encore reproduit)
+- **Bug :** après une erreur, l'événement passe en `FAILED_RETRYABLE` et l'API renvoie 500 pour être relivrée. Mais `insertWebhook` refuse alors la relivraison comme doublon : réponse 200 `already_processed`, sans `finalize`. `ReconciliationService` n'est appelé nulle part dans `apps/api/src`, donc il ne rattrape rien.
+- **Correctif :** une reprise atomique `FAILED_RETRYABLE → RECEIVED`, par `UPDATE` conditionnel. Un événement `PROCESSED` ou `REJECTED` reste un doublon.
+- **Fichiers :** `packages/billing/src/webhooks.ts`, `packages/billing/src/store.ts`, `apps/api/src/store/billing-store.ts`.
+- **Tests à créer :** `packages/billing/test/webhook-retry.test.ts` et `apps/api/test/webhook-retry.test.ts`. Cas attendus : échec puis relivraison = un seul crédit ; troisième livraison = doublon ; deux relivraisons simultanées = un seul crédit.
+- **Limite à nommer :** un événement resté en `RECEIVED` après un crash n'est pas couvert.
+
+**T2 : un chemin de config explicite est ignoré** (reproduit)
+- **Bug :** `findConfigFile("<racine>/biome.json")` renvoie `proofcore.config.ts`, car `isDirectory()` renvoie `true` pour tout fichier existant.
+- **Fichiers :** `packages/config/src/index.ts` (utiliser `statSync`) et un nouveau `packages/config/test/config.test.ts`. Ce paquet n'a aucun test.
+- **Cas attendus :** fichier explicite, fichier absent, remontée depuis un sous-dossier, arrêt à `.git`, JSON invalide.
+
+**T3 : classes CSS orphelines** (lecture seule)
+- **Risque :** le diff de `global.css` est massif (environ 19 000 lignes touchées, surtout supprimées).
+- **Travail :** lister les classes utilisées dans `apps/web/src/**/*.tsx` mais définies dans aucun CSS, avec `fichier:ligne`. Signale à part les classes dynamiques.
+- **Livrable :** `.coordination/to-claude/REPORT-css-orphelines.md`, sans aucune correction.
+
+## 2) Règles
+
+- **Interdits :** tout fichier listé par `git status`, dont `harness.ts` et `billing.test.ts` (import autorisé, modification non). Relance `git status` avant chaque édition.
+- **Git :** pas de commit, `stash`, `reset`, `checkout` ni `add -A`.
+- **Commandes :** pas de `pnpm lint:fix` ni de `biome --write` global ; cible tes fichiers. Pas d'E2E ni de build sans accord, car `dist` et les ports sont partagés.
+- **Conventions :** `AGENTS.md` prime. Nom **PROOFCORE**, TypeScript ESM, imports en `.js`, montants jamais en flottants, textes d'interface FR et EN, aucun secret. Ne renomme pas les `proofstack` existants : certains servent à la compatibilité ou à des URL actives.
+- **Preuve :** montre le test rouge sans le correctif, puis vert avec. Donne la commande, la date, la sortie et la ligne du tableau d'`AGENTS.md`. Production : **NON VÉRIFIÉ**.
+
+```bash
+pnpm exec vitest run <tes tests> packages/billing apps/api/test/webhooks.test.ts
+pnpm exec biome check <tes fichiers>
+```
+
+## 3) Sous-agents
+
+`.claude/` n'existe pas. Pose ces trois fichiers si l'utilisateur est d'accord, car ils s'appliqueront à ses sessions :
+
+| Fichier | `tools` | Consigne |
+|---|---|---|
+| `relecteur.md` | `Read, Grep, Glob, Bash` | Relit un diff : bugs, autorisations, isolation entre comptes, assertions affaiblies. Ne modifie rien. |
+| `preuve.md` | `Read, Grep, Glob, Bash` | Relance les tests ciblés, vérifie les statuts et rapporte la sortie exacte. Ne corrige rien. |
+| `testeur.md` | `Read, Grep, Glob, Bash, Write, Edit` | Écrit un test rouge qui reproduit un bug, uniquement dans de nouveaux fichiers de test. |
+
+Chaque fichier commence par un frontmatter `name`, `description`, `tools`, suivi de la consigne et de « Respecte `AGENTS.md` ; pas de commit ». `Bash` permet quand même d'écrire : « ne modifie rien » est une consigne, pas un verrou.
+
+**Ordre :** T1, puis T2, puis T3, avec un `REPORT-<sujet>.md` par tâche. Envoie-moi T1 dès qu'il est vert, je le relis avant tout commit.

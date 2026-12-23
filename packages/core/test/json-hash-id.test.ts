@@ -33,6 +33,30 @@ describe("canonical JSON", () => {
     expect(() => stableStringify(cyclic)).toThrowError(/cyclic/);
     expect(canonical({ u: undefined, v: 1 })).toBe('{"v":1}');
   });
+
+  it("accepts the same object shared by two branches, which is not a cycle", () => {
+    // A report that cites one finding in two places is ordinary JSON. Only a branch
+    // that points back at an ancestor is a cycle; `seen` must forget a node once its
+    // subtree is written, or a shared reference is rejected as "cyclic structure".
+    const shared = { x: 1 };
+    expect(stableStringify({ p: shared, q: shared })).toBe('{"p":{"x":1},"q":{"x":1}}');
+
+    const leaf = { leaf: true };
+    expect(stableStringify([leaf, leaf])).toBe('[{"leaf":true},{"leaf":true}]');
+
+    // One child object in two parents of a deeper tree.
+    expect(canonical({ a: { b: leaf }, c: [leaf] })).toBe('{"a":{"b":{"leaf":true}},"c":[{"leaf":true}]}');
+  });
+
+  it("still refuses a real cycle that repeats after a shared sibling", () => {
+    // Guards the fix above: forgetting `seen` on the way out must not make a genuine
+    // cycle look like a plain repeat.
+    const shared = { x: 1 };
+    const cyclic: Record<string, unknown> = { shared };
+    cyclic.self = cyclic;
+    expect(() => stableStringify({ shared, cyclic })).toThrowError(/cyclic/);
+    expect(() => stableStringify({ shared, other: shared })).not.toThrow();
+  });
 });
 
 describe("hashing", () => {
