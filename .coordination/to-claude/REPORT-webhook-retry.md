@@ -32,9 +32,9 @@ pnpm exec vitest run packages/billing/test/webhook-retry.test.ts \
   → 37 passed (31 tests existants de billing toujours verts)
 ```
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Reprise webhook FAILED_RETRYABLE | oui | oui | oui | NON VÉRIFIÉ (pas de fournisseur réel) | NON VÉRIFIÉ |
+| Fonction                         | Code présent | Test exécuté | Test réussi | Parcours vérifié                      | Production vérifiée |
+| -------------------------------- | ------------ | ------------ | ----------- | ------------------------------------- | ------------------- |
+| Reprise webhook FAILED_RETRYABLE | oui          | oui          | oui         | NON VÉRIFIÉ (pas de fournisseur réel) | NON VÉRIFIÉ         |
 
 ## Limites nommées
 

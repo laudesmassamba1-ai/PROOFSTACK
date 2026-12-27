@@ -10,14 +10,14 @@ rectangle vide. Le flux ne transportait aucune image.
 
 ## La chaîne livrée
 
-| Fichier | Changement |
-| --- | --- |
-| `packages/core/src/page-scan.ts` | `PageRenderer.render` peut renvoyer `screenshot` ; `ScanResult` le porte. La photo n'est pas liée à `renderedIsRicher` : une page déjà lisible mérite sa photo |
-| `apps/api/src/local-renderer.ts` | capture JPEG qualité 62, plafonnée à 300 Ko, en `data:image/jpeg;base64,…` |
-| `apps/api/src/routes/audits.ts` | émet `{ type: "view", url, screenshot }` **avant** le verdict, donc pendant le calcul |
-| `apps/web/src/lib/scanStream.ts` | nouveau callback `onView` |
-| `apps/web/src/pages/app/Start.tsx` | garde la photo dans l'état `live` |
-| `apps/web/src/components/app/AnalysisWindow.tsx` + `.css` | affiche la photo (`img.analysis-shot`) ; le cadre devient le repli |
+| Fichier                                                   | Changement                                                                                                                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/page-scan.ts`                          | `PageRenderer.render` peut renvoyer `screenshot` ; `ScanResult` le porte. La photo n'est pas liée à `renderedIsRicher` : une page déjà lisible mérite sa photo |
+| `apps/api/src/local-renderer.ts`                          | capture JPEG qualité 62, plafonnée à 300 Ko, en `data:image/jpeg;base64,…`                                                                                     |
+| `apps/api/src/routes/audits.ts`                           | émet `{ type: "view", url, screenshot }` **avant** le verdict, donc pendant le calcul                                                                          |
+| `apps/web/src/lib/scanStream.ts`                          | nouveau callback `onView`                                                                                                                                      |
+| `apps/web/src/pages/app/Start.tsx`                        | garde la photo dans l'état `live`                                                                                                                              |
+| `apps/web/src/components/app/AnalysisWindow.tsx` + `.css` | affiche la photo (`img.analysis-shot`) ; le cadre devient le repli                                                                                             |
 
 ## Preuve
 
@@ -32,12 +32,12 @@ E2E_WEB_PORT=5274 E2E_API_PORT=8888 pnpm test:e2e tests/e2e/analysis-window.spec
 pnpm build:packages && tsc apps/api                          → 0 erreur
 ```
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| --- | --- | --- | --- | --- | --- |
-| Photo de page portée par le scan | oui | oui | oui | unitaire | NON VÉRIFIÉ |
-| Capture réelle par Chromium | oui | oui | oui | navigateur réel | NON VÉRIFIÉ |
-| Événement `view` dans le flux | oui | non | non | NON VÉRIFIÉ | NON VÉRIFIÉ |
-| Affichage de la photo dans le panneau | oui | non | non | NON VÉRIFIÉ | NON VÉRIFIÉ |
+| Fonction                              | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
+| ------------------------------------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
+| Photo de page portée par le scan      | oui          | oui          | oui         | unitaire         | NON VÉRIFIÉ         |
+| Capture réelle par Chromium           | oui          | oui          | oui         | navigateur réel  | NON VÉRIFIÉ         |
+| Événement `view` dans le flux         | oui          | non          | non         | NON VÉRIFIÉ      | NON VÉRIFIÉ         |
+| Affichage de la photo dans le panneau | oui          | non          | non         | NON VÉRIFIÉ      | NON VÉRIFIÉ         |
 
 ## Limites nommées
 

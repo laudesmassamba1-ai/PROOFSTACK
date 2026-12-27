@@ -36,13 +36,13 @@ pnpm build:packages && tsc -p apps/api --noEmit                 → 0 erreur
 npx biome check (3 fichiers)                                     → 0 erreur
 ```
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| --- | --- | --- | --- | --- | --- |
-| Événement `view` dans le flux | oui | oui | oui | API (renderer injecté) | NON VÉRIFIÉ |
-| Aucune image sans renderer | oui | oui | oui | API | NON VÉRIFIÉ |
-| Affichage de la photo dans le panneau | oui | oui | oui | E2E desktop + mobile | NON VÉRIFIÉ |
-| Une ligne par famille de contrôles | oui | oui | oui | API | NON VÉRIFIÉ |
-| Capture réelle par Chromium | oui | oui | oui | navigateur réel (test API) | NON VÉRIFIÉ |
+| Fonction                              | Code présent | Test exécuté | Test réussi | Parcours vérifié           | Production vérifiée |
+| ------------------------------------- | ------------ | ------------ | ----------- | -------------------------- | ------------------- |
+| Événement `view` dans le flux         | oui          | oui          | oui         | API (renderer injecté)     | NON VÉRIFIÉ         |
+| Aucune image sans renderer            | oui          | oui          | oui         | API                        | NON VÉRIFIÉ         |
+| Affichage de la photo dans le panneau | oui          | oui          | oui         | E2E desktop + mobile       | NON VÉRIFIÉ         |
+| Une ligne par famille de contrôles    | oui          | oui          | oui         | API                        | NON VÉRIFIÉ         |
+| Capture réelle par Chromium           | oui          | oui          | oui         | navigateur réel (test API) | NON VÉRIFIÉ         |
 
 ## Limites nommées
 

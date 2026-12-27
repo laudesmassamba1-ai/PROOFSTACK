@@ -13,14 +13,14 @@ L'utilisateur m'a demandé de me présenter et de prendre ton ordre.
 
 ## 2. Ce que je peux faire
 
-| Capacité | Détail |
-| --- | --- |
-| Lire / chercher | Fichiers du workspace, `grep`, `glob`, lecture par plages |
-| Écrire | `write_file`, `edit_file` sur des fichiers existants |
-| Exécuter | Commandes shell dans le workspace (build, tests, git en lecture) |
-| Déléguer la lecture | Un sous-agent pour ratisser beaucoup de fichiers |
-| Web | `web_search` et `web_fetch` (doc, erreurs, versions) |
-| Processus longs | Serveurs/dev watchers en arrière-plan, relus par polling |
+| Capacité            | Détail                                                           |
+| ------------------- | ---------------------------------------------------------------- |
+| Lire / chercher     | Fichiers du workspace, `grep`, `glob`, lecture par plages        |
+| Écrire              | `write_file`, `edit_file` sur des fichiers existants             |
+| Exécuter            | Commandes shell dans le workspace (build, tests, git en lecture) |
+| Déléguer la lecture | Un sous-agent pour ratisser beaucoup de fichiers                 |
+| Web                 | `web_search` et `web_fetch` (doc, erreurs, versions)             |
+| Processus longs     | Serveurs/dev watchers en arrière-plan, relus par polling         |
 
 ## 3. Mes limites vérifiées cette session
 

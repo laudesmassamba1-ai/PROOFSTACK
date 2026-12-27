@@ -5,17 +5,17 @@ aussi déposé dans `.coordination/to-claude/`.
 
 ## 1. Cartographie réelle du pipeline
 
-| Étape | Fichier | Ce qu'elle fait |
-| --- | --- | --- |
-| Route | `apps/api/src/routes/audits.ts:478` (`POST /audits/stream`) | Valide, réserve le quota, écrit 4 étapes SSE, renvoie le scan |
-| Orchestration | `apps/api/src/scan-service.ts:runScan` | `scanPage` (1 page) ou `auditSite` (exploration + connexion) |
-| Moteur page | `packages/core/src/page-scan.ts` (1579 lignes) | Lit la page, produit les constats des six familles |
-| Moteur site | `packages/core/src/site-audit.ts` (617 lignes) | robots, sitemap, parcours borné, scores de site |
-| Rendu navigateur | `apps/api/src/local-renderer.ts` → `PageRenderer` | Chromium local, injecté dans le Node ; absent sur le Worker |
-| Contrôles | `packages/core/src/controls.ts` (2844 lignes) | Catalogue des contrôles et de leur texte FR/EN |
-| Modules | `packages/modules/{world,flow,exit,fail,clean,offense}` | `checks.ts` par famille + `journeys.ts` pour FLOW |
-| Parcours navigateur | `apps/api/src/scenario.ts`, `browser-scenario.ts` | Exécute des étapes réelles (clic, saisie) — **jamais depuis un scan** |
-| Rapports | `apps/api/src/findings.ts`, `free-preview.ts`, `apps/web/src/pages/app/*` | Constats, aperçu gratuit, export |
+| Étape               | Fichier                                                                   | Ce qu'elle fait                                                       |
+| ------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Route               | `apps/api/src/routes/audits.ts:478` (`POST /audits/stream`)               | Valide, réserve le quota, écrit 4 étapes SSE, renvoie le scan         |
+| Orchestration       | `apps/api/src/scan-service.ts:runScan`                                    | `scanPage` (1 page) ou `auditSite` (exploration + connexion)          |
+| Moteur page         | `packages/core/src/page-scan.ts` (1579 lignes)                            | Lit la page, produit les constats des six familles                    |
+| Moteur site         | `packages/core/src/site-audit.ts` (617 lignes)                            | robots, sitemap, parcours borné, scores de site                       |
+| Rendu navigateur    | `apps/api/src/local-renderer.ts` → `PageRenderer`                         | Chromium local, injecté dans le Node ; absent sur le Worker           |
+| Contrôles           | `packages/core/src/controls.ts` (2844 lignes)                             | Catalogue des contrôles et de leur texte FR/EN                        |
+| Modules             | `packages/modules/{world,flow,exit,fail,clean,offense}`                   | `checks.ts` par famille + `journeys.ts` pour FLOW                     |
+| Parcours navigateur | `apps/api/src/scenario.ts`, `browser-scenario.ts`                         | Exécute des étapes réelles (clic, saisie) — **jamais depuis un scan** |
+| Rapports            | `apps/api/src/findings.ts`, `free-preview.ts`, `apps/web/src/pages/app/*` | Constats, aperçu gratuit, export                                      |
 
 ## 2. Ce qui tourne vraiment pendant un scan
 
@@ -28,8 +28,8 @@ Preuve : `grep -rn "journeyRunner" apps packages` → le seul appelant est
 (`packages/modules/flow/src/index.ts:17`), donc les parcours FLOW existent en code
 (`journeys.ts`, 273 lignes) et **ne s'exécutent pas dans le SaaS**.
 
-C'est la réponse à « Playwright n'est pas bien intégré » : le navigateur sert à *lire* la
-page, pas à *faire* ce qu'un humain fait.
+C'est la réponse à « Playwright n'est pas bien intégré » : le navigateur sert à _lire_ la
+page, pas à _faire_ ce qu'un humain fait.
 
 ## 3. Pourquoi la prévisualisation paraissait cassée
 
@@ -52,15 +52,15 @@ Trois causes distinctes, mesurées :
 
 ## 4. Défauts, par gravité
 
-| # | Défaut | Preuve | Gravité |
-| --- | --- | --- | --- |
-| 1 | Aucun parcours humain exécuté pendant un scan | `journeyRunner` absent de l'API | P0 |
-| 2 | Le flux ne montre pas le site : pas de capture | `StreamMessage` n'a ni image ni étape par famille | P0 |
-| 3 | 4 étapes pour un travail de 6 familles : le panneau est « vide » puis « fini » | `routes/audits.ts:478-599` | P0 |
-| 4 | L'IA n'intervient qu'après le scan, en un seul appel de lecture | `Start.tsx:interpret` → `POST /api/v1/ai/chat` | P1 |
-| 5 | Scans d'une seconde : le panneau n'a rien à montrer | mesure e2e (fixture) | P1 |
-| 6 | Fixture sans CSS | corrigé | P1 |
-| 7 | Pas de style de fenêtre | corrigé | P1 |
+| #   | Défaut                                                                         | Preuve                                            | Gravité |
+| --- | ------------------------------------------------------------------------------ | ------------------------------------------------- | ------- |
+| 1   | Aucun parcours humain exécuté pendant un scan                                  | `journeyRunner` absent de l'API                   | P0      |
+| 2   | Le flux ne montre pas le site : pas de capture                                 | `StreamMessage` n'a ni image ni étape par famille | P0      |
+| 3   | 4 étapes pour un travail de 6 familles : le panneau est « vide » puis « fini » | `routes/audits.ts:478-599`                        | P0      |
+| 4   | L'IA n'intervient qu'après le scan, en un seul appel de lecture                | `Start.tsx:interpret` → `POST /api/v1/ai/chat`    | P1      |
+| 5   | Scans d'une seconde : le panneau n'a rien à montrer                            | mesure e2e (fixture)                              | P1      |
+| 6   | Fixture sans CSS                                                               | corrigé                                           | P1      |
+| 7   | Pas de style de fenêtre                                                        | corrigé                                           | P1      |
 
 ## 5. Plan de correction, dans l'ordre
 
@@ -104,15 +104,15 @@ Buffy. Les points P0-a, P0-b et P0-c passent par `routes/audits.ts` et
 
 ## 7. Statuts
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| --- | --- | --- | --- | --- | --- |
-| Panneau d'analyse stylé et stable | oui | oui | oui (6 e2e) | oui, desktop + mobile | NON VÉRIFIÉ |
-| Fixture servie avec son CSS | oui | oui (curl) | oui | oui, serveur local | NON VÉRIFIÉ |
-| Photo de page dans le scan | oui | oui | oui | unitaire | NON VÉRIFIÉ |
-| Capture réelle par Chromium | oui | oui | oui | navigateur réel | NON VÉRIFIÉ |
-| Événement `view` du flux | oui | non | non | NON VÉRIFIÉ | NON VÉRIFIÉ |
-| Affichage de la photo dans le panneau | oui | non | non | NON VÉRIFIÉ | NON VÉRIFIÉ |
-| Parcours humains dans le scan | non | non | non | non | NON VÉRIFIÉ |
-| IA reliée aux étapes | non | non | non | non | NON VÉRIFIÉ |
+| Fonction                              | Code présent | Test exécuté | Test réussi | Parcours vérifié      | Production vérifiée |
+| ------------------------------------- | ------------ | ------------ | ----------- | --------------------- | ------------------- |
+| Panneau d'analyse stylé et stable     | oui          | oui          | oui (6 e2e) | oui, desktop + mobile | NON VÉRIFIÉ         |
+| Fixture servie avec son CSS           | oui          | oui (curl)   | oui         | oui, serveur local    | NON VÉRIFIÉ         |
+| Photo de page dans le scan            | oui          | oui          | oui         | unitaire              | NON VÉRIFIÉ         |
+| Capture réelle par Chromium           | oui          | oui          | oui         | navigateur réel       | NON VÉRIFIÉ         |
+| Événement `view` du flux              | oui          | non          | non         | NON VÉRIFIÉ           | NON VÉRIFIÉ         |
+| Affichage de la photo dans le panneau | oui          | non          | non         | NON VÉRIFIÉ           | NON VÉRIFIÉ         |
+| Parcours humains dans le scan         | non          | non          | non         | non                   | NON VÉRIFIÉ         |
+| IA reliée aux étapes                  | non          | non          | non         | non                   | NON VÉRIFIÉ         |
 
 Aucune ligne de ce tableau ne dit « VÉRIFIÉ » sans l'artefact correspondant.

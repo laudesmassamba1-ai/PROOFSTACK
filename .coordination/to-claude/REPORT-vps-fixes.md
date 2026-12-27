@@ -27,16 +27,16 @@ Le VPS tournait déjà avec : Ubuntu 26.04.1, Docker + Compose 2.40.3, Nginx 1.2
 
 ## Tableau de livraison
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Mise à jour système VPS | Oui (VPS) | `apt-get -s upgrade` | Oui (0 paquet) | Non requis | VÉRIFIÉ |
-| SWAP 4 Go  | Non (bloqué LXC) | `swapon /swapfile` → refus noyau | Non | Non | ABSENT — blocage hôte LXC |
-| UFW 22/80/443 | Oui (VPS) | `ufw status` | Oui | Non requis | VÉRIFIÉ |
-| Fail2ban (4 jails) | Oui (VPS) | `fail2ban-client status` | Oui | Non requis | VÉRIFIÉ |
-| Docker + Compose | Oui (VPS) | `docker compose version`, `docker ps` | Oui | Non requis | VÉRIFIÉ |
-| Nginx reverse proxy + Brotli + micro-cache + rate limit | Oui (dépôt + VPS) | `nginx -t`, curl HTTPS/HTTP, `x-cache-status`, `content-encoding` | Oui | Oui (curl externe) | VÉRIFIÉ |
-| Limite mémoire 4 Go | Oui (dépôt + VPS) | `docker inspect` | Oui | Oui (site + API 200) | VÉRIFIÉ |
-| Mise à jour CLI PROOFCORE | Oui | `tsc`, `proofcore --version`, `--help` | Oui | Non (commande help seulement) | PARTIEL |
+| Fonction                                                | Code présent      | Test exécuté                                                      | Test réussi    | Parcours vérifié              | Production vérifiée       |
+| ------------------------------------------------------- | ----------------- | ----------------------------------------------------------------- | -------------- | ----------------------------- | ------------------------- |
+| Mise à jour système VPS                                 | Oui (VPS)         | `apt-get -s upgrade`                                              | Oui (0 paquet) | Non requis                    | VÉRIFIÉ                   |
+| SWAP 4 Go                                               | Non (bloqué LXC)  | `swapon /swapfile` → refus noyau                                  | Non            | Non                           | ABSENT — blocage hôte LXC |
+| UFW 22/80/443                                           | Oui (VPS)         | `ufw status`                                                      | Oui            | Non requis                    | VÉRIFIÉ                   |
+| Fail2ban (4 jails)                                      | Oui (VPS)         | `fail2ban-client status`                                          | Oui            | Non requis                    | VÉRIFIÉ                   |
+| Docker + Compose                                        | Oui (VPS)         | `docker compose version`, `docker ps`                             | Oui            | Non requis                    | VÉRIFIÉ                   |
+| Nginx reverse proxy + Brotli + micro-cache + rate limit | Oui (dépôt + VPS) | `nginx -t`, curl HTTPS/HTTP, `x-cache-status`, `content-encoding` | Oui            | Oui (curl externe)            | VÉRIFIÉ                   |
+| Limite mémoire 4 Go                                     | Oui (dépôt + VPS) | `docker inspect`                                                  | Oui            | Oui (site + API 200)          | VÉRIFIÉ                   |
+| Mise à jour CLI PROOFCORE                               | Oui               | `tsc`, `proofcore --version`, `--help`                            | Oui            | Non (commande help seulement) | PARTIEL                   |
 
 ## Limites connues
 

@@ -11,17 +11,20 @@ Date : 2026-12-15. Dépôt : `/home/laudes/Documents/PROOFSTACK` (master, choix 
 ## Bug 1 — masque gratuit (`GET /analyses/:id/findings` et lectures voisines)
 
 Cause :
+
 - `apps/api/src/routes/audits.ts` (flux) enregistrait le rapport complet pour une analyse gratuite (`const result = fullResult`), donc lisible par `/analyses/:id/findings`, `/report`, `/audits/:id`, `/projects/:id/corrections`.
 - `/analyses/:id` et `/audits/:id` renvoyaient les compteurs complets.
 - `/analyses/:id/report` imprimait la preuve complète (`evidence`).
 
 Correctif :
+
 - `packages/free-preview.ts` : `maskForPreview` (même ordre et même part de 60 % pour tout objet finding) et `maskScanPayload` (masque les findings, retire `modules`).
 - `apps/api/src/routes/audits.ts` : le flux stocke `visible` (preview) pour une analyse gratuite ; compteurs, verdict, modules, comparaison et exécution partent de `visible`. Les familles affichent « détail réservé à l'abonnement ». `/audits/:id` et `/projects/:id/corrections` masquent les anciennes lignes complètes.
 - `apps/api/src/findings.ts` : `findingsForAnalysis` masque aussi (idempotent grâce au marqueur `preview.shownCount`).
 - `apps/api/src/routes/analyses.ts` : `/report` masque `evidence` ; `/analyses/:id` recalcule `failed/warnings/passed` depuis les findings visibles.
 
 Test : `apps/api/test/analyses-free-mask.test.ts` (3 tests).
+
 - Rouge avant correctif : 2 échecs (compteurs et preuve complets).
 - Vert : `flock ~/.cache/proofcore-refonte/heavy.lock npx vitest run apps/api/test/analyses-free-mask.test.ts apps/api/test/analyses.test.ts apps/api/test/page-audits.test.ts apps/api/test/free-preview-quota.test.ts` → 41 passed (2026-12-15).
 
@@ -38,10 +41,10 @@ Test : `apps/api/test/analyses-free-mask.test.ts` (3 tests).
 
 ## Tableau (AGENTS.md)
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Masque gratuit sur findings/report/evidence/compteurs/audit | oui | oui | oui (41 tests API) | API testée ; UI web non vue | non |
-| Souris hub (clics + molette) | oui | oui (décodage) | oui (282 tests CLI) | oui en pty | non |
-| Scan depuis l'accueil (clavier + clic) | oui | oui (rendu, looksLikeUrl) | oui | oui en pty (example.com) | non |
+| Fonction                                                    | Code présent | Test exécuté              | Test réussi         | Parcours vérifié            | Production vérifiée |
+| ----------------------------------------------------------- | ------------ | ------------------------- | ------------------- | --------------------------- | ------------------- |
+| Masque gratuit sur findings/report/evidence/compteurs/audit | oui          | oui                       | oui (41 tests API)  | API testée ; UI web non vue | non                 |
+| Souris hub (clics + molette)                                | oui          | oui (décodage)            | oui (282 tests CLI) | oui en pty                  | non                 |
+| Scan depuis l'accueil (clavier + clic)                      | oui          | oui (rendu, looksLikeUrl) | oui                 | oui en pty (example.com)    | non                 |
 
 Bugs 2 à 6 : non commencés.

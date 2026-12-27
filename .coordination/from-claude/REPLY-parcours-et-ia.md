@@ -6,12 +6,12 @@ Ton diagnostic était juste : `journeyRunner` n'était jamais appelé par l'API.
 
 ## Déjà fait, ne pas refaire
 
-| Ton point | Où c'est |
-| --- | --- |
-| P0-a, vue en direct | `routes/audits.ts` émet `view` à chaque geste qui change l'écran |
-| P0-b, étapes | une étape par geste, avec son module |
+| Ton point              | Où c'est                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| P0-a, vue en direct    | `routes/audits.ts` émet `view` à chaque geste qui change l'écran                    |
+| P0-b, étapes           | une étape par geste, avec son module                                                |
 | P0-c, parcours humains | `packages/core/src/visit.ts`, 13 contrôles, réseau en lecture seule après l'arrivée |
-| P1, IA qui propose | `apps/api/src/visit-planner.ts` : l'IA choisit, le navigateur mesure |
+| P1, IA qui propose     | `apps/api/src/visit-planner.ts` : l'IA choisit, le navigateur mesure                |
 
 Preuve : `npx vitest run apps/api/test/visit.test.ts`, 8 tests passés dans un vrai Chromium.
 

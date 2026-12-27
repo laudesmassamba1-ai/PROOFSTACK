@@ -213,6 +213,7 @@ export function createProjectKnowledge(
     Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
   };
+  // biome-ignore lint/suspicious/noExplicitAny: PostgREST rows; every caller checks their shape.
   const req = async (path: string, init: RequestInit = {}): Promise<any> => {
     const res = await fetch(`${base}${path}`, {
       ...init,
@@ -274,7 +275,10 @@ export function createProjectKnowledge(
         }));
         const batch = 100;
         for (let i = 0; i < files.length; i += batch) {
-          await req("/pc_project_files", { method: "POST", body: JSON.stringify(files.slice(i, i + batch)) });
+          await req("/pc_project_files", {
+            method: "POST",
+            body: JSON.stringify(files.slice(i, i + batch)),
+          });
         }
       }
 
@@ -282,7 +286,9 @@ export function createProjectKnowledge(
     },
 
     async listSources(workspaceId, projectId) {
-      const rows = await req(`/pc_project_sources?${filtre(workspaceId, projectId)}&select=*&order=created_at.desc`);
+      const rows = await req(
+        `/pc_project_sources?${filtre(workspaceId, projectId)}&select=*&order=created_at.desc`
+      );
       return (Array.isArray(rows) ? rows : []).map((row) => sourceFrom(row));
     },
 
@@ -366,7 +372,10 @@ export function createProjectKnowledge(
         }));
         const batch = 100;
         for (let i = 0; i < payload.length; i += batch) {
-          await req("/pc_ai_audit_files", { method: "POST", body: JSON.stringify(payload.slice(i, i + batch)) });
+          await req("/pc_ai_audit_files", {
+            method: "POST",
+            body: JSON.stringify(payload.slice(i, i + batch)),
+          });
         }
       }
       return { ...auditFrom(row), files };
@@ -374,7 +383,9 @@ export function createProjectKnowledge(
 
     async listAudits(workspaceId, projectId, limit = 20) {
       const max = Math.min(100, Math.max(1, limit));
-      const rows = await req(`/pc_ai_audits?${filtre(workspaceId, projectId)}&select=*&order=created_at.desc&limit=${max}`);
+      const rows = await req(
+        `/pc_ai_audits?${filtre(workspaceId, projectId)}&select=*&order=created_at.desc&limit=${max}`
+      );
       const audits = (Array.isArray(rows) ? rows : []).map((row) => auditFrom(row));
       if (audits.length === 0) return audits;
       const fileRows = await req(
@@ -394,7 +405,9 @@ export function createProjectKnowledge(
       const [sourcesRows, filesRows, auditRows] = await Promise.all([
         req(`/pc_project_sources?${filtre(workspaceId, projectId)}&select=id`),
         req(`/pc_project_files?${filtre(workspaceId, projectId)}&select=id`),
-        req(`/pc_ai_audits?${filtre(workspaceId, projectId)}&select=id,score,scope,created_at,status,findings`),
+        req(
+          `/pc_ai_audits?${filtre(workspaceId, projectId)}&select=id,score,scope,created_at,status,findings`
+        ),
       ]);
       const audits: Row[] = Array.isArray(auditRows) ? auditRows : [];
       const done = audits.filter(
@@ -413,7 +426,8 @@ export function createProjectKnowledge(
         sources: Array.isArray(sourcesRows) ? sourcesRows.length : 0,
         files: Array.isArray(filesRows) ? filesRows.length : 0,
         audits: audits.length,
-        averageScore: scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+        averageScore:
+          scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
         findingsBySeverity: [...parSeverite.entries()]
           .map(([severity, count]) => ({ severity, count }))
           .sort((a, b) => b.count - a.count),

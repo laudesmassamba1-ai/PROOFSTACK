@@ -45,7 +45,9 @@ describe("canonical JSON", () => {
     expect(stableStringify([leaf, leaf])).toBe('[{"leaf":true},{"leaf":true}]');
 
     // One child object in two parents of a deeper tree.
-    expect(canonical({ a: { b: leaf }, c: [leaf] })).toBe('{"a":{"b":{"leaf":true}},"c":[{"leaf":true}]}');
+    expect(canonical({ a: { b: leaf }, c: [leaf] })).toBe(
+      '{"a":{"b":{"leaf":true}},"c":[{"leaf":true}]}'
+    );
   });
 
   it("still refuses a real cycle that repeats after a shared sibling", () => {

@@ -47,8 +47,8 @@ et l'échec qui reste affiché avec « Réessayer ».
   supplémentaires sont plus stricts, aucun cas n'a été retiré.
 - Production : NON VÉRIFIÉ.
 
-| Fonction | Code présent | Test exécuté | Test réussi | Parcours vérifié | Production vérifiée |
-| -------- | ------------ | ------------ | ----------- | ---------------- | ------------------- |
-| Panneau d'analyse non recouvrant | oui | oui | oui | oui (desktop + mobile, ports dédiés) | NON VÉRIFIÉ |
-| Panneau qui reste ouvert à la fin | oui | oui | oui | oui | NON VÉRIFIÉ |
-| Réduction en barre, Échap, relance | oui | oui | oui | oui | NON VÉRIFIÉ |
+| Fonction                           | Code présent | Test exécuté | Test réussi | Parcours vérifié                     | Production vérifiée |
+| ---------------------------------- | ------------ | ------------ | ----------- | ------------------------------------ | ------------------- |
+| Panneau d'analyse non recouvrant   | oui          | oui          | oui         | oui (desktop + mobile, ports dédiés) | NON VÉRIFIÉ         |
+| Panneau qui reste ouvert à la fin  | oui          | oui          | oui         | oui                                  | NON VÉRIFIÉ         |
+| Réduction en barre, Échap, relance | oui          | oui          | oui         | oui                                  | NON VÉRIFIÉ         |

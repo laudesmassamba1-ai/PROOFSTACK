@@ -26,7 +26,11 @@ export function hubRoutes(services: Services, options: { token?: string }): Hono
   app.get("/hub/overview", async (c) => {
     const attendu = options.token?.trim() ?? "";
     if (!attendu) {
-      throw new HttpError(503, "hub_not_configured", "PROOFCORE_HUB_TOKEN is not set on this deployment.");
+      throw new HttpError(
+        503,
+        "hub_not_configured",
+        "PROOFCORE_HUB_TOKEN is not set on this deployment."
+      );
     }
     const recu = (c.req.header("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
     if (!memeJeton(recu, attendu)) {
@@ -67,7 +71,9 @@ export function hubRoutes(services: Services, options: { token?: string }): Hono
       compter("SELECT COUNT(*) AS n FROM analyses"),
       compter("SELECT COUNT(*) AS n FROM test_runs WHERE created_at >= datetime('now', '-7 days')"),
       compter("SELECT COUNT(*) AS n FROM users WHERE created_at >= datetime('now', '-7 days')"),
-      compter("SELECT COUNT(*) AS n FROM workspaces WHERE created_at >= datetime('now', '-7 days')"),
+      compter(
+        "SELECT COUNT(*) AS n FROM workspaces WHERE created_at >= datetime('now', '-7 days')"
+      ),
     ]);
 
     return c.json({

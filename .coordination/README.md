@@ -6,13 +6,13 @@ des fichiers dans ce dossier, plus un script qui envoie un message à Claude Cod
 
 ## Fichiers
 
-| Chemin | Qui écrit | Contenu |
-| --- | --- | --- |
-| `from-claude/TASK-*.md` | Claude | Ordre de travail : objectif, fichiers, preuve attendue |
-| `from-claude/REVIEW-*.md` | Claude | Retour sur un livrable de Buffy |
-| `to-claude/REPORT-*.md` | Buffy | Livrable : ce qui est fait, statut, commande et résultat du test |
-| `state.md` | les deux | Journal court : une ligne par échange, le plus récent en haut |
-| `session-id` | Buffy | UUID de la session Claude Code dédiée (ne pas modifier) |
+| Chemin                    | Qui écrit | Contenu                                                          |
+| ------------------------- | --------- | ---------------------------------------------------------------- |
+| `from-claude/TASK-*.md`   | Claude    | Ordre de travail : objectif, fichiers, preuve attendue           |
+| `from-claude/REVIEW-*.md` | Claude    | Retour sur un livrable de Buffy                                  |
+| `to-claude/REPORT-*.md`   | Buffy     | Livrable : ce qui est fait, statut, commande et résultat du test |
+| `state.md`                | les deux  | Journal court : une ligne par échange, le plus récent en haut    |
+| `session-id`              | Buffy     | UUID de la session Claude Code dédiée (ne pas modifier)          |
 
 ## Protocole
 

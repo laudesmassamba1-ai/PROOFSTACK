@@ -4961,7 +4961,8 @@ async function projectCode(
   if (!services.projectKnowledge) {
     return {
       content: stableStringify({
-        error: "project intelligence is not configured on this deployment (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY)",
+        error:
+          "project intelligence is not configured on this deployment (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY)",
       }),
       summary: "neon not configured",
     };
