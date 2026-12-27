@@ -31,10 +31,10 @@ The creator's read-only operations console lives at `/app/admin`: users, workspa
 subscriptions, payments, runs and webhook delivery. It is gated by the API's
 `ADMIN_EMAILS` allowlist, which is empty by default and disables the page.
 
-Live: [proofcore.online](https://proofcore.online) for the web app, with `/api/*`,
-`/v1/*` and `/health` proxied to the
-[Cloudflare Worker](https://proofcore-api.laudesmassamba1.workers.dev) so session
-cookies stay same-origin. The Worker uses D1 (`proofcore`), migrations applied.
+Live: [proofcore.online](https://proofcore.online) serves the web app and the API from the
+same origin, on the VPS (see `docs/deployment/VPS_RUNBOOK.md`). The CLI and the desktop app
+use that address by default. The former Cloudflare Worker still answers with its own
+database: accounts and sessions are not shared between the two.
 
 The historical Vercel host (`proofstack-iota.vercel.app`) still answers for now. It is
 not the canonical origin and is being retired; every canonical, sitemap entry and API

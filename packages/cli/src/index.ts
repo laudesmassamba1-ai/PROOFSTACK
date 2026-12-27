@@ -26,7 +26,6 @@ import {
   allControls,
   auditSite,
   controlFor,
-  iso,
   Logger,
   ProofCoreError,
   scanPage,
@@ -64,11 +63,20 @@ import { mapArchitecture } from "./code-tools.js";
 import { runCrowd } from "./crowd.js";
 import { evaluate, findInstalls, inspectMachine, summarize } from "./doctor-env.js";
 import { effortProfile, parseEffort, subagentPrompt } from "./effort.js";
+import {
+  closestCommand,
+  commandHelp,
+  fullHelp,
+  type HelpPaint,
+  isKnownCommand,
+  shortHelp,
+} from "./help.js";
 import { HUB_COMMANDS, hubWebPath, runHub } from "./hub.js";
 import { manualPlainText } from "./hub-manual.js";
 import type { HubTheme } from "./hub-render.js";
 import { buildHubSnapshot, type HubCloud } from "./hub-state.js";
 import { HubTui } from "./hub-tui.js";
+import { cliLang, tr } from "./lang.js";
 import {
   appModeCommand,
   browserPathCandidates,
@@ -88,6 +96,7 @@ import {
 } from "./memory.js";
 import { assembleProviders, blockingSafetyWarnings } from "./providers.js";
 import { describeSandbox, runInSandbox } from "./sandbox.js";
+import { type ReportPaint, renderFamilies, renderFindings } from "./scan-report.js";
 import {
   describeSyncError,
   saveScanRun,
@@ -250,19 +259,20 @@ async function main(argv: string[]): Promise<number> {
   // `proofcore <command> --help` is a help request, not a usage error: it prints that
   // command's help and exits 0. Before this, `init --help` treated "--help" as a project
   // name and `report --help` failed with exit 64 — a script probing for help saw a
-  // failure. `mcp` and `scan` print their own help and are skipped here.
+  // failure. `mcp` prints its own help and is skipped here.
   if (
     command !== undefined &&
     (args.includes("--help") || args.includes("-h")) &&
     command !== "mcp" &&
-    command !== "scan" &&
-    command !== "check" &&
     command !== "help" &&
     command !== "--help" &&
     command !== "-h"
   ) {
-    printCommandHelp(flags, command);
-    return 0;
+    if (command === "audit") {
+      printAuditHelp(flags);
+      return 0;
+    }
+    return printCommandHelp(flags, command);
   }
 
   const cwdCommands = new Set([
@@ -328,9 +338,12 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case "--help":
     case "-h":
-    case "help":
-      printHelp(flags);
+    case "help": {
+      const topic = args.find((arg) => !arg.startsWith("-"));
+      if (topic) return printCommandHelp(flags, topic);
+      printHelp(flags, args.includes("--all"));
       return 0;
+    }
     case "--version":
     case "-v":
     case "version": {
@@ -458,93 +471,51 @@ async function main(argv: string[]): Promise<number> {
     case "complete":
       return commandComplete(flags, args);
     default:
-      err(flags, `Unknown command: ${command}`);
-      printHelp(flags);
+      printUnknownCommand(flags, command);
       return 64;
   }
 }
 
-/**
- * The help of one command.
- *
- * It is deliberately short: the command's own usage line and the flags it consumes. The
- * full catalogue stays in `proofcore --help`, so a person who asked about one command is
- * not handed the whole manual.
- */
-function printCommandHelp(flags: GlobalFlags, command: string): void {
-  const usage: Record<string, string[]> = {
-    init: [
-      "proofcore init [project-name] [--yes]",
-      "",
-      "Creates proofcore.config.ts in the current directory, guided in a terminal.",
-      "  --yes   accept the defaults without asking",
-    ],
-    doctor: [
-      "proofcore doctor",
-      "",
-      "Checks the runtime, the configuration file and each module's wiring.",
-    ],
-    validate: [
-      "proofcore validate",
-      "",
-      "Validates proofcore.config strictly and exits: 0 valid, 2 invalid.",
-    ],
-    test: [
-      "proofcore test [--module <id>] [--only <fragment>] [--seed <n>]",
-      "",
-      "Runs the enabled modules against the configured target.",
-      "  --module  world | flow | exit — run one module",
-      "  --only    restrict to cases whose id, category or name matches",
-      "  --seed    deterministic seed for the run",
-    ],
-    report: [
-      "proofcore report [json|junit|html|text]",
-      "",
-      "Renders the last stored run. The format defaults to text.",
-    ],
-    scan: [
-      "proofcore scan <url> [--crawl] [--only fail,clean,offense]",
-      "",
-      "Every module on one page, or on the whole site with --crawl.",
-    ],
-    module: [
-      "proofcore module world|flow|exit [test options]",
-      "proofcore module fail|clean|offense <url>",
-      "",
-      "Runs one module: the engine modules against the configured product, the audit",
-      "modules against an address.",
-    ],
-    modules: ["proofcore modules", "", "Shows the local module wiring and run commands."],
-    status: ["proofcore status", "", "One-shot cloud status for the signed-in account."],
-    login: ["proofcore login [--device]", "", "Signs in and stores the session."],
-    logout: ["proofcore logout", "", "Removes the stored session."],
-    sync: ["proofcore sync", "", "Uploads the last run to the API."],
-    projects: ["proofcore projects", "", "Lists the projects of the signed-in account."],
-    config: [
-      "proofcore config pull",
-      "",
-      "Downloads the project configuration from the web into this repository.",
-    ],
-    ai: [
-      "proofcore ai <status|tools|ask|agent>",
-      "",
-      "MCP servers, AI providers and external agents.",
-    ],
-    map: ["proofcore map [dir]", "", "Architecture as a Mermaid dependency diagram."],
-    index: ["proofcore index", "", "Builds the local semantic index of this repository."],
-    check: ["proofcore check <url>", "", "FAIL and CLEAN on one address, in one run."],
-    audit: ["proofcore audit fail|clean <url>", "", "One audit module on one address."],
-    ui: ["proofcore ui", "", "Full-screen terminal console (login, projects, runs, billing)."],
-    update: ["proofcore update", "", "Updates this installation to the latest release."],
+function reportPaint(flags: GlobalFlags): ReportPaint {
+  return {
+    ...helpPaint(flags),
+    ok: (text) => green(flags, text),
+    warn: (text) => yellow(flags, text),
+    error: (text) => red(flags, text),
   };
-  const lines = usage[command];
-  out(flags, bold(flags, `proofcore ${command}`));
-  out(flags, "");
+}
+
+function helpPaint(flags: GlobalFlags): HelpPaint {
+  return {
+    bold: (text) => bold(flags, text),
+    dim: (text) => dim(flags, text),
+    accent: (text) => cyan(flags, text),
+  };
+}
+
+/** The help of one command. A name that does not exist is a typing mistake, not a help page. */
+function printCommandHelp(flags: GlobalFlags, command: string): number {
+  const lines = commandHelp(command, helpPaint(flags));
   if (!lines) {
-    out(flags, `No detailed help for "${command}". Run \`proofcore --help\` for the catalogue.`);
-    return;
+    if (isKnownCommand(command)) {
+      printHelp(flags, false);
+      return 0;
+    }
+    printUnknownCommand(flags, command);
+    return 64;
   }
-  for (const line of lines) out(flags, line);
+  stdout.write(`${lines.join("\n")}\n`);
+  return 0;
+}
+
+/** Three lines: what was wrong, what was probably meant, where the list is. */
+function printUnknownCommand(flags: GlobalFlags, command: string): void {
+  err(flags, red(flags, tr(`Commande inconnue : ${command}`, `Unknown command: ${command}`)));
+  const near = closestCommand(command);
+  if (near) {
+    err(flags, `${tr("Vouliez-vous dire", "Did you mean")} ${cyan(flags, `proofcore ${near}`)} ?`);
+  }
+  err(flags, dim(flags, `${tr("Liste des commandes", "List of commands")} : proofcore help --all`));
 }
 
 async function commandInit(flags: GlobalFlags, args: string[]): Promise<number> {
@@ -553,8 +524,23 @@ async function commandInit(flags: GlobalFlags, args: string[]): Promise<number> 
     existsSync(path)
   );
   if (existing) {
-    err(flags, red(flags, `A configuration already exists: ${existing}`));
-    err(flags, "Refusing to overwrite it. Delete it first if you want a fresh start.");
+    err(
+      flags,
+      red(
+        flags,
+        tr(
+          `Une configuration existe déjà : ${existing}`,
+          `A configuration already exists: ${existing}`
+        )
+      )
+    );
+    err(
+      flags,
+      tr(
+        "Elle n'a pas été modifiée. Supprimez-la d'abord pour repartir de zéro.",
+        "Refusing to overwrite it. Delete it first if you want a fresh start."
+      )
+    );
     return 1;
   }
 
@@ -570,21 +556,59 @@ async function commandInit(flags: GlobalFlags, args: string[]): Promise<number> 
     const rl = createInterface({ input: stdin, output: stdout });
     try {
       projectName =
-        (await rl.question(`Project name${projectName ? ` (${projectName})` : ""}: `)).trim() ||
+        (
+          await rl.question(
+            tr(
+              `Nom du projet${projectName ? ` (${projectName})` : ""} : `,
+              `Project name${projectName ? ` (${projectName})` : ""}: `
+            )
+          )
+        ).trim() ||
         projectName ||
-        "My project";
-      baseUrl = (await rl.question(`Base URL under test (${baseUrl}): `)).trim() || baseUrl;
+        tr("Mon projet", "My project");
+      baseUrl =
+        (
+          await rl.question(
+            tr(`Adresse de l'application (${baseUrl}) : `, `Base URL under test (${baseUrl}): `)
+          )
+        ).trim() || baseUrl;
       moduleAnswer = (
-        await rl.question("Modules to enable, comma separated (world,flow,exit): ")
+        await rl.question(
+          tr(
+            "Modules à activer, séparés par des virgules (world,flow,exit) : ",
+            "Modules to enable, comma separated (world,flow,exit): "
+          )
+        )
       ).trim();
-      worldTarget = (await rl.question("WORLD: URL that accepts a record, empty to skip: ")).trim();
-      flowBaseUrl = (await rl.question("FLOW: base URL of the checkout, empty to skip: ")).trim();
-      exitExport = (await rl.question("EXIT: export URL or file path, empty to skip: ")).trim();
+      worldTarget = (
+        await rl.question(
+          tr(
+            "WORLD : adresse qui reçoit un enregistrement (vide pour passer) : ",
+            "WORLD: URL that accepts a record, empty to skip: "
+          )
+        )
+      ).trim();
+      flowBaseUrl = (
+        await rl.question(
+          tr(
+            "FLOW : adresse de base du paiement (vide pour passer) : ",
+            "FLOW: base URL of the checkout, empty to skip: "
+          )
+        )
+      ).trim();
+      exitExport = (
+        await rl.question(
+          tr(
+            "EXIT : adresse ou fichier d'export (vide pour passer) : ",
+            "EXIT: export URL or file path, empty to skip: "
+          )
+        )
+      ).trim();
     } finally {
       rl.close();
     }
   } else if (!projectName) {
-    projectName = "My project";
+    projectName = tr("Mon projet", "My project");
   }
 
   const config = starterConfig(projectName, baseUrl);
@@ -645,17 +669,68 @@ async function commandInit(flags: GlobalFlags, args: string[]): Promise<number> 
     return 2;
   }
 
-  out(flags, green(flags, `Created ${path}`));
+  out(flags, green(flags, tr(`Fichier créé : ${path}`, `Created ${path}`)));
   out(flags, "");
-  out(flags, "Next steps:");
-  out(flags, dim(flags, "  1. Point a module at your app:"));
-  out(flags, dim(flags, "       modules.world.target  → your form/record endpoint"));
-  out(flags, dim(flags, "       modules.flow.target   → your checkout + webhook receiver"));
-  out(flags, dim(flags, "       modules.exit.exportSource → your export endpoint"));
-  out(flags, dim(flags, "  2. Run `proofcore doctor` to check the wiring."));
-  out(flags, dim(flags, "  3. Run `proofcore test`."));
+  out(flags, tr("Ensuite :", "Next steps:"));
+  out(
+    flags,
+    dim(
+      flags,
+      tr("  1. Reliez un module à votre application :", "  1. Point a module at your app:")
+    )
+  );
+  out(
+    flags,
+    dim(
+      flags,
+      tr(
+        "       modules.world.target      → votre formulaire",
+        "       modules.world.target  → your form/record endpoint"
+      )
+    )
+  );
+  out(
+    flags,
+    dim(
+      flags,
+      tr(
+        "       modules.flow.target       → votre paiement et son webhook",
+        "       modules.flow.target   → your checkout + webhook receiver"
+      )
+    )
+  );
+  out(
+    flags,
+    dim(
+      flags,
+      tr(
+        "       modules.exit.exportSource → votre export",
+        "       modules.exit.exportSource → your export endpoint"
+      )
+    )
+  );
+  out(
+    flags,
+    dim(
+      flags,
+      tr(
+        "  2. Vérifiez avec `proofcore doctor`.",
+        "  2. Run `proofcore doctor` to check the wiring."
+      )
+    )
+  );
+  out(flags, dim(flags, tr("  3. Lancez `proofcore test`.", "  3. Run `proofcore test`.")));
   out(flags, "");
-  out(flags, yellow(flags, "Until a module has a target, its cases are SKIPPED — not passed."));
+  out(
+    flags,
+    yellow(
+      flags,
+      tr(
+        "Un module non relié n'est pas testé : il n'est jamais compté comme réussi.",
+        "Until a module has a target, its cases are SKIPPED — not passed."
+      )
+    )
+  );
   return 0;
 }
 
@@ -762,14 +837,14 @@ async function commandUpdate(flags: GlobalFlags, args: string[]): Promise<number
 
   out(flags, `${bold(flags, "PROOFCORE")} ${dim(flags, `update · current ${CLI_VERSION}`)}`);
   if (check.error) {
-    out(flags, `${yellow(flags, "warn")} could not read the release manifest: ${check.error}`);
+    out(flags, `${yellow(flags, "!")} could not read the release manifest: ${check.error}`);
     out(flags, dim(flags, `  from ${check.channel} · ${check.checkedAt}`));
     return 2;
   }
   if (!available) {
     out(
       flags,
-      `${green(flags, "ok  ")} already on the latest ${channel} release (${check.latestVersion})`
+      `${green(flags, "✓")} already on the latest ${channel} release (${check.latestVersion})`
     );
     return 0;
   }
@@ -813,7 +888,7 @@ async function commandUpdate(flags: GlobalFlags, args: string[]): Promise<number
       err(flags, red(flags, result.reason));
       return 2;
     }
-    out(flags, `${green(flags, "ok  ")} ${result.from} → ${result.to} ${dim(flags, result.path)}`);
+    out(flags, `${green(flags, "✓")} ${result.from} → ${result.to} ${dim(flags, result.path)}`);
     out(flags, dim(flags, "Restart the hub to run the new version."));
     return 0;
   } catch (error) {
@@ -834,37 +909,38 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
   const nodeOk = nodeMajor >= 22;
   out(
     flags,
-    `${nodeOk ? green(flags, "ok  ") : red(flags, "FAIL")} node ${process.versions.node}${nodeOk ? "" : " (>= 22 required)"}`
+    `${nodeOk ? green(flags, "✓") : red(flags, tr("✗ ÉCHEC", "✗ FAIL"))} node ${process.versions.node}${nodeOk ? "" : tr(" (22 minimum)", " (>= 22 required)")}`
   );
-  if (!nodeOk) problems.push("Node 22 or newer is required");
+  if (!nodeOk)
+    problems.push(tr("Node 22 ou plus récent est nécessaire", "Node 22 or newer is required"));
 
   // Config
   let loaded: LoadedConfig | null = null;
   try {
     loaded = await loadConfig({ cwd: flags.cwd, skipValidation: true });
-    out(flags, `${green(flags, "ok  ")} config ${loaded.path}`);
+    out(flags, `${green(flags, "✓")} config ${loaded.path}`);
   } catch (error) {
     out(
       flags,
-      `${red(flags, "FAIL")} config — ${error instanceof Error ? error.message : String(error)}`
+      `${red(flags, tr("✗ ÉCHEC", "✗ FAIL"))} config — ${error instanceof Error ? error.message : String(error)}`
     );
-    problems.push("no usable configuration");
+    problems.push(tr("aucune configuration utilisable", "no usable configuration"));
   }
 
   if (loaded) {
     const { config } = loaded;
     out(
       flags,
-      `${green(flags, "ok  ")} project "${config.project.name}" → ${config.project.baseUrl}`
+      `${green(flags, "✓")} ${tr("projet", "project")} "${config.project.name}" → ${config.project.baseUrl}`
     );
 
     // Module wiring
     for (const moduleId of config.enabledModules) {
       const status = moduleStatus(moduleId, config);
       if (status.ok) {
-        out(flags, `${green(flags, "ok  ")} ${moduleId.toUpperCase().padEnd(5)} ${status.detail}`);
+        out(flags, `${green(flags, "✓")} ${moduleId.toUpperCase().padEnd(5)} ${status.detail}`);
       } else {
-        out(flags, `${yellow(flags, "warn")} ${moduleId.toUpperCase().padEnd(5)} ${status.detail}`);
+        out(flags, `${yellow(flags, "!")} ${moduleId.toUpperCase().padEnd(5)} ${status.detail}`);
         notes.push(`${moduleId}: ${status.detail}`);
       }
     }
@@ -873,7 +949,7 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
     if (config.ai.enabled) {
       out(
         flags,
-        `${green(flags, "ok  ")} AI   autonomy=${config.ai.autonomy} · ${config.ai.providers.length} provider(s), ${config.ai.mcpServers.length} MCP server(s), ${config.ai.agents.length} CLI agent(s)`
+        `${green(flags, "✓")} AI   autonomy=${config.ai.autonomy} · ${config.ai.providers.length} provider(s), ${config.ai.mcpServers.length} MCP server(s), ${config.ai.agents.length} CLI agent(s)`
       );
       for (const provider of config.ai.providers) {
         if (!provider.apiKeyEnvVar) {
@@ -883,12 +959,18 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
         const present = Boolean(process.env[provider.apiKeyEnvVar]);
         out(
           flags,
-          `${present ? green(flags, "ok  ") : yellow(flags, "warn")} ${provider.name}: ${provider.apiKeyEnvVar} ${present ? "set" : "not set"}`
+          `${present ? green(flags, "✓") : yellow(flags, "!")} ${provider.name}: ${provider.apiKeyEnvVar} ${present ? tr("présent", "set") : tr("absent", "not set")}`
         );
         if (!present) notes.push(`AI provider ${provider.name} needs ${provider.apiKeyEnvVar}`);
       }
     } else {
-      out(flags, dim(flags, "—    AI   disabled (ai.enabled = false)"));
+      out(
+        flags,
+        dim(
+          flags,
+          tr("– IA    désactivée (ai.enabled = false)", "– AI    disabled (ai.enabled = false)")
+        )
+      );
     }
 
     // Project conflicts first: a lockfile war or a duplicated React explains more failures
@@ -898,18 +980,18 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
     // framework, which lockfile, which runtime the project expects.
     if (stack.some((check) => check.status !== "skip")) {
       out(flags, "");
-      out(flags, bold(flags, "project"));
+      out(flags, bold(flags, tr("Projet", "Project")));
       for (const check of stack) {
         const mark =
           check.status === "ok"
-            ? green(flags, "ok  ")
+            ? green(flags, "✓")
             : check.status === "warn"
-              ? yellow(flags, "warn")
+              ? yellow(flags, "!")
               : check.status === "fail"
-                ? red(flags, "FAIL")
-                : dim(flags, "—   ");
+                ? red(flags, tr("✗ ÉCHEC", "✗ FAIL"))
+                : dim(flags, "–");
         out(flags, `${mark} ${check.name.padEnd(19)} ${dim(flags, check.detail)}`);
-        if (check.fix && check.status !== "ok") out(flags, dim(flags, `     fix: ${check.fix}`));
+        if (check.fix && check.status !== "ok") out(flags, dim(flags, `    → ${check.fix}`));
         if (check.status === "warn") notes.push(`${check.name}: ${check.detail}`);
         if (check.status === "fail") problems.push(`${check.name}: ${check.detail}`);
       }
@@ -920,18 +1002,18 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
     const facts = await inspectMachine({ cwd: flags.cwd });
     const machine = evaluate(facts);
     out(flags, "");
-    out(flags, bold(flags, "machine"));
+    out(flags, bold(flags, "Machine"));
     for (const check of machine) {
       const mark =
         check.status === "ok"
-          ? green(flags, "ok  ")
+          ? green(flags, "✓")
           : check.status === "warn"
-            ? yellow(flags, "warn")
+            ? yellow(flags, "!")
             : check.status === "fail"
-              ? red(flags, "FAIL")
-              : dim(flags, "—   ");
+              ? red(flags, tr("✗ ÉCHEC", "✗ FAIL"))
+              : dim(flags, "–");
       out(flags, `${mark} ${check.name.padEnd(19)} ${dim(flags, check.detail)}`);
-      if (check.fix && check.status !== "ok") out(flags, dim(flags, `     fix: ${check.fix}`));
+      if (check.fix && check.status !== "ok") out(flags, dim(flags, `    → ${check.fix}`));
       if (check.status === "fail") problems.push(`${check.name}: ${check.detail}`);
       if (check.status === "warn") notes.push(`${check.name}: ${check.detail}`);
     }
@@ -940,7 +1022,10 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
       flags,
       dim(
         flags,
-        `  ${totals.ok} ok · ${totals.warn} warning(s) · ${totals.fail} failure(s) · ${totals.skip} skipped`
+        tr(
+          `  ${totals.ok} en ordre · ${totals.warn} à surveiller · ${totals.fail} en échec`,
+          `  ${totals.ok} ok · ${totals.warn} to watch · ${totals.fail} failed`
+        )
       )
     );
     out(flags, "");
@@ -950,23 +1035,26 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
       ["WORLD token", config.modules.world.target.tokenEnvVar],
       ["FLOW token", readFlowTokenVar(config)],
       ["FLOW webhook secret", readFlowWebhookVar(config)],
-      ["cloud sync token", config.sync.tokenEnvVar],
+      [tr("jeton d'envoi", "cloud sync token"), config.sync.tokenEnvVar],
     ] as const) {
       if (!envVar) continue;
       const present = Boolean(process.env[envVar]);
       out(
         flags,
-        `${present ? green(flags, "ok  ") : dim(flags, "—   ")} ${label}: ${envVar} ${present ? "set" : "not set"}`
+        `${present ? green(flags, "✓") : dim(flags, "–")} ${label}: ${envVar} ${present ? tr("présent", "set") : tr("absent", "not set")}`
       );
     }
 
     // Cross-field validation
     const warnings = loaded.warnings;
     if (warnings.length === 0) {
-      out(flags, `${green(flags, "ok  ")} configuration is internally consistent`);
+      out(
+        flags,
+        `${green(flags, "✓")} ${tr("configuration cohérente", "configuration is internally consistent")}`
+      );
     } else {
       for (const warning of warnings) {
-        out(flags, `${yellow(flags, "warn")} ${warning.path}: ${warning.message}`);
+        out(flags, `${yellow(flags, "!")} ${warning.path}: ${warning.message}`);
         if (warning.hint) out(flags, dim(flags, `       ${warning.hint}`));
       }
     }
@@ -974,19 +1062,25 @@ async function commandDoctor(flags: GlobalFlags): Promise<number> {
 
   out(flags, "");
   if (problems.length === 0) {
-    out(flags, green(flags, "No blocking problems."));
+    out(flags, green(flags, tr("Rien ne bloque.", "No blocking problems.")));
     if (notes.length > 0) {
       out(
         flags,
         yellow(
           flags,
-          `${notes.length} module(s) are not wired to a target; their cases will be SKIPPED.`
+          tr(
+            `${notes.length} point(s) à surveiller. Un module non relié n'est jamais testé.`,
+            `${notes.length} thing(s) to watch. A module without a target is never tested.`
+          )
         )
       );
     }
     return 0;
   }
-  out(flags, red(flags, `${problems.length} blocking problem(s):`));
+  out(
+    flags,
+    red(flags, tr(`${problems.length} blocage(s) :`, `${problems.length} blocking problem(s):`))
+  );
   for (const problem of problems) out(flags, `  - ${problem}`);
   return 2;
 }
@@ -1001,18 +1095,33 @@ function moduleStatus(
       if (target.kind === "none") {
         return {
           ok: false,
-          detail: "no target configured (target.kind = none) — cases will be SKIPPED",
+          detail: tr(
+            "aucune cible reliée : rien ne sera testé",
+            "no target configured (target.kind = none) — cases will be SKIPPED"
+          ),
         };
       }
       if (target.kind === "http" && !target.submitUrl) {
-        return { ok: false, detail: "target.kind = http but submitUrl is missing" };
+        return {
+          ok: false,
+          detail: tr(
+            "target.kind = http, mais submitUrl manque",
+            "target.kind = http but submitUrl is missing"
+          ),
+        };
       }
       return { ok: true, detail: `${target.kind} target ${target.submitUrl ?? ""}`.trim() };
     }
     case "flow": {
       const target = readFlowTarget(config);
       if (!target.checkoutUrl) {
-        return { ok: false, detail: "no checkoutUrl configured — cases will be SKIPPED" };
+        return {
+          ok: false,
+          detail: tr(
+            "checkoutUrl manque : rien ne sera testé",
+            "no checkoutUrl configured — cases will be SKIPPED"
+          ),
+        };
       }
       const missing = [
         target.orderUrlTemplate ? null : "orderUrlTemplate",
@@ -1022,17 +1131,26 @@ function moduleStatus(
         ? { ok: true, detail: `checkout ${target.checkoutUrl}` }
         : {
             ok: false,
-            detail: `checkout set; missing ${missing.join(", ")} — some cases will be SKIPPED`,
+            detail: tr(
+              `paiement relié ; il manque ${missing.join(", ")}`,
+              `checkout set; missing ${missing.join(", ")} — some cases will be SKIPPED`
+            ),
           };
     }
     case "exit": {
       const source = config.modules.exit.exportSource;
       if (!source)
-        return { ok: false, detail: "no exportSource configured — cases will be SKIPPED" };
+        return {
+          ok: false,
+          detail: tr(
+            "exportSource manque : rien ne sera testé",
+            "no exportSource configured — cases will be SKIPPED"
+          ),
+        };
       return { ok: true, detail: `${source.kind} export ${source.value}` };
     }
     default:
-      return { ok: false, detail: "unknown module" };
+      return { ok: false, detail: tr("module inconnu", "unknown module") };
   }
 }
 
@@ -1059,7 +1177,7 @@ async function commandModules(flags: GlobalFlags, _args: string[] = []): Promise
         id,
         enabled: false,
         ready: false,
-        detail: "no configuration loaded",
+        detail: tr("aucune configuration", "no configuration loaded"),
         command: `proofcore ${id}`,
       };
     }
@@ -1095,10 +1213,31 @@ async function commandModules(flags: GlobalFlags, _args: string[] = []): Promise
 
   out(flags, `${bold(flags, "PROOFCORE")} ${dim(flags, "modules")}`);
   if (!loaded) {
-    out(flags, yellow(flags, `No configuration: ${loadError || "proofcore.config.ts is missing"}`));
-    out(flags, "Start with `proofcore init`, then wire a module target.");
+    out(
+      flags,
+      yellow(
+        flags,
+        tr(
+          `Aucune configuration : ${loadError || "proofcore.config.ts manque"}`,
+          `No configuration: ${loadError || "proofcore.config.ts is missing"}`
+        )
+      )
+    );
+    out(
+      flags,
+      tr(
+        "Commencez par `proofcore init`, puis reliez un module.",
+        "Start with `proofcore init`, then wire a module target."
+      )
+    );
     out(flags, "");
-    out(flags, "The commands are still available: proofcore world · flow · exit");
+    out(
+      flags,
+      tr(
+        "Sans configuration, `proofcore scan <url>` fonctionne déjà.",
+        "The commands are still available: proofcore world · flow · exit"
+      )
+    );
     return 2;
   }
 
@@ -1106,32 +1245,55 @@ async function commandModules(flags: GlobalFlags, _args: string[] = []): Promise
   out(flags, "");
   out(
     flags,
-    `  ${dim(flags, "MODULE".padEnd(8))} ${dim(flags, "STATE".padEnd(13))} ${dim(flags, "RUN")}`
+    `  ${dim(flags, "MODULE".padEnd(8))} ${dim(flags, tr("ÉTAT", "STATE").padEnd(13))} ${dim(flags, tr("COMMANDE", "RUN"))}`
   );
   for (const row of rows) {
     const enabled = loaded.config.enabledModules.includes(row.id);
-    const status = !enabled ? "disabled" : row.ready ? "ready" : "needs setup";
+    const status = !enabled
+      ? tr("désactivé", "disabled")
+      : row.ready
+        ? tr("prêt", "ready")
+        : tr("à relier", "needs setup");
     const mark =
       row.ready && enabled ? green(flags, status.padEnd(13)) : yellow(flags, status.padEnd(13));
     out(flags, `  ${row.id.toUpperCase().padEnd(8)} ${mark} ${cyan(flags, row.command)}`);
-    const detail = !enabled ? "not enabled in proofcore.config.ts" : row.ready ? "" : row.detail;
+    const detail = !enabled
+      ? tr("désactivé dans proofcore.config.ts", "not enabled in proofcore.config.ts")
+      : row.ready
+        ? ""
+        : row.detail;
     if (detail) out(flags, dim(flags, `           ${detail}`));
   }
   out(flags, "");
   out(
     flags,
-    `  ${dim(flags, "FAIL".padEnd(8))} ${yellow(flags, "on demand".padEnd(13))} ${cyan(flags, "proofcore fail <url>")}`
+    `  ${dim(flags, "FAIL".padEnd(8))} ${yellow(flags, tr("à la demande", "on demand").padEnd(13))} ${cyan(flags, "proofcore fail <url>")}`
   );
   out(
     flags,
-    `  ${dim(flags, "CLEAN".padEnd(8))} ${yellow(flags, "on demand".padEnd(13))} ${cyan(flags, "proofcore clean <url>")}`
+    `  ${dim(flags, "CLEAN".padEnd(8))} ${yellow(flags, tr("à la demande", "on demand").padEnd(13))} ${cyan(flags, "proofcore clean <url>")}`
   );
   out(flags, "");
   out(
     flags,
-    dim(flags, "Run one module with `proofcore world`, `proofcore flow` or `proofcore exit`.")
+    dim(
+      flags,
+      tr(
+        "Lancer un module : `proofcore world`, `proofcore flow` ou `proofcore exit`.",
+        "Run one module with `proofcore world`, `proofcore flow` or `proofcore exit`."
+      )
+    )
   );
-  out(flags, dim(flags, "In the hub: /world, /flow, /module exit. /exit leaves the hub."));
+  out(
+    flags,
+    dim(
+      flags,
+      tr(
+        "Dans la console : /world, /flow, /module exit. /exit quitte la console.",
+        "In the hub: /world, /flow, /module exit. /exit leaves the hub."
+      )
+    )
+  );
   return 0;
 }
 
@@ -1145,7 +1307,7 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
   const wanted = (args[0] ?? "").toLowerCase();
   // The CLI speaks French by rule; `PROOFCORE_LANG=en` is enough to read the same registry
   // in English, which is what a partner or a non-French developer needs.
-  const lang = (process.env.PROOFCORE_LANG ?? "fr").toLowerCase().startsWith("en") ? "en" : "fr";
+  const lang = cliLang();
 
   if (!wanted || wanted === "--help" || wanted === "-h") {
     const rows = allControls().map((control) => ({
@@ -1158,7 +1320,16 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
       return 0;
     }
     out(flags, `${bold(flags, "PROOFCORE")} ${dim(flags, "explain")}`);
-    out(flags, dim(flags, `${rows.length} contrôles, expliqués sans modèle ni compte.`));
+    out(
+      flags,
+      dim(
+        flags,
+        tr(
+          `${rows.length} contrôles, expliqués sans IA ni compte.`,
+          `${rows.length} checks, explained without AI or account.`
+        )
+      )
+    );
     out(flags, "");
     for (const module of ["fail", "clean", "flow", "world", "exit", "offense"] as const) {
       const own = rows.filter((row) => row.module === module);
@@ -1171,7 +1342,10 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
       flags,
       dim(
         flags,
-        "`proofcore explain hsts` affiche l'objectif, la conséquence, le correctif et la vérification."
+        tr(
+          "`proofcore explain hsts` affiche l'objectif, la conséquence, le correctif et la vérification.",
+          "`proofcore explain hsts` shows the goal, the consequence, the fix and how to verify it."
+        )
       )
     );
     return 0;
@@ -1189,9 +1363,24 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
       .filter((item) => item.id.includes(wanted) || wanted.includes(item.id))
       .slice(0, 5)
       .map((item) => `${item.module}:${item.id}`);
-    out(flags, red(flags, `Aucun contrôle ne s'appelle « ${wanted} ».`));
-    if (near.length > 0) out(flags, dim(flags, `Peut-être : ${near.join(", ")}`));
-    out(flags, dim(flags, "`proofcore explain` liste les 46 contrôles."));
+    out(
+      flags,
+      red(
+        flags,
+        tr(`Aucun contrôle ne s'appelle « ${wanted} ».`, `No check is called "${wanted}".`)
+      )
+    );
+    if (near.length > 0) out(flags, dim(flags, `${tr("Peut-être", "Maybe")} : ${near.join(", ")}`));
+    out(
+      flags,
+      dim(
+        flags,
+        tr(
+          "`proofcore explain` liste tous les contrôles.",
+          "`proofcore explain` lists every check."
+        )
+      )
+    );
     return 2;
   }
 
@@ -1219,13 +1408,16 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
   out(flags, `${bold(flags, copy.title)} ${dim(flags, `${control.module}:${control.id}`)}`);
   out(
     flags,
-    dim(flags, `risque ${control.risk} · correctif ${control.complexity} · ${control.method}`)
+    dim(
+      flags,
+      `${tr("risque", "risk")} ${levelName(control.risk)} · ${tr("correctif", "fix")} ${effortName(control.complexity)}`
+    )
   );
   out(flags, "");
-  out(flags, `  ${dim(flags, "Établit".padEnd(12))} ${copy.objective}`);
-  out(flags, `  ${dim(flags, "Expose".padEnd(12))} ${copy.consequence}`);
-  out(flags, `  ${dim(flags, "Correctif".padEnd(12))} ${copy.fix}`);
-  out(flags, `  ${dim(flags, "Vérifier".padEnd(12))} ${copy.verify}`);
+  out(flags, `  ${dim(flags, tr("Vérifie", "Checks").padEnd(12))} ${copy.objective}`);
+  out(flags, `  ${dim(flags, tr("Risque", "Exposes").padEnd(12))} ${copy.consequence}`);
+  out(flags, `  ${dim(flags, tr("Corriger", "Fix").padEnd(12))} ${copy.fix}`);
+  out(flags, `  ${dim(flags, tr("Confirmer", "Confirm").padEnd(12))} ${copy.verify}`);
   if (control.fixes.length > 0) {
     out(flags, "");
     for (const example of control.fixes) {
@@ -1244,6 +1436,22 @@ async function commandExplain(flags: GlobalFlags, args: string[]): Promise<numbe
     );
   }
   return 0;
+}
+
+function levelName(level: "low" | "medium" | "high"): string {
+  return level === "high"
+    ? tr("élevé", "high")
+    : level === "medium"
+      ? tr("moyen", "medium")
+      : tr("faible", "low");
+}
+
+function effortName(level: "low" | "medium" | "high"): string {
+  return level === "high"
+    ? tr("long", "long")
+    : level === "medium"
+      ? tr("moyen", "medium")
+      : tr("rapide", "quick");
 }
 
 /** Runs one module by name; fail/clean delegate to the existing audit command. */
@@ -1310,7 +1518,13 @@ async function commandValidate(flags: GlobalFlags): Promise<number> {
         `${stableStringify({ ok: loaded.warnings.length === 0, path: loaded.path, warnings: loaded.warnings }, 2)}\n`
       );
     } else {
-      out(flags, green(flags, `Configuration is valid: ${loaded.path}`));
+      out(
+        flags,
+        green(
+          flags,
+          tr(`Configuration valide : ${loaded.path}`, `Configuration is valid: ${loaded.path}`)
+        )
+      );
       for (const warning of loaded.warnings) {
         out(flags, yellow(flags, `  warn ${warning.path}: ${warning.message}`));
       }
@@ -1445,12 +1659,24 @@ async function commandTest(flags: GlobalFlags, args: string[]): Promise<number> 
     // The question behind "no configuration" is almost always "so how do I test this URL?".
     // Answer it here instead of sending the operator to the docs.
     if (!flags.json) {
-      err(flags, dim(flags, "To screen a URL right now, without any configuration:"));
       err(
         flags,
-        `  ${cyan(flags, "proofcore check <url>")}  ${dim(flags, "(security + interface)")}`
+        dim(
+          flags,
+          tr(
+            "Pour vérifier une adresse tout de suite, sans configuration :",
+            "To screen a URL right now, without any configuration:"
+          )
+        )
       );
-      err(flags, `  ${cyan(flags, "proofcore fail <url>")}   ${dim(flags, "(security only)")}`);
+      err(
+        flags,
+        `  ${cyan(flags, "proofcore check <url>")}  ${dim(flags, tr("(sécurité et interface)", "(security + interface)"))}`
+      );
+      err(
+        flags,
+        `  ${cyan(flags, "proofcore fail <url>")}   ${dim(flags, tr("(sécurité seulement)", "(security only)"))}`
+      );
     }
     return 2;
   }
@@ -1470,7 +1696,16 @@ async function commandTest(flags: GlobalFlags, args: string[]): Promise<number> 
     blockingMessages.has(warning.message)
   );
   if (blocking.length > 0) {
-    err(flags, red(flags, "Refusing to run: the configuration is unsafe."));
+    err(
+      flags,
+      red(
+        flags,
+        tr(
+          "Lancement refusé : la configuration est dangereuse.",
+          "Refusing to run: the configuration is unsafe."
+        )
+      )
+    );
     for (const warning of blocking) err(flags, `  - ${warning.path}: ${warning.message}`);
     return 2;
   }
@@ -1497,7 +1732,7 @@ async function commandTest(flags: GlobalFlags, args: string[]): Promise<number> 
     const total = progressTotal > 0 ? ` / ${progressTotal}` : "";
     const active = event.name ? ` · ${event.name.slice(0, 56)}` : "";
     stdout.write(
-      `\r\u001B[K${dim(flags, "running")} ${cyan(flags, (event.module ?? "engine").toUpperCase())}${active} ${dim(flags, `${progressDone}${total} · ${progressPassed} passed · ${progressFailed} failed${progressWarnings > 0 ? ` · ${progressWarnings} warning(s)` : ""}`)}`
+      `\r\u001B[K${dim(flags, tr("en cours", "running"))} ${cyan(flags, (event.module ?? "engine").toUpperCase())}${active} ${dim(flags, `${progressDone}${total} · ${progressPassed} ${tr("réussis", "passed")} · ${progressFailed} ${tr("en échec", "failed")}${progressWarnings > 0 ? ` · ${progressWarnings} ${tr("à surveiller", "to watch")}` : ""}`)}`
     );
   };
   const onEvent = (event: EngineEvent): void => {
@@ -1570,7 +1805,7 @@ async function commandTest(flags: GlobalFlags, args: string[]): Promise<number> 
     }
     if (!flags.json && !flags.quiet) {
       out(flags, "");
-      for (const path of written) out(flags, dim(flags, `report → ${path}`));
+      for (const path of written) out(flags, dim(flags, `${tr("rapport", "report")} → ${path}`));
     }
   }
 
@@ -1584,6 +1819,7 @@ async function commandTest(flags: GlobalFlags, args: string[]): Promise<number> 
       renderReport(run, "text", {
         projectName: config.project.name,
         verbose: flags.verbose,
+        locale: cliLang(),
       }).trimEnd()
     );
   }
@@ -1604,17 +1840,41 @@ async function commandTest(flags: GlobalFlags, args: string[]): Promise<number> 
   // because "exit 2" with no explanation reads like the tool broke.
   if (run.status === "NOTHING_VERIFIED" && !flags.json) {
     out(flags, "");
-    out(flags, yellow(flags, "Nothing was verified: every case was skipped."));
-    out(flags, "Wire at least one module to a target, then run again:");
+    out(
+      flags,
+      yellow(
+        flags,
+        tr(
+          "Rien n'a été vérifié : aucun module n'est relié à votre application.",
+          "Nothing was verified: every case was skipped."
+        )
+      )
+    );
+    out(
+      flags,
+      tr(
+        "Reliez au moins un module dans proofcore.config.ts, puis relancez :",
+        "Wire at least one module to a target, then run again:"
+      )
+    );
     out(flags, dim(flags, '  modules.world.target.kind = "http"  (with submitUrl)'));
     out(flags, dim(flags, "  modules.flow.target.checkoutUrl"));
     out(flags, dim(flags, "  modules.exit.exportSource"));
-    out(flags, dim(flags, "`proofcore doctor` lists exactly what is missing."));
+    out(
+      flags,
+      dim(
+        flags,
+        tr(
+          "`proofcore doctor` dit exactement ce qui manque.",
+          "`proofcore doctor` lists exactly what is missing."
+        )
+      )
+    );
   }
 
-  if (!flags.json && !flags.quiet) {
+  if (!flags.json && !flags.quiet && run.status !== "NOTHING_VERIFIED") {
     out(flags, "");
-    out(flags, bold(flags, "Next action"));
+    out(flags, bold(flags, tr("Ensuite", "Next action")));
     out(flags, "  proofcore report");
   }
 
@@ -1735,8 +1995,11 @@ async function commandAuth(
     out(
       flags,
       removed
-        ? green(flags, "Stored session removed.")
-        : "No stored session was found. Project tokens still come from the environment."
+        ? green(flags, tr("Vous êtes déconnecté de cette machine.", "Stored session removed."))
+        : tr(
+            "Aucune session enregistrée sur cette machine.",
+            "No stored session was found. Project tokens still come from the environment."
+          )
     );
     return 0;
   }
@@ -1771,7 +2034,13 @@ async function commandAuth(
       err(flags, red(flags, describeError(error).message));
       err(
         flags,
-        dim(flags, "If the browser cannot open, the URL and code above work on any device.")
+        dim(
+          flags,
+          tr(
+            "Si le navigateur ne s'ouvre pas, l'adresse et le code ci-dessus marchent sur n'importe quel appareil.",
+            "If the browser cannot open, the URL and code above work on any device."
+          )
+        )
       );
       return 2;
     }
@@ -1780,7 +2049,16 @@ async function commandAuth(
   if (stdin.isTTY && !flags.json) {
     try {
       await loginInteractive({ apiUrl });
-      out(flags, dim(flags, "Next: run `proofcore` to open the terminal console."));
+      out(
+        flags,
+        dim(
+          flags,
+          tr(
+            "Ensuite : `proofcore` ouvre la console.",
+            "Next: run `proofcore` to open the terminal console."
+          )
+        )
+      );
       return 0;
     } catch (error) {
       err(flags, red(flags, describeError(error).message));
@@ -1874,8 +2152,14 @@ async function commandStatus(flags: GlobalFlags, args: string[]): Promise<number
       red(
         flags,
         stale === null
-          ? "Not signed in. Run `proofcore login` in a terminal first."
-          : `This machine is signed in to ${stale}, not to ${apiUrl}. Run \`proofcore login\` to sign in to the current API.`
+          ? tr(
+              "Vous n'êtes pas connecté. Lancez `proofcore login`.",
+              "Not signed in. Run `proofcore login` in a terminal first."
+            )
+          : tr(
+              `Cette machine est connectée à ${stale}, pas à ${apiUrl}. Lancez \`proofcore login\`.`,
+              `This machine is signed in to ${stale}, not to ${apiUrl}. Run \`proofcore login\` to sign in to the current API.`
+            )
       )
     );
     return 2;
@@ -1883,13 +2167,28 @@ async function commandStatus(flags: GlobalFlags, args: string[]): Promise<number
   try {
     const auth = await apiGet<SessionPayload>(session, "/api/auth/session");
     if (!auth.user) {
-      err(flags, red(flags, "The stored session is no longer valid. Run `proofcore login`."));
+      err(
+        flags,
+        red(
+          flags,
+          tr(
+            "La session a expiré. Lancez `proofcore login`.",
+            "The stored session is no longer valid. Run `proofcore login`."
+          )
+        )
+      );
       return 2;
     }
     const requested = flagValue(args, "--workspace");
     const workspaceId = requested ?? auth.workspaces?.[0]?.id;
     if (!workspaceId) {
-      err(flags, red(flags, "This account has no workspace yet."));
+      err(
+        flags,
+        red(
+          flags,
+          tr("Ce compte n'a pas encore d'espace de travail.", "This account has no workspace yet.")
+        )
+      );
       return 2;
     }
     const overview = await apiGet<Overview>(
@@ -1910,16 +2209,19 @@ async function commandStatus(flags: GlobalFlags, args: string[]): Promise<number
     const pending = updateAvailable(readState());
     out(
       flags,
-      `version    ${CLI_VERSION}${pending ? ` → ${pending} available · proofcore update` : ""}`
+      `version    ${CLI_VERSION}${pending ? ` → ${pending} ${tr("disponible", "available")} · proofcore update` : ""}`
     );
-    out(flags, `account    ${auth.user.email}`);
-    out(flags, `api        ${apiUrl}`);
+    out(flags, `${tr("compte", "account").padEnd(10)} ${auth.user.email}`);
+    out(flags, `${tr("serveur", "api").padEnd(10)} ${apiUrl}`);
     out(
       flags,
-      `workspace  ${overview.workspace.name} (${overview.workspace.myRole}) · ${overview.subscription.planName}${overview.subscription.entitled ? "" : " (free)"}`
+      `${tr("espace", "workspace").padEnd(10)} ${overview.workspace.name} (${overview.workspace.myRole}) · ${overview.subscription.planName}${overview.subscription.entitled ? "" : tr(" (gratuit)", " (free)")}`
     );
-    out(flags, `projects   ${overview.projects.length}`);
-    out(flags, `runs       ${overview.recentRuns.length} recent`);
+    out(flags, `${tr("projets", "projects").padEnd(10)} ${overview.projects.length}`);
+    out(
+      flags,
+      `${tr("résultats", "runs").padEnd(10)} ${overview.recentRuns.length} ${tr("récents", "recent")}`
+    );
     for (const run of overview.recentRuns.slice(0, 5)) {
       out(
         flags,
@@ -1927,7 +2229,16 @@ async function commandStatus(flags: GlobalFlags, args: string[]): Promise<number
       );
     }
     out(flags, "");
-    out(flags, dim(flags, "Interactive console: `proofcore ui` · machine-readable: `--json`"));
+    out(
+      flags,
+      dim(
+        flags,
+        tr(
+          "En plein écran : `proofcore ui` · pour un programme : `--json`",
+          "Interactive console: `proofcore ui` · machine-readable: `--json`"
+        )
+      )
+    );
     return 0;
   } catch (error) {
     err(flags, red(flags, describeError(error).message));
@@ -2695,22 +3006,6 @@ function describeError(error: unknown): { message: string; code?: string; catego
   return { message: String(error) };
 }
 
-function printBanner(flags: GlobalFlags): void {
-  // Session cookie env, with the pre-rebrand name as a read-only fallback.
-  const sessionCookie =
-    process.env.PROOFCORE_SESSION_COOKIE ?? process.env.PROOFSTACK_SESSION_COOKIE;
-  const signedIn = Boolean(sessionCookie?.trim()) || existsSync(sessionFilePath());
-  const mark = ["  ██████╗ ", "  ██╔══██╗", "  ██████╔╝", "  ██╔═══╝ ", "  ██║     ", "  ╚═╝     "];
-  stdout.write(`${mark.map((line) => cyan(flags, line)).join("\n")}\n`);
-  stdout.write(
-    `${bold(flags, "PROOFCORE")} ${dim(flags, `v${CLI_VERSION}`)}  ${dim(flags, "software quality & reliability")}\n`
-  );
-  stdout.write(`${dim(flags, "Make software work everywhere.")}\n`);
-  stdout.write(
-    `${dim(flags, `session: ${signedIn ? "signed in locally" : "not signed in · proofcore login"}`)}\n\n`
-  );
-}
-
 /** True for the machine the command runs on: localhost, loopback, private ranges, *.local. */
 function isLocalTarget(target: string): boolean {
   let host: string;
@@ -2765,23 +3060,13 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
     "--project",
   ]);
   if (!target) {
-    const askedForHelp = args.includes("--help") || args.includes("-h");
     err(
       flags,
-      askedForHelp
-        ? bold(flags, "proofcore scan")
-        : red(flags, "Usage: proofcore scan <url> [--sync] [--only fail,clean,offense] [--explain]")
+      red(flags, tr("Il manque l'adresse à analyser.", "The address to scan is missing."))
     );
-    err(flags, dim(flags, "Read the whole site: proofcore scan https://site.example --crawl"));
-    err(flags, dim(flags, "Example: proofcore scan http://localhost:3000"));
-    err(
-      flags,
-      dim(
-        flags,
-        "Flags: --only, --crawl, --max-pages, --max-depth, --login-*, --cookie, --sync, --explain"
-      )
-    );
-    return askedForHelp ? 0 : 64;
+    err(flags, `${tr("Exemple", "Example")} : ${cyan(flags, "proofcore scan https://exemple.fr")}`);
+    err(flags, dim(flags, "Options : proofcore help scan"));
+    return 64;
   }
   const headers: Record<string, string> = {};
   let explain = false;
@@ -3001,12 +3286,15 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
           const line =
             event.step === "login"
               ? event.ok === true
-                ? "connexion établie et vérifiée"
+                ? tr("connexion établie et vérifiée", "signed in and verified")
                 : event.ok === false
-                  ? "connexion refusée : surface publique seulement"
-                  : "connexion en cours"
+                  ? tr(
+                      "connexion refusée : surface publique seulement",
+                      "login refused: public pages only"
+                    )
+                  : tr("connexion en cours", "signing in")
               : event.step === "scan"
-                ? "mesure de la page demandée"
+                ? tr("mesure de la page demandée", "measuring the requested page")
                 : event.step === "crawl"
                   ? `lecture de ${event.page ? new URL(event.page).pathname : "la racine"}${
                       event.status === undefined ? "" : ` (HTTP ${event.status})`
@@ -3017,7 +3305,7 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
                       : `mesure de ${event.page ? new URL(event.page).pathname : "la page"}${
                           event.done === undefined ? "" : ` (${event.done}/${event.total ?? "?"})`
                         }`
-                    : "calcul de la note";
+                    : tr("calcul de la note", "computing the score");
           err(flags, dim(flags, `  ${line}`));
         },
       });
@@ -3031,7 +3319,10 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
           flags,
           dim(
             flags,
-            "  Le scan a couvert la surface publique. Corrige l'accès puis relance, ou donne --login-endpoint / --login-email-field."
+            tr(
+              "  Le scan a couvert la surface publique. Corrige l'accès puis relance, ou donne --login-endpoint / --login-email-field.",
+              "  The scan covered the public pages. Fix the access and run again, or pass --login-endpoint / --login-email-field."
+            )
           )
         );
       }
@@ -3079,54 +3370,38 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
       )}\n`
     );
   } else {
-    out(flags, `${bold(flags, "PROOFCORE")} ${dim(flags, "scan")} ${cyan(flags, result.finalUrl)}`);
+    out(flags, "");
+    out(flags, `${bold(flags, result.finalUrl)}`);
     out(
       flags,
       dim(
         flags,
-        `HTTP ${result.status} · ${Math.round(result.bytes / 1024)} kB · ${result.durationMs} ms${
-          result.clientRendered ? " · client-rendered" : ""
+        `${tr("page lue en", "page read in")} ${result.durationMs} ms · HTTP ${result.status}${
+          result.clientRendered
+            ? tr(" · contenu construit par le navigateur", " · client-rendered")
+            : ""
         }`
       )
     );
-    for (const module of result.modules) {
-      if (wanted.size > 0 && !wanted.has(module.module)) continue;
-      const own = findings.filter((item) => item.module === module.module);
-      const mark =
-        module.verdict === "fail"
-          ? red(flags, "FAIL")
-          : module.verdict === "warnings"
-            ? yellow(flags, "WARN")
-            : module.verdict === "pass"
-              ? green(flags, "PASS")
-              : dim(flags, "  — ");
-      out(
-        flags,
-        `\n  ${mark} ${bold(flags, module.module.toUpperCase().padEnd(6))} ${dim(
-          flags,
-          `${module.passed} pass · ${module.warnings} warn · ${module.failed} fail · ${module.skipped} skipped`
-        )}`
-      );
-      for (const item of own) {
-        const glyph =
-          item.status === "PASS"
-            ? green(flags, "✓")
-            : item.status === "WARN"
-              ? yellow(flags, "!")
-              : item.status === "FAIL"
-                ? red(flags, "✗")
-                : dim(flags, "–");
-        out(flags, `    ${glyph} ${item.id.padEnd(22)} ${dim(flags, item.observed.slice(0, 64))}`);
-      }
-    }
+    out(flags, "");
+    for (const line of renderFamilies(findings, reportPaint(flags))) out(flags, line);
     if (result.login?.attempted) {
       out(
         flags,
         result.login.ok
-          ? dim(flags, "signed in: the scan covers the pages behind the login")
+          ? dim(
+              flags,
+              tr(
+                "Connecté : l'analyse couvre aussi les pages privées.",
+                "Signed in: the scan covers the pages behind the login."
+              )
+            )
           : yellow(
               flags,
-              `login failed (${result.login.reason ?? "unknown reason"}): public pages only`
+              tr(
+                `Connexion refusée (${result.login.reason ?? "raison inconnue"}) : pages publiques seulement.`,
+                `Login failed (${result.login.reason ?? "unknown reason"}): public pages only.`
+              )
             )
       );
     }
@@ -3135,7 +3410,10 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
         flags,
         yellow(
           flags,
-          "remote site, ownership not proven: exact locations withheld — publish the token from /app/scan, or pass --verify-token"
+          tr(
+            "Les emplacements exacts sont masqués : prouvez que ce site est à vous avec --verify-token (jeton dans l'application, page Scan).",
+            "Exact locations are hidden: prove you own this site with --verify-token (token in the app, Scan page)."
+          )
         )
       );
     }
@@ -3190,9 +3468,10 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
       }
       if (siteFindings.length > 0) {
         out(flags, "");
-        out(flags, `  ${bold(flags, "DÉFAUTS DE SITE")}`);
+        out(flags, `  ${bold(flags, tr("DÉFAUTS DE SITE", "ACROSS THE SITE"))}`);
         for (const item of siteFindings) {
-          const glyph = item.status === "FAIL" ? red(flags, "✗") : yellow(flags, "!");
+          const glyph =
+            item.status === "FAIL" ? red(flags, tr("✗ ÉCHEC", "✗ FAIL")) : yellow(flags, "!");
           out(flags, `    ${glyph} ${item.id.padEnd(20)} ${item.observed}`);
           for (const page of item.pages.slice(0, 3)) out(flags, `      ${dim(flags, page)}`);
           if (item.pages.length > 3) {
@@ -3207,14 +3486,14 @@ async function commandScan(flags: GlobalFlags, args: string[], only: string[]): 
       }
     }
 
-    const failed = findings.filter((item) => item.status === "FAIL").length;
-    out(flags, "");
-    out(
-      flags,
-      failed === 0
-        ? green(flags, "no blocking finding on this page")
-        : red(flags, `${failed} blocking finding(s)`)
-    );
+    const width = Math.min(100, stdout.columns ?? 100);
+    for (const line of renderFindings(findings, {
+      width,
+      verbose: flags.verbose,
+      paint: reportPaint(flags),
+    })) {
+      out(flags, line);
+    }
   }
 
   // `--sync` records the scan in the cloud BEFORE anything else: an AI explain that
@@ -3803,7 +4082,7 @@ function openExternal(flags: GlobalFlags, url: string): void {
     const child = spawn(command, [url], { detached: true, stdio: "ignore", shell: false });
     child.on("error", () => undefined);
     child.unref();
-    out(flags, dim(flags, "Opened it in your browser."));
+    out(flags, dim(flags, tr("Ouvert dans votre navigateur.", "Opened it in your browser.")));
   } catch {
     // No opener on this machine: the printed URL is the fallback, not an error.
   }
@@ -3843,7 +4122,9 @@ async function startHub(flags: GlobalFlags): Promise<number> {
   const refreshIdentity = async () => {
     const session = await loadStoredSession().catch(() => null);
     const provider = await loadStoredProvider();
-    identity.account = session ? session.email : "not signed in · /login";
+    identity.account = session
+      ? session.email
+      : tr("non connecté · /login", "not signed in · /login");
     identity.model = provider.baseUrl
       ? `${provider.model}${
           provider.relay
@@ -3852,7 +4133,7 @@ async function startHub(flags: GlobalFlags): Promise<number> {
               ? ` · ${keyFingerprint(provider.apiKey)}`
               : ""
         }`
-      : "no model · /agent --configure";
+      : tr("aucun modèle · /agent --configure", "no model · /agent --configure");
   };
   await refreshIdentity();
 
@@ -3926,7 +4207,7 @@ async function startHub(flags: GlobalFlags): Promise<number> {
       `${bold(flags, "PROOFCORE")} ${dim(flags, `hub ${CLI_VERSION} · ${where}`)}`,
       session
         ? `${green(flags, "●")} ${session.email}`
-        : `${yellow(flags, "○")} ${dim(flags, "not signed in")} ${dim(flags, "· /login")}`,
+        : `${yellow(flags, "○")} ${dim(flags, tr("non connecté", "not signed in"))} ${dim(flags, "· /login")}`,
       provider.baseUrl
         ? `${green(flags, "●")} ${provider.model} ${dim(flags, `· ${provider.apiKey ? keyFingerprint(provider.apiKey) : "no key"}`)}`
         : `${yellow(flags, "○")} ${dim(flags, "no model")} ${dim(flags, "· /agent --configure")}`,
@@ -4124,7 +4405,7 @@ async function commandServe(flags: GlobalFlags, args: string[]): Promise<number>
   const initial = await refreshProvider();
   const provider = initial.provider;
   if (!provider) {
-    out(flags, `${yellow(flags, "warn")} ${initial.reason ?? "Aucun modèle n'est configuré."}`);
+    out(flags, `${yellow(flags, "!")} ${initial.reason ?? "Aucun modèle n'est configuré."}`);
     out(
       flags,
       dim(
@@ -4346,18 +4627,24 @@ async function commandWhoami(flags: GlobalFlags): Promise<number> {
   }
   out(flags, `\n${bold(flags, "whoami")}\n`);
   if (session) {
-    out(flags, `  account   ${session.email} ${dim(flags, `· ${session.apiUrl}`)}`);
+    out(
+      flags,
+      `  ${tr("compte", "account").padEnd(9)} ${session.email} ${dim(flags, `· ${session.apiUrl}`)}`
+    );
     out(
       flags,
       `  session   ${dim(flags, "stored, 0600")} ${dim(flags, session.savedAt.slice(0, 19))}`
     );
   } else {
-    out(flags, `  account   ${yellow(flags, "not signed in")} ${dim(flags, "· proofcore login")}`);
+    out(
+      flags,
+      `  ${tr("compte", "account").padEnd(9)} ${yellow(flags, tr("non connecté", "not signed in"))} ${dim(flags, "· proofcore login")}`
+    );
   }
   if (provider.baseUrl) {
     out(
       flags,
-      `  model     ${provider.model} ${dim(
+      `  ${tr("modèle", "model").padEnd(9)} ${provider.model} ${dim(
         flags,
         `· ${provider.providerLabel ?? provider.baseUrl} · ${provider.relay ? "account" : keyFingerprint(provider.apiKey ?? "")}`
       )}`
@@ -4365,7 +4652,7 @@ async function commandWhoami(flags: GlobalFlags): Promise<number> {
   } else {
     out(
       flags,
-      `  model     ${yellow(flags, "not configured")} ${dim(flags, "· proofcore agent --configure")}`
+      `  ${tr("modèle", "model").padEnd(9)} ${yellow(flags, tr("non configuré", "not configured"))} ${dim(flags, "· proofcore agent --configure")}`
     );
   }
   out(flags, "");
@@ -4600,7 +4887,13 @@ async function commandConfig(flags: GlobalFlags, args: string[]): Promise<number
     const auth = await apiGet<SessionPayload>(session, "/api/auth/session");
     const workspaceId = flagValue(args, "--workspace") ?? auth.workspaces?.[0]?.id;
     if (!workspaceId) {
-      err(flags, red(flags, "This account has no workspace yet."));
+      err(
+        flags,
+        red(
+          flags,
+          tr("Ce compte n'a pas encore d'espace de travail.", "This account has no workspace yet.")
+        )
+      );
       return 2;
     }
     const listed = await apiGet<{ items?: CloudProjectRow[]; projects?: CloudProjectRow[] }>(
@@ -4764,99 +5057,13 @@ async function commandCrowd(flags: GlobalFlags, args: string[]): Promise<number>
   return result.ok ? (result.report.mixUps.length || result.report.stopped ? 1 : 0) : 2;
 }
 
-function printHelp(flags: GlobalFlags): void {
-  const w = (text: string): void => {
-    stdout.write(`${text}\n`);
-  };
-  printBanner(flags);
-  w("Usage: proofcore <command> [options]");
-  w("");
-  w(bold(flags, "Start here"));
-  w("  init                     Create proofcore.config.ts, guided in a terminal");
-  w("  manual                   Complete guided manual: chapters, mouse, keys, examples");
-  w("  doctor                   Check the runtime, config and module wiring");
-  w("  validate                 Validate the configuration and exit");
-  w("  test                     Run the enabled modules");
-  w(bold(flags, "\nModules and scans"));
-  w("  world | flow | exit      Run one core module locally in this repository");
-  w("  module <id> [args]       Run world, flow, exit or an audit module");
-  w("  modules                  Show local module wiring and run commands");
-  w("  fail | clean <url>       Run one audit module locally");
-  w("  report [json|junit|html|text]   Render the last run");
-  w(bold(flags, "\nAccount and cloud"));
-  w("  projects                 List projects");
-  w("  config pull              Download the project configuration from the web");
-  w(
-    "  ui, dashboard            Full-screen terminal console (login, projects, runs, billing, admin)"
-  );
-  w("  status                   One-shot cloud status for the signed-in account");
-  w("  login | logout           Sign in interactively / remove the stored session");
-  w("  sync                     Upload the last run to the API");
-  w("  ai <status|tools|ask|agent>  MCP servers, AI providers and external agents");
-  w(bold(flags, "\nAd-hoc scans"));
-  w("  scan <url> [--crawl]         every module on one page, or on the whole site");
-  w("  crowd <url> --accounts f.csv many signed-in visitors at once, on a site you own");
-  w("  audit fail|clean <url>       FAIL: security scan · CLEAN: UI quality score");
-  w("  check <url>                  both of the above, in one run");
-  w("  map [dir]                   architecture as a Mermaid dependency diagram");
-  w("  index                       build the local semantic index");
-  w('  search "<query>"            concept search over the index');
-  w("  devtools <url>              console, network, DOM, a11y from a real browser");
-  w("  debug <file> --line <n>     breakpoints and real variable scopes");
-  w("  svg <name> [--out file]     deterministic SVG icon");
-  w("  tools                       list every agent tool and where it lives");
-  w(bold(flags, "\nLocal tools and agent"));
-  w("  app                         the application, in its own window (what the icon runs)");
-  w('  agent ["prompt"] [--yes]     local coding agent: reads, edits, runs, with diffs');
-  w("  agent --effort low|medium|high   how many reviewers and how far a turn may run");
-  w("  agent --configure           store the model URL/model/key (0600, local only)");
-  w("  memory [show|add|forget]    what the agent already knows about this project");
-  w("  whoami                      which account and which model this CLI will use");
-  w("  serve [--port 7317]         local agent + web page, synced to the account");
-  w('  exec "<cmd>" [--writable]   run a command in a container, or refuse');
-  w("  complete <file> --line <n>  inline completion, for an editor integration");
-  w(bold(flags, "\nIntegrations"));
-  w("  mcp                      Serve PROOFCORE as an MCP server over stdio");
-  w("");
-  w(bold(flags, "test options"));
-  w("  --module, -m <ids>       world,flow,exit (repeatable or comma-separated)");
-  w("  --only <pattern>         Run only cases matching a fixture id or category");
-  w("  --profiles <ids>         Locale profiles, e.g. en-US,fr-FR,fr-BJ");
-  w("  --format <formats>       json,junit,html,text");
-  w("  --out <dir>              Report directory (default: .proofcore/reports)");
-  w("  --no-report              Do not write report files");
-  w("  --fail-on-warning        Exit 1 when a case produced a warning");
-  w("");
-  w(bold(flags, "global options"));
-  w("  --json                   Machine-readable output on stdout");
-  w("  --quiet, -q              Suppress human output");
-  w("  --verbose                Show every case, including passes");
-  w("  --no-color               Disable colour");
-  w("  --cwd <dir>              Run against another directory");
-
-  w("");
-  w("check options (works on localhost and on a live site behind a login)");
-  w('  --header "Name: value"   Extra request header, repeatable');
-  w('  --cookie "name=value"    Cookie sent with the request, repeatable');
-  w("  --crawl                  Read the whole site, not just the address");
-  w("  --max-pages <n>          Page limit for --crawl (default 2000)");
-  w("  --max-depth <n>          Hops from the start URL (default: no limit)");
-  w("  --path-prefix </path>    Stay under one path, e.g. /app");
-  w("  --login-url <url>        Sign in before scanning (use a read-only audit account)");
-  w("  --login-email <email>    Account created for the audit");
-  w("                           Password: PROOFCORE_LOGIN_PASSWORD or a hidden prompt");
-  w("  --login-endpoint <url>   Form posts somewhere else: the URL it posts to");
-  w("  --login-verify <url>     A page that requires the session: proof the login worked");
-  w("  --verify-token <token>   The token from /app/scan, to unlock exact locations");
-  w("");
-  w(bold(flags, "exit codes"));
-  w("  0  all cases passed (skips allowed)");
-  w("  1  at least one product defect");
-  w("  2  harness error or invalid configuration");
-  w("  3  run cancelled");
-  w("  64  usage error: unknown command, bad flag or missing argument");
-  w("");
-  w(dim(flags, `cli ${CLI_VERSION} · engine ${ENGINE_VERSION} · ${iso()}`));
+function printHelp(flags: GlobalFlags, all = false): void {
+  // Session cookie env, with the pre-rebrand name as a read-only fallback.
+  const cookie = process.env.PROOFCORE_SESSION_COOKIE ?? process.env.PROOFSTACK_SESSION_COOKIE;
+  const signedIn = Boolean(cookie?.trim()) || existsSync(sessionFilePath());
+  const paint = helpPaint(flags);
+  const lines = all ? fullHelp(CLI_VERSION, paint) : shortHelp(CLI_VERSION, paint, signedIn);
+  stdout.write(`${lines.join("\n")}\n`);
 }
 
 // --------------------------------------------------------------------------- entry

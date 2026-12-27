@@ -48,8 +48,11 @@ import {
   renderPaletteSections,
   renderScanPanel,
   renderSync,
+  runLabel,
+  scanButton,
 } from "./hub-render.js";
 import type { HubSnapshot } from "./hub-state.js";
+import { count, tr } from "./lang.js";
 
 export { visibleWidth, wrapAnsi } from "./hub-ansi.js";
 
@@ -348,12 +351,12 @@ export function completionsFor(buffer: string, commands = HUB_COMMANDS): MenuIte
 }
 
 const VIEW_LABELS: Record<HubView, string> = {
-  home: "Home",
-  board: "Module board",
-  activity: "Activity",
-  sync: "Sync",
-  account: "Account",
-  manual: "Manual",
+  home: tr("Accueil", "Home"),
+  board: tr("Modules", "Module board"),
+  activity: tr("Résultats", "Activity"),
+  sync: tr("Envoi", "Sync"),
+  account: tr("Compte", "Account"),
+  manual: tr("Manuel", "Manual"),
   console: "Console",
 };
 
@@ -617,7 +620,10 @@ export class HubTui {
   private copyToClipboard(text: string): void {
     if (!text) return;
     this.originalStdoutWrite(clipboardSequence(text));
-    this.notice = `Copied ${text.length} characters to the clipboard`;
+    this.notice = tr(
+      `${text.length} caractères copiés`,
+      `Copied ${text.length} characters to the clipboard`
+    );
   }
 
   /** Wheel: direction 1 is towards the end (down), -1 towards the start (up). */
@@ -701,7 +707,9 @@ export class HubTui {
     if (this.busy) {
       if (key.kind === "interrupt") {
         this.interrupts += 1;
-        this.push(this.deps.theme.warn("  Ctrl+C again to leave."));
+        this.push(
+          this.deps.theme.warn(tr("  Encore Ctrl+C pour quitter.", "  Ctrl+C again to leave."))
+        );
         if (this.interrupts >= 2) this.quit();
         this.render();
       }
@@ -947,7 +955,9 @@ export class HubTui {
           this.quit();
           return;
         }
-        this.push(this.deps.theme.warn("  Ctrl+C again to leave."));
+        this.push(
+          this.deps.theme.warn(tr("  Encore Ctrl+C pour quitter.", "  Ctrl+C again to leave."))
+        );
         break;
       case "enter":
         // On the module board, Enter runs the highlighted module. It used to do nothing:
@@ -970,7 +980,10 @@ export class HubTui {
           }
           // A sentence on the home screen used to become an agent prompt, which answered
           // "connect a model" to someone trying to scan. Say what the two paths are.
-          this.notice = "Not a site address. Scan: https://exemple.fr  ·  Agent: /agent <text>";
+          this.notice = tr(
+            "Ce n'est pas une adresse. Site : https://exemple.fr  ·  Agent : /agent <texte>",
+            "Not a site address. Scan: https://exemple.fr  ·  Agent: /agent <text>"
+          );
           this.render();
           return;
         }
@@ -1109,7 +1122,7 @@ export class HubTui {
       if (text) {
         this.copyToClipboard(text);
       } else {
-        this.notice = "Nothing to copy yet";
+        this.notice = tr("Rien à copier", "Nothing to copy yet");
       }
       this.render();
       return;
@@ -1166,9 +1179,13 @@ export class HubTui {
 
   private showHistory(): void {
     this.view = "console";
-    this.push(this.deps.theme.bold("  History (this session)"));
+    this.push(this.deps.theme.bold(tr("  Commandes de cette session", "  History (this session)")));
     if (this.history.length === 0) {
-      this.push(this.deps.theme.dim("  Nothing yet. Type a command or a prompt."));
+      this.push(
+        this.deps.theme.dim(
+          tr("  Rien pour l'instant.", "  Nothing yet. Type a command or a prompt.")
+        )
+      );
     } else {
       const first = Math.max(0, this.history.length - 20);
       for (const [index, line] of this.history.slice(first).entries()) {
@@ -1232,7 +1249,10 @@ export class HubTui {
   private focusScan(): void {
     this.view = "home";
     this.scanFocus = true;
-    this.notice = "Type the site address, then press Enter. Example: https://exemple.fr";
+    this.notice = tr(
+      "Tapez l'adresse du site, puis Entrée. Exemple : https://exemple.fr",
+      "Type the site address, then press Enter. Example: https://exemple.fr"
+    );
     this.render();
   }
 
@@ -1246,7 +1266,10 @@ export class HubTui {
     const url = normalizeUrl(raw);
     if (!url) {
       this.scanFocus = true;
-      this.notice = `Not a site address: ${raw}. Example: https://exemple.fr`;
+      this.notice = tr(
+        `Ce n'est pas une adresse : ${raw}. Exemple : https://exemple.fr`,
+        `Not a site address: ${raw}. Example: https://exemple.fr`
+      );
       this.render();
       return;
     }
@@ -1317,21 +1340,21 @@ export class HubTui {
     // so the person reads it where their eyes already are.
     if (this.notice) return `  ${theme.info(this.notice)}`;
     if (this.helpOpen) {
-      return `  ${key("↑↓")} ${theme.dim("scroll")}${sep}${key("PgUp/PgDn")} ${theme.dim("page")}${sep}${key("Esc")} ${theme.dim("close help")}`;
+      return `  ${key("↑↓")} ${theme.dim(tr("défiler", "scroll"))}${sep}${key("PgUp/PgDn")} ${theme.dim("page")}${sep}${key(tr("Échap", "Esc"))} ${theme.dim(tr("fermer", "close help"))}`;
     }
     if (this.paletteOpen) {
-      return `  ${key("↑↓")} ${theme.dim("move")}${sep}${key("Enter")} ${theme.dim("run")}${sep}${key("Tab")} ${theme.dim("complete")}${sep}${key("Esc")} ${theme.dim("close")}`;
+      return `  ${key("↑↓")} ${theme.dim(tr("choisir", "move"))}${sep}${key(tr("Entrée", "Enter"))} ${theme.dim(tr("lancer", "run"))}${sep}${key("Tab")} ${theme.dim(tr("compléter", "complete"))}${sep}${key(tr("Échap", "Esc"))} ${theme.dim(tr("fermer", "close"))}`;
     }
     if (this.view === "board") {
-      return `  ${key("↑↓")} ${theme.dim("select module")}${sep}${key("Enter")} ${theme.dim("run")}${sep}${key("Esc")} ${theme.dim("home")}${sep}${key("?")} ${theme.dim("help")}`;
+      return `  ${key("↑↓")} ${theme.dim(tr("choisir", "select module"))}${sep}${key(tr("Entrée", "Enter"))} ${theme.dim(tr("lancer", "run"))}${sep}${key(tr("Échap", "Esc"))} ${theme.dim(tr("accueil", "home"))}${sep}${key("?")} ${theme.dim(tr("aide", "help"))}`;
     }
     if (this.view === "manual") {
-      return `  ${key("↑↓ / 1–8")} ${theme.dim("chapter")}${sep}${key("PgUp/PgDn")} ${theme.dim("scroll")}${sep}${key("click")} ${theme.dim("button")}${sep}${key("Esc")} ${theme.dim("home")}${sep}${key("?")} ${theme.dim("help")}`;
+      return `  ${key("↑↓ / 1–8")} ${theme.dim(tr("chapitre", "chapter"))}${sep}${key("PgUp/PgDn")} ${theme.dim(tr("défiler", "scroll"))}${sep}${key(tr("clic", "click"))} ${theme.dim(tr("bouton", "button"))}${sep}${key(tr("Échap", "Esc"))} ${theme.dim(tr("accueil", "home"))}${sep}${key("?")} ${theme.dim(tr("aide", "help"))}`;
     }
     if (this.view === "console") {
-      return `  ${key("PgUp/PgDn")} ${theme.dim("scroll")}${sep}${key("Ctrl+L")} ${theme.dim("clear")}${sep}${key("Tab")} ${theme.dim("complete")}${sep}${key("?")} ${theme.dim("help")}${sep}${key("Ctrl+K")} ${theme.dim("palette")}`;
+      return `  ${key("PgUp/PgDn")} ${theme.dim(tr("défiler", "scroll"))}${sep}${key("Ctrl+L")} ${theme.dim(tr("vider", "clear"))}${sep}${key("Tab")} ${theme.dim(tr("compléter", "complete"))}${sep}${key("?")} ${theme.dim(tr("aide", "help"))}${sep}${key("Ctrl+K")} ${theme.dim(tr("commandes", "palette"))}`;
     }
-    return `  ${key("Enter")} ${theme.dim("scan a site")}${sep}${key("↑↓")} ${theme.dim("history")}${sep}${key("Tab")} ${theme.dim("complete")}${sep}${key("?")} ${theme.dim("help")}${sep}${key("Ctrl+K")} ${theme.dim("palette")}${sep}${key("Ctrl+R")} ${theme.dim("refresh")}${sep}${key("Ctrl+C ×2")} ${theme.dim("quit")}`;
+    return `  ${key(tr("Entrée", "Enter"))} ${theme.dim(tr("vérifier un site", "scan a site"))}${sep}${key("↑↓")} ${theme.dim(tr("historique", "history"))}${sep}${key("Tab")} ${theme.dim(tr("compléter", "complete"))}${sep}${key("?")} ${theme.dim(tr("aide", "help"))}${sep}${key("Ctrl+K")} ${theme.dim(tr("commandes", "palette"))}${sep}${key("Ctrl+R")} ${theme.dim(tr("actualiser", "refresh"))}${sep}${key("Ctrl+C ×2")} ${theme.dim(tr("quitter", "quit"))}`;
   }
 
   /** The brand word with a highlight sweeping across it while the animation is awake. */
@@ -1348,25 +1371,25 @@ export class HubTui {
   private headerLines(): string[] {
     const snapshot = this.deps.snapshot();
     const theme = this.deps.theme;
-    const left = `  ${this.brand()} ${theme.dim("COMMAND CENTER")}`;
+    const left = `  ${this.brand()} ${theme.dim(tr("CONSOLE", "COMMAND CENTER"))}`;
     const line1 = this.lineWithRight(left, `${theme.dim(`v${snapshot.version}`)}  `, this.columns);
 
     let line2: string;
     if (this.introFrame > 0) {
       const ratio = introRatio(this.introFrame, INTRO_FRAMES);
-      line2 = `  ${theme.dim("loading workspace")} ${theme.accent(bar(ratio, 16, "━", "─"))} ${theme.bold(`${Math.round(ratio * 100)}%`)}  ${theme.dim(snapshot.workspace)}`;
+      line2 = `  ${theme.dim(tr("ouverture", "loading workspace"))} ${theme.accent(bar(ratio, 16, "━", "─"))} ${theme.bold(`${Math.round(ratio * 100)}%`)}  ${theme.dim(snapshot.workspace)}`;
     } else {
       const cloud =
         snapshot.cloud.state === "ready"
           ? theme.info(`● ${snapshot.cloud.email ?? "cloud"}`)
           : snapshot.cloud.state === "loading"
-            ? theme.dim("◌ cloud: checking")
+            ? theme.dim(tr("◌ compte : vérification", "◌ cloud: checking"))
             : snapshot.cloud.state === "error"
-              ? theme.error("● cloud: error")
-              : theme.dim("○ cloud: signed out");
+              ? theme.error(tr("● compte : erreur", "● cloud: error"))
+              : theme.dim(tr("○ non connecté", "○ cloud: signed out"));
       const config = snapshot.config
         ? theme.ok(`● ${snapshot.config.path}`)
-        : theme.warn("○ no config");
+        : theme.warn(tr("○ sans configuration", "○ no config"));
       const core = snapshot.modules.filter((item) => ["world", "flow", "exit"].includes(item.id));
       const ready = core.filter((item) => item.ready).length;
       const modules =
@@ -1375,38 +1398,43 @@ export class HubTui {
           : theme.warn(`● ${ready}/${core.length} modules`);
       line2 = `  ${theme.dim(snapshot.workspace)}  ${theme.dim("·")}  ${config}  ${theme.dim("·")}  ${modules}  ${theme.dim("·")}  ${cloud}`;
     }
-    const right = `${theme.bold("Ctrl+K")} ${theme.dim("palette")}`;
-    return [this.lineWithRight(line2, right, this.columns), line1];
+    const right = `${theme.bold("Ctrl+K")} ${theme.dim(tr("commandes", "palette"))}`;
+    return [line1, this.lineWithRight(line2, `${right}  `, this.columns)];
   }
 
   private statusLine(): string {
     const theme = this.deps.theme;
     const snapshot = this.deps.snapshot();
     const sync = snapshot.sync;
-    const syncDot = sync.configured && sync.tokenPresent ? theme.ok("● sync") : theme.dim("○ sync");
+    const syncDot =
+      sync.configured && sync.tokenPresent
+        ? theme.ok(tr("● envoi", "● sync"))
+        : theme.dim(tr("○ envoi", "○ sync"));
     const run = snapshot.lastRun;
     const runText = run
-      ? `${theme.dim("last")} ${run.status === "PASSED" ? theme.ok(run.status) : theme.warn(run.status)}`
-      : theme.dim("last —");
+      ? `${theme.dim(tr("dernier", "last"))} ${run.status === "PASSED" || run.status === "COMPLETED" ? theme.ok(runLabel(run.status)) : theme.warn(runLabel(run.status))}`
+      : theme.dim(tr("aucun résultat", "last —"));
     const spinner =
       this.busy || this.refreshing
-        ? `${theme.accent(spinnerGlyph(this.spinnerFrame))} ${theme.dim(this.busy ? "working" : "refreshing")} ${theme.dim(formatElapsed(Date.now() - this.startedAt))}  `
+        ? `${theme.accent(spinnerGlyph(this.spinnerFrame))} ${theme.dim(this.busy ? tr("en cours", "working") : tr("actualisation", "refreshing"))} ${theme.dim(formatElapsed(Date.now() - this.startedAt))}  `
         : "";
-    const checked = theme.dim(`checked ${formatAge(Date.now() - this.lastRefreshAt)}`);
-    return `  ${spinner}${theme.dim("view")} ${theme.accent(VIEW_LABELS[this.view])}  ${theme.dim("·")}  ${syncDot}  ${theme.dim("·")}  ${runText}  ${theme.dim("·")}  ${theme.dim(snapshot.account)}  ${theme.dim("·")}  ${checked}`;
+    const checked = theme.dim(
+      `${tr("à jour", "checked")} ${formatAge(Date.now() - this.lastRefreshAt)}`
+    );
+    return `  ${spinner}${theme.dim(tr("écran", "view"))} ${theme.accent(VIEW_LABELS[this.view])}  ${theme.dim("·")}  ${syncDot}  ${theme.dim("·")}  ${runText}  ${theme.dim("·")}  ${theme.dim(snapshot.account)}  ${theme.dim("·")}  ${checked}`;
   }
 
   private sidebarLines(height: number): string[] {
     const theme = this.deps.theme;
     const snapshot = this.deps.snapshot();
     const lines: string[] = [""];
-    lines.push(` ${theme.dim("WORKSPACE")}`);
+    lines.push(` ${theme.dim(tr("DOSSIER", "WORKSPACE"))}`);
     lines.push(` ${theme.bold(snapshot.workspace)}`);
     lines.push(
-      ` ${snapshot.config ? theme.dim(snapshot.config.projectName) : theme.warn("no config")}`
+      ` ${snapshot.config ? theme.dim(snapshot.config.projectName) : theme.warn(tr("sans configuration", "no config"))}`
     );
     lines.push(` ${theme.dim("─".repeat(21))}`);
-    lines.push(` ${theme.dim("NAVIGATE")}`);
+    lines.push(` ${theme.dim(tr("ÉCRANS", "NAVIGATE"))}`);
     const views: HubView[] = ["home", "board", "activity", "sync", "account", "manual"];
     for (const view of views) {
       const active = this.view === view;
@@ -1415,28 +1443,34 @@ export class HubTui {
       lines.push(` ${marker} ${label}`);
     }
     lines.push(` ${theme.dim("─".repeat(21))}`);
-    lines.push(` ${theme.dim("CLOUD")}`);
+    lines.push(` ${theme.dim(tr("COMPTE", "CLOUD"))}`);
     if (snapshot.cloud.state === "ready") {
-      lines.push(` ${theme.ok("●")} ${theme.dim(snapshot.cloud.email ?? "signed in")}`);
       lines.push(
-        ` ${theme.dim(`${snapshot.cloud.planName ?? "plan"} · ${snapshot.cloud.projects ?? 0} projects`)}`
+        ` ${theme.ok("●")} ${theme.dim(snapshot.cloud.email ?? tr("connecté", "signed in"))}`
+      );
+      lines.push(
+        ` ${theme.dim(`${snapshot.cloud.planName ?? "plan"} · ${snapshot.cloud.projects ?? 0} ${tr("projets", "projects")}`)}`
       );
     } else {
-      lines.push(` ${theme.dim(`○ ${snapshot.cloud.state}`)}`);
-      lines.push(` ${theme.dim("run /login")}`);
+      lines.push(
+        ` ${theme.dim(snapshot.cloud.state === "loading" ? tr("◌ vérification", "○ loading") : snapshot.cloud.state === "error" ? tr("● erreur", "○ error") : tr("○ non connecté", "○ signed-out"))}`
+      );
+      lines.push(` ${theme.dim(tr("lancez /login", "run /login"))}`);
     }
     lines.push(` ${theme.dim("─".repeat(21))}`);
-    lines.push(` ${theme.dim("KEYS")}`);
-    lines.push(` ${theme.bold("Ctrl+K")} ${theme.dim("palette")}`);
-    lines.push(` ${theme.bold("Ctrl+R")} ${theme.dim("refresh")}`);
-    lines.push(` ${theme.bold("Ctrl+B")} ${theme.dim("sidebar")}`);
-    lines.push(` ${theme.bold("?")}      ${theme.dim("help")}`);
-    lines.push(` ${theme.bold("Esc")}    ${theme.dim("home")}`);
+    lines.push(` ${theme.dim(tr("TOUCHES", "KEYS"))}`);
+    lines.push(` ${theme.bold("Ctrl+K")} ${theme.dim(tr("commandes", "palette"))}`);
+    lines.push(` ${theme.bold("Ctrl+R")} ${theme.dim(tr("actualiser", "refresh"))}`);
+    lines.push(` ${theme.bold("Ctrl+B")} ${theme.dim(tr("menu", "sidebar"))}`);
+    lines.push(` ${theme.bold("?")}      ${theme.dim(tr("aide", "help"))}`);
+    lines.push(` ${theme.bold("Esc")}    ${theme.dim(tr("accueil", "home"))}`);
     lines.push(` ${theme.dim("─".repeat(21))}`);
     lines.push(` ${theme.dim("SESSION")}`);
-    lines.push(` ${theme.dim(`started ${formatElapsed(Date.now() - this.startedAt)} ago`)}`);
     lines.push(
-      ` ${theme.dim(`${this.recent.length} recent command${this.recent.length === 1 ? "" : "s"}`)}`
+      ` ${theme.dim(tr(`ouverte depuis ${formatElapsed(Date.now() - this.startedAt)}`, `started ${formatElapsed(Date.now() - this.startedAt)} ago`))}`
+    );
+    lines.push(
+      ` ${theme.dim(count(this.recent.length, ["commande", "commandes"], ["recent command", "recent commands"]))}`
     );
     while (lines.length < height) lines.push("");
     return lines.slice(0, height);
@@ -1572,17 +1606,17 @@ export class HubTui {
             section = "";
             return;
           }
-          if (text === "WORKSPACE" || text.startsWith("WORKSPACE ")) {
+          if (text === tr("DOSSIER", "WORKSPACE") || text.startsWith("WORKSPACE ")) {
             section = "workspace";
             hit(() => this.setView("account"));
             return;
           }
-          if (text.startsWith("CLOUD")) {
+          if (text.startsWith(tr("COMPTE", "CLOUD"))) {
             section = "cloud";
             hit(() => this.setView("sync"));
             return;
           }
-          if (text.startsWith("KEYS")) {
+          if (text.startsWith(tr("TOUCHES", "KEYS"))) {
             section = "keys";
             hit(() => this.showHelp());
             return;
@@ -1655,7 +1689,7 @@ export class HubTui {
       if (urlRow >= 0) {
         add(baseX, baseY + urlRow, baseX + this.mainWidth, baseY + urlRow, () => this.focusScan());
       }
-      const buttonRow = main.findIndex((line) => stripAnsi(line).includes("[ Scan now ]"));
+      const buttonRow = main.findIndex((line) => stripAnsi(line).includes(scanButton()));
       if (buttonRow >= 0) {
         add(baseX, baseY + buttonRow, baseX + this.mainWidth, baseY + buttonRow, () =>
           this.runScan()

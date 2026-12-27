@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { loadConfig } from "@proofcore/config";
 import type { ProofCoreConfig, TestRun } from "@proofcore/contracts";
+import { tr } from "./lang.js";
 
 export interface HubCloud {
   state: "signed-out" | "loading" | "ready" | "error";
@@ -76,19 +77,28 @@ const CORE_MODULES: ModuleSeed[] = [
   {
     id: "world",
     label: "WORLD",
-    description: "Compatibility across locales, devices and hostile data.",
+    description: tr(
+      "Langues, appareils et données difficiles.",
+      "Compatibility across locales, devices and hostile data."
+    ),
     command: "proofcore world",
   },
   {
     id: "flow",
     label: "FLOW",
-    description: "Checkout, webhooks, retries and order state.",
+    description: tr(
+      "Paiement, webhooks, reprises et commandes.",
+      "Checkout, webhooks, retries and order state."
+    ),
     command: "proofcore flow",
   },
   {
     id: "exit",
     label: "EXIT",
-    description: "Exports, re-imports and reports that must round-trip.",
+    description: tr(
+      "Exports, réimports et rapports fidèles.",
+      "Exports, re-imports and reports that must round-trip."
+    ),
     command: "proofcore exit",
   },
 ];
@@ -97,13 +107,16 @@ const AUDIT_MODULES: ModuleSeed[] = [
   {
     id: "fail",
     label: "FAIL",
-    description: "Security audit against a URL, on demand.",
+    description: tr("Audit de sécurité d'une adresse.", "Security audit against a URL, on demand."),
     command: "proofcore fail <url>",
   },
   {
     id: "clean",
     label: "CLEAN",
-    description: "Interface quality audit against a URL, on demand.",
+    description: tr(
+      "Audit de l'interface d'une adresse.",
+      "Interface quality audit against a URL, on demand."
+    ),
     command: "proofcore clean <url>",
   },
 ];
@@ -116,10 +129,22 @@ function targetDetail(
     case "world": {
       const target = config.modules.world.target;
       if (target.kind === "none") {
-        return { ready: false, detail: "no target configured — cases will be SKIPPED" };
+        return {
+          ready: false,
+          detail: tr(
+            "aucune cible reliée : rien ne sera testé",
+            "no target configured — cases will be SKIPPED"
+          ),
+        };
       }
       if (target.kind === "http" && !target.submitUrl) {
-        return { ready: false, detail: "target.kind = http but submitUrl is missing" };
+        return {
+          ready: false,
+          detail: tr(
+            "target.kind = http, mais submitUrl manque",
+            "target.kind = http but submitUrl is missing"
+          ),
+        };
       }
       return {
         ready: true,
@@ -129,7 +154,13 @@ function targetDetail(
     case "flow": {
       const target = config.modules.flow.target;
       if (!target?.checkoutUrl) {
-        return { ready: false, detail: "no checkoutUrl configured — cases will be SKIPPED" };
+        return {
+          ready: false,
+          detail: tr(
+            "checkoutUrl manque : rien ne sera testé",
+            "no checkoutUrl configured — cases will be SKIPPED"
+          ),
+        };
       }
       const missing = [
         target.orderUrlTemplate ? null : "orderUrlTemplate",
@@ -137,16 +168,28 @@ function targetDetail(
       ].filter(Boolean);
       return missing.length === 0
         ? { ready: true, detail: `checkout · ${target.checkoutUrl}` }
-        : { ready: false, detail: `checkout set; missing ${missing.join(", ")}` };
+        : {
+            ready: false,
+            detail: tr(
+              `paiement relié ; il manque ${missing.join(", ")}`,
+              `checkout set; missing ${missing.join(", ")}`
+            ),
+          };
     }
     case "exit": {
       const source = config.modules.exit.exportSource;
       return source
         ? { ready: true, detail: `${source.kind} export · ${source.value}` }
-        : { ready: false, detail: "no exportSource configured — cases will be SKIPPED" };
+        : {
+            ready: false,
+            detail: tr(
+              "exportSource manque : rien ne sera testé",
+              "no exportSource configured — cases will be SKIPPED"
+            ),
+          };
     }
     default:
-      return { ready: true, detail: "on demand" };
+      return { ready: true, detail: tr("à la demande", "on demand") };
   }
 }
 
@@ -158,7 +201,7 @@ export function buildModules(config?: ProofCoreConfig): HubModule[] {
         ...seed,
         enabled: false,
         ready: false,
-        detail: "no proofcore.config.ts",
+        detail: tr("pas de proofcore.config.ts", "no proofcore.config.ts"),
         action: { kind: "run", argv: ["test", "--module", seed.id] },
       });
       continue;
@@ -171,7 +214,9 @@ export function buildModules(config?: ProofCoreConfig): HubModule[] {
       ...seed,
       enabled,
       ready: enabled && state.ready,
-      detail: enabled ? state.detail : "disabled in proofcore.config.ts",
+      detail: enabled
+        ? state.detail
+        : tr("désactivé dans proofcore.config.ts", "disabled in proofcore.config.ts"),
       action: { kind: "run", argv: ["test", "--module", seed.id] },
     });
   }
@@ -180,7 +225,7 @@ export function buildModules(config?: ProofCoreConfig): HubModule[] {
       ...seed,
       enabled: true,
       ready: true,
-      detail: "on demand · needs a URL",
+      detail: tr("à la demande · donnez une adresse", "on demand · needs a URL"),
       action: { kind: "prompt", text: `/ ${seed.id}`.replace("/ ", "/") },
     });
   }

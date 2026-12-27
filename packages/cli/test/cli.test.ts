@@ -262,7 +262,8 @@ describe("CLI", () => {
     const port = (server.address() as AddressInfo).port;
     try {
       const dir = await project();
-      const result = await cli(["scan", `http://127.0.0.1:${port}/`], dir);
+      // `--verbose`: the default report lists what to fix, and this control passes.
+      const result = await cli(["scan", `http://127.0.0.1:${port}/`, "--verbose"], dir);
       // A blocking finding exits 1 — the contract, not a special case for this command.
       expect(result.code).toBe(1);
       for (const module of ["FAIL", "CLEAN", "FLOW", "WORLD", "EXIT"]) {

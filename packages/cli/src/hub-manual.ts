@@ -155,15 +155,15 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
         kind: "art",
         lines: [
           "  ┌─────────────────────────────────────────────────────────┐",
-          "  │ PROOFCORE COMMAND CENTER                    Ctrl+K      │",
-          "  │ workspace · config · modules · cloud                    │",
+          "  │ PROOFCORE CONSOLE                           Ctrl+K      │",
+          "  │ dossier · configuration · modules · compte              │",
           "  ├──────────────┬──────────────────────────────────────────┤",
-          "  │ Home         │  SCAN A SITE   [ champ URL ] [ Scan now ]│",
-          "  │ Module board │  état du projet, modules, activité       │",
-          "  │ Activity     │                                          │",
-          "  │ Sync         │                                          │",
-          "  │ Account      │                                          │",
-          "  │ Manual       │  ce manuel                               │",
+          "  │ Accueil      │  VÉRIFIER UN SITE [champ URL] [ Vérifier]│",
+          "  │ Modules      │  état du projet, modules, activité       │",
+          "  │ Résultats    │                                          │",
+          "  │ Envoi        │                                          │",
+          "  │ Compte       │                                          │",
+          "  │ Manuel       │  ce manuel                               │",
           "  ├──────────────┴──────────────────────────────────────────┤",
           "  │ ❯ prompt : tapez une adresse, /commande ou /agent texte │",
           "  └─────────────────────────────────────────────────────────┘",
@@ -173,7 +173,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
         kind: "bullet",
         tone: "accent",
         label: "Barre latérale",
-        text: "Home, Module board, Activity, Sync, Account, Manual. Un clic ouvre la vue.",
+        text: "Accueil, Modules, Résultats, Envoi, Compte, Manuel. Un clic ouvre la vue.",
       },
       {
         kind: "bullet",
@@ -198,7 +198,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
         items: [
           { label: "Ouvrir la palette", action: { kind: "palette" } },
           { label: "Ouvrir le board", action: { kind: "view", view: "board" } },
-          { label: "Ouvrir Activity", action: { kind: "view", view: "activity" } },
+          { label: "Ouvrir Résultats", action: { kind: "view", view: "activity" } },
         ],
       },
     ],
@@ -244,7 +244,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
           "↑ / ↓             chapitre du manuel, historique, board",
           "Tab               complète la commande",
           "?                 aide complète",
-          "Esc               ferme, quitte le champ, revient à Home",
+          "Esc               ferme, quitte le champ, revient à l'accueil",
           "Ctrl+C ×2         quitte le hub",
         ],
       },
@@ -295,7 +295,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
         items: [
           { label: "Rapport texte", action: { kind: "line", line: "/report text" } },
           { label: "Rapport JSON", action: { kind: "line", line: "/report json" } },
-          { label: "Voir Activity", action: { kind: "view", view: "activity" } },
+          { label: "Voir Résultats", action: { kind: "view", view: "activity" } },
         ],
       },
     ],
@@ -335,7 +335,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
         items: [
           { label: "Ouvrir le board", action: { kind: "view", view: "board" } },
           { label: "Lister les modules", action: { kind: "line", line: "/modules" } },
-          { label: "Voir Activity", action: { kind: "view", view: "activity" } },
+          { label: "Voir Résultats", action: { kind: "view", view: "activity" } },
         ],
       },
     ],
@@ -427,7 +427,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
         items: [
           { label: "Aide complète", action: { kind: "help" } },
           { label: "Ouvrir la palette", action: { kind: "palette" } },
-          { label: "Retour à Home", action: { kind: "view", view: "home" } },
+          { label: "Retour à l'accueil", action: { kind: "view", view: "home" } },
         ],
       },
     ],
@@ -530,11 +530,11 @@ function contentLines(chapter: ManualChapter, width: number, theme: HubTheme): C
         break;
       }
       case "code": {
-        push(`  ${theme.dim("┌" + "─".repeat(Math.max(2, inner)) + "┐")}`);
+        push(`  ${theme.dim(`┌${"─".repeat(Math.max(2, inner))}┐`)}`);
         for (const line of block.lines) {
           push(`  ${theme.dim("│")} ${truncateVisible(line, inner)}`);
         }
-        push(`  ${theme.dim("└" + "─".repeat(Math.max(2, inner)) + "┘")}`);
+        push(`  ${theme.dim(`└${"─".repeat(Math.max(2, inner))}┘`)}`);
         push("");
         break;
       }

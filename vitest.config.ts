@@ -33,6 +33,9 @@ export default defineConfig({
     include: ["packages/**/*.test.ts", "apps/**/*.test.ts", "tests/unit/**/*.test.ts"],
     environment: "node",
     globals: false,
+    // The CLI speaks French by default. Its long-standing assertions read the English lines;
+    // `packages/cli/test/french.test.ts` reads the French ones.
+    env: { PROOFCORE_LANG: "en" },
     testTimeout: 30_000,
     hookTimeout: 60_000,
     coverage: {

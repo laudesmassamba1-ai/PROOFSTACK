@@ -40,9 +40,10 @@ export const REPOSITORY = "laudesmassamba1-ai/PROOFSTACK";
  * not the place a customer's machine has to reach — on a corporate network that host is
  * frequently blocked, and the update then looked like "none available".
  */
-const DEFAULT_API = (
-  process.env.PROOFCORE_API_URL ?? "https://proofcore-api.laudesmassamba1.workers.dev"
-).replace(/\/+$/, "");
+const DEFAULT_API = (process.env.PROOFCORE_API_URL ?? "https://proofcore.online").replace(
+  /\/+$/,
+  ""
+);
 
 export const DEFAULT_MANIFEST_URL = `${DEFAULT_API}/api/v1/releases/assets/manifest.json`;
 

@@ -19,6 +19,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { findChromium } from "@proofcore/adapter-browser";
+import { tr } from "./lang.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -148,7 +149,10 @@ export function evaluate(facts: MachineFacts): Check[] {
     ...(supported
       ? {}
       : {
-          fix: "Prebuilt binaries exist for linux/darwin/win32 on x64 and arm64; on another architecture use `npm install -g proofcore`.",
+          fix: tr(
+            "Pas de binaire prêt pour cette architecture : utilisez `npm install -g proofcore`.",
+            "Prebuilt binaries exist for linux/darwin/win32 on x64 and arm64; on another architecture use `npm install -g proofcore`."
+          ),
         }),
   });
 
@@ -160,7 +164,10 @@ export function evaluate(facts: MachineFacts): Check[] {
     ...(nodeMajor >= 20
       ? {}
       : {
-          fix: "Install Node 20 or newer (nvm install 22), or use the standalone installer which bundles the runtime.",
+          fix: tr(
+            "Installez Node 22 (nvm install 22), ou l'installateur autonome qui le contient.",
+            "Install Node 20 or newer (nvm install 22), or use the standalone installer which bundles the runtime."
+          ),
         }),
   });
 
@@ -168,7 +175,7 @@ export function evaluate(facts: MachineFacts): Check[] {
     checks.push({
       name: "config",
       status: "fail",
-      detail: `${facts.configDir} is not writable`,
+      detail: tr(`${facts.configDir} n'est pas modifiable`, `${facts.configDir} is not writable`),
       fix: `chown -R $(id -u):$(id -g) ${facts.configDir}`,
     });
   } else {
@@ -222,7 +229,12 @@ export function evaluate(facts: MachineFacts): Check[] {
         ? `${facts.executableDir} is read-only: self-update will refuse`
         : facts.executableDir,
     ...(facts.executableDirWritable === false
-      ? { fix: "Reinstall with the installer (user scope), or update as root." }
+      ? {
+          fix: tr(
+            "Réinstallez avec l'installateur, ou mettez à jour en administrateur.",
+            "Reinstall with the installer (user scope), or update as root."
+          ),
+        }
       : {}),
   });
 
@@ -232,8 +244,11 @@ export function evaluate(facts: MachineFacts): Check[] {
       : {
           name: "git",
           status: "skip",
-          detail: "not a repository",
-          fix: "git-based tools are unavailable here",
+          detail: tr("ce dossier n'est pas un dépôt", "not a repository"),
+          fix: tr(
+            "les outils liés à git ne fonctionnent pas ici",
+            "git-based tools are unavailable here"
+          ),
         }
   );
 
@@ -243,8 +258,11 @@ export function evaluate(facts: MachineFacts): Check[] {
       : {
           name: "docker",
           status: "skip",
-          detail: "not reachable",
-          fix: "`proofcore exec` will refuse instead of running unisolated: install Docker and start it.",
+          detail: tr("ne répond pas", "not reachable"),
+          fix: tr(
+            "`proofcore exec` a besoin de Docker : installez-le et démarrez-le.",
+            "`proofcore exec` will refuse instead of running unisolated: install Docker and start it."
+          ),
         }
   );
 
@@ -258,8 +276,11 @@ export function evaluate(facts: MachineFacts): Check[] {
       : {
           name: "browser",
           status: "skip",
-          detail: "no Chromium found",
-          fix: "Install Chrome, Chromium, Edge or Brave, or set PROOFCORE_CHROMIUM=/path/to/chrome.",
+          detail: tr("aucun navigateur Chromium", "no Chromium found"),
+          fix: tr(
+            "Installez Chrome, Chromium, Edge ou Brave, ou indiquez PROOFCORE_CHROMIUM=/chemin/chrome.",
+            "Install Chrome, Chromium, Edge or Brave, or set PROOFCORE_CHROMIUM=/path/to/chrome."
+          ),
         }
   );
 
@@ -268,9 +289,14 @@ export function evaluate(facts: MachineFacts): Check[] {
     checks.push({
       name: "disk",
       status: gigabytes < 1 ? "warn" : "ok",
-      detail: `${gigabytes.toFixed(1)} GB free`,
+      detail: tr(`${gigabytes.toFixed(1)} Go libres`, `${gigabytes.toFixed(1)} GB free`),
       ...(gigabytes < 1
-        ? { fix: "The semantic index and reports need some room; free a gigabyte." }
+        ? {
+            fix: tr(
+              "Libérez un gigaoctet : l'index et les rapports en ont besoin.",
+              "The semantic index and reports need some room; free a gigabyte."
+            ),
+          }
         : {}),
     });
   }

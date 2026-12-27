@@ -8,6 +8,8 @@
  * Nothing here sleeps, reads the clock or captures stdout. The caller advances the frame.
  */
 
+import { tr } from "./lang.js";
+
 /** Braille spinner. Ten frames is long enough to look smooth at 100 ms per step. */
 export const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
@@ -80,10 +82,12 @@ export function formatElapsed(ms: number): string {
 
 /** "just now", "12s ago", "4m ago" — for "last checked" lines. */
 export function formatAge(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "just now";
-  if (ms < 5_000) return "just now";
-  if (ms < 60_000) return `${formatElapsed(ms)} ago`;
-  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m ago`;
-  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)}h ago`;
-  return `${Math.floor(ms / 86_400_000)}d ago`;
+  if (!Number.isFinite(ms) || ms < 0) return tr("à l'instant", "just now");
+  if (ms < 5_000) return tr("à l'instant", "just now");
+  if (ms < 60_000) return tr(`il y a ${formatElapsed(ms)}`, `${formatElapsed(ms)} ago`);
+  if (ms < 3_600_000)
+    return tr(`il y a ${Math.floor(ms / 60_000)} min`, `${Math.floor(ms / 60_000)}m ago`);
+  if (ms < 86_400_000)
+    return tr(`il y a ${Math.floor(ms / 3_600_000)} h`, `${Math.floor(ms / 3_600_000)}h ago`);
+  return tr(`il y a ${Math.floor(ms / 86_400_000)} j`, `${Math.floor(ms / 86_400_000)}d ago`);
 }

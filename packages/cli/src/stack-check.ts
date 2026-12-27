@@ -17,6 +17,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Check } from "./doctor-env.js";
+import { tr } from "./lang.js";
 
 export interface StackFacts {
   /** Parsed package.json, or null when there is none. */
@@ -94,8 +95,11 @@ export function analyzeStack(facts: StackFacts): Check[] {
     checks.push({
       name: "project",
       status: "skip",
-      detail: "no package.json here",
-      fix: "Run the project checks from a repository root, or `proofcore init` to create a config.",
+      detail: tr("pas de package.json ici", "no package.json here"),
+      fix: tr(
+        "Placez-vous à la racine du projet, ou lancez `proofcore init`.",
+        "Run the project checks from a repository root, or `proofcore init` to create a config."
+      ),
     });
     return checks;
   }
@@ -109,7 +113,10 @@ export function analyzeStack(facts: StackFacts): Check[] {
       name: "lockfile",
       status: "warn",
       detail: facts.lockfiles.join(", "),
-      fix: "Keep one: delete the others, then reinstall. `proofcore exec` and CI will otherwise disagree with your machine.",
+      fix: tr(
+        "Gardez un seul fichier de verrouillage, supprimez les autres, puis réinstallez.",
+        "Keep one: delete the others, then reinstall. `proofcore exec` and CI will otherwise disagree with your machine."
+      ),
     });
   } else if (facts.lockfiles.length === 1) {
     checks.push({ name: "lockfile", status: "ok", detail: facts.lockfiles[0] ?? "" });
@@ -118,7 +125,10 @@ export function analyzeStack(facts: StackFacts): Check[] {
       name: "lockfile",
       status: "warn",
       detail: "none",
-      fix: "Commit a lockfile: without one, the dependency set is different on every machine.",
+      fix: tr(
+        "Enregistrez un fichier de verrouillage : sans lui, chaque machine installe des versions différentes.",
+        "Commit a lockfile: without one, the dependency set is different on every machine."
+      ),
     });
   }
 
@@ -128,10 +138,18 @@ export function analyzeStack(facts: StackFacts): Check[] {
     checks.push({
       name: "engines.node",
       status: ok ? "ok" : "warn",
-      detail: `requires ${engines.node}, running ${facts.nodeVersion}`,
+      detail: tr(
+        `demande ${engines.node}, vous avez ${facts.nodeVersion}`,
+        `requires ${engines.node}, running ${facts.nodeVersion}`
+      ),
       ...(ok
         ? {}
-        : { fix: "Use a runtime that satisfies the project, or update the range if it is stale." }),
+        : {
+            fix: tr(
+              "Utilisez la version de Node demandée, ou mettez la règle à jour.",
+              "Use a runtime that satisfies the project, or update the range if it is stale."
+            ),
+          }),
     });
   }
 
@@ -170,7 +188,10 @@ export function analyzeStack(facts: StackFacts): Check[] {
       name: "playwright",
       status: "warn",
       detail: `playwright ${playwright} ≠ @playwright/test ${playwrightTest}`,
-      fix: "Install both at the same version, or `proofcore devtools` may drive a different browser build than your tests.",
+      fix: tr(
+        "Installez les deux dans la même version.",
+        "Install both at the same version, or `proofcore devtools` may drive a different browser build than your tests."
+      ),
     });
   } else if (playwright ?? playwrightTest) {
     checks.push({ name: "playwright", status: "ok", detail: playwright ?? playwrightTest ?? "" });
@@ -181,7 +202,10 @@ export function analyzeStack(facts: StackFacts): Check[] {
       name: "react copies",
       status: "warn",
       detail: facts.reactDuplicates.join(", "),
-      fix: "Deduplicate (pnpm dedupe / npm dedupe): two React copies produce 'invalid hook call'.",
+      fix: tr(
+        "Dédoublonnez (pnpm dedupe / npm dedupe) : deux copies de React provoquent « invalid hook call ».",
+        "Deduplicate (pnpm dedupe / npm dedupe): two React copies produce 'invalid hook call'."
+      ),
     });
   }
 

@@ -31,6 +31,8 @@ export interface RenderOptions {
   evidenceBaseUrl?: string;
   /** Include the full case list in text output (default: only non-passing cases). */
   verbose?: boolean;
+  /** Language of the text report. English by default: files written for CI do not change. */
+  locale?: "fr" | "en";
 }
 
 export function renderReport(
@@ -156,6 +158,53 @@ function junitBody(testCase: TestCaseResult, moduleRun: ModuleRun, run: TestRun)
   return null;
 }
 
+const TEXT_WORDS = {
+  en: {
+    cases: "cases",
+    passed: "passed",
+    failed: "failed",
+    warning: "warning",
+    error: "error",
+    skipped: "skipped",
+    in: "in",
+  },
+  fr: {
+    cases: "cas",
+    passed: "réussis",
+    failed: "en échec",
+    warning: "à surveiller",
+    error: "en erreur",
+    skipped: "non testés",
+    in: "en",
+  },
+} as const;
+
+const UNTESTED: readonly string[] = ["SKIPPED", "BLOCKED", "NOT_APPLICABLE", "NOT_CONFIGURED"];
+
+/**
+ * A module without a target skips every case for one reason. Said once, it is a message;
+ * said 232 times, it hides the result.
+ */
+function groupUntested(cases: TestRun["moduleRuns"][number]["cases"]) {
+  type Case = (typeof cases)[number];
+  const byReason = new Map<string, Case[]>();
+  for (const testCase of cases) {
+    if (!UNTESTED.includes(testCase.status) || !testCase.skippedReason) continue;
+    const key = `${testCase.status} ${testCase.skippedReason}`;
+    byReason.set(key, [...(byReason.get(key) ?? []), testCase]);
+  }
+  const grouped = [...byReason.values()].filter((own) => own.length > 3);
+  const folded = new Set(grouped.flat());
+  return {
+    shown: cases.filter((testCase) => !folded.has(testCase)),
+    groups: grouped.flatMap((own) => {
+      const [first] = own;
+      if (!first) return [];
+      return [{ status: first.status, reason: first.skippedReason, total: own.length }];
+    }),
+  };
+}
+
 /**
  * Text: what a developer sees in a terminal.
  *
@@ -166,6 +215,7 @@ export function renderText(run: TestRun, options: RenderOptions = {}): string {
   const lines: string[] = [];
   const totals = runTotals(run);
   const title = options.projectName ? `${options.projectName} — ` : "";
+  const words = TEXT_WORDS[options.locale ?? "en"];
 
   lines.push(`${title}PROOFCORE run ${run.id}`);
   lines.push(`environment ${run.environment}  revision ${run.revision ?? "—"}  ${run.startedAt}`);
@@ -173,14 +223,21 @@ export function renderText(run: TestRun, options: RenderOptions = {}): string {
 
   for (const moduleRun of run.moduleRuns) {
     lines.push(
-      `${moduleRun.module.toUpperCase().padEnd(6)} ${statusBadge(moduleRun.status)}  ${moduleRun.totals.passed} passed  ${moduleRun.totals.failed} failed  ${moduleRun.totals.warnings} warning  ${moduleRun.totals.errors} error  ${moduleRun.totals.skipped} skipped${extraCounts(moduleRun)}`
+      `${moduleRun.module.toUpperCase().padEnd(6)} ${statusBadge(moduleRun.status)}  ${moduleRun.totals.passed} ${words.passed}  ${moduleRun.totals.failed} ${words.failed}  ${moduleRun.totals.warnings} ${words.warning}  ${moduleRun.totals.errors} ${words.error}  ${moduleRun.totals.skipped} ${words.skipped}${extraCounts(moduleRun)}`
     );
 
     const interesting = options.verbose
       ? moduleRun.cases
       : moduleRun.cases.filter((c) => c.status !== "PASSED");
 
-    for (const testCase of interesting) {
+    const { shown, groups } = options.verbose
+      ? { shown: interesting, groups: [] }
+      : groupUntested(interesting);
+    for (const group of groups) {
+      lines.push(`  ${statusBadge(group.status)} ${group.total} ${words.cases}: ${group.reason}`);
+    }
+
+    for (const testCase of shown) {
       lines.push(`  ${statusBadge(testCase.status)} ${testCase.id}  ${testCase.name}`);
       if (
         (testCase.status === "SKIPPED" ||
@@ -204,7 +261,7 @@ export function renderText(run: TestRun, options: RenderOptions = {}): string {
   }
 
   lines.push(
-    `${statusBadge(run.status)} ${totals.total} cases: ${totals.passed} passed, ${totals.failed} failed, ${totals.warnings} warning, ${totals.errors} error, ${totals.skipped} skipped in ${(run.durationMs / 1000).toFixed(2)}s${runExtraCounts(run)}`
+    `${statusBadge(run.status)} ${totals.total} ${words.cases}: ${totals.passed} ${words.passed}, ${totals.failed} ${words.failed}, ${totals.warnings} ${words.warning}, ${totals.errors} ${words.error}, ${totals.skipped} ${words.skipped} ${words.in} ${(run.durationMs / 1000).toFixed(2)}s${runExtraCounts(run)}`
   );
 
   if (totals.critical > 0) {

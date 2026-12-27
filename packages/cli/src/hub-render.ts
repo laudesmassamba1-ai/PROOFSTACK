@@ -1,7 +1,8 @@
-import { HUB_COMMANDS, HUB_VIEWS } from "./hub.js";
+import { groupLabel, HUB_COMMANDS, HUB_VIEWS } from "./hub.js";
 import { padVisible, truncateVisible, visibleWidth, wrapAnsi } from "./hub-ansi.js";
 import { bar, formatAge, formatElapsed } from "./hub-motion.js";
 import type { HubModule, HubRunModule, HubSnapshot } from "./hub-state.js";
+import { tr } from "./lang.js";
 
 export interface HubTheme {
   dim: (text: string) => string;
@@ -60,54 +61,15 @@ function box(
   return lines;
 }
 
-function grid(cells: string[][], width: number, gap = 2, forced = 0): string[] {
-  if (cells.length === 0) return [];
-  const cols =
-    forced > 0
-      ? forced
-      : cells.length >= 4
-        ? width >= 84
-          ? 4
-          : width >= 48
-            ? 2
-            : 1
-        : cells.length === 3
-          ? width >= 78
-            ? 3
-            : width >= 48
-              ? 2
-              : 1
-          : cells.length === 2
-            ? width >= 46
-              ? 2
-              : 1
-            : 1;
-  const colWidth = Math.max(8, Math.floor((width - gap * (cols - 1)) / cols));
-  const rows = Math.ceil(cells.length / cols);
-  const out: string[] = [];
-  for (let row = 0; row < rows; row += 1) {
-    const slice = cells.slice(row * cols, row * cols + cols);
-    const height = Math.max(...slice.map((cell) => cell.length));
-    for (let line = 0; line < height; line += 1) {
-      out.push(
-        slice
-          .map((cell) => padVisible(truncateVisible(cell[line] ?? "", colWidth), colWidth))
-          .join(" ".repeat(gap))
-      );
-    }
-  }
-  return out;
-}
-
 function formatWhen(value: string): string {
-  if (!value) return "unknown";
+  if (!value) return tr("inconnu", "unknown");
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return value;
   return formatAge(Math.max(0, Date.now() - time));
 }
 
 function runTone(status: string): Tone {
-  if (status === "PASSED") return "ok";
+  if (status === "PASSED" || status === "COMPLETED") return "ok";
   if (status === "FAILED" || status === "ERROR") return "error";
   return "warn";
 }
@@ -118,8 +80,8 @@ function moduleTone(module: HubModule): Tone {
 }
 
 function moduleState(module: HubModule): string {
-  if (!module.enabled) return "off";
-  return module.ready ? "ready" : "needs config";
+  if (!module.enabled) return tr("inactif", "off");
+  return module.ready ? tr("prêt", "ready") : tr("à relier", "needs config");
 }
 
 function moduleRun(snapshot: HubSnapshot, id: HubModule["id"]): HubRunModule | undefined {
@@ -142,10 +104,12 @@ function runSummary(run: HubRunModule, theme: HubTheme): string {
   // one number that mattered off the right edge of a narrow card.
   const failed = run.failed + run.errors;
   const parts = [
-    run.passed > 0 ? theme.ok(`${run.passed} pass`) : theme.dim("0 pass"),
-    run.warnings > 0 ? theme.warn(`${run.warnings} warn`) : null,
-    failed > 0 ? theme.error(`${failed} fail`) : null,
-    run.skipped > 0 ? theme.dim(`${run.skipped} skip`) : null,
+    run.passed > 0
+      ? theme.ok(`${run.passed} ${tr("réussis", "pass")}`)
+      : theme.dim(tr("0 réussi", "0 pass")),
+    run.warnings > 0 ? theme.warn(`${run.warnings} ${tr("à surveiller", "warn")}`) : null,
+    failed > 0 ? theme.error(`${failed} ${tr("en échec", "fail")}`) : null,
+    run.skipped > 0 ? theme.dim(`${run.skipped} ${tr("non testés", "skip")}`) : null,
   ].filter(Boolean);
   return parts.join(theme.dim(" · "));
 }
@@ -154,104 +118,17 @@ function scoreLine(run: HubRunModule, width: number, theme: HubTheme): string {
   // A module whose cases were all skipped measured nothing: "0 %" would read as a failed
   // score when the truth is that there is no score at all.
   const measured = run.passed + run.failed + run.warnings + run.errors;
-  if (measured === 0) return theme.dim("no control measured");
+  if (measured === 0) return theme.dim(tr("rien de mesuré", "no control measured"));
   const ratio = passRatio(run);
   const cells = Math.max(6, Math.min(18, width - 8));
   return `${paint(theme, ratioTone(ratio), bar(ratio, cells))} ${theme.bold(`${Math.round(ratio * 100)}%`)}`;
 }
 
-function moduleCard(
-  module: HubModule,
-  run: HubRunModule | undefined,
-  width: number,
-  theme: HubTheme
-): string[] {
-  const tone = moduleTone(module);
-  const state = paint(theme, tone, `${tone === "dim" ? "○" : "●"} ${moduleState(module)}`);
-  // Two lines instead of one: a narrow card truncated "1 warn" away, and a warning that
-  // does not fit is a warning nobody sees.
-  const body = [state];
-  if (module.enabled) {
-    body.push(run ? runSummary(run, theme) : theme.dim("no run yet"));
-    body.push(run ? scoreLine(run, width - 4, theme) : theme.dim("not measured yet"));
-  }
-  body.push(theme.dim(module.detail));
-  body.push(theme.accent(module.command));
-  return box(module.label, body, width, theme, tone);
-}
-
-function statusTiles(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
-  const core = snapshot.modules.filter((item) => ["world", "flow", "exit"].includes(item.id));
-  const ready = core.filter((item) => item.ready).length;
-  const run = snapshot.lastRun;
-  const tiles: string[][] = [
-    [
-      theme.dim("CONFIG"),
-      snapshot.config ? theme.ok(`● ${snapshot.config.path}`) : theme.warn("○ missing"),
-      theme.dim(snapshot.config ? snapshot.config.projectName : "run /init"),
-    ],
-    [
-      theme.dim("MODULES"),
-      ready === core.length
-        ? theme.ok(`● ${ready}/${core.length} wired`)
-        : theme.warn(`● ${ready}/${core.length} wired`),
-      theme.dim(
-        core.find((item) => !item.ready)?.label
-          ? `check ${core.find((item) => !item.ready)?.label}`
-          : "all set"
-      ),
-    ],
-    [
-      theme.dim("LAST RUN"),
-      run ? paint(theme, runTone(run.status), `● ${run.status}`) : theme.dim("○ none"),
-      theme.dim(
-        run ? `${formatWhen(run.startedAt)} · ${formatElapsed(run.durationMs)}` : "run /test"
-      ),
-    ],
-    [
-      theme.dim("CLOUD"),
-      snapshot.cloud.state === "ready"
-        ? theme.info(`● ${snapshot.cloud.planName ?? "signed in"}`)
-        : snapshot.cloud.state === "loading"
-          ? theme.dim("◌ checking…")
-          : snapshot.cloud.state === "error"
-            ? theme.error("● error")
-            : theme.dim("○ signed out"),
-      theme.dim(
-        snapshot.cloud.state === "ready"
-          ? `${snapshot.cloud.projects ?? 0} projects · /account`
-          : "run /login"
-      ),
-    ],
-  ];
-  return grid(tiles, width, 3);
-}
-
-function lastActivity(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
-  const run = snapshot.lastRun;
-  if (!run) {
-    return box(
-      "NO RUN YET",
-      ["Run the suite to populate this panel.", theme.dim("/test   ·   /test --module flow")],
-      width,
-      theme,
-      "dim"
-    );
-  }
-  const lines = [
-    `${paint(theme, runTone(run.status), `● ${run.status}`)}  ${theme.dim(`${formatWhen(run.startedAt)} · ${formatElapsed(run.durationMs)}`)}`,
-    theme.dim(
-      `${run.findings} finding${run.findings === 1 ? "" : "s"}  ·  ${run.modules.reduce((sum, item) => sum + item.passed, 0)} passed  ·  ${run.modules.reduce((sum, item) => sum + item.failed, 0)} failed`
-    ),
-  ];
-  return box("LAST ACTIVITY", lines, width, theme, runTone(run.status));
-}
-
 function quickActions(theme: HubTheme): string[] {
   return [
-    `  ${theme.accent("/board")} ${theme.dim("open the module board")}    ${theme.accent("/test")} ${theme.dim("run WORLD · FLOW · EXIT")}`,
-    `  ${theme.accent("/agent")} ${theme.dim("ask the coding agent")}      ${theme.accent("/sync")} ${theme.dim("cloud upload state")}`,
-    `  ${theme.accent("/manual")} ${theme.dim("guided manual")}          ${theme.accent("Ctrl+K")} ${theme.dim("command palette")}       ${theme.accent("?")} ${theme.dim("help")}`,
+    `  ${theme.accent("/board")} ${theme.dim(tr("choisir un module", "open the module board"))}    ${theme.accent("/test")} ${theme.dim(tr("tester le projet", "run WORLD · FLOW · EXIT"))}`,
+    `  ${theme.accent("/agent")} ${theme.dim(tr("demander à l'agent", "ask the coding agent"))}      ${theme.accent("/sync")} ${theme.dim(tr("envoyer au compte", "cloud upload state"))}`,
+    `  ${theme.accent("/manual")} ${theme.dim(tr("manuel guidé", "guided manual"))}          ${theme.accent("Ctrl+K")} ${theme.dim(tr("commandes", "command palette"))}       ${theme.accent("?")} ${theme.dim(tr("aide", "help"))}`,
   ];
 }
 
@@ -262,83 +139,113 @@ function quickActions(theme: HubTheme): string[] {
  * state" before "what do I do". A person who wants to scan a site now sees the field, the
  * button and the sentence that says what to type. Everything else is below it.
  */
+export function scanButton(): string {
+  return tr("[ Vérifier ]", "[ Scan now ]");
+}
+
 export function renderScanPanel(buffer: string, width: number, theme: HubTheme): string[] {
   const url = buffer.trim();
   const field = url ? theme.bold(url) : theme.dim("https://exemple.fr");
   const lines = [
     "",
-    heading("SCAN A SITE", "type the address, then press Enter", theme),
+    heading(
+      tr("VÉRIFIER UN SITE", "SCAN A SITE"),
+      tr("tapez l'adresse, puis Entrée", "type the address, then press Enter"),
+      theme
+    ),
     `  ${theme.dim("URL")}  ${field}`,
-    `  ${theme.accent("[ Scan now ]")}  ${theme.dim("or click the URL line and type")}`,
+    `  ${theme.accent(scanButton())}  ${theme.dim(tr("ou cliquez sur la ligne et tapez", "or click the URL line and type"))}`,
     "",
   ];
   return lines.map((line) => truncateVisible(line, width));
 }
 
-export function renderHome(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
-  const lines: string[] = [];
-  lines.push("");
-  lines.push(`  ${theme.dim("MISSION CONTROL")}`);
-  lines.push(`  ${theme.bold("Ship software that works everywhere.")}`);
-  lines.push(
-    `  ${theme.dim(`${snapshot.workspace}${snapshot.config ? `  ·  ${snapshot.config.projectName}` : ""}  ·  v${snapshot.version}`)}`
-  );
-  lines.push("");
+/** One line per module: what it is, where it stands, what to type. Cards cut every sentence. */
+function moduleRow(
+  module: HubModule,
+  run: HubRunModule | undefined,
+  width: number,
+  theme: HubTheme
+): string {
+  const tone = moduleTone(module);
+  const label = `  ${paint(theme, tone, tone === "dim" ? "○" : "●")} ${theme.bold(padVisible(module.label, 7))}`;
+  const measured = run ? run.passed + run.failed + run.warnings + run.errors : 0;
+  if (run && (measured > 0 || run.skipped > 0)) {
+    const score =
+      measured > 0 && width >= 64
+        ? `${paint(theme, ratioTone(passRatio(run)), bar(passRatio(run), 10))}  `
+        : "";
+    return `${label} ${score}${runSummary(run, theme)}`;
+  }
+  if (module.action.kind === "prompt") {
+    return `${label} ${theme.accent(padVisible(`/${module.id} <url>`, 14))} ${theme.dim(module.description)}`;
+  }
+  return `${label} ${paint(theme, tone, padVisible(moduleState(module), 14))} ${theme.dim(module.detail)}`;
+}
 
-  if (!snapshot.config) {
+export function renderHome(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
+  const lines: string[] = [""];
+  if (snapshot.configError && snapshot.config) {
     lines.push(
       ...box(
-        "START HERE",
-        [
-          "No proofcore.config.ts in this directory.",
-          theme.dim("Run /init, or cd into a project that has one."),
-          "",
-          `${theme.accent("proofcore init")}   ${theme.dim("create a starter config")}`,
-        ],
+        tr("ERREUR DE CONFIGURATION", "CONFIG ERROR"),
+        [snapshot.configError],
         width,
         theme,
-        "warn"
-      )
+        "error"
+      ),
+      ""
     );
-    lines.push("");
-  } else if (snapshot.configError) {
-    lines.push(...box("CONFIG ERROR", [snapshot.configError], width, theme, "error"));
-    lines.push("");
   }
-
-  lines.push(heading("STATUS", "live from the project and the cloud", theme));
-  lines.push(...statusTiles(snapshot, width, theme));
-  lines.push("");
-  lines.push(heading("MODULE BOARD", "Enter runs the selection · /board opens it full", theme));
-  const modules = snapshot.modules;
-  if (width >= 48) {
-    const columns = width >= 78 ? Math.min(modules.length, 3) : 2;
-    const cardWidth = Math.max(18, Math.floor((width - 4) / columns));
+  lines.push(
+    heading(
+      tr("TESTER VOTRE PROJET", "TEST YOUR PROJECT"),
+      snapshot.config
+        ? `${snapshot.config.projectName} · ${snapshot.config.baseUrl}`
+        : tr("facultatif : /init crée la configuration", "optional: /init creates the config"),
+      theme
+    )
+  );
+  for (const module of snapshot.modules) {
     lines.push(
-      ...grid(
-        modules.map((module) =>
-          moduleCard(module, moduleRun(snapshot, module.id), cardWidth, theme)
-        ),
-        width,
-        2,
-        columns
-      )
+      truncateVisible(moduleRow(module, moduleRun(snapshot, module.id), width, theme), width)
     );
-  } else {
-    for (const module of modules) {
-      const run = moduleRun(snapshot, module.id);
-      lines.push(
-        `  ${paint(theme, moduleTone(module), "●")} ${theme.bold(padVisible(module.label, 7))} ${paint(theme, moduleTone(module), moduleState(module))}${run ? `  ${theme.dim(`${run.passed}/${run.passed + run.failed + run.warnings + run.errors}`)}` : ""}`
-      );
-    }
   }
   lines.push("");
-  lines.push(heading("LAST ACTIVITY", "", theme));
-  lines.push(...lastActivity(snapshot, width, theme));
-  lines.push("");
-  lines.push(heading("QUICK START", "", theme));
-  lines.push(...quickActions(theme));
+  const run = snapshot.lastRun;
+  lines.push(
+    heading(
+      tr("DERNIER RÉSULTAT", "LAST ACTIVITY"),
+      run ? `${formatWhen(run.startedAt)} · ${formatElapsed(run.durationMs)}` : "",
+      theme
+    )
+  );
+  lines.push(
+    run
+      ? `  ${paint(theme, runTone(run.status), `● ${runLabel(run.status)}`)}  ${theme.accent("/activity")} ${theme.dim(tr("voir le détail", "see the details"))}`
+      : `  ${theme.dim(tr("Rien pour l'instant.", "Nothing yet."))}  ${theme.accent("/test")} ${theme.dim(tr("tester le projet", "run the suite"))}`
+  );
+  lines.push("", heading(tr("RACCOURCIS", "QUICK START"), "", theme), ...quickActions(theme));
   return lines;
+}
+
+/** The result in words: "NOTHING_VERIFIED" is what the file stores, not what a person reads. */
+export function runLabel(status: string): string {
+  switch (status) {
+    case "COMPLETED":
+    case "PASSED":
+      return tr("réussi", status);
+    case "FAILED":
+      return tr("défauts trouvés", status);
+    case "ERROR":
+      return tr("erreur", status);
+    case "CANCELLED":
+      return tr("annulé", status);
+    case "NOTHING_VERIFIED":
+      return tr("rien de vérifié", "nothing verified");
+    default:
+      return status.toLowerCase().replaceAll("_", " ");
+  }
 }
 
 export function renderBoard(
@@ -362,7 +269,15 @@ export function renderBoard(
       : "";
     return ` ${marker}${arrow} ${dot} ${label} ${paint(theme, moduleTone(module), padVisible(moduleState(module), 13))}${result}`;
   });
-  const lines = ["", heading("MODULE BOARD", "↑↓ select · ↵ run · Esc home", theme), ""];
+  const lines = [
+    "",
+    heading(
+      tr("MODULES", "MODULE BOARD"),
+      tr("↑↓ choisir · ↵ lancer · Échap accueil", "↑↓ select · ↵ run · Esc home"),
+      theme
+    ),
+    "",
+  ];
   if (width >= 78) {
     const left = Math.max(32, Math.floor(width * 0.56));
     const right = Math.max(24, width - left - 3);
@@ -376,18 +291,18 @@ export function renderBoard(
           theme.dim(current.detail),
           "",
           run
-            ? `${theme.dim("last run")}  ${runSummary(run, theme)}`
-            : theme.dim("last run  none yet"),
+            ? `${theme.dim(tr("dernier", "last run"))}  ${runSummary(run, theme)}`
+            : theme.dim(tr("dernier   jamais lancé", "last run  none yet")),
           ...(run
             ? [
-                `${scoreLine(run, right - 4, theme)}  ${theme.dim(`${run.passed}/${run.passed + run.failed + run.warnings + run.errors} controls passed`)}`,
+                `${scoreLine(run, right - 4, theme)}  ${theme.dim(`${run.passed}/${run.passed + run.failed + run.warnings + run.errors} ${tr("contrôles réussis", "controls passed")}`)}`,
               ]
             : []),
           "",
-          `${theme.dim("run")}  ${theme.accent(current.command)}`,
-          `${theme.dim("key")}  ${theme.dim("Enter on the list")}`,
+          `${theme.dim(tr("lancer", "run"))}  ${theme.accent(current.command)}`,
+          `${theme.dim(tr("touche", "key"))}  ${theme.dim(tr("Entrée sur la liste", "Enter on the list"))}`,
         ]
-      : ["No modules."];
+      : [tr("Aucun module.", "No modules.")];
     const detailBox = current ? box(current.label, detail, right, theme, moduleTone(current)) : [];
     for (let row = 0; row < Math.max(list.length, detailBox.length); row += 1) {
       lines.push(
@@ -408,12 +323,12 @@ export function renderBoard(
             theme.dim(current.detail),
             ...(run
               ? [
-                  `${theme.dim("last run")}  ${runSummary(run, theme)}`,
+                  `${theme.dim(tr("dernier", "last run"))}  ${runSummary(run, theme)}`,
                   scoreLine(run, width - 6, theme),
                 ]
               : []),
             "",
-            `${theme.dim("run")} ${theme.accent(current.command)}`,
+            `${theme.dim(tr("lancer", "run"))} ${theme.accent(current.command)}`,
           ],
           width,
           theme,
@@ -424,22 +339,36 @@ export function renderBoard(
   }
   lines.push("");
   lines.push(
-    `  ${theme.dim("Audits need a URL: select FAIL or CLEAN, Enter fills the command, then add the URL.")}`
+    `  ${theme.dim(tr("FAIL et CLEAN demandent une adresse : Entrée prépare la commande, ajoutez l'adresse.", "Audits need a URL: select FAIL or CLEAN, Enter fills the command, then add the URL."))}`
   );
   return lines;
 }
 
 export function renderActivity(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
-  const lines = ["", heading("ACTIVITY", "the last run on disk · Ctrl+R refreshes", theme), ""];
+  const lines = [
+    "",
+    heading(
+      tr("RÉSULTATS", "ACTIVITY"),
+      tr(
+        "dernier résultat enregistré · Ctrl+R actualise",
+        "the last run on disk · Ctrl+R refreshes"
+      ),
+      theme
+    ),
+    "",
+  ];
   const run = snapshot.lastRun;
   if (!run) {
     lines.push(
       ...box(
-        "NO RUN YET",
+        tr("AUCUN RÉSULTAT", "NO RUN YET"),
         [
-          "Nothing recorded in .proofcore/reports/run.json.",
+          tr(
+            "Rien dans .proofcore/reports/run.json.",
+            "Nothing recorded in .proofcore/reports/run.json."
+          ),
           "",
-          `${theme.accent("/test")}  ${theme.dim("run the suite")}`,
+          `${theme.accent("/test")}  ${theme.dim(tr("lancer les tests", "run the suite"))}`,
         ],
         width,
         theme,
@@ -460,10 +389,10 @@ export function renderActivity(snapshot: HubSnapshot, width: number, theme: HubT
   );
   lines.push(
     ...box(
-      "LAST RUN",
+      tr("DERNIER RÉSULTAT", "LAST RUN"),
       [
-        `${paint(theme, runTone(run.status), `● ${run.status}`)}  ${theme.dim(`${formatWhen(run.startedAt)} · ${formatElapsed(run.durationMs)}`)}`,
-        theme.dim(`${run.findings} finding${run.findings === 1 ? "" : "s"}`),
+        `${paint(theme, runTone(run.status), `● ${runLabel(run.status)}`)}  ${theme.dim(`${formatWhen(run.startedAt)} · ${formatElapsed(run.durationMs)}`)}`,
+        theme.dim(`${run.findings} ${tr("défaut", "finding")}${run.findings === 1 ? "" : "s"}`),
         `${theme.ok(`${totals.passed} pass`)} ${theme.dim("·")} ${totals.failed > 0 ? theme.error(`${totals.failed} fail`) : theme.dim("0 fail")} ${theme.dim("·")} ${totals.warnings > 0 ? theme.warn(`${totals.warnings} warn`) : theme.dim("0 warn")} ${theme.dim("·")} ${theme.dim(`${totals.skipped} skip`)}`,
       ],
       width,
@@ -475,7 +404,7 @@ export function renderActivity(snapshot: HubSnapshot, width: number, theme: HubT
   const barWidth = Math.max(8, Math.min(20, width - 62));
   if (width >= 64) {
     lines.push(
-      `  ${theme.dim(padVisible("MODULE", 10))}${theme.dim(padVisible("PASS", 7))}${theme.dim(padVisible("FAIL", 7))}${theme.dim(padVisible("WARN", 7))}${theme.dim(padVisible("SKIP", 7))}${theme.dim("SCORE")}`
+      `  ${theme.dim(padVisible("MODULE", 10))}${theme.dim(padVisible(tr("OK", "PASS"), 7))}${theme.dim(padVisible(tr("ÉCHEC", "FAIL"), 7))}${theme.dim(padVisible(tr("ALERTE", "WARN"), 7))}${theme.dim(padVisible(tr("NON T.", "SKIP"), 7))}${theme.dim("SCORE")}`
     );
     for (const module of run.modules) {
       const ratio = passRatio(module);
@@ -493,7 +422,7 @@ export function renderActivity(snapshot: HubSnapshot, width: number, theme: HubT
   }
   lines.push("");
   lines.push(
-    `  ${theme.dim("Re-run")} ${theme.accent("/test")}   ${theme.dim("Open")} ${theme.accent("/modules")}   ${theme.dim("Upload")} ${theme.accent("/sync now")}`
+    `  ${theme.dim(tr("Relancer", "Re-run"))} ${theme.accent("/test")}   ${theme.dim("Open")} ${theme.accent("/modules")}   ${theme.dim(tr("Envoyer", "Upload"))} ${theme.accent("/sync now")}`
   );
   return lines;
 }
@@ -513,21 +442,33 @@ function pipelineStep(
 export function renderSync(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
   const sync = snapshot.sync;
   const cloud = snapshot.cloud;
-  const lines = ["", heading("SYNC", "local report and cloud upload state", theme), ""];
+  const lines = [
+    "",
+    heading(
+      tr("ENVOI", "SYNC"),
+      tr("du résultat local vers votre compte", "local report and cloud upload state"),
+      theme
+    ),
+    "",
+  ];
   const rows = [
     pipelineStep(
       0,
       "Config",
       sync.configured,
-      sync.configured ? "configured" : "not configured",
-      sync.apiUrl ?? "set sync.apiUrl in proofcore.config.ts",
+      sync.configured ? tr("réglé", "configured") : tr("à régler", "not configured"),
+      sync.apiUrl ??
+        tr(
+          "renseignez sync.apiUrl dans proofcore.config.ts",
+          "set sync.apiUrl in proofcore.config.ts"
+        ),
       theme
     ),
     pipelineStep(
       1,
       "Token",
       sync.tokenPresent,
-      sync.tokenPresent ? "present" : "missing",
+      sync.tokenPresent ? tr("présent", "present") : tr("absent", "missing"),
       sync.tokenEnvVar,
       theme
     ),
@@ -535,7 +476,7 @@ export function renderSync(snapshot: HubSnapshot, width: number, theme: HubTheme
       2,
       "Report",
       sync.reportExists,
-      sync.reportExists ? "ready" : "no report",
+      sync.reportExists ? tr("prêt", "ready") : tr("aucun", "no report"),
       sync.reportPath,
       theme
     ),
@@ -543,8 +484,8 @@ export function renderSync(snapshot: HubSnapshot, width: number, theme: HubTheme
       3,
       "Cloud",
       cloud.state === "ready",
-      cloud.state === "ready" ? "signed in" : cloud.state,
-      cloud.email ?? "run /login",
+      cloud.state === "ready" ? tr("connecté", "signed in") : cloud.state,
+      cloud.email ?? tr("lancez /login", "run /login"),
       theme
     ),
   ];
@@ -555,7 +496,7 @@ export function renderSync(snapshot: HubSnapshot, width: number, theme: HubTheme
   );
   lines.push(
     ...box(
-      "PIPELINE",
+      tr("ÉTAPES", "PIPELINE"),
       steps,
       width,
       theme,
@@ -563,76 +504,114 @@ export function renderSync(snapshot: HubSnapshot, width: number, theme: HubTheme
     )
   );
   lines.push("");
-  lines.push(heading("ACTIONS", "", theme));
-  lines.push(`  ${theme.accent("/sync now")}   ${theme.dim("upload the last report")}`);
-  lines.push(`  ${theme.accent("/login")}      ${theme.dim("sign in to the workspace")}`);
-  lines.push(`  ${theme.accent("/projects")}   ${theme.dim("inspect the cloud workspace")}`);
+  lines.push(heading(tr("ACTIONS", "ACTIONS"), "", theme));
+  lines.push(
+    `  ${theme.accent("/sync now")}   ${theme.dim(tr("envoyer le dernier résultat", "upload the last report"))}`
+  );
+  lines.push(
+    `  ${theme.accent("/login")}      ${theme.dim(tr("se connecter", "sign in to the workspace"))}`
+  );
+  lines.push(
+    `  ${theme.accent("/projects")}   ${theme.dim(tr("voir vos projets", "inspect the cloud workspace"))}`
+  );
   if (!sync.configured) {
     lines.push("");
     lines.push(
-      `  ${theme.warn("Sync is not configured.")} ${theme.dim("Set sync.enabled and sync.apiUrl, then run /sync now.")}`
+      `  ${theme.warn(tr("L'envoi n'est pas réglé.", "Sync is not configured."))} ${theme.dim(tr("Renseignez sync.enabled et sync.apiUrl, puis /sync now.", "Set sync.enabled and sync.apiUrl, then run /sync now."))}`
     );
   } else if (!sync.tokenPresent) {
     lines.push("");
     lines.push(
-      `  ${theme.warn(`Missing ${sync.tokenEnvVar}.`)} ${theme.dim("Export it in the environment, then run /sync now.")}`
+      `  ${theme.warn(tr(`${sync.tokenEnvVar} manque.`, `Missing ${sync.tokenEnvVar}.`))} ${theme.dim(tr("Exportez cette variable, puis /sync now.", "Export it in the environment, then run /sync now."))}`
     );
   }
   return lines;
 }
 
-export function renderAccount(snapshot: HubSnapshot, width: number, theme: HubTheme): string[] {
+export function renderAccount(snapshot: HubSnapshot, _width: number, theme: HubTheme): string[] {
   const cloud = snapshot.cloud;
   const rows: [string, string][] = [
-    ["account", snapshot.account],
-    ["model", snapshot.model],
+    [tr("compte", "account"), snapshot.account],
+    [tr("modèle", "model"), snapshot.model],
     [
       "cloud",
       cloud.state === "ready"
-        ? `${cloud.email ?? "signed in"} · ${cloud.planName ?? "plan"}`
+        ? `${cloud.email ?? tr("connecté", "signed in")} · ${cloud.planName ?? "plan"}`
         : cloud.state === "error"
-          ? `error · ${cloud.error ?? "unknown"}`
+          ? `error · ${cloud.error ?? tr("inconnu", "unknown")}`
           : cloud.state,
     ],
-    ["workspace", snapshot.workspace],
-    ["config", snapshot.config?.path ?? "missing"],
+    [tr("dossier", "workspace"), snapshot.workspace],
+    ["config", snapshot.config?.path ?? tr("absent", "missing")],
     ["version", `v${snapshot.version}`],
   ];
-  const lines = ["", heading("ACCOUNT", "session, plan and model", theme), ""];
+  const lines = [
+    "",
+    heading(
+      tr("COMPTE", "ACCOUNT"),
+      tr("session, offre et modèle", "session, plan and model"),
+      theme
+    ),
+    "",
+  ];
   for (const [label, value] of rows) {
     lines.push(`  ${theme.dim(padVisible(label, 12))}${value}`);
   }
   lines.push("");
   lines.push(heading("SESSION", "", theme));
-  lines.push(`  ${theme.accent("/whoami")}   ${theme.dim("refresh identity")}`);
-  lines.push(`  ${theme.accent("/login")}    ${theme.dim("sign in through the browser")}`);
-  lines.push(`  ${theme.accent("/logout")}   ${theme.dim("remove the stored session")}`);
+  lines.push(`  ${theme.accent("/whoami")}   ${theme.dim(tr("actualiser", "refresh identity"))}`);
+  lines.push(
+    `  ${theme.accent("/login")}    ${theme.dim(tr("se connecter par le navigateur", "sign in through the browser"))}`
+  );
+  lines.push(
+    `  ${theme.accent("/logout")}   ${theme.dim(tr("se déconnecter", "remove the stored session"))}`
+  );
   return lines;
 }
 
 const KEY_ROWS: [string, string][] = [
-  ["Ctrl+K / Ctrl+P", "command palette, grouped and searchable"],
-  ["Ctrl+R", "refresh project and cloud state"],
-  ["Ctrl+B", "toggle the sidebar"],
-  ["Ctrl+L", "clear the console"],
-  ["PgUp / PgDn", "scroll the console or this help"],
-  ["↑ / ↓", "history, menu, board selection"],
-  ["Tab", "complete the command under the cursor"],
-  ["?", "open this help"],
-  ["Esc", "close the palette or help, return home"],
-  ["Drag", "select text and copy it to the clipboard"],
-  ["Ctrl+V", "paste an address or text (any terminal paste works)"],
-  ["Shift+Drag", "native terminal selection, when the terminal supports it"],
+  [
+    "Ctrl+K / Ctrl+P",
+    tr("palette : chercher une commande", "command palette, grouped and searchable"),
+  ],
+  ["Ctrl+R", tr("actualiser", "refresh project and cloud state")],
+  ["Ctrl+B", tr("afficher ou masquer le menu", "toggle the sidebar")],
+  ["Ctrl+L", tr("vider la console", "clear the console")],
+  ["PgUp / PgDn", tr("faire défiler", "scroll the console or this help")],
+  ["↑ / ↓", tr("historique, menu, sélection", "history, menu, board selection")],
+  ["Tab", tr("compléter la commande", "complete the command under the cursor")],
+  ["?", tr("ouvrir cette aide", "open this help")],
+  [tr("Échap", "Esc"), tr("fermer, revenir à l'accueil", "close the palette or help, return home")],
+  [tr("Glisser", "Drag"), tr("sélectionner et copier", "select text and copy it to the clipboard")],
+  [
+    "Ctrl+V",
+    tr("coller une adresse ou un texte", "paste an address or text (any terminal paste works)"),
+  ],
+  [
+    "Shift+Drag",
+    tr(
+      "sélection du terminal, s'il le permet",
+      "native terminal selection, when the terminal supports it"
+    ),
+  ],
 ];
 
-export function renderHelp(width: number, theme: HubTheme): string[] {
-  const lines = ["", heading("COMMAND CENTER · HELP", "Esc returns home", theme), ""];
-  lines.push(heading("KEYBOARD", "", theme));
+export function renderHelp(_width: number, theme: HubTheme): string[] {
+  const lines = [
+    "",
+    heading(
+      tr("AIDE", "COMMAND CENTER · HELP"),
+      tr("Échap revient à l'accueil", "Esc returns home"),
+      theme
+    ),
+    "",
+  ];
+  lines.push(heading(tr("CLAVIER", "KEYBOARD"), "", theme));
   for (const [key, description] of KEY_ROWS) {
     lines.push(`  ${theme.bold(padVisible(key, 18))}${theme.dim(description)}`);
   }
   lines.push("");
-  lines.push(heading("VIEWS", "", theme));
+  lines.push(heading(tr("ÉCRANS", "VIEWS"), "", theme));
   for (const view of HUB_VIEWS) {
     lines.push(
       `  ${theme.accent(padVisible(`/${view.id === "board" ? "board" : view.id}`, 18))}${theme.dim(view.description)}`
@@ -642,15 +621,19 @@ export function renderHelp(width: number, theme: HubTheme): string[] {
   for (const group of ["Modules", "Audits", "Agent", "Code", "Account", "Session"] as const) {
     const entries = HUB_COMMANDS.filter((item) => item.group === group);
     if (entries.length === 0) continue;
-    lines.push(heading(group.toUpperCase(), "", theme));
+    lines.push(heading(groupLabel(group).toUpperCase(), "", theme));
     for (const item of entries) {
       const command = `${item.command}${item.args ? ` ${item.args}` : ""}`;
       lines.push(`  ${theme.bold(padVisible(command, 28))}${theme.dim(item.description)}`);
     }
     lines.push("");
   }
-  lines.push(`  ${theme.dim("Tip: type a prompt without a slash to ask the coding agent.")}`);
-  lines.push(`  ${theme.dim("Guided manual with buttons: /manual")}`);
+  lines.push(
+    `  ${theme.dim(tr("Une phrase : utilisez /agent pour l'envoyer à l'agent.", "Tip: type a prompt without a slash to ask the coding agent."))}`
+  );
+  lines.push(
+    `  ${theme.dim(tr("Manuel guidé, avec des boutons : /manual", "Guided manual with buttons: /manual"))}`
+  );
   return lines;
 }
 
@@ -668,8 +651,15 @@ export function renderHelpPage(
   const start = Math.max(0, Math.min(maxScroll, scroll));
   const visible = content.slice(start, start + bodyHeight);
   while (visible.length < bodyHeight) visible.push("");
-  const footer = ` ${theme.dim("↑↓ scroll")}  ${theme.dim("·")}  ${theme.accent("Esc")} ${theme.dim("close")}  ${theme.dim("·")}  ${theme.dim(`${start + 1}–${Math.min(content.length, start + bodyHeight)} / ${content.length}`)} `;
-  return box("HELP", [...visible, footer], width, theme, "accent", "? closed by Esc");
+  const footer = ` ${theme.dim(tr("↑↓ défiler", "↑↓ scroll"))}  ${theme.dim("·")}  ${theme.accent(tr("Échap", "Esc"))} ${theme.dim(tr("fermer", "close"))}  ${theme.dim("·")}  ${theme.dim(`${start + 1}–${Math.min(content.length, start + bodyHeight)} / ${content.length}`)} `;
+  return box(
+    tr("AIDE", "HELP"),
+    [...visible, footer],
+    width,
+    theme,
+    "accent",
+    tr("Échap pour fermer", "? closed by Esc")
+  );
 }
 
 export function renderConsole(
@@ -683,17 +673,23 @@ export function renderConsole(
   if (wrapped.length === 0) {
     return [
       "",
-      heading("CONSOLE", "/help for commands", theme),
+      heading("CONSOLE", tr("/help pour les commandes", "/help for commands"), theme),
       "",
-      `  ${theme.dim("The console is empty. Run /test, /modules or /agent.")}`,
-      `  ${theme.dim("Command output, progress and errors appear here.")}`,
+      `  ${theme.dim(tr("La console est vide. Essayez /scan, /test ou /agent.", "The console is empty. Run /test, /modules or /agent."))}`,
+      `  ${theme.dim(tr("Les résultats et les erreurs s'affichent ici.", "Command output, progress and errors appear here."))}`,
     ].slice(0, Math.max(1, height));
   }
   const bodyHeight = Math.max(1, height - 1);
   const end = Math.max(0, wrapped.length - Math.max(0, scroll));
   const start = Math.max(0, end - bodyHeight);
   const lines = [
-    heading("CONSOLE", scroll > 0 ? "scrolled · PgDn returns" : "/clear clears", theme),
+    heading(
+      "CONSOLE",
+      scroll > 0
+        ? tr("plus haut · PgDn revient en bas", "scrolled · PgDn returns")
+        : tr("/clear vide", "/clear clears"),
+      theme
+    ),
   ];
   const visible = wrapped.slice(start, end);
   for (const line of visible) lines.push(line);
@@ -722,7 +718,11 @@ function paletteCatalogue(): PaletteEntry[] {
   }));
   return [
     {
-      item: { label: "Sync now", hint: "upload the last report", command: "/sync now" },
+      item: {
+        label: tr("Envoyer maintenant", "Sync now"),
+        hint: tr("envoyer le dernier résultat", "upload the last report"),
+        command: "/sync now",
+      },
       group: "Views",
     },
     ...views,
@@ -790,7 +790,10 @@ export function paletteSections(
       .slice(0, 4);
     if (recentItems.length > 0) {
       for (const entry of recentItems) used.add(entry.item.command);
-      sections.push({ title: "RECENT", items: recentItems.map((entry) => entry.item) });
+      sections.push({
+        title: tr("RÉCENTES", "RECENT"),
+        items: recentItems.map((entry) => entry.item),
+      });
     }
     const groups: string[] = ["Views", "Modules", "Audits", "Agent", "Code", "Account", "Session"];
     let remaining = limit;
@@ -801,7 +804,10 @@ export function paletteSections(
         .slice(0, remaining);
       if (items.length === 0) continue;
       for (const entry of items) used.add(entry.item.command);
-      sections.push({ title: group.toUpperCase(), items: items.map((entry) => entry.item) });
+      sections.push({
+        title: groupLabel(group).toUpperCase(),
+        items: items.map((entry) => entry.item),
+      });
       remaining -= items.length;
     }
     return sections;
@@ -829,7 +835,10 @@ export function paletteSections(
     }
     grouped.get(entry.group)?.push(entry.item);
   }
-  return order.map((title) => ({ title: title.toUpperCase(), items: grouped.get(title) ?? [] }));
+  return order.map((title) => ({
+    title: groupLabel(title).toUpperCase(),
+    items: grouped.get(title) ?? [],
+  }));
 }
 
 export function flattenPalette(sections: PaletteSection[]): PaletteItem[] {
@@ -888,10 +897,12 @@ export function renderPaletteSections(
   const boxWidth = Math.max(30, Math.min(74, width - 4));
   const lines: string[] = [];
   lines.push(
-    `  ${theme.dim("COMMAND PALETTE")}  ${theme.dim("type to filter · ↑↓ move · ↵ run · Esc close")}`
+    `  ${theme.dim(tr("COMMANDES", "COMMAND PALETTE"))}  ${theme.dim(tr("tapez pour filtrer · ↑↓ choisir · ↵ lancer · Échap fermer", "type to filter · ↑↓ move · ↵ run · Esc close"))}`
   );
   lines.push("");
-  lines.push(`  ${theme.accent("⌕")} ${query ? theme.bold(query) : theme.dim("type a command…")}`);
+  lines.push(
+    `  ${theme.accent("⌕")} ${query ? theme.bold(query) : theme.dim(tr("chercher une commande…", "type a command…"))}`
+  );
   lines.push("");
   let index = 0;
   let found = 0;
@@ -915,8 +926,11 @@ export function renderPaletteSections(
       found += 1;
     }
   }
-  if (found === 0) lines.push(`  ${theme.dim("No command matches.")}`);
+  if (found === 0)
+    lines.push(`  ${theme.dim(tr("Aucune commande ne correspond.", "No command matches."))}`);
   lines.push("");
-  lines.push(`  ${theme.dim("Enter runs · Tab completes · Esc returns")}`);
+  lines.push(
+    `  ${theme.dim(tr("Entrée lance · Tab complète · Échap revient", "Enter runs · Tab completes · Esc returns"))}`
+  );
   return lines;
 }

@@ -23,7 +23,7 @@ code is sent anywhere to be "processed for you" unless you ask for a cloud featu
 | `release.json`                                | the download page                | What the build produced, with sizes and sha256. Not for people; the page reads it.                                 |
 
 Everything above comes from one tag, in one run of `.github/workflows/release.yml`, and the
-download page offers it from our own domain — `https://proofcore-api.laudesmassamba1.workers.dev/api/v1/releases/assets/<name>`
+download page offers it from our own domain — `https://proofcore.online/api/v1/releases/assets/<name>`
 — so a visitor never leaves the site and a network that blocks the release host still gets
 the file. The same run writes `manifest.json` (what `proofcore update` reads) and
 `release.json` (what the page reads when GitHub's API is rate-limited), so a release

@@ -1,7 +1,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, existsSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 /**
@@ -40,7 +41,17 @@ interface TerminalSession extends TerminalInfo {
   lineBuffer: string;
   exited: { code: number | null; signal: string | null } | null;
   resizeTimer?: ReturnType<typeof setTimeout>;
+  /** Holds the name of the terminal device, so its size is set from outside. */
+  ttyDirectory?: string;
 }
+
+/**
+ * Runs before the shell, in its place: names the device, gives it its size, then becomes
+ * the shell. The size is never typed on the keyboard side: whatever is running there (an
+ * editor, a password prompt) would receive it as text.
+ */
+const PTY_START =
+  'tty > "$PROOFCORE_TTY_FILE"; unset PROOFCORE_TTY_FILE; stty cols "$COLUMNS" rows "$LINES" 2>/dev/null; exec "$0" "$@"';
 
 const MAX_HISTORY_BYTES = 256 * 1024;
 const MAX_SESSIONS = 3;
@@ -103,14 +114,17 @@ export class TerminalHub {
     };
 
     let child: ChildProcessWithoutNullStreams;
+    let ttyDirectory: string | undefined;
     if (script) {
+      ttyDirectory = mkdtempSync(join(tmpdir(), "proofcore-tty-"));
+      const quote = (value: string): string => `'${value.replace(/'/g, "'\\''")}'`;
       const args =
         process.platform === "darwin"
-          ? ["-q", "/dev/null", shell, "-l"]
-          : ["-q", "-f", "-c", shell, "/dev/null"];
+          ? ["-q", "/dev/null", "/bin/sh", "-c", PTY_START, shell, "-l"]
+          : ["-q", "-f", "-c", `/bin/sh -c ${quote(PTY_START)} ${quote(shell)}`, "/dev/null"];
       child = spawn(script, args, {
         cwd: options.cwd,
-        env,
+        env: { ...env, PROOFCORE_TTY_FILE: join(ttyDirectory, "name") },
         stdio: ["pipe", "pipe", "pipe"],
         windowsHide: true,
       }) as ChildProcessWithoutNullStreams;
@@ -139,6 +153,7 @@ export class TerminalHub {
       historyBytes: 0,
       lineBuffer: "",
       exited: null,
+      ...(ttyDirectory ? { ttyDirectory } : {}),
     };
     this.sessions.set(id, session);
 
@@ -148,21 +163,15 @@ export class TerminalHub {
     child.on("error", (error) => {
       this.push(session, Buffer.from(`\r\n[terminal] ${error.message}\r\n`, "utf8"));
       session.exited = { code: null, signal: null };
+      this.forgetTty(session);
       this.emit(session, "exit", { code: null, signal: null });
     });
     child.on("close", (code, signal) => {
       session.exited = { code, signal };
+      this.forgetTty(session);
       this.emit(session, "exit", { code, signal });
       this.log(`terminal ${id} exited (${code ?? signal ?? "?"})`);
     });
-
-    // The PTY starts at the terminal's advertised size. `script` has no size flag, so the
-    // first stty is the only way to make the shell agree with the viewport.
-    if (session.mode === "pty" && (cols !== 80 || rows !== 24)) {
-      setTimeout(() => {
-        if (!session.exited) child.stdin.write(`stty cols ${cols} rows ${rows} 2>/dev/null\n`);
-      }, 120);
-    }
 
     return this.info(session);
   }
@@ -251,7 +260,7 @@ export class TerminalHub {
     }
   }
 
-  /** Resizes a PTY through stty; a pipe has no window size to change. */
+  /** Resizes the device itself; the kernel tells the running program (SIGWINCH). */
   resize(id: string, cols: number, rows: number): TerminalInfo | undefined {
     const session = this.sessions.get(id);
     if (!session) return undefined;
@@ -260,10 +269,8 @@ export class TerminalHub {
     if (session.mode === "pty" && !session.exited) {
       if (session.resizeTimer) clearTimeout(session.resizeTimer);
       session.resizeTimer = setTimeout(() => {
-        if (!session.exited) {
-          session.child.stdin.write(`stty cols ${session.cols} rows ${session.rows} 2>/dev/null\n`);
-        }
-      }, 250);
+        if (!session.exited) this.applySize(session);
+      }, 120);
     }
     return this.info(session);
   }
@@ -283,6 +290,7 @@ export class TerminalHub {
       }
     }
     this.sessions.delete(id);
+    this.forgetTty(session);
     this.emit(session, "exit", session.exited ?? { code: 0, signal: null });
     return true;
   }
@@ -293,6 +301,28 @@ export class TerminalHub {
 
   dispose(): void {
     this.killAll();
+  }
+
+  private applySize(session: TerminalSession): void {
+    if (!session.ttyDirectory) return;
+    let device: string;
+    try {
+      device = readFileSync(join(session.ttyDirectory, "name"), "utf8").trim();
+    } catch {
+      return; // The shell has not started yet, or has just ended.
+    }
+    if (!device.startsWith("/dev/")) return;
+    const size = ["cols", String(session.cols), "rows", String(session.rows)];
+    const child = spawn("stty", [process.platform === "darwin" ? "-f" : "-F", device, ...size], {
+      stdio: "ignore",
+    });
+    child.on("error", (error) => this.log(`terminal ${session.id} resize: ${error.message}`));
+  }
+
+  private forgetTty(session: TerminalSession): void {
+    if (session.resizeTimer) clearTimeout(session.resizeTimer);
+    if (session.ttyDirectory) rmSync(session.ttyDirectory, { recursive: true, force: true });
+    session.ttyDirectory = undefined;
   }
 
   private info(session: TerminalSession): TerminalInfo {

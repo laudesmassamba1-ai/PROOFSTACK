@@ -1,10 +1,10 @@
 {
   "name": "@proofcore/cli",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "license": "MPL-2.0",
-  "description": "The PROOFCORE command line: init, doctor, validate, test, report, sync, and the interactive terminal console. Exit codes are a contract: 0 pass, 1 defect, 2 harness error, 3 cancelled.",
+  "description": "Checks a site or an application and says what to fix: security, interface, checkout, languages, exports.",
   "bin": {
     "proofcore": "./dist/index.js",
     "proofstack": "./dist/index.js"

@@ -10,6 +10,8 @@
  * tested without a terminal.
  */
 
+import { tr } from "./lang.js";
+
 /**
  * The views of the full-screen hub. `console` is where a command writes its output: it is
  * not in `HUB_VIEWS` because nobody navigates to it — it opens when a command runs.
@@ -35,136 +37,218 @@ export const HUB_COMMANDS: {
   description: string;
   group: HubGroup;
 }[] = [
-  { group: "Session", command: "/help", args: "", description: "this list" },
-  { group: "Session", command: "/home", args: "", description: "mission control" },
-  { group: "Session", command: "/activity", args: "", description: "last run and activity" },
-  { group: "Session", command: "/history", args: "", description: "commands from this session" },
+  {
+    group: "Session",
+    command: "/help",
+    args: "",
+    description: tr("la liste des commandes", "this list"),
+  },
+  { group: "Session", command: "/home", args: "", description: tr("accueil", "mission control") },
+  {
+    group: "Session",
+    command: "/activity",
+    args: "",
+    description: tr("dernier résultat", "last run and activity"),
+  },
+  {
+    group: "Session",
+    command: "/history",
+    args: "",
+    description: tr("commandes de cette session", "commands from this session"),
+  },
   {
     group: "Account",
     command: "/update",
     args: "[--yes]",
-    description: "check the release manifest and replace this binary",
+    description: tr(
+      "installer la dernière version",
+      "check the release manifest and replace this binary"
+    ),
   },
-  { group: "Account", command: "/whoami", args: "", description: "account and model in use" },
-  { group: "Account", command: "/login", args: "", description: "sign in through the browser" },
-  { group: "Account", command: "/logout", args: "", description: "remove the stored session" },
+  {
+    group: "Account",
+    command: "/whoami",
+    args: "",
+    description: tr("compte et modèle utilisés", "account and model in use"),
+  },
+  {
+    group: "Account",
+    command: "/login",
+    args: "",
+    description: tr("se connecter par le navigateur", "sign in through the browser"),
+  },
+  {
+    group: "Account",
+    command: "/logout",
+    args: "",
+    description: tr("se déconnecter", "remove the stored session"),
+  },
   {
     group: "Agent",
     command: "/agent",
-    args: "<prompt>",
-    description: "coding agent: reads, edits, runs",
+    args: tr("<demande>", "<prompt>"),
+    description: tr("l'agent lit, modifie et teste le code", "coding agent: reads, edits, runs"),
   },
   {
     group: "Agent",
     command: "/serve",
     args: "[--port 7317]",
-    description: "local agent + page, synced to the account",
+    description: tr("agent dans le navigateur", "local agent + page, synced to the account"),
   },
   {
     group: "Account",
     command: "/projects",
     args: "",
-    description: "projects in the signed-in workspace",
+    description: tr("vos projets", "projects in the signed-in workspace"),
   },
   {
     group: "Modules",
     command: "/modules",
     args: "",
-    description: "list the six modules, wiring and commands",
+    description: tr("modules prêts ou à relier", "list the six modules, wiring and commands"),
   },
   {
     group: "Modules",
     command: "/board",
     args: "",
-    description: "interactive module board; Enter runs the selection",
+    description: tr(
+      "tableau des modules ; Entrée lance",
+      "interactive module board; Enter runs the selection"
+    ),
   },
   {
     group: "Modules",
     command: "/explain",
-    args: "[control]",
-    description: "what a control establishes, what it exposes, how to fix it",
+    args: tr("[contrôle]", "[control]"),
+    description: tr(
+      "comprendre et corriger un contrôle",
+      "what a control establishes, what it exposes, how to fix it"
+    ),
   },
   {
     group: "Modules",
     command: "/world",
     args: "[--only WORLD]",
-    description: "run WORLD locally in this repository",
+    description: tr(
+      "langues, appareils, données difficiles",
+      "run WORLD locally in this repository"
+    ),
   },
   {
     group: "Modules",
     command: "/flow",
     args: "[--only FLOW]",
-    description: "run FLOW locally in this repository",
+    description: tr("paiement, webhooks, commandes", "run FLOW locally in this repository"),
   },
   {
     group: "Modules",
     command: "/module",
     args: "world|flow|exit [args]",
-    description: "run one core module locally",
+    description: tr("lancer un seul module", "run one core module locally"),
   },
   {
     group: "Modules",
     command: "/fail",
     args: "<url>",
-    description: "run the FAIL security audit locally",
+    description: tr("sécurité d'une adresse", "run the FAIL security audit locally"),
   },
   {
     group: "Modules",
     command: "/clean",
     args: "<url>",
-    description: "run the CLEAN interface audit locally",
+    description: tr("interface d'une adresse", "run the CLEAN interface audit locally"),
   },
   {
     group: "Audits",
     command: "/test",
     args: "[--module flow] [--only id]",
-    description: "run WORLD · FLOW · EXIT",
+    description: tr("lancer WORLD · FLOW · EXIT", "run WORLD · FLOW · EXIT"),
   },
   {
     group: "Audits",
     command: "/audit",
     args: "fail|clean <url>",
-    description: "security or UI-quality audit",
+    description: tr("audit sécurité ou interface", "security or UI-quality audit"),
   },
-  { group: "Audits", command: "/report", args: "", description: "last run report" },
+  {
+    group: "Audits",
+    command: "/report",
+    args: "",
+    description: tr("relire le dernier résultat", "last run report"),
+  },
   {
     group: "Code",
     command: "/tools",
     args: "",
-    description: "every agent tool and where it lives",
+    description: tr("outils de l'agent", "every agent tool and where it lives"),
   },
-  { group: "Code", command: "/index", args: "", description: "build the semantic index" },
+  {
+    group: "Code",
+    command: "/index",
+    args: "",
+    description: tr("préparer la recherche", "build the semantic index"),
+  },
   {
     group: "Code",
     command: "/search",
-    args: "<query>",
-    description: "concept search over the index",
+    args: tr("<idée>", "<query>"),
+    description: tr("chercher par sens", "concept search over the index"),
   },
-  { group: "Code", command: "/map", args: "[dir]", description: "architecture as a Mermaid graph" },
+  {
+    group: "Code",
+    command: "/map",
+    args: tr("[dossier]", "[dir]"),
+    description: tr("schéma des dépendances", "architecture as a Mermaid graph"),
+  },
   {
     group: "Code",
     command: "/devtools",
     args: "<url>",
-    description: "console, network, DOM, a11y",
+    description: tr("console, réseau, accessibilité", "console, network, DOM, a11y"),
   },
   {
     group: "Code",
     command: "/debug",
-    args: "<file> --line <n>",
-    description: "breakpoints and real scopes",
+    args: tr("<fichier> --line <n>", "<file> --line <n>"),
+    description: tr("point d'arrêt et variables", "breakpoints and real scopes"),
   },
-  { group: "Code", command: "/svg", args: "<name>", description: "deterministic icon" },
-  { group: "Account", command: "/account", args: "", description: "account, plan and model" },
-  { group: "Account", command: "/sync", args: "", description: "sync status; /sync now uploads" },
-  { group: "Account", command: "/billing", args: "", description: "plan, seats and usage" },
-  { group: "Session", command: "/clear", args: "", description: "clear the screen" },
+  {
+    group: "Code",
+    command: "/svg",
+    args: tr("<nom>", "<name>"),
+    description: tr("icône SVG", "deterministic icon"),
+  },
+  {
+    group: "Account",
+    command: "/account",
+    args: "",
+    description: tr("compte, offre et modèle", "account, plan and model"),
+  },
+  {
+    group: "Account",
+    command: "/sync",
+    args: "",
+    description: tr("état de l'envoi ; /sync now envoie", "sync status; /sync now uploads"),
+  },
+  {
+    group: "Account",
+    command: "/billing",
+    args: "",
+    description: tr("offre, places et consommation", "plan, seats and usage"),
+  },
+  {
+    group: "Session",
+    command: "/clear",
+    args: "",
+    description: tr("vider l'écran", "clear the screen"),
+  },
   {
     group: "Session",
     command: "/copy",
     args: "",
-    description: "copy the console text to the clipboard",
+    description: tr("copier le texte de la console", "copy the console text to the clipboard"),
   },
-  { group: "Session", command: "/exit", args: "", description: "leave the hub" },
+  { group: "Session", command: "/exit", args: "", description: tr("quitter", "leave the hub") },
 ];
 
 /** `/billing` is a web page, not an API read: the hub opens it instead of guessing. */
@@ -285,15 +369,44 @@ export function parseHubLine(rawLine: string): HubAction {
 
 /** Local views, used by the command palette and the sidebar. */
 export const HUB_VIEWS: { id: HubView; label: string; description: string }[] = [
-  { id: "home", label: "Home", description: "mission control: status, modules and shortcuts" },
-  { id: "board", label: "Module board", description: "run WORLD · FLOW · EXIT from one board" },
-  { id: "activity", label: "Activity", description: "the last run and its per-module totals" },
-  { id: "sync", label: "Sync", description: "cloud, token and report upload state" },
-  { id: "account", label: "Account", description: "session, plan, workspace and model" },
+  {
+    id: "home",
+    label: tr("Accueil", "Home"),
+    description: tr(
+      "état, modules et raccourcis",
+      "mission control: status, modules and shortcuts"
+    ),
+  },
+  {
+    id: "board",
+    label: tr("Modules", "Module board"),
+    description: tr("lancer WORLD · FLOW · EXIT", "run WORLD · FLOW · EXIT from one board"),
+  },
+  {
+    id: "activity",
+    label: tr("Résultats", "Activity"),
+    description: tr(
+      "dernier résultat, module par module",
+      "the last run and its per-module totals"
+    ),
+  },
+  {
+    id: "sync",
+    label: tr("Envoi", "Sync"),
+    description: tr("envoi des résultats au compte", "cloud, token and report upload state"),
+  },
+  {
+    id: "account",
+    label: tr("Compte", "Account"),
+    description: tr("session, offre, espace et modèle", "session, plan, workspace and model"),
+  },
   {
     id: "manual",
-    label: "Manual",
-    description: "guided manual: start, scan, mouse, keys, results",
+    label: tr("Manuel", "Manual"),
+    description: tr(
+      "démarrer, scanner, souris, touches, résultats",
+      "guided manual: start, scan, mouse, keys, results"
+    ),
   },
 ];
 
@@ -372,5 +485,19 @@ export async function runHub(io: HubIo, deps: HubDeps): Promise<number> {
     } catch (error) {
       deps.onError(error instanceof Error ? error.message : String(error));
     }
+  }
+}
+
+/** The group a person reads; the id above stays the one the code compares. */
+export function groupLabel(group: string): string {
+  switch (group) {
+    case "Audits":
+      return tr("Vérifier", "Audits");
+    case "Account":
+      return tr("Compte", "Account");
+    case "Views":
+      return tr("Écrans", "Views");
+    default:
+      return group;
   }
 }

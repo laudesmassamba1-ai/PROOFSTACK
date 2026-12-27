@@ -101,7 +101,7 @@ npx wrangler secret put SUPPORT_EMAIL
 ```
 
 Vérification : une session d'opérateur, puis
-`curl -s -b cookies.txt https://proofcore-api.laudesmassamba1.workers.dev/api/account/delivery-status`
+`curl -s -b cookies.txt https://proofcore.online/api/account/delivery-status`
 doit répondre `"emailConfigured": true`. Ensuite, un vrai « mot de passe oublié » doit
 arriver dans la boîte.
 
@@ -157,7 +157,7 @@ cd /home/laudes/Documents/PROOFSTACK/apps/api
 npx wrangler secret put GITHUB_TOKEN
 ```
 
-Vérification : `curl -s -o /dev/null -w '%{http_code}\n' https://proofcore-api.laudesmassamba1.workers.dev/api/v1/releases/latest`
+Vérification : `curl -s -o /dev/null -w '%{http_code}\n' https://proofcore.online/api/v1/releases/latest`
 doit rester `200` même après plusieurs appels d'affilée.
 
 Sans jeton, GitHub plafonne à 60 appels par heure **par IP de sortie**, et les Workers

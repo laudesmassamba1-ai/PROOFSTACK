@@ -23,11 +23,11 @@ import { syncAccountAi } from "./agent-runtime.js";
 /**
  * Where the API lives.
  *
- * This pointed at a Vercel web deployment that no longer exists, so every command that
- * talks to the API failed — and `login` opened a page ending in DEPLOYMENT_NOT_FOUND. The
- * API is the Worker; the site is a different origin and must never be used as the API.
+ * The site and its API are one origin. The old Worker still answers, with its own accounts
+ * and pretend payments: a login code it created was unknown to the site that asked for it,
+ * so nobody with a real account could sign in from here.
  */
-export const DEFAULT_API_URL = "https://proofcore-api.laudesmassamba1.workers.dev";
+export const DEFAULT_API_URL = "https://proofcore.online";
 export const SCREENS = ["overview", "projects", "runs", "billing", "admin", "help"] as const;
 export type Screen = (typeof SCREENS)[number];
 
@@ -570,7 +570,7 @@ export async function loginDevice(input: {
     start = JSON.parse(rawStart) as DeviceStartResponse;
   } catch {
     throw new UiApiError(
-      `${apiUrl} did not answer like the PROOFCORE API (expected JSON from /api/auth/device/start). Check PROOFCORE_API_URL — the API is usually https://proofcore-api.laudesmassamba1.workers.dev.`,
+      `${apiUrl} did not answer like the PROOFCORE API (expected JSON from /api/auth/device/start). Check PROOFCORE_API_URL — the API is usually https://proofcore.online.`,
       startResponse.status,
       "not_the_api"
     );

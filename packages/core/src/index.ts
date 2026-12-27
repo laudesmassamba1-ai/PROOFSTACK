@@ -13,6 +13,7 @@ export * from "./id.js";
 export * from "./json.js";
 export * from "./logger.js";
 export * from "./money.js";
+export * from "./observed.js";
 export * from "./onboarding.js";
 export * from "./page-scan.js";
 export * from "./remediation.js";

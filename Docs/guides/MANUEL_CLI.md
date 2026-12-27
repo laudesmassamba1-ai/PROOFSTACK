@@ -33,13 +33,14 @@ Le dossier doit déjà exister.
 ### Depuis le hub (recommandé)
 
 1. Tapez `proofcore` dans un terminal, puis Entrée.
-2. En haut de l'écran, le panneau **SCAN A SITE** montre un champ `URL`.
+2. En haut de l'écran, le panneau **VÉRIFIER UN SITE** montre un champ `URL`.
    - Cliquez sur la ligne `URL`, ou appuyez sur Entrée sur une ligne vide.
 3. Tapez l'adresse du site (par exemple `https://exemple.fr`) puis Entrée.
-   - Ou cliquez sur `[ Scan now ]`.
+   - Ou cliquez sur `[ Vérifier ]`.
 
-Le scan démarre. Le résultat s'affiche dans la vue **Console** : chaque contrôle avec
-son statut.
+Le scan démarre. Le résultat s'affiche dans la vue **Console** : une ligne par famille, puis
+chaque point à corriger avec ce qui a été constaté et la correction, les plus graves d'abord.
+Les contrôles réussis sont comptés ; `--verbose` les affiche.
 
 ### En une ligne, sans le hub
 
@@ -53,7 +54,7 @@ proofcore scan https://exemple.fr
   depuis l'accueil comme depuis la console. Le schéma est ajouté si vous l'avez omis
   (`https://` pour un site, `http://` pour `localhost` ou une adresse IP).
 - Sur l'**accueil**, une **phrase** n'est plus envoyée à l'agent : un message rappelle
-  les deux chemins (`Not a site address. Scan: https://exemple.fr · Agent: /agent <text>`).
+  les deux chemins (`Ce n'est pas une adresse. Site : https://exemple.fr · Agent : /agent <texte>`).
   Pour parler à l'agent, écrivez `/agent <votre demande>`.
 - Une commande avec `/` (`/board`, `/sync`, `/help`, `/copy`) ouvre la vue ou lance
   l'action.
@@ -67,24 +68,24 @@ Le hub est l'écran plein terminal. Il s'ouvre avec `proofcore` (ou `proofcore u
 
 ### Les zones de l'écran
 
-| Zone                           | Rôle                                                   |
-| ------------------------------ | ------------------------------------------------------ |
-| En-tête                        | version, état du projet, modules prêts, compte cloud   |
-| Barre latérale                 | Home, Module board, Activity, Sync, Account, Manual    |
-| Panneau **SCAN A SITE** (Home) | champ URL + bouton `[ Scan now ]`                      |
-| Contenu principal              | la vue choisie                                         |
-| Prompt                         | la ligne où vous tapez commandes, adresses ou demandes |
-| Aide en bas                    | touches utiles pour la vue en cours                    |
-| Ligne d'état                   | vue courante, sync, dernier run, compte, fraîcheur     |
+| Zone                                   | Rôle                                                   |
+| -------------------------------------- | ------------------------------------------------------ |
+| En-tête                                | version, état du projet, modules prêts, compte cloud   |
+| Barre latérale                         | Accueil, Modules, Résultats, Envoi, Compte, Manuel     |
+| Panneau **VÉRIFIER UN SITE** (Accueil) | champ URL + bouton `[ Vérifier ]`                      |
+| Contenu principal                      | la vue choisie                                         |
+| Prompt                                 | la ligne où vous tapez commandes, adresses ou demandes |
+| Aide en bas                            | touches utiles pour la vue en cours                    |
+| Ligne d'état                           | vue courante, sync, dernier run, compte, fraîcheur     |
 
 ### Les vues
 
-- **Home** : le panneau de scan, l'état du projet, les modules, la dernière activité.
-- **Module board** (`/board`) : la liste des modules. Entrée lance le module sélectionné.
-- **Activity** (`/activity`) : le dernier run et les totaux par module.
-- **Sync** (`/sync`) : état du cloud, du jeton et de l'envoi du rapport.
-- **Account** (`/account`) : compte, offre, espace de travail, modèle, version.
-- **Manual** (`/manual`) : le manuel interactif intégré (voir ci-dessous).
+- **Accueil** : le panneau de scan, l'état du projet, les modules, la dernière activité.
+- **Modules** (`/board`) : la liste des modules. Entrée lance le module sélectionné.
+- **Résultats** (`/activity`) : le dernier run et les totaux par module.
+- **Envoi** (`/sync`) : état du cloud, du jeton et de l'envoi du rapport.
+- **Compte** (`/account`) : compte, offre, espace de travail, modèle, version.
+- **Manuel** (`/manual`) : le manuel interactif intégré (voir ci-dessous).
 - **Console** : la sortie des commandes que vous lancez.
 
 ### Le manuel intégré (`/manual`)
@@ -93,7 +94,7 @@ Le hub contient un manuel complet, visuel et cliquable, en 8 chapitres :
 **1 Démarrer · 2 Scanner · 3 Le hub · 4 Souris et clavier · 5 Résultats ·
 6 Les 6 familles · 7 Compte et cloud · 8 Dépannage**.
 
-- Ouvrez-le par la barre latérale (**Manual**), la palette (`Ctrl+K`), ou `/manual`.
+- Ouvrez-le par la barre latérale (**Manuel**), la palette (`Ctrl+K`), ou `/manual`.
 - Cliquez un onglet de chapitre pour le lire (ou tapez son numéro `1` à `8`).
 - `↑` / `↓` changent de chapitre, `PgUp` / `PgDn` ou la molette défilent.
 - Les boutons `[ Scanner example.com ]`, `[ Ouvrir la palette ]`, `[ Copier la console ]`
@@ -104,8 +105,8 @@ Hors du hub, `proofcore manual` affiche le même manuel en texte.
 ### La palette de commandes
 
 `Ctrl+K` (ou `Ctrl+P`) ouvre la palette. Tapez pour filtrer, Entrée lance, Échap ferme.
-Les commandes sont rangées par groupe : **RECENT**, **VIEWS**, **Modules**, **Audits**,
-**Agent**, **Code**, **Account**, **Session**.
+Les commandes sont rangées par groupe : **RÉCENTES**, **ÉCRANS**, **MODULES**,
+**VÉRIFIER**, **AGENT**, **CODE**, **COMPTE**, **SESSION**.
 
 ### L'aide
 
@@ -119,15 +120,14 @@ Les commandes sont rangées par groupe : **RECENT**, **VIEWS**, **Modules**, **A
 Tout ce qui est cliquable le montre ou se laisse découvrir :
 
 - **Barre latérale** : tout répond au clic.
-  - Home, Module board, Activity, Sync, Account, Manual : ouvre la vue.
-  - WORKSPACE : ouvre Account. CLOUD : ouvre Sync. `run /login` lance la connexion.
-  - KEYS : `Ctrl+K` ouvre la palette, `Ctrl+R` rafraîchit, `Ctrl+B` masque la barre,
-    `?` ouvre l'aide, `Esc` revient à Home.
-  - SESSION : ouvre Activity.
-- **En-tête, coin droit** (`Ctrl+K palette`) : ouvre la palette.
-- **Panneau SCAN A SITE** : clic sur la ligne `URL` pour taper l'adresse ; clic sur
-  `[ Scan now ]` pour lancer le scan.
-- **Cartes des modules** (Home) : clic pour ouvrir le module dans le board.
+  - Accueil, Modules, Résultats, Envoi, Compte, Manuel : ouvre la vue.
+  - DOSSIER : ouvre Compte. COMPTE : ouvre Envoi. `lancez /login` lance la connexion.
+  - TOUCHES : `Ctrl+K` ouvre la palette, `Ctrl+R` rafraîchit, `Ctrl+B` masque la barre,
+    `?` ouvre l'aide, `Échap` revient à l'accueil.
+  - SESSION : ouvre Résultats.
+- **En-tête, coin droit** (`Ctrl+K commandes`) : ouvre la palette.
+- **Panneau VÉRIFIER UN SITE** : clic sur la ligne `URL` pour taper l'adresse ; clic sur
+  `[ Vérifier ]` pour lancer le scan.
 - **Board** : clic sur une ligne pour la sélectionner ; boîte de détail pour lancer.
 - **Palette** : clic sur une ligne pour l'exécuter.
 - **Aide** : clic sur le pied pour fermer.
@@ -135,7 +135,7 @@ Tout ce qui est cliquable le montre ou se laisse découvrir :
 - **Toute ligne qui affiche une commande** : clic pour l'exécuter.
 - **Molette** : défile la palette, l'aide, la console et le board.
 - **Glisser sur du texte** : sélectionne et copie le texte dans le presse-papiers du
-  terminal. Un message `Copied N characters to the clipboard` confirme la copie.
+  terminal. Un message `N caractères copiés` confirme la copie.
 
 Boutons utilisés : clic gauche et molette. Les autres boutons sont ignorés.
 La souris est désactivée proprement à la sortie du hub.
@@ -165,24 +165,24 @@ Si le terminal n'accepte pas OSC 52 : utilisez `/copy` puis collez, ou passez pa
 
 ## 5. Le clavier
 
-| Touche                      | Action                                                     |
-| --------------------------- | ---------------------------------------------------------- |
-| Entrée (Home, ligne vide)   | met le curseur dans le champ URL                           |
-| Entrée (adresse tapée)      | lance le scan                                              |
-| Entrée (Board)              | lance le module sélectionné                                |
-| `Ctrl+V` (collage terminal) | colle une adresse ou un texte, sans l'envoyer              |
-| `Ctrl+K` / `Ctrl+P`         | ouvre la palette                                           |
-| `Ctrl+R`                    | rafraîchit l'état du projet et du cloud                    |
-| `Ctrl+B`                    | masque ou affiche la barre latérale                        |
-| `Ctrl+L`                    | vide la console                                            |
-| `PgUp` / `PgDn`             | défile la console ou l'aide                                |
-| `↑` / `↓`                   | historique, menu, sélection du board                       |
-| `Tab`                       | complète la commande en cours                              |
-| `?`                         | ouvre l'aide                                               |
-| `1` à `8` (dans Manual)     | ouvre le chapitre du manuel                                |
-| `Esc`                       | ferme palette ou aide, quitte le champ URL, revient à Home |
-| `Ctrl+C` deux fois          | quitte le hub                                              |
-| `Ctrl+D`                    | quitte si la ligne est vide                                |
+| Touche                      | Action                                                          |
+| --------------------------- | --------------------------------------------------------------- |
+| Entrée (accueil, vide)      | met le curseur dans le champ URL                                |
+| Entrée (adresse tapée)      | lance le scan                                                   |
+| Entrée (Board)              | lance le module sélectionné                                     |
+| `Ctrl+V` (collage terminal) | colle une adresse ou un texte, sans l'envoyer                   |
+| `Ctrl+K` / `Ctrl+P`         | ouvre la palette                                                |
+| `Ctrl+R`                    | rafraîchit l'état du projet et du cloud                         |
+| `Ctrl+B`                    | masque ou affiche la barre latérale                             |
+| `Ctrl+L`                    | vide la console                                                 |
+| `PgUp` / `PgDn`             | défile la console ou l'aide                                     |
+| `↑` / `↓`                   | historique, menu, sélection du board                            |
+| `Tab`                       | complète la commande en cours                                   |
+| `?`                         | ouvre l'aide                                                    |
+| `1` à `8` (dans Manual)     | ouvre le chapitre du manuel                                     |
+| `Esc`                       | ferme palette ou aide, quitte le champ URL, revient à l'accueil |
+| `Ctrl+C` deux fois          | quitte le hub                                                   |
+| `Ctrl+D`                    | quitte si la ligne est vide                                     |
 
 ---
 
@@ -370,7 +370,7 @@ Codes de sortie :
 
 - **Le hub ne s'ouvre pas** : il faut un terminal interactif (TTY). Utilisez une
   commande directe (`proofcore scan <url>`) ou `proofcore ui --once --screen overview`.
-- **« no config »** : lancez `proofcore init` dans le dossier du projet, ou
+- **« sans configuration »** : lancez `proofcore init` dans le dossier du projet, ou
   `proofcore doctor` pour voir ce qui manque.
 - **Tout est `SKIPPED`** : aucune cible n'est configurée. Ce n'est pas un succès.
   `proofcore doctor` donne la liste.
@@ -393,8 +393,9 @@ Codes de sortie :
 ```bash
 proofcore                    # hub (avec le manuel interactif : /manual)
 proofcore manual             # le manuel complet en texte
-proofcore help               # toutes les commandes et options
-proofcore <commande> --help  # aide d'une commande
+proofcore help               # par où commencer
+proofcore help <commande>    # aide d'une commande
+proofcore help --all         # toutes les commandes
 ```
 
 Dans le hub : `?` pour l'aide complète, `Ctrl+K` pour la palette.

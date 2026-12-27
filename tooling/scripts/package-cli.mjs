@@ -59,39 +59,41 @@ await chmod(bundlePath, 0o755);
 await cp(join(root, "LICENSE"), join(releaseDir, "LICENSE"));
 await writeFile(
   join(releaseDir, "README.md"),
-  `# PROOFCORE CLI
+  `# PROOFCORE
 
-The PROOFCORE terminal client: project setup, module execution, reports, sync and
-the interactive console.
-
-## Install globally
+Vérifie un site ou une application, et dit quoi corriger : sécurité, interface, paiement,
+langues, exports.
 
 \`\`\`bash
-npm install -g ./proofcore-cli-${version}.tgz
-proofcore --version
+npm install -g proofcore
+proofcore scan https://exemple.fr
 \`\`\`
 
-Requires Node.js 22.18 or newer. The tarball is self-contained: it has no runtime
-npm dependencies.
+Chaque point à corriger est donné avec ce qui a été constaté et la correction à faire.
+\`proofcore explain fail:csp\` explique un contrôle, sans compte ni IA.
 
-## First use in an application
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| \`proofcore\` | ouvre la console interactive |
+| \`proofcore scan <url> --crawl\` | vérifie tout le site |
+| \`proofcore init\`, \`doctor\`, \`test\` | teste votre propre application |
+| \`proofcore agent "demande"\` | lit, modifie et teste votre code |
+| \`proofcore login\` | relie le terminal à votre compte proofcore.online |
+| \`proofcore help --all\` | toutes les commandes |
+
+Codes de sortie : 0 rien à corriger, 1 défaut trouvé, 2 erreur, 3 annulé, 64 commande mal
+écrite. Un contrôle non exécuté n'est jamais compté comme réussi.
+
+Node.js 22.18 ou plus récent. Aucune dépendance à installer.
+
+## English
+
+Checks a site or an application and says what to fix. Set \`PROOFCORE_LANG=en\` to read every
+command in English.
 
 \`\`\`bash
-proofcore --cwd /path/to/your/app init
-proofcore --cwd /path/to/your/app doctor
-proofcore --cwd /path/to/your/app test --module world,flow,exit
-proofcore --cwd /path/to/your/app report text
+PROOFCORE_LANG=en proofcore scan https://example.com
 \`\`\`
-
-The interactive console:
-
-\`\`\`bash
-proofcore login
-proofcore
-\`\`\`
-
-A skipped case is not a pass. Exit codes: 0 pass, 1 defect, 2 harness error or
-invalid configuration, 3 cancelled.
 `,
   "utf8"
 );
@@ -113,7 +115,7 @@ await writeFile(
       publishConfig: { access: "public" },
       keywords: ["proofcore", "testing", "quality", "reliability", "cli", "e2e"],
       repository: { type: "git", url: "git+https://github.com/laudesmassamba1-ai/PROOFSTACK.git" },
-      homepage: "https://proofstack-01z.pages.dev",
+      homepage: "https://proofcore.online",
       author: "PROOFCORE <laudesmassamba1-ai@users.noreply.github.com>",
     },
     null,
