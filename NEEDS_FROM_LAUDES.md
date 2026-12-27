@@ -97,7 +97,7 @@ Un paiement par SasPay, même d'essai, reste **NON VÉRIFIÉ** tant qu'aucune cl
 
 Les pages publiques disent seulement ce qui est connu : PROOFCORE est une marque de KICHUB, fondée par trois associés. Elles n'affichent plus de liste de manques.
 
-Avant d'encaisser un vrai paiement, la loi demande en général un nom, une adresse et un pays lisibles par l'acheteur. Remplissez-les dans `packages/contracts/src/operator.ts` : ils s'affichent alors tout seuls. Ensuite seulement, passez `salesOpen` à `true`. Sans ces deux étapes, le serveur refuse tout paiement réel.
+Fait le 27 décembre 2026 : le responsable, l'adresse et le pays sont remplis dans `packages/contracts/src/operator.ts`, et `salesOpen` vaut `true` avec l'accord des associés. À l'immatriculation, ajoutez-y le nom, la forme et le numéro de la société.
 
 À décider ensemble avant l'ouverture :
 
@@ -136,6 +136,8 @@ Le plus simple, depuis votre ordinateur, dans le dossier du projet. Rien ne s'af
 ```bash
 ./deploy/poser-secrets.sh saspay
 ```
+
+Pour l'argent réel, sans rien taper : `./deploy/poser-secrets.sh saspay-reel`, puis copiez la clé et le secret du webhook quand la commande les demande.
 
 Pour toute autre variable, à la main :
 

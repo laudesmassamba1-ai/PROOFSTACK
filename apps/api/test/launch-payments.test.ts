@@ -202,7 +202,7 @@ describe("opening payments", () => {
     const provider = c.h.services.provider;
     const sandbox = provider.getCapabilities();
     provider.getCapabilities = () => ({ ...sandbox, provider: "saspay", live: true });
-    c.h.services.operator = { ...OPERATOR, responsiblePerson: null };
+    c.h.services.operator = { ...OPERATOR, salesOpen: true, responsiblePerson: null };
     const refused = await c.start();
     expect(refused.status).toBe(503);
     expect(await refused.text()).toContain("sales_not_open");
@@ -212,6 +212,7 @@ describe("opening payments", () => {
       responsiblePerson: "Test Person",
       address: "1 Test Street",
       country: "Testland",
+      salesOpen: false,
     };
     // Naming who runs a free service does not open sales by itself.
     expect((await c.start()).status).toBe(503);

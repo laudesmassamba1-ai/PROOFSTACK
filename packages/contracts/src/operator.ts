@@ -38,13 +38,13 @@ export const OPERATOR: Operator = {
   legalName: null,
   legalForm: null,
   registrationNumber: null,
-  responsiblePerson: null,
-  address: null,
-  country: null,
+  responsiblePerson: "Laudes MASSAMBA",
+  address: "Lot 456, Kpondehou",
+  country: "Bénin",
   contactEmail: "support@proofcore.online",
   website: "kichub.com",
   websiteLive: false,
-  salesOpen: false,
+  salesOpen: true,
 };
 
 /** Version of the sales terms a buyer accepts. Change it whenever their meaning changes. */
