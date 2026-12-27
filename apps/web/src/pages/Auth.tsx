@@ -208,7 +208,7 @@ export function Auth({ mode }: { mode: Mode }) {
           {fr ? "Offre choisie : " : "Chosen plan: "}
           <strong>{plan.name}</strong>.{" "}
           {fr
-            ? "Vous la réglerez à l'étape suivante, dans Facturation."
+            ? "Vous la réglerez à l'étape suivante, dans Abonnement."
             : "You pay for it in the next step, under Billing."}
         </p>
       ) : null}

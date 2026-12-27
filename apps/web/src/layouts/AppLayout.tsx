@@ -82,6 +82,17 @@ interface CommandEntry {
 /** The shortcut as it is printed on this keyboard. */
 const SEARCH_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
+/** The logo builds itself once per visit; on every later page load it is simply there. */
+const firstLook = (() => {
+  try {
+    const seen = sessionStorage.getItem("proofcore.logo") !== null;
+    sessionStorage.setItem("proofcore.logo", "1");
+    return !seen;
+  } catch {
+    return false;
+  }
+})();
+
 export function AppLayout() {
   const session = useSession();
   const { locale, t } = useI18n();
@@ -98,6 +109,10 @@ export function AppLayout() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const closeAssistant = useCallback(() => setAssistantOpen(false), []);
   useEffect(() => onAssistantRequest(() => setAssistantOpen(true)), []);
+  // The conversation fills the window. The local console is an ordinary page beside it.
+  const chatScreen = /^\/app\/ai\/?$/.test(location.pathname);
+  // The welcome has no menus. Known from the address, so nothing moves once it is loaded.
+  const bare = /^\/app\/onboarding\/?$/.test(location.pathname);
   const paletteRef = useRef<HTMLDialogElement>(null);
   const paletteInputRef = useRef<HTMLInputElement>(null);
   const mobileRef = useRef<HTMLDivElement>(null);
@@ -422,6 +437,10 @@ export function AppLayout() {
         to: item.to,
         label: item[locale],
       })),
+      { to: "/app/scan", label: locale === "fr" ? "Rapport" : "Report" },
+      { to: "/app/interact", label: locale === "fr" ? "Interaction navigateur" : "Browser visit" },
+      { to: "/app/flow", label: locale === "fr" ? "Parcours" : "Journeys" },
+      { to: "/app/ai/local", label: locale === "fr" ? "Console locale" : "Local console" },
       { to: "/app/onboarding", label: locale === "fr" ? "Bienvenue" : "Welcome" },
       { to: "/app/modules", label: locale === "fr" ? "Contrôles" : "Checks" },
       { to: "/app/workspace", label: t("ws.nav.workspace") },
@@ -538,7 +557,7 @@ export function AppLayout() {
               className="app-brand-lockup"
               aria-label={`${locale === "fr" ? "PROOFCORE espace de travail" : "PROOFCORE workspace"} ${t("ws.shell.beta")}`}
             >
-              <Wordmark className="app-brand-word" size={17} animate />
+              <Wordmark className="app-brand-word" size={17} animate={firstLook} />
               <span className="app-beta" aria-hidden="true">
                 {t("ws.shell.beta")}
               </span>
@@ -558,10 +577,7 @@ export function AppLayout() {
               <WindowControls />
             </div>
           </header>
-          <main
-            id="main"
-            className={`app-main${location.pathname.startsWith("/app/ai") ? " app-main-chat" : ""}`}
-          >
+          <main id="main" className={`app-main${chatScreen ? " app-main-chat" : ""}`}>
             <Outlet />
           </main>
         </div>
@@ -621,11 +637,14 @@ export function AppLayout() {
     .join("");
 
   return (
-    <div className={`app-shell${chatImmersive ? " app-chat-immersive" : ""}`}>
+    <div
+      className={`app-shell${chatImmersive ? " app-chat-immersive" : ""}`}
+      data-bare={bare || undefined}
+    >
       <div className="app-frame">
         <header className="app-topbar">
           <NavLink to="/app" className="app-brand-lockup">
-            <Wordmark className="app-brand-word" size={17} animate />
+            <Wordmark className="app-brand-word" size={17} animate={firstLook} />
             <span className="app-beta" aria-hidden="true">
               {t("ws.shell.beta")}
             </span>
@@ -681,7 +700,7 @@ export function AppLayout() {
               <kbd>{SEARCH_KEY}</kbd>
             </button>
 
-            {location.pathname.startsWith("/app/ai") ? null : (
+            {chatScreen ? null : (
               <button
                 type="button"
                 className="app-btn ws-ask"
@@ -816,7 +835,7 @@ export function AppLayout() {
             >
               <main
                 id="main"
-                className={`app-main${location.pathname.startsWith("/app/ai") ? " app-main-chat" : ""}`}
+                className={`app-main${chatScreen ? " app-main-chat" : ""}`}
                 data-quiet={quietScreen}
               >
                 <Outlet />
@@ -874,7 +893,7 @@ export function AppLayout() {
         >
           <div className="app-mobile-head">
             <div className="app-brand-lockup">
-              <Wordmark className="app-brand-word" size={17} animate />
+              <Wordmark className="app-brand-word" size={17} animate={firstLook} />
             </div>
             <button
               type="button"

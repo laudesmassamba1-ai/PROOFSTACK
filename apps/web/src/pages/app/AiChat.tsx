@@ -2545,14 +2545,22 @@ export function AiChatPage(): React.ReactElement {
                 {/* The only other door to connecting a model is the sidebar footer.
                     On a fresh account that door sits below the fold on short windows,
                     so the greeting carries the same action where the eye already is. */}
-                {noModel ? (
+                {/* With the included AI it is optional, and shown only on a phone, where the
+                    sidebar and its door are closed. */}
+                {noModel || !profile?.configured ? (
                   <button
                     type="button"
-                    className="chat-connect-cta"
+                    className={`chat-connect-cta${noModel ? "" : " is-optional"}`}
                     onClick={() => setSettingsOpen(true)}
                   >
                     <Plug size={14} aria-hidden />
-                    {fr ? "Connecter un modèle pour commencer" : "Connect a model to start"}
+                    {noModel
+                      ? fr
+                        ? "Connecter un modèle pour commencer"
+                        : "Connect a model to start"
+                      : fr
+                        ? "Connecter un modèle"
+                        : "Connect a model"}
                     <ArrowUpRight size={13} aria-hidden />
                   </button>
                 ) : null}

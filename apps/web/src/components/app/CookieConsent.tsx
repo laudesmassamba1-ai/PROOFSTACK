@@ -17,6 +17,8 @@ export function CookieConsent() {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
+    // The installed app is not a website: nothing here is read by another party.
+    if (window.proofcoreDesktop) return;
     let choice: string | null = null;
     try {
       choice = window.localStorage.getItem(STORAGE_KEY);

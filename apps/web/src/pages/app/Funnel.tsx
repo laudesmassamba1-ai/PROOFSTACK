@@ -127,7 +127,7 @@ export function Funnel() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.7rem] uppercase tracking-wide text-muted">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs uppercase tracking-wide text-muted">
         <span>
           {fr ? "Fenêtre" : "Window"} {data.windowDays} {fr ? "jours" : "days"}
         </span>
@@ -141,7 +141,7 @@ export function Funnel() {
         </span>
         <button
           type="button"
-          className="ml-auto text-[0.7rem] underline underline-offset-2"
+          className="ml-auto text-xs underline underline-offset-2"
           data-haptic="light"
           onClick={() => void load()}
         >
@@ -254,7 +254,7 @@ export function Funnel() {
               ))}
             </ul>
           )}
-          <p className="mt-3 border-t border-line pt-3 text-[0.72rem] leading-relaxed text-muted">
+          <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-muted">
             {fr
               ? "Une visite qui a pris les deux sorties compte une fois : un taux au-dessus de 100 % serait un non-sens. Un essai refusé par le serveur n'est jamais compté comme démarré."
               : "A visit that took both ways out counts once: a rate above 100% would be nonsense. A trial the server refused is never counted as started."}
@@ -359,7 +359,7 @@ export function Funnel() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 border-t border-line pt-3 text-[0.72rem] leading-relaxed text-muted">
+          <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-muted">
             {plans.acceptanceRate === null
               ? fr
                 ? "Aucune suggestion n'a été affichée : le taux d'acceptation n'existe pas encore."
@@ -371,7 +371,7 @@ export function Funnel() {
         </div>
       </Card>
 
-      <p className="mt-4 text-[0.7rem] leading-relaxed text-muted">
+      <p className="mt-4 text-xs leading-relaxed text-muted">
         {fr
           ? "Ces chiffres sont déclarés par le client et agrégés par le serveur. La vérité d'un abonnement reste la table des abonnements, jamais un événement de paiement."
           : "These figures are client-declared and server-aggregated. The truth of a subscription remains the subscription table, never a payment event."}

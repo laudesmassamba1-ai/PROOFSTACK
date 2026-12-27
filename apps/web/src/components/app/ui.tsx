@@ -142,14 +142,19 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 export function ErrorState({ error, onRetry }: { error: ApiError | Error; onRetry?: () => void }) {
   const { locale } = useI18n();
   const fr = locale === "fr";
-  const isApi = "code" in error;
+  const code = "code" in error ? (error as ApiError).code : null;
+  // Something the server lacks is not a failure of the person's action: neither the internal
+  // code nor a second attempt helps them.
+  const missing = code?.endsWith("_not_configured") ?? false;
   return (
     <div role="alert" className="app-card flex items-start gap-3 border-danger/40 px-5 py-4">
       <CircleAlert size={17} className="mt-0.5 shrink-0 text-danger" aria-hidden />
       <div className="min-w-0">
         <p className="text-sm font-medium">{errorText(error, fr)}</p>
-        {isApi ? <p className="mt-1 text-xs text-muted">Code: {(error as ApiError).code}</p> : null}
-        {onRetry ? (
+        {code && !missing ? (
+          <p className="mt-1 text-xs text-muted">{fr ? `Code : ${code}` : `Code: ${code}`}</p>
+        ) : null}
+        {onRetry && !missing ? (
           <button type="button" className="app-btn mt-3" data-haptic="light" onClick={onRetry}>
             {fr ? "Réessayer" : "Retry"}
           </button>

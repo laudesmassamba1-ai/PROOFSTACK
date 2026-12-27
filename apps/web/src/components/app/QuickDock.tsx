@@ -127,7 +127,7 @@ export function QuickDock() {
     },
     {
       icon: <BookOpen size={20} />,
-      label: fr ? "Guide" : "Guide",
+      label: fr ? "Aide" : "Help",
       onClick: go("/app/guide"),
       active: at("/app/guide"),
     },
@@ -144,12 +144,12 @@ export function QuickDock() {
         },
         {
           icon: <CreditCard size={15} />,
-          label: fr ? "Facturation" : "Billing",
+          label: fr ? "Abonnement" : "Subscription",
           onClick: go("/app/billing"),
         },
         {
           icon: <Settings size={15} />,
-          label: fr ? "Paramètres" : "Settings",
+          label: fr ? "Réglages" : "Settings",
           onClick: go("/app/settings"),
         },
       ],

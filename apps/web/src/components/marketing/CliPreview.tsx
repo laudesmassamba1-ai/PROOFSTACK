@@ -47,7 +47,7 @@ export function CliPreview({ className = "" }: { className?: string }) {
   return (
     <div className={`terminal-preview ${className}`}>
       <div className="terminal-preview-bar flex items-center justify-between px-4 py-3">
-        <span className="tp-bar-txt ml-1 flex items-center gap-1.5 font-mono text-[0.66rem]">
+        <span className="tp-bar-txt ml-1 flex items-center gap-1.5 font-mono text-xs">
           <Terminal size={12} /> exemple enregistré · pas un appel réel
         </span>
         <button

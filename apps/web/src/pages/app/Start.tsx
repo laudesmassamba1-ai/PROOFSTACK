@@ -361,7 +361,11 @@ export function StartPage(): React.ReactElement {
           url: target,
           ...(modules.length > 0 ? { modules } : {}),
           ...(scope === "site" ? { crawl: { maxPages } } : {}),
-          ...(credentials ? { login: credentials } : {}),
+          ...(credentials?.cookie
+            ? { headers: { cookie: credentials.cookie } }
+            : credentials
+              ? { login: credentials }
+              : {}),
           ...(asks ? { askLogin: true } : {}),
         },
         {

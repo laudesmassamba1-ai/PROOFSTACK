@@ -146,14 +146,14 @@ export function FindingPatch({ workspaceId, analysisId, findingKey, onVerified }
       </div>
 
       {error ? (
-        <p role="alert" className="mt-1 text-[0.68rem] text-danger">
+        <p role="alert" className="mt-1 text-xs text-danger">
           {errorText(error, fr)}
         </p>
       ) : null}
 
       {result?.patch ? (
         <>
-          <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
+          <p className="mt-2 text-xs leading-relaxed text-muted">
             {fr ? "Proposition — rien n'est appliqué." : "Proposal — nothing is applied."}{" "}
             <code className="app-mono">
               {result.patch.path}:{result.patch.line}
@@ -161,14 +161,14 @@ export function FindingPatch({ workspaceId, analysisId, findingKey, onVerified }
             (+{result.patch.linesAdded}/-{result.patch.linesRemoved})
           </p>
           {result.patch.rationale ? (
-            <p className="mt-1 text-[0.68rem] text-muted">{result.patch.rationale}</p>
+            <p className="mt-1 text-xs text-muted">{result.patch.rationale}</p>
           ) : null}
-          <pre className="mt-1 max-h-72 overflow-auto rounded-[var(--radius)] bg-surface-alt px-3 py-2 text-[0.66rem] leading-relaxed">
+          <pre className="mt-1 max-h-72 overflow-auto rounded-[var(--radius)] bg-surface-alt px-3 py-2 text-xs leading-relaxed">
             <code>{result.patch.diff}</code>
           </pre>
 
           <div className="mt-2 rounded-[var(--radius)] bg-surface-alt px-3 py-2">
-            <p className="text-[0.68rem] leading-relaxed text-muted">
+            <p className="text-xs leading-relaxed text-muted">
               {fr
                 ? "PROOFCORE n'applique pas ce patch. Applique-le, puis relis la cible : la vérification est une seconde mesure, pas une case à cocher."
                 : "PROOFCORE does not apply this patch. Apply it, then re-read the target: verification is a second measurement, not a checkbox."}
@@ -176,7 +176,7 @@ export function FindingPatch({ workspaceId, analysisId, findingKey, onVerified }
             {verification ? (
               <p
                 role="status"
-                className={`mt-1 text-[0.68rem] ${
+                className={`mt-1 text-xs ${
                   verification.outcome === "verified"
                     ? "text-success"
                     : verification.outcome === "still_failing"
@@ -199,15 +199,12 @@ export function FindingPatch({ workspaceId, analysisId, findingKey, onVerified }
               </p>
             ) : verifyStage === "confirm" ? (
               <div className="mt-1">
-                <p className="text-[0.68rem] leading-relaxed text-warning">
+                <p className="text-xs leading-relaxed text-warning">
                   {fr
                     ? "PROOFCORE ne peut pas écrire sur votre cible. Appliquez ce diff vous-même, puis confirmez : la vérification relira la cible et consommera une analyse."
                     : "PROOFCORE cannot write to your target. Apply this diff yourself, then confirm: verification re-reads the target and spends one analysis."}
                 </p>
-                <label
-                  className="mt-1 flex items-start gap-2 text-[0.68rem] text-ink"
-                  htmlFor={applyId}
-                >
+                <label className="mt-1 flex items-start gap-2 text-xs text-ink" htmlFor={applyId}>
                   <input
                     id={applyId}
                     type="checkbox"
@@ -261,7 +258,7 @@ export function FindingPatch({ workspaceId, analysisId, findingKey, onVerified }
           </div>
         </>
       ) : result ? (
-        <p role="status" className="mt-1 text-[0.68rem] text-muted">
+        <p role="status" className="mt-1 text-xs text-muted">
           {result.message ?? (fr ? "Aucun patch n'a été proposé." : "No patch was proposed.")}
         </p>
       ) : null}

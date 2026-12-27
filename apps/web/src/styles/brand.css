@@ -471,3 +471,16 @@
     color: var(--ws-bg);
   }
 }
+
+/* The narrowest phones keep the whole word beside the four header controls. */
+@media (max-width: 379px) {
+  .app-brand-lockup .app-brand-word {
+    width: auto;
+    height: 14px;
+  }
+}
+@media (max-width: 339px) {
+  .app-brand-lockup .app-brand-word {
+    height: 11px;
+  }
+}

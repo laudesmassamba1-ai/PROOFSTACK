@@ -936,3 +936,9 @@
     opacity: 0;
   }
 }
+
+@media (min-width: 768px) {
+  .chat-connect-cta.is-optional {
+    display: none;
+  }
+}

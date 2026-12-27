@@ -12,6 +12,8 @@ export interface SiteCredentials {
   verifyUrl?: string;
   emailField?: string;
   passwordField?: string;
+  /** A session already open in a browser, used instead of the account. */
+  cookie?: string;
 }
 
 export interface LoginWall {
@@ -70,6 +72,7 @@ export function SiteLogin({
   const [missing, setMissing] = useState(false);
   const [endpoint, setEndpoint] = useState("");
   const [verify, setVerify] = useState("");
+  const [cookie, setCookie] = useState("");
   const [sending, setSending] = useState(false);
   /** Closed by the screen while the scan runs, not by the person: nothing to forget. */
   const shut = useRef(false);
@@ -83,7 +86,10 @@ export function SiteLogin({
       setSending(false);
       setMissing(false);
       // Asked again after a scan that worked: the password is not kept for the next one.
-      if (!refusal) setPassword("");
+      if (!refusal) {
+        setPassword("");
+        setCookie("");
+      }
       setPage(wall?.loginUrl ?? "");
       element.showModal();
       first.current?.focus();
@@ -97,7 +103,9 @@ export function SiteLogin({
 
   // Nobody needs the password any more once the scan is over: it leaves the page.
   useEffect(() => {
-    if (!open && !running) setPassword("");
+    if (open || running) return;
+    setPassword("");
+    setCookie("");
   }, [open, running]);
 
   // Another site is another account. Closing the dialog is not another site.
@@ -108,10 +116,17 @@ export function SiteLogin({
     setPassword("");
     setEndpoint("");
     setVerify("");
+    setCookie("");
   }, [host]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (cookie.trim()) {
+      setMissing(false);
+      setSending(true);
+      onSubmit({ url: page.trim(), email: "", password: "", cookie: cookie.trim() });
+      return;
+    }
     if (!email.trim() || !password || !/^https?:\/\/\S+$/i.test(page.trim())) {
       setMissing(true);
       return;
@@ -267,6 +282,24 @@ export function SiteLogin({
                 autoComplete="off"
                 spellCheck={false}
               />
+              {publicPages === undefined ? (
+                <>
+                  <label htmlFor={`${id}-cookie`}>
+                    {fr
+                      ? "Ou le cookie d'une session ouverte, à la place du compte"
+                      : "Or the cookie of an open session, instead of the account"}
+                  </label>
+                  <input
+                    id={`${id}-cookie`}
+                    type="password"
+                    value={cookie}
+                    onChange={(event) => setCookie(event.target.value)}
+                    placeholder="session=…"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </>
+              ) : null}
             </details>
             {missing ? (
               <p id={`${id}-missing`} className="ws-field-error" role="alert">

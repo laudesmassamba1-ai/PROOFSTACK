@@ -1665,19 +1665,15 @@
   will-change: transform;
 }
 /* The mask is as tall as the line; the tails of g, p and ç need a little more. */
-.rise-line-mask {
-  margin-block: -0.08em -0.2em;
-  padding-block: 0.08em 0.2em;
-}
 .home-hero .v2-display > span,
 .st-auth-scene .v2-display > span {
-  animation: st-line-up 820ms var(--st-out) both;
+  animation: st-line-up 560ms var(--st-out) both;
 }
 :is(.home-hero, .st-auth-scene) .v2-display > span + span {
-  animation-delay: 110ms;
+  animation-delay: 70ms;
 }
 .st-enter > h1 {
-  animation: st-line-up 720ms var(--st-out) both;
+  animation: st-line-up 520ms var(--st-out) both;
 }
 @keyframes st-line-up {
   from {
@@ -1692,14 +1688,14 @@
   }
 }
 :is(.home-lede, .home-hero .v2-scan, .home-hero .v2-link, .home-ai) {
-  animation: st-enter 560ms var(--st-out) both;
-  animation-delay: 160ms;
+  animation: st-enter 420ms var(--st-out) both;
+  animation-delay: 80ms;
 }
 .home-hero .v2-scan {
-  animation-delay: 220ms;
+  animation-delay: 120ms;
 }
 .home-hero :is(.v2-link, .home-ai) {
-  animation-delay: 280ms;
+  animation-delay: 160ms;
 }
 
 /* A move inside the site: ink goes first, a stroke of red follows it out. */

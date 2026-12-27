@@ -10,6 +10,40 @@ interface Notes {
 
 const RELEASES: { tag: string; date: string; fr: Notes; en: Notes }[] = [
   {
+    tag: "v0.7.0",
+    date: "2026-12-27",
+    fr: {
+      title: "Un terminal et une application qui se comprennent",
+      added: [
+        "Le terminal parle français et dit quoi faire ensuite. « PROOFCORE_LANG=en » le passe en anglais",
+        "« proofcore scan » commence par ce qu'il faut corriger. Le détail complet reste disponible avec « --verbose »",
+        "Le CLI et l'application utilisent maintenant proofcore.online : reconnectez-vous une fois",
+        "L'application se connecte par votre navigateur, y compris avec un compte Google ou GitHub",
+        "L'application garde votre thème et vos préférences d'un lancement à l'autre",
+        "Changer la taille de la fenêtre n'écrit plus rien dans le programme ouvert dans le terminal intégré",
+      ],
+      known: [
+        "L'application macOS n'est pas signée : au premier lancement, clic droit puis Ouvrir",
+        "Sur Windows, le terminal intégré fonctionne ligne par ligne",
+      ],
+    },
+    en: {
+      title: "A terminal and an app you can follow",
+      added: [
+        "The terminal speaks French and says what to do next. “PROOFCORE_LANG=en” switches it to English",
+        "“proofcore scan” starts with what to fix. The full detail stays available with “--verbose”",
+        "The CLI and the app now use proofcore.online: sign in again once",
+        "The app signs in through your browser, with Google and GitHub accounts too",
+        "The app keeps your theme and preferences between launches",
+        "Resizing the window no longer types into the program open in the integrated terminal",
+      ],
+      known: [
+        "The macOS app is not signed: on first launch, right-click then Open",
+        "On Windows, the integrated terminal works line by line",
+      ],
+    },
+  },
+  {
     tag: "v0.6.3",
     date: "2026-11-23",
     fr: {

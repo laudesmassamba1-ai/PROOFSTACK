@@ -247,7 +247,7 @@ export function Checkout() {
           : `This workspace is already on ${plan.name}. You have nothing to pay.`
         : current.entitled && plan.rank < currentRank
           ? fr
-            ? "Votre offre actuelle est supérieure. Pour en changer, passez par la page Facturation : elle attend la fin de la période déjà payée."
+            ? "Votre offre actuelle est supérieure. Pour en changer, passez par la page Abonnement : elle attend la fin de la période déjà payée."
             : "Your current plan is higher. To switch down, use the Billing page: it waits for the period you already paid."
           : !price
             ? fr
@@ -726,7 +726,7 @@ export function CheckoutReturn() {
           title={fr ? "Paiement introuvable" : "Payment not found"}
           description={
             fr
-              ? "Cette adresse ne correspond à aucun paiement de cet espace. Tous vos paiements sont dans la page Facturation."
+              ? "Cette adresse ne correspond à aucun paiement de cet espace. Tous vos paiements sont dans la page Abonnement."
               : "This address matches no payment in this workspace. All your payments are on the Billing page."
           }
         />

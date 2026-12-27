@@ -147,7 +147,7 @@ export function SeverityBreakdown({
     <div className="space-y-2.5">
       {normalized.map((entry) => (
         <div key={entry.severity} className="flex items-center gap-3">
-          <span className="w-16 text-[11px] font-medium capitalize text-muted-foreground">
+          <span className="w-16 text-xs font-medium capitalize text-muted-foreground">
             {severityLabel(entry.severity, locale === "fr")}
           </span>
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">

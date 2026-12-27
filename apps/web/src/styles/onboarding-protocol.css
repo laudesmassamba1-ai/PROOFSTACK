@@ -73,7 +73,7 @@ body:has(.ob-shell) .app-footer {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -118,7 +118,7 @@ body:has(.ob-shell) .app-footer {
   overflow: hidden;
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -150,7 +150,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-steps li i {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-style: normal;
   letter-spacing: 0.06em;
 }
@@ -199,7 +199,7 @@ body:has(.ob-shell) .app-footer {
   justify-content: space-between;
   gap: 12px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -207,7 +207,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-offer-line b {
   color: var(--ink);
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 
@@ -229,7 +229,7 @@ body:has(.ob-shell) .app-footer {
 .ob-exit {
   margin-top: 16px;
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-decoration: underline;
   text-decoration-color: var(--rule);
   text-underline-offset: 3px;
@@ -260,7 +260,7 @@ body:has(.ob-shell) .app-footer {
   padding: 12px clamp(24px, 4vw, 56px);
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.07em;
   line-height: 1.5;
   text-transform: uppercase;
@@ -295,7 +295,7 @@ body:has(.ob-shell) .app-footer {
 .ob-fil,
 .ob-mono {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -341,7 +341,7 @@ body:has(.ob-shell) .app-footer {
 .ob-q {
   margin: 0 0 10px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -355,7 +355,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-field label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -398,7 +398,7 @@ body:has(.ob-shell) .app-footer {
 .ob-help {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -491,21 +491,21 @@ body:has(.ob-shell) .app-footer {
 
 .ob-option-body small {
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
 .ob-derived {
   margin: 9px 0 0;
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
 .ob-derived b {
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.03em;
 }
@@ -526,7 +526,7 @@ body:has(.ob-shell) .app-footer {
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
@@ -708,7 +708,7 @@ body:has(.ob-shell) .app-footer {
   margin: 20px 0 0;
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   line-height: 1.6;
   text-transform: uppercase;
@@ -718,7 +718,7 @@ body:has(.ob-shell) .app-footer {
   max-width: 68ch;
   margin: 14px 0 0;
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.55;
 }
 
@@ -743,7 +743,7 @@ body:has(.ob-shell) .app-footer {
   border-bottom: 1px solid var(--rule);
   padding: 10px 14px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -754,7 +754,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-scan-head b {
   overflow: hidden;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -825,7 +825,7 @@ body:has(.ob-shell) .app-footer {
   padding: 10px 14px;
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.03em;
   line-height: 1.5;
 }
@@ -857,7 +857,7 @@ body:has(.ob-shell) .app-footer {
 .ob-finding-status {
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.7;
@@ -876,7 +876,7 @@ body:has(.ob-shell) .app-footer {
 .ob-finding-body b {
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 560;
   letter-spacing: 0.02em;
   line-height: 1.5;
@@ -892,7 +892,7 @@ body:has(.ob-shell) .app-footer {
   border-top: 1px solid var(--rule);
   margin: 0;
   padding: 11px 14px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .ob-second-slot {
@@ -912,7 +912,7 @@ body:has(.ob-shell) .app-footer {
 .ob-second-slot p {
   margin: 5px 0 0;
   color: var(--ink-soft);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -945,7 +945,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-bar-label {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -964,7 +964,7 @@ body:has(.ob-shell) .app-footer {
 .ob-bar-value {
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   text-align: right;
 }
 
@@ -998,7 +998,7 @@ body:has(.ob-shell) .app-footer {
   margin-bottom: 24px;
   color: var(--ob-red);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
 }
 
@@ -1032,7 +1032,7 @@ body:has(.ob-shell) .app-footer {
   border-bottom: 1px solid var(--rule);
   padding: 10px 14px;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1043,7 +1043,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-dossier-head b {
   overflow: hidden;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1099,7 +1099,7 @@ body:has(.ob-shell) .app-footer {
 .ob-note-title {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -1151,7 +1151,7 @@ body:has(.ob-shell) .app-footer {
   grid-template-columns: 64px repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid var(--ink);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1197,7 +1197,7 @@ body:has(.ob-shell) .app-footer {
   margin-bottom: 5px;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.05em;
 }
 
@@ -1223,7 +1223,7 @@ body:has(.ob-shell) .app-footer {
   padding: 10px 14px;
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1281,7 +1281,7 @@ body:has(.ob-shell) .app-footer {
 .ob-calc-note {
   margin: 10px 0 0;
   color: var(--ink-soft);
-  font-size: 0.71rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -1342,7 +1342,7 @@ body:has(.ob-shell) .app-footer {
   min-height: 3.1em;
   margin: 8px 0 0;
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -1359,7 +1359,7 @@ body:has(.ob-shell) .app-footer {
 
 .ob-plan-price span {
   color: var(--ink-soft);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.02em;
 }
@@ -1405,7 +1405,7 @@ body:has(.ob-shell) .app-footer {
 .ob-suggestion {
   margin: 12px 0 0;
   color: var(--ink-soft);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -1565,7 +1565,7 @@ body:has(.ob-shell) .app-footer {
   }
 
   .ob-steps li b {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 
   .ob-offer {

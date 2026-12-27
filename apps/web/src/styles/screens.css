@@ -431,17 +431,6 @@
   color: var(--ws-soft);
   font-weight: 460;
 }
-
-.scr-checkout {
-  margin-bottom: 1.25rem;
-}
-.scr-checkout strong {
-  color: var(--ws-text);
-}
-.scr-checkout .ws-muted {
-  max-width: 72ch;
-  margin-top: 0.4rem;
-}
 .scr-ref {
   margin-block: 0.5rem 1.1rem;
   color: var(--ws-soft);
@@ -455,23 +444,6 @@
 .scr-foot {
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-r);
-}
-.scr-celebrate {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 1rem;
-  align-items: center;
-  margin-bottom: 1.25rem;
-  padding: 1.35rem 1.5rem;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--v2-pass) 40%, transparent);
-  border-radius: var(--ws-r);
-  background: color-mix(in srgb, var(--v2-pass) 8%, var(--ws-1));
-  color: var(--ws-soft);
-}
-.scr-celebrate > svg {
-  color: var(--v2-pass);
 }
 .scr-celebrate-title {
   color: var(--ws-text);
@@ -1825,4 +1797,51 @@
   height: auto;
   white-space: normal;
   text-align: left;
+}
+
+/* ---- one stored report: follow-up of a point, proof of ownership, map of the site ---- */
+.ws-stored-report .ws-report {
+  margin-top: 0;
+}
+.ws-stored-report .ws-report-side h3 svg {
+  display: inline;
+  vertical-align: -0.15em;
+}
+.ws-follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ws-line);
+  font-size: 0.875rem;
+}
+.ws-follow label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ws-soft);
+}
+.ws-follow select {
+  width: auto;
+}
+.ws-proof {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--ws-line);
+  border-radius: 10px;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  background: var(--ws-bg);
+}
+.ws-proof code {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.ws-stored-map {
+  margin-top: 1rem;
 }

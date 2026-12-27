@@ -112,8 +112,11 @@ interface ProjectConfig {
   allowDestructiveProduction: boolean;
 }
 
+/** The whole file the CLI reads, as the server builds it: the download must be usable as is. */
 interface ConfigResponse {
   config: {
+    project: { name: string; baseUrl: string };
+    enabledModules: string[];
     modules: { world: WorldConfig; flow: FlowConfig; exit: ExitConfig };
     allowDestructiveProduction: boolean;
   };
@@ -229,12 +232,26 @@ function Toggle({
   );
 }
 
+/** The points this page can cause, in the words of its own fields. */
+const ISSUES_FR: Record<string, string> = {
+  "modules.world.target.kind":
+    "International : indiquez où envoyer les données d'essai, ou ajoutez un formulaire à remplir. Sans cela, ce contrôle sera ignoré.",
+  "modules.world.target.submitUrl":
+    "International : indiquez l'adresse qui reçoit les données d'essai.",
+  "modules.world.profiles": "International : choisissez au moins un pays.",
+  "modules.flow.paymentMode":
+    "Parcours : un vrai débit n'est jamais lancé automatiquement. Choisissez le mode test ou simulé.",
+  "modules.exit.target":
+    "Données : exporter la production demande une autorisation explicite. Préférez la préproduction.",
+};
+
 export function ProjectConfigPage(): React.ReactElement {
   const { projectId = "" } = useParams();
   const session = useSession();
   const { locale } = useI18n();
   const fr = locale === "fr";
   const [config, setConfig] = useState<ProjectConfig | null>(null);
+  const [full, setFull] = useState<ConfigResponse["config"] | null>(null);
   const [issues, setIssues] = useState<Issue[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [source, setSource] = useState<"saved" | "defaults">("defaults");
@@ -257,6 +274,7 @@ export function ProjectConfigPage(): React.ReactElement {
         modules: body.config.modules,
         allowDestructiveProduction: body.config.allowDestructiveProduction,
       });
+      setFull(body.config);
       setIssues(body.issues);
       setSavedAt(body.savedAt);
       setSource(body.source);
@@ -320,6 +338,7 @@ export function ProjectConfigPage(): React.ReactElement {
         modules: body.config.modules,
         allowDestructiveProduction: body.config.allowDestructiveProduction,
       });
+      setFull(body.config);
       setIssues(body.issues);
       setSavedAt(body.savedAt);
       setSource(body.source);
@@ -337,14 +356,16 @@ export function ProjectConfigPage(): React.ReactElement {
   };
 
   const download = () => {
-    if (!config) return;
+    if (!config || !full) return;
+    const runnable = ["world", "flow", "exit"] as const;
     const payload = {
-      schemaVersion: 1,
-      project: { name: projectId, baseUrl: "" },
-      environment: "local",
+      ...full,
       modules: config.modules,
       allowDestructiveProduction: config.allowDestructiveProduction,
-      enabledModules: ["world", "flow", "exit"],
+      enabledModules: [
+        ...runnable.filter((name) => config.modules[name].enabled),
+        ...full.enabledModules.filter((name) => !(runnable as readonly string[]).includes(name)),
+      ],
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -497,8 +518,14 @@ export function ProjectConfigPage(): React.ReactElement {
           <ul className="space-y-1 px-5 py-4 text-sm">
             {issues.map((issue) => (
               <li key={`${issue.path}-${issue.message}`}>
-                <code className="app-mono text-xs">{issue.path}</code> — {issue.message}
-                {issue.hint ? <span className="block text-xs text-muted">{issue.hint}</span> : null}
+                {fr && ISSUES_FR[issue.path] ? (
+                  ISSUES_FR[issue.path]
+                ) : (
+                  <>
+                    {issue.message}
+                    {issue.hint ? <span className="block text-muted">{issue.hint}</span> : null}
+                  </>
+                )}
               </li>
             ))}
           </ul>

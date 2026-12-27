@@ -374,7 +374,12 @@ export function LocalAgentPage() {
     <div className="app-page local-agent">
       <header className="local-agent-head">
         <div>
-          <h1 className="local-agent-title">{fr ? "Console locale" : "Local console"}</h1>
+          <h1 className="app-page-title">{fr ? "Console locale" : "Local console"}</h1>
+          <p className="app-page-description">
+            {fr
+              ? "L'agent lit, modifie et teste le code de ce dossier. Il demande avant d'écrire."
+              : "The agent reads, edits and tests the code in this folder. It asks before writing."}
+          </p>
         </div>
         <div className="local-agent-head-meta">
           <span className={`local-agent-status ${running ? "is-running" : ""}`}>
@@ -383,7 +388,7 @@ export function LocalAgentPage() {
           </span>
           {state ? <span className="local-agent-model">{state.model}</span> : null}
           <Link to="/app/ai" className="app-btn app-btn-sm">
-            {fr ? "Assistant" : "Assistant"}
+            {fr ? "Ouvrir l'assistant" : "Open the assistant"}
           </Link>
         </div>
       </header>
@@ -398,8 +403,8 @@ export function LocalAgentPage() {
               <p>
                 {state
                   ? fr
-                    ? `Dépôt ouvert · ${shortPath(state.root)}`
-                    : `Repository open · ${shortPath(state.root)}`
+                    ? `Dossier ouvert : ${shortPath(state.root)}`
+                    : `Folder open: ${shortPath(state.root)}`
                   : fr
                     ? "Connexion…"
                     : "Connecting…"}
@@ -589,8 +594,8 @@ export function LocalAgentPage() {
             <div className="local-agent-composer-foot">
               <span>
                 {fr
-                  ? "Entrée pour envoyer · Maj+Entrée pour une ligne"
-                  : "Enter to send · Shift+Enter for a line"}
+                  ? "Entrée pour envoyer, Maj+Entrée pour aller à la ligne"
+                  : "Enter to send, Shift+Enter for a new line"}
               </span>
               {running ? (
                 <button
@@ -615,8 +620,7 @@ export function LocalAgentPage() {
 
         <aside className="local-agent-side">
           <section className="local-agent-card">
-            <p className="app-eyebrow">01 / {fr ? "Contexte" : "Context"}</p>
-            <h2>{fr ? "Machine" : "Machine"}</h2>
+            <h2>{fr ? "Cette machine" : "This machine"}</h2>
             {state ? (
               <dl className="local-agent-facts">
                 <div>
@@ -626,17 +630,6 @@ export function LocalAgentPage() {
                 <div>
                   <dt>{fr ? "Modèle" : "Model"}</dt>
                   <dd>{state.model}</dd>
-                  {state.model === "non configuré" ? (
-                    <p className="local-agent-card-note">
-                      {state.modelReason
-                        ? fr
-                          ? `Synchronisation du compte impossible : ${state.modelReason}`
-                          : `Account sync failed: ${state.modelReason}`
-                        : fr
-                          ? "Le modèle se configure sur le site ; l’agent le reprend automatiquement."
-                          : "Configure the model on the site; the agent picks it up automatically."}
-                    </p>
-                  ) : null}
                 </div>
                 <div>
                   <dt>{fr ? "Compte" : "Account"}</dt>
@@ -655,7 +648,14 @@ export function LocalAgentPage() {
                   </dd>
                 </div>
               </dl>
-            ) : (
+            ) : null}
+            {state?.model === "non configuré" ? (
+              <p className="local-agent-card-note" title={state.modelReason ?? undefined}>
+                {fr
+                  ? "Aucun modèle d’IA n’est relié. Reliez-en un depuis l’Assistant (« Connecter un modèle ») : l’agent le reprend seul."
+                  : "No AI model is connected. Connect one from the Assistant (“Connect a model”): the agent picks it up by itself."}
+              </p>
+            ) : state ? null : (
               <p className="local-agent-card-copy">
                 {stateError
                   ? stateError
@@ -667,7 +667,6 @@ export function LocalAgentPage() {
           </section>
 
           <section className="local-agent-card">
-            <p className="app-eyebrow">02 / {fr ? "Outils" : "Tools"}</p>
             <h2>{fr ? "Ce que l’agent peut faire" : "What the agent can do"}</h2>
             <ul className="local-agent-tools">
               {capabilities.map(([Icon, label]) => (
@@ -679,13 +678,13 @@ export function LocalAgentPage() {
             </ul>
             <p className="local-agent-card-note">
               {fr
-                ? "Les outils qui écrivent passent par une autorisation, sauf si le moteur a été lancé avec --yes."
+                ? "Écrire ou lancer une commande demande votre accord, sauf si le moteur a été démarré avec --yes."
                 : "Writing tools go through an approval unless the engine was started with --yes."}
             </p>
           </section>
 
           <section className="local-agent-card is-quiet">
-            <p className="app-eyebrow">03 / {fr ? "Données" : "Data"}</p>
+            <h2>{fr ? "Vos données" : "Your data"}</h2>
             <p className="local-agent-card-copy">
               {fr
                 ? "La conversation est enregistrée et liée à votre compte."

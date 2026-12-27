@@ -463,8 +463,8 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "ws.nav.engines": "Modules",
   "ws.nav.cli": "CLI",
   "ws.nav.ai": "IA",
-  "ws.nav.billing": "Facturation",
-  "ws.nav.settings": "Paramètres",
+  "ws.nav.billing": "Abonnement",
+  "ws.nav.settings": "Réglages",
   "ws.nav.operations": "Opérations",
   "ws.nav.menu": "Menu",
   "ws.nav.close": "Fermer",
@@ -657,10 +657,10 @@ export const workspaceFr: Record<WorkspaceKey, string> = {
   "ws.projects.noRuns": "Jamais scanné",
   "ws.projects.open": "Ouvrir le site",
   "ws.projects.count": "{count} projet(s) dans cet espace.",
-  "ws.billing.title": "Facturation",
+  "ws.billing.title": "Abonnement",
   "ws.billing.description":
     "Votre offre, ce qu'elle accorde, et chaque tentative de paiement avec son état vérifié.",
-  "ws.settings.title": "Paramètres",
+  "ws.settings.title": "Réglages",
   "ws.settings.description":
     "Compte, membres de l'espace de travail et identifiants qui peuvent y accéder.",
   "ws.cli.eyebrow": "Configuration développeur",

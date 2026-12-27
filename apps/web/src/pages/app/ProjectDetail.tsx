@@ -61,7 +61,7 @@ export function ProjectDetail() {
   const [params, setParams] = useSearchParams();
   const initialTab = params.get("tab");
   const [tab, setTab] = useState<Tab>(
-    initialTab === "metrics" || initialTab === "runs" ? initialTab : "ai"
+    initialTab === "metrics" || initialTab === "ai" ? initialTab : "runs"
   );
   const [project, setProject] = useState<Project | null>(null);
   const [runs, setRuns] = useState<Run[] | null>(null);
@@ -109,7 +109,7 @@ export function ProjectDetail() {
 
   const chooseTab = (next: Tab) => {
     setTab(next);
-    setParams(next === "ai" ? {} : { tab: next }, { replace: true });
+    setParams(next === "runs" ? {} : { tab: next }, { replace: true });
   };
 
   const runModules = async () => {
@@ -223,8 +223,8 @@ export function ProjectDetail() {
         <div className="scr-notice">
           <span className="min-w-0 flex-1">
             {fr
-              ? "Les modules WORLD, FLOW et EXIT n'ont pas encore de cible enregistrée. L'audit IA fonctionne déjà sur les fichiers importés."
-              : "WORLD, FLOW and EXIT have no saved target yet. AI audit already works on imported files."}
+              ? "International, Achat et Données récupérables ne sont pas encore réglés pour ce site. Les autres contrôles fonctionnent déjà."
+              : "International, Checkout and Data export are not set up for this site yet. The other checks already work."}
           </span>
           <Link to={`/app/projects/${project.id}/config`} className="app-text-link">
             {fr ? "Configurer" : "Configure"} <ArrowRight size={12} />
@@ -241,8 +241,8 @@ export function ProjectDetail() {
           </p>
           <p className="mt-1 text-xs text-muted">
             {fr
-              ? "Le projet et son accès depuis cette page disparaissent. Les runs restent en base pour l'audit."
-              : "The project and its access from this page disappear. Runs stay stored for audit."}
+              ? "Le projet et son accès depuis cette page disparaissent. Les rapports déjà produits sont conservés."
+              : "The project and its access from this page disappear. Reports already produced are kept."}
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -266,8 +266,8 @@ export function ProjectDetail() {
         </div>
       ) : null}
 
-      {/* Three doors, not a wall. The AI view is the default because it is the one that
-          turns a verdict into a file, a line and a correction. */}
+      {/* The reports come first: they are why someone opens a site, and they always exist.
+          The code view needs files or a repository before it has anything to say. */}
       <div
         className="project-tabs ws-segment"
         role="tablist"
@@ -275,9 +275,9 @@ export function ProjectDetail() {
       >
         {(
           [
-            ["ai", <MessagesSquare key="ai" size={14} />, fr ? "Audit IA" : "AI audit"],
-            ["metrics", <FileJson key="metrics" size={14} />, fr ? "Métriques" : "Metrics"],
-            ["runs", <Play key="runs" size={14} />, fr ? "Exécutions" : "Runs"],
+            ["runs", <Play key="runs" size={14} />, fr ? "Rapports" : "Reports"],
+            ["ai", <MessagesSquare key="ai" size={14} />, "Code"],
+            ["metrics", <FileJson key="metrics" size={14} />, fr ? "Évolution" : "Trends"],
           ] as const
         ).map(([id, icon, label]) => (
           <button
@@ -320,7 +320,7 @@ export function ProjectDetail() {
               <Loading label={fr ? "Chargement…" : "Loading…"} />
             ) : runs.length === 0 ? (
               <Empty
-                title={fr ? "Aucun run" : "No run"}
+                title={fr ? "Aucune exécution" : "No run yet"}
                 body={
                   fr
                     ? "Lancez un scan depuis cette page. L'IA ne remplace pas ce résultat : elle lit ensuite le code pour expliquer comment corriger."
@@ -349,14 +349,14 @@ export function ProjectDetail() {
                         <td className="text-muted">{formatDate(run.startedAt)}</td>
                         <td className="text-muted">{duration(run.durationMs)}</td>
                         <td className="tabular-nums">{run.findingCount}</td>
-                        <td>
+                        <td className="space-x-4 whitespace-nowrap">
                           <a
                             className="inline-flex items-center gap-1 text-primary hover:underline"
                             href={`${API_BASE}/api/v1/reports/${run.reportId ?? ""}?workspaceId=${workspaceId}&format=html`}
                             target="_blank"
                             rel="noreferrer"
                           >
-                            <FileJson size={13} /> {fr ? "ouvrir" : "open"}
+                            <FileJson size={13} /> {fr ? "Ouvrir" : "Open"}
                           </a>
                           {run.reportId ? (
                             <a
@@ -365,7 +365,7 @@ export function ProjectDetail() {
                               download
                             >
                               <Download size={13} />
-                              {fr ? "télécharger" : "download"}
+                              {fr ? "Télécharger" : "Download"}
                             </a>
                           ) : null}
                         </td>
@@ -394,7 +394,7 @@ export function ProjectDetail() {
                 {scans.map((scan) => (
                   <Link
                     key={scan.id}
-                    to={`/app/scan?audit=${scan.id}&explain=1`}
+                    to={`/app/scan?audit=${scan.id}`}
                     className="flex items-center gap-3 px-5 py-3 text-xs hover:bg-surface-alt"
                   >
                     <StatusBadge status={scan.worstVerdict === "fail" ? "failed" : "passed"} />

@@ -155,7 +155,7 @@ export function GuidePage() {
   return (
     <div className="app-page scr scr-guide ws-enter">
       <PageHeader
-        title="Guide"
+        title={fr ? "Aide" : "Help"}
         description={
           fr
             ? "PROOFCORE utilise votre site comme un visiteur et montre ce qui casse. Voici par où commencer et comment lire ce qu'il trouve."

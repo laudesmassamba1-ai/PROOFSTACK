@@ -70,7 +70,7 @@ export function RunsChart({ runs }: { runs: ChartRun[] }) {
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.68rem] text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
           <i className="size-2 rounded-sm bg-success/80" /> passed
         </span>
@@ -82,7 +82,7 @@ export function RunsChart({ runs }: { runs: ChartRun[] }) {
         </span>
         <span className="ml-auto font-mono">{recent.length} most recent runs</span>
       </div>
-      <p className="mt-2 text-[0.7rem] leading-relaxed text-muted">
+      <p className="mt-2 text-xs leading-relaxed text-muted">
         Bar height is the number of cases in that run. Only uploaded runs are shown; skipped cases
         are not turned into passes.
       </p>

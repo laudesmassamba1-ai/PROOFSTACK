@@ -1,3 +1,4 @@
+import { isUnanswered } from "@proofcore/core";
 import type { Verdict } from "../components/v2/StatusMark.js";
 import { apiFetch, postJson } from "./api.js";
 
@@ -47,10 +48,6 @@ export async function loadControls(locale: "fr" | "en"): Promise<ControlIndex> {
   return new Map(body.items.map((item) => [`${item.module}:${item.id}`, item]));
 }
 
-/** A check that says it did not look was not answered, whatever status carried it here. */
-const UNANSWERED =
-  /client-rendered shell|requires a browser|^image URLs were not probed|^not probed|not sent: no ownership proof$|^light scan:/;
-
 /**
  * The verdict a person reads.
  *
@@ -58,7 +55,7 @@ const UNANSWERED =
  * "not tested", and it must not count as a warning about the site.
  */
 export function verdictOf(finding: Pick<PublicFinding, "status" | "observed">): Verdict {
-  if (finding.status === "SKIPPED" || UNANSWERED.test(finding.observed)) return "untested";
+  if (finding.status === "SKIPPED" || isUnanswered(finding.observed)) return "untested";
   return finding.status === "FAIL" ? "fail" : finding.status === "WARN" ? "warn" : "pass";
 }
 

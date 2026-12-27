@@ -72,7 +72,7 @@ test("mobile menu opens the guide in French and exposes expert mode", async ({
 
   await sheet.getByRole("link", { name: "Aide", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/guide$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("GUIDE PROOFCORE.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aide");
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -159,6 +159,8 @@ test("a non-technical phone user follows the guide and analyses a site in French
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page);
+  // A new account lands on the welcome, which has no menu: the workspace is one step away.
+  await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForLoadState("networkidle");
 
@@ -169,11 +171,14 @@ test("a non-technical phone user follows the guide and analyses a site in French
     .getByRole("link", { name: "Aide", exact: true })
     .click();
   await expect(page).toHaveURL(/\/app\/guide$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("GUIDE PROOFCORE.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aide");
 
   // The guide's own call to action is the path a beginner follows; no route knowledge
   // or CLI command is needed.
-  await page.getByRole("link", { name: "Analyser une adresse", exact: true }).first().click();
+  await page
+    .getByRole("link", { name: /^Vérifier une adresse/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/app\/start$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Nouveau scan");
   // The page title used to climb to ~50px at this width and push the URL field

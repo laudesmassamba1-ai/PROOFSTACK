@@ -352,7 +352,6 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
       <section className="app-workbench min-w-0">
         <header className="app-workbench-head">
           <div>
-            <p className="app-eyebrow">01 / SOURCE</p>
             <h2 className="app-workbench-title">Le code à comprendre</h2>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -508,7 +507,7 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
                 <FileCode2 size={14} /> Auditer ce fichier
               </button>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted">
+            <p className="text-xs leading-relaxed text-muted">
               L'IA lit réellement les fichiers sélectionnés, pas seulement les verdicts des modules.
               Maximum {MAX_FILES} fichiers et 1,5 million de caractères par import ; les binaires et
               lockfiles sont ignorés. L'audit consomme un crédit d'audit IA.
@@ -565,7 +564,6 @@ export function ProjectAiPanel({ projectId }: { projectId: string }) {
       <section className="min-w-0 space-y-4">
         <header className="app-workbench-head">
           <div>
-            <p className="app-eyebrow">02 / RÉSULTAT IA</p>
             <h2 className="app-workbench-title">Ce que l'IA a réellement trouvé</h2>
           </div>
           <button
@@ -646,7 +644,7 @@ function AuditResult({ audit }: { audit: AiAudit }) {
             · {audit.scope}
           </p>
           <p className="mt-1 text-sm leading-relaxed">{audit.summary}</p>
-          <p className="mt-2 text-[11px] text-muted">
+          <p className="mt-2 text-xs text-muted">
             {audit.filesAnalyzed} fichier(s) · {audit.provider} / {audit.model} ·{" "}
             {relativeTime(audit.createdAt)}
           </p>
@@ -665,12 +663,12 @@ function AuditResult({ audit }: { audit: AiAudit }) {
                 </span>
                 <span className="min-w-0 flex-1 truncate app-mono">{file.path}</span>
                 {file.oversized ? (
-                  <span className="shrink-0 text-[10px] uppercase tracking-wide text-warning">
+                  <span className="shrink-0 text-xs uppercase tracking-wide text-warning">
                     trop long
                   </span>
                 ) : null}
                 {file.status === "failed" ? (
-                  <span className="shrink-0 text-[10px] uppercase tracking-wide text-danger">
+                  <span className="shrink-0 text-xs uppercase tracking-wide text-danger">
                     non analysé
                   </span>
                 ) : null}
@@ -686,7 +684,7 @@ function AuditResult({ audit }: { audit: AiAudit }) {
         </p>
       ) : (
         <div>
-          <div className="flex flex-wrap gap-3 border-b border-black/10 px-5 py-3 text-[11px] text-muted">
+          <div className="flex flex-wrap gap-3 border-b border-black/10 px-5 py-3 text-xs text-muted">
             {(["critical", "high", "medium", "low"] as const).map((severity) =>
               counts[severity] ? (
                 <span key={severity}>
@@ -711,12 +709,12 @@ function AuditResult({ audit }: { audit: AiAudit }) {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{finding.title}</span>
-                  <span className="mt-0.5 block app-mono text-[11px] text-muted">
+                  <span className="mt-0.5 block app-mono text-xs text-muted">
                     {finding.file}
                     {finding.line ? `:${finding.line}` : ""}
                   </span>
                 </span>
-                <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted">
+                <span className="shrink-0 text-xs uppercase tracking-wide text-muted">
                   {finding.severity}
                 </span>
               </summary>
@@ -776,7 +774,6 @@ export function ProjectMetricsPanel({ projectId }: { projectId: string }) {
       <section className="app-workbench lg:col-span-2">
         <header className="app-workbench-head">
           <div>
-            <p className="app-eyebrow">01 / ÉVOLUTION</p>
             <h2 className="app-workbench-title">Score des audits IA</h2>
           </div>
           <span className="text-xs text-muted">{metrics.audits} audit(s)</span>
@@ -789,7 +786,7 @@ export function ProjectMetricsPanel({ projectId }: { projectId: string }) {
           ) : (
             <>
               <ScoreChart points={metrics.scoreTrend} />
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-xs text-muted">
                 {metrics.scoreTrend.length === 1
                   ? "Premier point de référence. Un second audit tracera l'évolution."
                   : "Chaque point est la moyenne réelle des audits enregistrés."}
@@ -802,7 +799,6 @@ export function ProjectMetricsPanel({ projectId }: { projectId: string }) {
       <section className="app-workbench">
         <header className="app-workbench-head">
           <div>
-            <p className="app-eyebrow">02 / GRAVITÉ</p>
             <h2 className="app-workbench-title">Défauts trouvés par l'IA</h2>
           </div>
         </header>
@@ -835,7 +831,6 @@ export function ProjectMetricsPanel({ projectId }: { projectId: string }) {
       <section className="app-workbench">
         <header className="app-workbench-head">
           <div>
-            <p className="app-eyebrow">03 / COUVERTURE</p>
             <h2 className="app-workbench-title">Ce que l'IA peut lire</h2>
           </div>
         </header>
@@ -846,7 +841,7 @@ export function ProjectMetricsPanel({ projectId }: { projectId: string }) {
             ["Score moyen", metrics.averageScore ?? "—"],
           ].map(([label, value]) => (
             <div key={String(label)}>
-              <dt className="text-[10px] uppercase tracking-wide text-muted">{label}</dt>
+              <dt className="text-xs uppercase tracking-wide text-muted">{label}</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}

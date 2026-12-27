@@ -662,7 +662,7 @@
   background: #c71d18;
   color: #fff;
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.05rem;
 }
@@ -1263,21 +1263,6 @@
   .ws-next a:hover {
     color: var(--ws-hot);
   }
-}
-.ws-pages {
-  width: 100%;
-}
-.ws-pages li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 0.4rem;
-  font-size: 0.875rem;
-}
-.ws-pages code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ws-report .scan-export {
@@ -2059,11 +2044,10 @@
 }
 
 /* ---- welcome ---- */
-.app-shell:has(.welcome)
-  :is(.app-sidebar, .app-tabbar, .app-top-actions > :not(.app-account-wrap)) {
+.app-shell[data-bare] :is(.app-sidebar, .app-tabbar, .app-top-actions > :not(.app-account-wrap)) {
   display: none;
 }
-.app-shell:has(.welcome) .app-main {
+.app-shell[data-bare] .app-main {
   padding: 0;
 }
 .welcome {
@@ -3340,4 +3324,39 @@
   .scan-trail > li {
     animation-duration: 120ms;
   }
+}
+
+/* ---- disclosures: one chevron, on the right, that turns when it opens ---- */
+.app-shell :is(.ws-controls, .ws-visit, .analysis-contents, .ws-skipped) summary,
+.app-shell .ws-visit > summary {
+  position: relative;
+  padding-right: 2rem;
+  list-style: none;
+}
+.app-shell
+  :is(.ws-controls, .ws-visit, .analysis-contents, .ws-skipped)
+  summary::-webkit-details-marker {
+  display: none;
+}
+.app-shell :is(.ws-controls, .ws-visit, .analysis-contents, .ws-skipped) summary::after {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid var(--ws-soft);
+  border-bottom: 1.5px solid var(--ws-soft);
+  content: "";
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 180ms var(--ws-out);
+}
+.app-shell
+  :is(.ws-controls, .ws-visit, .analysis-contents, .ws-skipped)
+  details[open]
+  > summary::after,
+.app-shell details[open]:is(.ws-visit, .analysis-contents, .ws-skipped) > summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
+.ws-visit > summary small {
+  padding-left: 0;
 }

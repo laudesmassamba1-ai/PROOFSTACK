@@ -599,13 +599,6 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.scan-disc {
-  width: 5rem;
-  height: 5rem;
-  border-radius: 50%;
-  background: var(--da-accent);
-  animation: scan-breathe 1.4s var(--ease-exit) infinite alternate;
-}
 @keyframes scan-breathe {
   to {
     transform: scale(0.72);
@@ -687,8 +680,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scan-dialog[open],
-  .scan-disc {
+  .scan-dialog[open] {
     animation: none;
   }
   .home-rail,
@@ -745,12 +737,6 @@
   font-stretch: 92%;
   letter-spacing: -0.03em;
   text-wrap: balance;
-}
-.app-footer {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  letter-spacing: 0;
-  text-transform: none;
 }
 .app-frame,
 .app-topbar {
@@ -1154,9 +1140,6 @@
   font-weight: 620;
   letter-spacing: 0;
   text-transform: none;
-}
-.app-tabbar-index {
-  display: none;
 }
 .app-tabbar-link {
   font-family: var(--font-sans);
