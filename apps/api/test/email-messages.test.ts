@@ -232,6 +232,27 @@ describe("account security", () => {
     expect(left).toHaveLength(0);
   });
 
+  it("says whether the confirmation link left, and stops once the address is confirmed", async () => {
+    const { cookie } = await signUp("awa@example.test");
+    await mails(1);
+    const ask = async () =>
+      (await (
+        await h.request("/api/account/verify-email/request", { method: "POST", cookie })
+      ).json()) as Record<string, unknown>;
+    expect(await ask()).toMatchObject({
+      alreadyVerified: false,
+      delivered: true,
+      willRetry: false,
+    });
+    const token = /verify-email#token=(\w+)/.exec((await mails(2))[1]?.text ?? "")?.[1];
+    const confirmed = await h.request("/api/account/verify-email/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    expect(confirmed.status).toBe(200);
+    expect(await ask()).toMatchObject({ alreadyVerified: true });
+  });
+
   it("limits how often one account can send a confirmation link", async () => {
     const { cookie } = await signUp("awa@example.test");
     const statuses = [];

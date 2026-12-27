@@ -1,6 +1,7 @@
 import { ChevronDown, Moon, RefreshCw, Sun, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { EmailConfirmation } from "../../components/app/EmailConfirmation.js";
 import { GitHubConnection } from "../../components/app/GitHubConnection.js";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
@@ -490,7 +491,7 @@ export function Settings() {
                   <dd>
                     {session.user?.emailVerified
                       ? fr
-                        ? "Vérifié"
+                        ? "Vérifiée"
                         : "Verified"
                       : fr
                         ? "Non vérifiée"
@@ -502,6 +503,7 @@ export function Settings() {
                   <dd>{formatDay(session.user?.createdAt)}</dd>
                 </div>
               </dl>
+              <EmailConfirmation />
               <div className="scr-line scr-line-top">
                 <div>
                   <p>{fr ? "Offre" : "Plan"}</p>

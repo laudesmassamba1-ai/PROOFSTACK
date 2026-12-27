@@ -6,6 +6,7 @@ import { Band, FormPage, Notice, SitePage, Split } from "../components/marketing
 import { useI18n } from "../i18n/index.js";
 import { apiFetch, postJson } from "../lib/api.js";
 import { errorText } from "../lib/errorText.js";
+import { useSession } from "../lib/session.js";
 
 /**
  * Account recovery and support.
@@ -269,18 +270,23 @@ export function VerifyEmail() {
   const [state, setState] = useState<"sending" | "done" | "failed">(token ? "sending" : "failed");
   const [failure, setFailure] = useState<unknown>(null);
   const sent = useRef(false);
+  const { refresh } = useSession();
 
   // A verification link works once: the request must not leave twice.
   useEffect(() => {
     if (!token || sent.current) return;
     sent.current = true;
     postJson("/api/account/verify-email/confirm", { token })
-      .then(() => setState("done"))
+      .then(() => {
+        setState("done");
+        // The workspace opened from here would still show the address as not confirmed.
+        void refresh();
+      })
       .catch((error) => {
         setFailure(error);
         setState("failed");
       });
-  }, [token]);
+  }, [token, refresh]);
 
   return (
     <SitePage>
@@ -312,7 +318,12 @@ export function VerifyEmail() {
               : fr
                 ? "Ce lien est incomplet : votre messagerie l'a peut-être coupé."
                 : "This link is incomplete: your mail app may have cut it short."}{" "}
-            <Link to="/support">{fr ? "Écrivez à l'assistance" : "Write to support"}</Link>.
+            <Link to="/app/settings">
+              {fr
+                ? "Demandez un nouveau lien dans vos paramètres"
+                : "Ask for a new link in settings"}
+            </Link>
+            .
           </Notice>
         )}
       </FormPage>

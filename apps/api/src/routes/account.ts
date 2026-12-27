@@ -422,6 +422,8 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
       ok: true,
       alreadyVerified: false,
       delivered: result.delivered,
+      // Waiting in the queue is not a failure: the page must not announce one.
+      willRetry: result.willRetry,
       emailConfigured: emailConfigured(),
       ...(result.delivered ? {} : { deliveryNote: result.message }),
     });
