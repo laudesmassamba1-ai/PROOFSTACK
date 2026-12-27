@@ -137,7 +137,7 @@ Le plus simple, depuis votre ordinateur, dans le dossier du projet. Rien ne s'af
 ./deploy/poser-secrets.sh saspay
 ```
 
-Pour l'argent réel, sans rien taper : `./deploy/poser-secrets.sh saspay-reel`, puis copiez la clé et le secret du webhook quand la commande les demande.
+Pour l'argent réel, sans rien taper : `./deploy/poser-secrets.sh saspay-reel`, copiez la clé, puis collez chez SasPay, dans « Secret de signature », la valeur que la commande a mise dans le presse-papiers.
 
 Pour toute autre variable, à la main :
 

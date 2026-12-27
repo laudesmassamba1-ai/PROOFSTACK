@@ -1,4 +1,9 @@
-import { CARD_COUNTRY, CARD_NETWORK, type PaymentNetwork } from "@proofcore/adapter-payments";
+import {
+  CARD_COUNTRY,
+  CARD_NETWORK,
+  type PaymentNetwork,
+  PaymentProviderError,
+} from "@proofcore/adapter-payments";
 import {
   assertSubscriptionTransition,
   checkEntitlement,
@@ -235,7 +240,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
         : (body.returnUrl ?? `${services.config.webOrigin}/app/billing`);
 
     const current = await services.billing.liveSubscription(workspace.id);
-    const result = await services.checkout.start({
+    const starting = services.checkout.start({
       workspaceId: workspace.id,
       planKey: plan.key,
       period: body.period,
@@ -251,6 +256,18 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       returnUrl,
       ...(current ? { existingSubscriptionId: current.id } : {}),
       now: services.clock(),
+    });
+    const result = await starting.catch((error: unknown) => {
+      if (error instanceof PaymentProviderError && error.code === "card_payments_disabled") {
+        // The account cannot take cards: stop offering one, and say it in our own words.
+        cardCache.set(services.provider, { at: Date.now(), open: false });
+        throw new HttpError(
+          409,
+          "card_not_available",
+          "Card payment is not open yet. Nothing was charged. Pay with mobile money instead."
+        );
+      }
+      throw error;
     });
 
     if (body.acceptedTerms) {
@@ -309,6 +326,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     await requireWorkspace(c, services, c.req.query("workspaceId"));
     const capability = services.provider.getCapabilities();
     const sandbox = capability.provider === "sandbox";
+    const card = cardOpenFor(services);
     let networks: PaymentNetwork[] = [];
     let networksUnavailable = false;
     if (capability.pushToPhone) {
@@ -328,7 +346,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       paymentAvailable: paymentsOpen(services, c.get("user").email),
       currencies: capability.currencies,
       card: {
-        available: capability.card && capability.hostedCheckout,
+        available: await card,
         currencies: capability.cardCurrencies ?? capability.currencies,
       },
       mobileMoney: {
@@ -860,6 +878,28 @@ async function networksFor(services: Services): Promise<PaymentNetwork[]> {
   const networks = await provider.listNetworks();
   networkCache.set(provider, { at: now, networks });
   return networks;
+}
+
+/**
+ * Whether to offer the card. The provider may open it account by account, so it is asked,
+ * and the answer kept ten minutes: the card appears by itself once the account gets it. A
+ * provider that cannot answer hides nothing, since it refuses a closed card by itself.
+ */
+const cardCache = new WeakMap<object, { at: number; open: boolean }>();
+async function cardOpenFor(services: Services): Promise<boolean> {
+  const provider = services.provider;
+  const capability = provider.getCapabilities();
+  if (!capability.card || !capability.hostedCheckout) return false;
+  if (!provider.cardOpen) return true;
+  const cached = cardCache.get(provider);
+  if (cached && Date.now() - cached.at < 10 * 60_000) return cached.open;
+  try {
+    const open = await provider.cardOpen();
+    cardCache.set(provider, { at: Date.now(), open });
+    return open;
+  } catch {
+    return cached?.open ?? true;
+  }
 }
 
 /** `email`: who is asking. In production, only an administrator may pay with test money. */

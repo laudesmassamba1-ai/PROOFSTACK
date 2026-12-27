@@ -368,6 +368,20 @@ export class SasPayProvider implements PaymentProvider {
     return networks;
   }
 
+  /**
+   * `/networks/` says the card exists at SasPay, for everybody. Only `/pricing/my-rates/`
+   * says what this merchant may use: a network that is closed for the account is left out.
+   */
+  async cardOpen(): Promise<boolean> {
+    const rates = (await this.request("GET", "/pricing/my-rates/")) as
+      | { network_code?: string; payin?: { available?: boolean } }[]
+      | null;
+    if (!Array.isArray(rates)) {
+      throw new PaymentProviderError("SasPay returned no rate list", 502, "bad_response", false);
+    }
+    return rates.some((rate) => rate.network_code === CARD_NETWORK && rate.payin?.available);
+  }
+
   async verifyWebhook(input: {
     body: string;
     headers: Record<string, string>;

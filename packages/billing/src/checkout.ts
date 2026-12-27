@@ -50,6 +50,9 @@ import type { BillingStore } from "./store.js";
 /** Placeholder in `returnUrl` replaced by the intent id. */
 export const RETURN_INTENT_TOKEN = "{intent_id}";
 
+/** How long a replaced decline is still asked about when the payer starts again. */
+const DECLINE_RECHECK_MS = 24 * 60 * 60_000;
+
 const CLOSED_WITHOUT_MONEY: readonly PaymentState[] = ["FAILED", "CANCELLED", "EXPIRED"];
 
 export interface StartCheckoutInput {
@@ -239,20 +242,29 @@ export class CheckoutService {
       });
     };
     let decision = decide();
-    if (existing?.state === "FAILED" && existing.providerReference) {
-      // A declined payment must not lock the payer out until the next period. The provider
-      // is asked first: only a payment it still calls FAILED is replaced by a new attempt.
-      // One it settled meanwhile is credited, and an unreachable provider changes nothing.
-      const { outcome } = await this.finalize(existing.id, { source: "return" });
-      existing = await this.store.getIntent(existing.id);
-      if (outcome === "failed" && existing?.state === "FAILED") {
-        decision = { action: "release", from: "FAILED", to: "CREATED" };
+    for (let attempt = 2; existing; attempt += 1) {
+      const nextKey = `${baseKey}_r${attempt}`;
+      const next = await this.store.findIntentByIdempotencyKey(nextKey);
+      if (existing.state === "FAILED" && existing.providerReference) {
+        // A declined payment must not lock the payer out until the next period, however many
+        // were declined before it. The provider is asked first: only a payment it still calls
+        // FAILED is replaced by a new attempt. One it settled meanwhile is credited, and an
+        // unreachable provider changes nothing. An old decline that already has a successor
+        // was confirmed when that one opened, so it is not asked about for a whole month.
+        const settledLongAgo =
+          next !== null && now.getTime() - Date.parse(existing.createdAt) > DECLINE_RECHECK_MS;
+        const outcome = settledLongAgo
+          ? "failed"
+          : (await this.finalize(existing.id, { source: "return" })).outcome;
+        existing = await this.store.getIntent(existing.id);
+        if (outcome === "failed" && existing?.state === "FAILED") {
+          decision = { action: "release", from: "FAILED", to: "CREATED" };
+        }
       }
-    }
-    for (let attempt = 2; existing && decision.action === "release"; attempt += 1) {
+      if (!existing || decision.action !== "release") break;
       released = existing;
-      idempotencyKey = `${baseKey}_r${attempt}`;
-      existing = await this.store.findIntentByIdempotencyKey(idempotencyKey);
+      idempotencyKey = nextKey;
+      existing = next;
       decision = decide();
     }
     if (released && !existing) {

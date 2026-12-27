@@ -138,6 +138,11 @@ export interface PaymentProvider {
    * asking a person to type a network code.
    */
   listNetworks?(): Promise<PaymentNetwork[]>;
+  /**
+   * Whether this merchant account may take cards today. `capabilities.card` says the
+   * provider knows how; some providers then open it account by account.
+   */
+  cardOpen?(): Promise<boolean>;
   createCheckout(input: CheckoutInput & { flow: CheckoutFlow }): Promise<CheckoutResult>;
   verifyTransaction(providerReference: string): Promise<VerifiedTransaction>;
   verifyWebhook(input: { body: string; headers: Record<string, string> }): Promise<VerifiedWebhook>;

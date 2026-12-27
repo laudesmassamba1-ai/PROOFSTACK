@@ -337,6 +337,65 @@ describe("checkout page: hosted session and card", () => {
     });
   });
 
+  it("opens a new payment after every decline, not only after the first", async () => {
+    let created = 0;
+    harness = await deployment((call) => {
+      if (call.method === "POST" && call.path === "/payments/softpay/") {
+        created += 1;
+        return { body: { id: `pay-${created}`, status: "PENDING", checkout_url: "" } };
+      }
+      if (call.path.endsWith("/verify/")) {
+        const sent = harness.calls.find((entry) => entry.path === "/payments/softpay/");
+        const amount = String(sent?.body.amount);
+        return { body: { status: "FAILED", currency: "XOF", requested_amount: amount } };
+      }
+      return NETWORKS(call);
+    });
+    const ids = new Set<string>();
+    for (let round = 1; round <= 4; round += 1) {
+      const response = await harness.start({
+        method: "mobile_money",
+        currency: "XOF",
+        country: "BJ",
+        network: "mtn_bj",
+        phone: "+229 01 97 00 00 00",
+      });
+      const body = (await response.json()) as { intent: { id: string; state: string } };
+      expect(body.intent.state).toBe("PENDING");
+      ids.add(body.intent.id);
+      expect(created).toBe(round);
+      await harness.request(
+        `/api/v1/checkout/${body.intent.id}?workspaceId=${harness.workspaceId}`,
+        { cookie: harness.cookie }
+      );
+    }
+    expect(ids.size).toBe(4);
+  });
+
+  it("stops offering the card once SasPay says the account cannot take one", async () => {
+    harness = await deployment((call) =>
+      call.path === "/payments/softpay/"
+        ? {
+            status: 403,
+            body: { error: { code: "card_payments_disabled", message: "Indisponible." } },
+          }
+        : NETWORKS(call)
+    );
+    const refused = await harness.start({ method: "card", returnTo: "checkout" });
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+      "card_not_available"
+    );
+    const methods = await harness.request(
+      `/api/v1/checkout/methods?workspaceId=${harness.workspaceId}`,
+      { cookie: harness.cookie }
+    );
+    expect(await methods.json()).toMatchObject({
+      card: { available: false },
+      mobileMoney: { available: true },
+    });
+  });
+
   it("refuses a card start when a push for the same period has no hosted page", async () => {
     harness = await deployment((call) => {
       if (call.method === "POST" && call.path === "/payments/softpay/")
@@ -453,6 +512,27 @@ describe("checkout page: mobile money is a softpay push", () => {
     expect(wrongCurrency.status).toBe(422);
 
     expect(harness.calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it.each([
+    { name: "hides the card while the account has no card rate", open: false },
+    { name: "offers the card as soon as the account has a card rate", open: true },
+  ])("$name", async ({ open }) => {
+    harness = await deployment((call) =>
+      call.path === "/pricing/my-rates/"
+        ? {
+            body: [
+              { network_code: "mtn_bj", payin: { available: true } },
+              ...(open ? [{ network_code: "card", payin: { available: true } }] : []),
+            ],
+          }
+        : NETWORKS(call)
+    );
+    const response = await harness.request(
+      `/api/v1/checkout/methods?workspaceId=${harness.workspaceId}`,
+      { cookie: harness.cookie }
+    );
+    expect(await response.json()).toMatchObject({ card: { available: open } });
   });
 
   it("lists the methods with the provider's own networks", async () => {

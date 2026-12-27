@@ -311,6 +311,10 @@ export function Checkout() {
       navigate(returnPath(start.intent.id));
     } catch (caught) {
       setBusy(false);
+      if (caught instanceof ApiError && caught.code === "card_not_available") {
+        setMethods({ ...methods, card: { ...methods.card, available: false } });
+        if (methods.mobileMoney.available) setMethod("mobile_money");
+      }
       const details = caught instanceof ApiError ? caught.details : undefined;
       const named = (details as { fields?: Record<string, string> } | undefined)?.fields;
       if (named) return showFieldErrors(named);
@@ -408,9 +412,13 @@ export function Checkout() {
               icon={<CreditCard size={20} aria-hidden />}
               title={fr ? "Carte bancaire" : "Bank card"}
               body={
-                fr
-                  ? "Vous saisissez votre carte sur la page sécurisée de SasPay."
-                  : "You type your card on SasPay's secure page."
+                methods.card.available
+                  ? fr
+                    ? "Vous saisissez votre carte sur la page sécurisée de SasPay."
+                    : "You type your card on SasPay's secure page."
+                  : fr
+                    ? "Bientôt disponible. Payez par Mobile Money en attendant."
+                    : "Coming soon. Pay with mobile money for now."
               }
             />
             <MethodCard

@@ -5,8 +5,13 @@
 #   ./deploy/poser-secrets.sh google chemin/du/client_secret_….json      Google seul, rien à taper
 #   ./deploy/poser-secrets.sh github CLIENT_ID      GitHub seul : le secret est lu dans le
 #                                                   presse-papiers, rien à taper
-#   ./deploy/poser-secrets.sh saspay-reel           argent RÉEL : attend que vous copiiez la clé
-#                                                   puis le secret du webhook, rien à taper
+#   ./deploy/poser-secrets.sh saspay-reel           argent RÉEL : attend que vous copiiez la clé,
+#                                                   puis met le secret du webhook à coller
+#                                                   chez SasPay dans le presse-papiers
+#   ./deploy/poser-secrets.sh saspay-webhook        change seulement le secret du webhook, et le
+#                                                   met dans le presse-papiers ; la clé reste
+#   ./deploy/poser-secrets.sh saspay-cle            remplace seulement la clé réelle, et refuse
+#                                                   celle qui est déjà posée
 #   ./deploy/poser-secrets.sh saspay                                     paiements
 #
 # Les valeurs passent par l'entrée de ssh : ni l'historique, ni la liste des processus, ni le
@@ -33,18 +38,6 @@ clip() {
   if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then value="$(wl-paste -n 2>/dev/null || true)"
   else value="$(xclip -selection clipboard -o 2>/dev/null || true)"; fi
   printf '%s' "${value//[$'\r\n\t ']/}"
-}
-
-# Attend qu'une valeur de la bonne forme soit copiée. $1 : la forme.
-# $2 : la forme à ignorer. $3 : une valeur à ignorer.
-copied() {
-  local value
-  for _ in $(seq 1 "${PROOFCORE_CLIP_TRIES:-600}"); do
-    value="$(clip)"
-    if [[ "$value" =~ $1 ]] && ! [[ "$value" =~ $2 ]] && [ "$value" != "${3:-}" ]; then printf '%s' "$value"; return 0; fi
-    sleep 1
-  done
-  return 1
 }
 
 case "${1:-}" in
@@ -88,22 +81,39 @@ GITHUB_CLIENT_SECRET='$secret'"
     path=/api/auth/providers
     expected='"github":true'
     ;;
-  saspay-reel)
-    before="$(clip)"
-    printf "Cette clé encaissera de l'argent RÉEL.\n1/2  Copiez la clé SasPay (sk_live_…). J'attends…\n"
-    key="$(copied '^sk_live_[A-Za-z0-9_-]{8,}$' '^$')" || fail "Aucune clé réelle copiée. Rien n'a été changé."
+  saspay-reel | saspay-cle)
+    printf "Cette clé encaissera de l'argent RÉEL.\n"
+    old=""
+    if [ "$1" = saspay-cle ]; then
+      # L'empreinte de la clé en place, jamais la clé : l'ancienne peut être encore copiée.
+      old="$(ssh -i "$KEY" -o ConnectTimeout=15 "$SERVER" 'docker exec proofcore-app node -e "process.stdout.write(require(\"crypto\").createHash(\"sha256\").update(process.env.SASPAY_API_KEY||\"\").digest(\"hex\"))"')" ||
+        fail "Serveur injoignable. Rien n'a été changé."
+    fi
+    printf "Copiez la %sclé SasPay (sk_live_…). J'attends…\n" "$([ -n "$old" ] && printf 'NOUVELLE ')"
+    for _ in $(seq 1 "${PROOFCORE_CLIP_TRIES:-600}"); do
+      key="$(clip)"
+      [[ "$key" =~ ^sk_live_[A-Za-z0-9_-]{8,}$ ]] && [ "$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)" != "$old" ] && break
+      key=""; sleep 1
+    done
+    [ -n "$key" ] || fail "Aucune nouvelle clé réelle copiée. Rien n'a été changé."
     # Une lecture seule : SasPay dit si la clé est valable, aucun paiement n'est créé.
     printf 'header = "Authorization: Bearer %s"\n' "$key" |
       curl -s -m 15 -o /dev/null -w '%{http_code}' -K - https://api.saspay.me/api/v1/networks/ |
       grep -q '^200$' || fail "SasPay refuse cette clé. Rien n'a été changé."
-    printf "✓ Clé acceptée par SasPay.\n2/2  Copiez le secret du webhook. J'attends…\n"
-    # Ni la clé, ni une adresse, ni ce qui était déjà copié avant de commencer.
-    hook="$(copied '^[A-Za-z0-9_+/=.-]{16,}$' '^(sk_|https?:)' "$before")" ||
-      fail "Aucun secret de webhook copié. Rien n'a été changé."
-    printf '✓ Secret du webhook reçu.\n'
+    printf '✓ Clé acceptée par SasPay.\n'
+    # SasPay éprouve l'adresse avec un message signé au moment de l'ajout : le serveur doit
+    # donc connaître le secret avant. On le crée ici, et c'est SasPay qui le reçoit ensuite.
+    hook="$(openssl rand -hex 32)"
     lines="SASPAY_API_KEY='$key'
-SASPAY_WEBHOOK_SECRET='$hook'
 SASPAY_BASE_URL="
+    [ "$1" = saspay-cle ] || lines="$lines
+SASPAY_WEBHOOK_SECRET='$hook'"
+    path=/health
+    expected='"provider":"saspay","configured":true'
+    ;;
+  saspay-webhook)
+    hook="$(openssl rand -hex 32)"
+    lines="SASPAY_WEBHOOK_SECRET='$hook'"
     path=/health
     expected='"provider":"saspay","configured":true'
     ;;
@@ -121,7 +131,7 @@ SASPAY_BASE_URL="
     path=/health
     expected='"provider":"saspay","configured":true'
     ;;
-  *) fail "Usage : $0 connexion fichier.json | $0 google fichier.json | $0 github CLIENT_ID | $0 saspay-reel | $0 saspay" ;;
+  *) fail "Usage : $0 connexion fichier.json | $0 google fichier.json | $0 github CLIENT_ID | $0 saspay-reel | $0 saspay-webhook | $0 saspay-cle | $0 saspay" ;;
 esac
 
 remote='
@@ -130,6 +140,8 @@ file=/opt/proofcore/secrets.env
 cd /opt/proofcore/app
 umask 077
 new="$(cat)"
+# Une mise en ligne en cours redémarre les mêmes conteneurs : attendre qu elle finisse.
+exec 9> /run/lock/proofcore-deploy; flock -w 600 9 || { echo "✗ Une mise en ligne est en cours : relancez dans quelques minutes. Rien n a été changé." >&2; exit 1; }
 names="$(printf "%s\n" "$new" | cut -d= -f1)"
 for name in $names; do
   [ "$name" = SASPAY_BASE_URL ] || grep -q "$name:" docker-compose.yml || {
@@ -159,3 +171,8 @@ fi
 printf 'Envoi au serveur, puis redémarrage du site (quelques secondes)…\n'
 printf '%s\n' "$lines" |
   ssh -i "$KEY" -o ConnectTimeout=15 "$SERVER" "bash -c $(printf '%q' "$remote") poser $(printf '%q %q' "$path" "$expected")"
+if [ "$1" = saspay-reel ] || [ "$1" = saspay-webhook ]; then
+  if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then printf '%s' "$hook" | wl-copy
+  else printf '%s' "$hook" | xclip -selection clipboard >/dev/null 2>&1; fi
+  printf '→ Le secret du webhook est copié. Collez-le chez SasPay dans « Secret de signature », puis « Ajouter l’endpoint ».\n'
+fi

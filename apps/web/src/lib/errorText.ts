@@ -99,6 +99,8 @@ export function errorText(error: unknown, fr: boolean): string {
       return "Cet espace est déjà sur cette offre.";
     case "plan_not_purchasable":
       return "Cette offre n'est pas disponible à l'achat direct.";
+    case "card_not_available":
+      return "Le paiement par carte n'est pas encore ouvert. Rien n'a été débité. Payez par Mobile Money.";
     case "no_chargeable_currency":
       return "Aucun tarif n'existe pour cette offre dans cette devise.";
     case "ai_not_configured": {
