@@ -302,9 +302,17 @@ function parseAdminEmails(raw: string | undefined): string[] {
   return [...new Set(values)];
 }
 
-/** Case-insensitive membership test against the configured allowlist. */
-export function isAdminEmail(config: AppConfig, email: string): boolean {
-  return config.adminEmails.includes(normalizeEmail(email));
+/**
+ * Is this account an operator?
+ *
+ * The allowlist names addresses, and anyone can sign up with an address that is not theirs:
+ * the account counts only once its owner has proven they receive mail there.
+ */
+export function isOperator(
+  config: AppConfig,
+  user: { email: string; emailVerifiedAt: string | null }
+): boolean {
+  return user.emailVerifiedAt !== null && config.adminEmails.includes(normalizeEmail(user.email));
 }
 
 export function paymentProviderFor(env: Env): PaymentProvider {

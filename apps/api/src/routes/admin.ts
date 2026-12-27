@@ -4,7 +4,7 @@ import type { Database } from "../db/types.js";
 import { nullableStr, num, parseJson, type Row, str } from "../db/types.js";
 import { ERASED_BODY } from "../email.js";
 import { emailMessages, headerLocale, mailLocale } from "../email-messages.js";
-import { isAdminEmail } from "../env.js";
+import { isOperator } from "../env.js";
 import { HttpError } from "../http/errors.js";
 import { readBody, requireUser } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -73,7 +73,7 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
         "The operations console is disabled: ADMIN_EMAILS is empty on this deployment."
       );
     }
-    if (!isAdminEmail(services.config, user.email)) {
+    if (!isOperator(services.config, user)) {
       throw new HttpError(
         403,
         "admin_required",
@@ -123,7 +123,7 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
       ),
       count(
         services.db,
-        "SELECT COUNT(*) AS count FROM webhook_events WHERE processing_state = 'FAILED'"
+        "SELECT COUNT(*) AS count FROM webhook_events WHERE processing_state IN ('FAILED_RETRYABLE', 'REJECTED')"
       ),
       latestMigrationRow(services.db),
       services.db

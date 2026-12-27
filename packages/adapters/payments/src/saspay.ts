@@ -278,7 +278,16 @@ export class SasPayProvider implements PaymentProvider {
       `/payments/${encodeURIComponent(transactionId)}/verify/`
     )) as SasPayVerifyResponse;
     const state = mapPaymentStatus(data.status);
-    const currency = data.currency ?? "XOF";
+    if (!data.requested_amount || !data.currency) {
+      // A made-up zero, or a guessed currency, would quarantine a good payment as a mismatch.
+      throw new PaymentProviderError(
+        "The verified payment carries no amount or no currency",
+        502,
+        "bad_response",
+        true
+      );
+    }
+    const currency = data.currency;
     const money = (value: string | null | undefined): Money | undefined =>
       value === undefined || value === null
         ? undefined
@@ -288,7 +297,7 @@ export class SasPayProvider implements PaymentProvider {
       providerReference: transactionId,
       state,
       providerStatus: sessionStatus ? `${data.status} (session ${sessionStatus})` : data.status,
-      amount: money(data.requested_amount) ?? Money.of(currency, 0n),
+      amount: Money.fromDecimalString(String(data.requested_amount), currency),
       ...(money(data.debited_amount) ? { debitedAmount: money(data.debited_amount) } : {}),
       ...(money(data.net_amount) ? { netAmount: money(data.net_amount) } : {}),
       ...(money(data.client_fee) ? { feeAmount: money(data.client_fee) } : {}),

@@ -9,6 +9,7 @@ import {
   checkEntitlement,
   findPlan,
   findPrice,
+  grantsAccess,
   planRank,
   RETURN_INTENT_TOKEN,
   renewalOpen,
@@ -26,13 +27,14 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createApiKeyToken } from "../auth.js";
 import { sendPaymentFailedEmail, sendReceiptEmail } from "../billing-emails.js";
-import { isAdminEmail } from "../env.js";
+import { isOperator, originAllowed } from "../env.js";
 import { entitlementMap, subscriptionView, usageCounters } from "../http/dto.js";
 import { HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireUser, requireWorkspace } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { notifyAudit } from "../notifications.js";
 import { isSandbox } from "../providers.js";
+import type { UserRecord } from "../store/app-store.js";
 import { afterResponse } from "./account.js";
 
 const startCheckoutSchema = z
@@ -164,7 +166,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
 
     // A test key takes no money but opens the plan all the same: left to everybody online,
     // it would hand out paid plans to whoever types a test phone number.
-    if (!paymentsOpen(services, user.email)) {
+    if (!paymentsOpen(services, user)) {
       throw new HttpError(503, "sales_not_open", "Payments are not open yet.");
     }
 
@@ -234,6 +236,13 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       phone = normalized;
     }
 
+    if (body.returnUrl) {
+      // The provider sends the payer there with our name on it: only to our own pages.
+      const { origin } = new URL(body.returnUrl);
+      if (!originAllowed(services.config.webOrigins, origin)) {
+        throw new HttpError(400, "return_url_not_allowed", "returnUrl must be a PROOFCORE page.");
+      }
+    }
     const returnUrl =
       body.returnTo === "checkout"
         ? `${services.config.webOrigin}/app/billing/checkout/return?intent=${RETURN_INTENT_TOKEN}`
@@ -343,7 +352,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       provider: capability.provider,
       providerName: capability.displayName,
       sandbox,
-      paymentAvailable: paymentsOpen(services, c.get("user").email),
+      paymentAvailable: paymentsOpen(services, c.get("user")),
       currencies: capability.currencies,
       card: {
         available: await card,
@@ -604,20 +613,29 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(409, "no_subscription", "There is no paid subscription to cancel.");
 
     const now = services.clock();
-    const nextState = body.atPeriodEnd ? "CANCEL_AT_PERIOD_END" : "CANCELLED";
+    // Without a running period there is nothing to keep until its end: it stops now.
+    const atPeriodEnd =
+      body.atPeriodEnd &&
+      grantsAccess(
+        subscription.state,
+        now,
+        new Date(subscription.currentPeriodEnd),
+        subscription.trialEndsAt ? new Date(subscription.trialEndsAt) : null
+      );
+    const nextState = atPeriodEnd ? "CANCEL_AT_PERIOD_END" : "CANCELLED";
     if (subscription.state !== nextState)
       assertSubscriptionTransition(subscription.state, nextState);
     await services.billing.saveSubscription({
       ...subscription,
       state: nextState,
-      cancelAtPeriodEnd: body.atPeriodEnd,
+      cancelAtPeriodEnd: atPeriodEnd,
       pendingPlanKey: null,
       updatedAt: iso(now),
     });
     await services.store.appendAudit({
       workspaceId: workspace.id,
       actor: c.get("user").id,
-      action: body.atPeriodEnd
+      action: atPeriodEnd
         ? "subscription.cancel_at_period_end"
         : "subscription.cancelled_immediately",
       detail: {
@@ -630,8 +648,8 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     return c.json({
       state: nextState,
       // The customer already paid for this period; say so rather than revoking it.
-      accessEndsAt: body.atPeriodEnd ? subscription.currentPeriodEnd : iso(now),
-      message: body.atPeriodEnd
+      accessEndsAt: atPeriodEnd ? subscription.currentPeriodEnd : iso(now),
+      message: atPeriodEnd
         ? `Cancellation recorded. You keep ${subscription.planKey} access until ${subscription.currentPeriodEnd}, and no further charge will be made.`
         : "Subscription cancelled immediately. Your data is kept and your workspace resolves to the Free plan.",
     });
@@ -902,13 +920,13 @@ async function cardOpenFor(services: Services): Promise<boolean> {
   }
 }
 
-/** `email`: who is asking. In production, only an administrator may pay with test money. */
-function paymentsOpen(services: Services, email?: string): boolean {
+/** `user`: who is asking. In production, only an operator may pay with test money. */
+function paymentsOpen(services: Services, user?: UserRecord): boolean {
   const capability = services.provider.getCapabilities();
   if (capability.live) return mayTakeMoney(services.operator);
   if (sandboxBillingAllowed(services)) return true;
   return (
-    capability.provider !== "sandbox" && email !== undefined && isAdminEmail(services.config, email)
+    capability.provider !== "sandbox" && user !== undefined && isOperator(services.config, user)
   );
 }
 

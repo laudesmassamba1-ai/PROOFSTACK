@@ -27,6 +27,35 @@ function slowScript(): void {
   }) as unknown as typeof fetch);
 }
 
+describe("a scan of an address, without choosing a site", () => {
+  for (const route of ["/api/v1/audits", "/api/v1/audits/stream"]) {
+    it(`is listed on the page of its site for ${route}`, async () => {
+      harness = await bootstrap();
+      slowScript();
+      const paid = await paidWorkspace(harness);
+      const response = await harness.request(route, {
+        method: "POST",
+        cookie: paid.cookie,
+        body: JSON.stringify({ workspaceId: paid.workspaceId, url: "https://example.com/" }),
+      });
+      await response.text();
+
+      const site = (await harness.services.store.listProjects(paid.workspaceId)).find(
+        (project) => project.baseUrl === "https://example.com"
+      );
+      const read = async (path: string) =>
+        (await (
+          await harness.request(
+            `${path}?workspaceId=${paid.workspaceId}&projectId=${site?.id}&limit=10`,
+            { cookie: paid.cookie }
+          )
+        ).json()) as { items: { url?: string }[] };
+      expect((await read("/api/v1/audits")).items).toHaveLength(1);
+      expect((await read("/api/v1/analyses")).items).toHaveLength(1);
+    });
+  }
+});
+
 describe("the duration of a scan", () => {
   for (const route of ["/api/v1/audits", "/api/v1/audits/stream"]) {
     it(`covers the whole scan for ${route}`, async () => {

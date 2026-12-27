@@ -108,6 +108,9 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return difference === 0;
 }
 
+/** Checked when no account matches. No password produces it: its hash is all zeros. */
+export const UNKNOWN_USER_HASH = `pbkdf2-sha256$${PBKDF2_ITERATIONS}$${base64(new Uint8Array(SALT_BYTES))}$${base64(new Uint8Array(KEY_BITS / 8))}`;
+
 /** A new session token and its storage hash. Only the hash is persisted. */
 export async function createSessionToken(): Promise<{ token: string; tokenHash: string }> {
   const token = `ps_sess_${base64url(randomBytes(32))}`;

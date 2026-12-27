@@ -15,10 +15,11 @@ import {
   serializeCsrfCookie,
   serializeSessionCookie,
   sessionExpiry,
+  UNKNOWN_USER_HASH,
   verifyPassword,
 } from "../auth.js";
 import { headerLocale } from "../email-messages.js";
-import { isAdminEmail } from "../env.js";
+import { isOperator } from "../env.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { closeReplacedSession, readBody } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -191,7 +192,8 @@ export function authRoutes(services: Services): Hono<AppEnv> {
 
     const user = await services.store.findUserByNormalizedEmail(email);
     // One message for "no such user" and "wrong password": no account enumeration.
-    const valid = user ? await verifyPassword(body.password, user.passwordHash) : false;
+    // The same work either way: a quick refusal would say that the account does not exist.
+    const valid = await verifyPassword(body.password, user?.passwordHash ?? UNKNOWN_USER_HASH);
     if (!user || !valid) {
       // Both scopes are recorded: an attacker rotating addresses still meets the email
       // budget, and one guessing across many accounts still meets the address budget.
@@ -269,7 +271,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
         // The browser uses this to decide whether to show the operations console.
         // It is not an authorization decision: /api/v1/admin/* re-checks the
         // session against the allowlist on every request.
-        isAdmin: isAdminEmail(services.config, found.user.email),
+        isAdmin: isOperator(services.config, found.user),
       });
     } catch (error) {
       if (error instanceof ProofCoreError) throw error;

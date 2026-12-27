@@ -60,6 +60,16 @@ export function buildProjectConfig(
   project: ProjectRecord,
   stored: StoredProjectConfig | null
 ): ProofCoreConfig {
+  // The settings page switches these three on and off; the project's own list also names the
+  // checks of a scan. Two lists that could disagree made every new site open on warnings its
+  // owner had not caused and could not clear from the page.
+  const runnable = ["world", "flow", "exit"] as const;
+  const listed = project.enabledModules.length > 0 ? project.enabledModules : [...runnable];
+  const on = stored
+    ? runnable.filter((name) => stored.modules[name].enabled)
+    : runnable.filter((name) => listed.includes(name));
+  const others = listed.filter((name) => !(runnable as readonly string[]).includes(name));
+  const enabledModules = [...on, ...others];
   return proofcoreConfigSchema.parse({
     schemaVersion: 1,
     project: {
@@ -68,10 +78,11 @@ export function buildProjectConfig(
       ...(project.stack ? { stack: project.stack } : {}),
     },
     environment: project.environment,
-    enabledModules:
-      project.enabledModules.length > 0 ? project.enabledModules : ["world", "flow", "exit"],
+    enabledModules: enabledModules.length > 0 ? enabledModules : [...runnable],
     allowDestructiveProduction: stored?.allowDestructiveProduction ?? false,
-    ...(stored ? { modules: stored.modules } : {}),
+    modules: stored
+      ? stored.modules
+      : Object.fromEntries(runnable.map((name) => [name, { enabled: on.includes(name) }])),
   });
 }
 

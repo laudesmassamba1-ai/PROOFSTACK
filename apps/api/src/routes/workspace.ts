@@ -87,6 +87,9 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     if (blockingIssues(projectConfigIssues(config)).length > 0) return "BLOCKED";
     return "READY";
   };
+  /** The language of a colleague is theirs: no list of members carries it. */
+  const visibleMembers = async (workspaceId: string) =>
+    (await services.store.listMembers(workspaceId)).map(({ locale: _locale, ...member }) => member);
   const app = new Hono<AppEnv>();
 
   app.use("*", async (c, next) => {
@@ -138,8 +141,7 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
 
   app.get("/workspaces/:workspaceId", async (c) => {
     const { workspace, role } = await requireWorkspace(c, services, c.req.param("workspaceId"));
-    const members = await services.store.listMembers(workspace.id);
-    return c.json({ ...workspace, myRole: role, members });
+    return c.json({ ...workspace, myRole: role, members: await visibleMembers(workspace.id) });
   });
 
   app.patch("/workspaces/:workspaceId", async (c) => {
@@ -165,6 +167,8 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     const { workspace } = await requireWorkspace(c, services, c.req.param("workspaceId"), [
       "owner",
     ]);
+    // First: if the file store cannot be reached the workspace stays, and can be deleted again.
+    await services.projectKnowledge?.deleteWorkspace(workspace.id);
     const deleted = await services.store.deleteWorkspace(workspace.id);
     if (!deleted) throw new HttpError(404, "workspace_not_found", "Workspace not found.");
     return c.json({ ok: true });
@@ -172,9 +176,7 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
 
   app.get("/workspaces/:workspaceId/members", async (c) => {
     const { workspace } = await requireWorkspace(c, services, c.req.param("workspaceId"));
-    // The language of a colleague is theirs: the list does not carry it.
-    const members = await services.store.listMembers(workspace.id);
-    return c.json({ items: members.map(({ locale: _locale, ...member }) => member) });
+    return c.json({ items: await visibleMembers(workspace.id) });
   });
 
   /**
@@ -387,6 +389,10 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     const current = await services.store.workspaceMemberRole(workspace.id, targetUserId);
     if (!current) {
       throw new HttpError(404, "member_not_found", "This user is not a member of the workspace.");
+    }
+    // Taking a role away belongs to an owner, so does removing the person who holds it.
+    if (current === "owner" && actorRole !== "owner") {
+      throw new HttpError(403, "insufficient_role", "Only an owner can remove an owner.");
     }
     if (current === "owner" && (await services.store.ownerCount(workspace.id)) <= 1) {
       throw new HttpError(

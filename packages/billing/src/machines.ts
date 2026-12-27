@@ -30,9 +30,10 @@ export const PAYMENT_TRANSITIONS: Record<PaymentState, readonly PaymentState[]> 
 export const SUBSCRIPTION_TRANSITIONS: Record<SubscriptionState, readonly SubscriptionState[]> = {
   INCOMPLETE: ["TRIALING", "ACTIVE", "CANCELLED", "EXPIRED"],
   TRIALING: ["ACTIVE", "PAST_DUE", "CANCEL_AT_PERIOD_END", "CANCELLED", "EXPIRED"],
-  ACTIVE: ["PAST_DUE", "CANCEL_AT_PERIOD_END", "GRACE_PERIOD", "SUSPENDED", "EXPIRED"],
-  PAST_DUE: ["ACTIVE", "GRACE_PERIOD", "CANCELLED", "SUSPENDED", "EXPIRED"],
-  GRACE_PERIOD: ["ACTIVE", "SUSPENDED", "CANCELLED", "EXPIRED"],
+  ACTIVE: ["PAST_DUE", "CANCEL_AT_PERIOD_END", "CANCELLED", "GRACE_PERIOD", "SUSPENDED", "EXPIRED"],
+  // A customer may stop at any time, also after a renewal was declined.
+  PAST_DUE: ["ACTIVE", "CANCEL_AT_PERIOD_END", "GRACE_PERIOD", "CANCELLED", "SUSPENDED", "EXPIRED"],
+  GRACE_PERIOD: ["ACTIVE", "CANCEL_AT_PERIOD_END", "SUSPENDED", "CANCELLED", "EXPIRED"],
   CANCEL_AT_PERIOD_END: ["ACTIVE", "CANCELLED", "EXPIRED"],
   // Only a verified payment does this: money taken after a cancellation still buys its period.
   CANCELLED: ["ACTIVE"],

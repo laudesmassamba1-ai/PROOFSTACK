@@ -75,7 +75,10 @@ export function toErrorResponse(
   if (error instanceof ProofCoreError) {
     // A handful of business conflicts are not expressible in the error taxonomy:
     // a taken email or an already-subscribed workspace is a 409, not a 400.
-    const conflict = error.code === "email_taken" || error.code === "already_subscribed";
+    const conflict =
+      error.code === "email_taken" ||
+      error.code === "already_subscribed" ||
+      error.code === "downgrade_before_period_end";
     return {
       status: conflict ? 409 : (STATUS_BY_CATEGORY[error.category] ?? 500),
       body: {

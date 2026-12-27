@@ -9,8 +9,6 @@ import {
   createSessionToken,
   hashPassword,
   hashToken,
-  readCookie,
-  SESSION_COOKIE,
   serializeCsrfCookie,
   serializeSessionCookie,
   sessionExpiry,
@@ -18,6 +16,7 @@ import {
 } from "../auth.js";
 import { claimOnce, resetUrl, verifyUrl } from "../email.js";
 import { deviceLabel, emailMessages, headerLocale, mailLocale } from "../email-messages.js";
+import { isOperator } from "../env.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireUser } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
@@ -380,11 +379,8 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
 
   /** Requests a verification link for the signed-in user. */
   app.post("/verify-email/request", async (c) => {
-    const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
-    if (!token) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
-    const found = await services.store.findSessionByTokenHash(await hashToken(token));
-    if (!found) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
-    if (found.user.emailVerifiedAt) {
+    const user = await requireUser(c, services);
+    if (user.emailVerifiedAt) {
       return c.json({ ok: true, alreadyVerified: true, delivered: null });
     }
 
@@ -392,7 +388,7 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     // would fill their mailbox.
     const { count, resetAt } = await services.store.hitRateLimit({
       scope: "verify:user",
-      key: found.user.id,
+      key: user.id,
       windowMs: 60 * 60_000,
       now: services.clock(),
     });
@@ -406,20 +402,20 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
 
     const raw = newToken();
     const expiresAt = new Date(services.clock().getTime() + VERIFY_TTL_MS);
-    await services.store.invalidateAuthTokens(found.user.id, "email_verify");
+    await services.store.invalidateAuthTokens(user.id, "email_verify");
     await services.store.createAuthToken({
       id: `tok_${uuid().replaceAll("-", "").slice(0, 20)}`,
-      userId: found.user.id,
+      userId: user.id,
       kind: "email_verify",
       tokenHash: await hashToken(raw),
       expiresAt: expiresAt.toISOString(),
     });
     const result = await services.email.send({
-      to: found.user.email,
-      ...emailMessages(services.config, mailLocale(found.user.locale)).confirmAddress(
+      to: user.email,
+      ...emailMessages(services.config, mailLocale(user.locale)).confirmAddress(
         verifyUrl(webOrigin, raw)
       ),
-      userId: found.user.id,
+      userId: user.id,
       expiresAt,
     });
     return c.json({
@@ -796,7 +792,10 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
     }
     // Every owned workspace is now single-member, so deleting it removes only this
     // person's own data. Memberships elsewhere are dropped by deleteUserAccount.
-    for (const workspace of owned) await services.store.deleteWorkspace(workspace.id);
+    for (const workspace of owned) {
+      await services.projectKnowledge?.deleteWorkspace(workspace.id);
+      await services.store.deleteWorkspace(workspace.id);
+    }
     await services.store.deleteUserAccount(user.id);
     // No user id on this one: the account no longer exists, and the row leaves with the
     // thirty-day purge.
@@ -815,16 +814,12 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
 
   /** Operational visibility for the operator: what was never delivered, and why. */
   app.get("/delivery-status", async (c) => {
-    const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
-    const found = token
-      ? await services.store.findSessionByTokenHash(await hashToken(token))
-      : undefined;
-    if (!found) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
+    const user = await requireUser(c, services);
     // An address ending in the product's domain is not a proof of anything: anyone
     // can sign up as `anything@proofcore.dev` and would otherwise read the whole
     // outbox, including reset links. Operator status comes only from the explicit
     // allow-list, exactly like `/outbox/:id`.
-    if (!isAdmin(services, found.user.email)) {
+    if (!isOperator(services.config, user)) {
       throw new HttpError(403, "forbidden", "Réservé à l'opérateur.");
     }
     return c.json({
@@ -836,12 +831,8 @@ export function accountRoutes(services: Services): Hono<AppEnv> {
 
   /** One queued message, with its body, so an operator can deliver it manually. */
   app.get("/outbox/:id", async (c) => {
-    const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
-    const found = token
-      ? await services.store.findSessionByTokenHash(await hashToken(token))
-      : undefined;
-    if (!found) throw new HttpError(401, "not_authenticated", "Connectez-vous d'abord.");
-    if (!isAdmin(services, found.user.email)) {
+    const user = await requireUser(c, services);
+    if (!isOperator(services.config, user)) {
       throw new HttpError(403, "forbidden", "Réservé à l'opérateur.");
     }
     const entry = await services.store.getEmailOutboxEntry(c.req.param("id"));
@@ -865,9 +856,4 @@ async function notifyLatestInvitationAudit(
     .all<{ id: string }>();
   const auditId = rows[0]?.id;
   if (auditId) await notifyAudit(services, workspaceId, auditId);
-}
-
-function isAdmin(services: Services, email: string): boolean {
-  const allow = services.config.adminEmails ?? [];
-  return allow.map((entry) => entry.toLowerCase()).includes(email.toLowerCase());
 }

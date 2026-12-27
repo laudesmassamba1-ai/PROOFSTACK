@@ -153,6 +153,11 @@ export async function recordScanExecution(
 ): Promise<{ runId: string; reportId: string; projectId: string }> {
   const projectId =
     input.projectId ?? (await projectForScan(services, input.workspaceId, hostOf(input.url))).id;
+  // The stored report belongs to the same site as its run. Without this the site's page
+  // showed the run and said "no scan yet" just below.
+  if (input.projectId === null) {
+    await services.store.attachPageAudit(input.workspaceId, input.auditId, projectId);
+  }
 
   const byModule = new Map<ModuleId, ScanFindingLike[]>();
   for (const finding of input.result.findings) {

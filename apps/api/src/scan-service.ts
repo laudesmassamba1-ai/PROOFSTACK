@@ -471,7 +471,7 @@ export async function executeScan(
   await recordScanAnalysis(services, {
     auditId: id,
     workspaceId: workspace.id,
-    projectId: body.projectId ?? null,
+    projectId: execution.projectId,
     createdBy: user.id,
     url: result.url,
     source: input.source,

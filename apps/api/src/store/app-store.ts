@@ -1068,6 +1068,8 @@ export class AppStore {
       "email_outbox",
       "workspace_members",
       "oauth_identities",
+      "onboarding_events",
+      "scan_questions",
     ];
     // Invitations are addressed to a person, not owned by them: drop both directions.
     await this.db
@@ -1087,6 +1089,15 @@ export class AppStore {
     // identity link: the message is a support artefact, the person is gone.
     await this.db
       .prepare("UPDATE support_messages SET user_id = NULL WHERE user_id = ?")
+      .bind(userId)
+      .run();
+    // The payer's name and address. A record another workspace still pays under is kept.
+    await this.db
+      .prepare(
+        `DELETE FROM customers
+          WHERE email_normalized = (SELECT email_normalized FROM users WHERE id = ?)
+            AND id NOT IN (SELECT customer_id FROM subscriptions)`
+      )
       .bind(userId)
       .run();
     await this.db.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
@@ -1336,7 +1347,8 @@ export class AppStore {
         `INSERT INTO ai_conversations (id, user_id, workspace_id, title, effort, messages, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, effort = excluded.effort,
-           messages = excluded.messages, updated_at = excluded.updated_at`
+           messages = excluded.messages, updated_at = excluded.updated_at
+         WHERE ai_conversations.user_id = excluded.user_id`
       )
       .bind(
         input.id,
@@ -1350,8 +1362,8 @@ export class AppStore {
       )
       .run();
     const row = await this.db
-      .prepare("SELECT * FROM ai_conversations WHERE id = ?")
-      .bind(input.id)
+      .prepare("SELECT * FROM ai_conversations WHERE id = ? AND user_id = ?")
+      .bind(input.id, input.userId)
       .first<Row>();
     if (!row) {
       throw new ProofCoreError({
@@ -2299,6 +2311,8 @@ export class AppStore {
       "ai_usage_ledger",
       "audit_finding_states",
       "notifications",
+      "remediations",
+      "onboarding_events",
     ];
     for (const table of tables) {
       await this.db.prepare(`DELETE FROM ${table} WHERE workspace_id = ?`).bind(workspaceId).run();
@@ -2998,6 +3012,20 @@ export class AppStore {
       .bind(...args)
       .run();
     return result.changes > 0;
+  }
+
+  /** Attach a page audit that named no project to the site it turned out to be about. */
+  async attachPageAudit(
+    workspaceId: string,
+    pageAuditId: string,
+    projectId: string
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        "UPDATE page_audits SET project_id = ? WHERE workspace_id = ? AND id = ? AND project_id IS NULL"
+      )
+      .bind(projectId, workspaceId, pageAuditId)
+      .run();
   }
 
   /** Attach an already-stored page audit to its analysis (no payload copy). */

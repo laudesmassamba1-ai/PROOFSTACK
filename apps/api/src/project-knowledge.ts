@@ -101,6 +101,8 @@ export interface ProjectKnowledge {
   }): Promise<ProjectSourceRecord>;
   listSources(workspaceId: string, projectId: string): Promise<ProjectSourceRecord[]>;
   deleteSource(workspaceId: string, projectId: string, sourceId: string): Promise<boolean>;
+  /** Every imported file and code audit of a workspace that is being deleted. */
+  deleteWorkspace(workspaceId: string): Promise<void>;
   listFiles(workspaceId: string, projectId: string, sourceId: string): Promise<ProjectFileRecord[]>;
   readFile(
     workspaceId: string,
@@ -298,6 +300,12 @@ export function createProjectKnowledge(
         { method: "DELETE", headers: { Prefer: "return=representation" } }
       );
       return Array.isArray(rows) && rows.length > 0;
+    },
+
+    async deleteWorkspace(workspaceId) {
+      for (const table of ["pc_ai_audits", "pc_project_files", "pc_project_sources"]) {
+        await req(`/${table}?workspace_id=eq.${enc(workspaceId)}`, { method: "DELETE" });
+      }
     },
 
     async listFiles(workspaceId, projectId, sourceId) {

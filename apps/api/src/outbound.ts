@@ -156,7 +156,8 @@ export function isValidWebhookUrl(value: string, environment: string): boolean {
   if (production && url.protocol !== "https:") return false;
 
   const host = url.hostname.toLowerCase();
-  const bare = host.replace(/^\[|\]$/g, "");
+  // A name may end with a dot and still be the same name: "metadata.internal." must not pass.
+  const bare = host.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!bare) return false;
   if (BLOCKED_HOSTNAMES.has(bare)) return false;
   if (BLOCKED_SUFFIXES.some((suffix) => bare.endsWith(suffix))) return false;

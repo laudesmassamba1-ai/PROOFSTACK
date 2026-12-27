@@ -75,7 +75,14 @@ async function deployment(env: Record<string, string> = {}) {
     };
   };
 
-  return { request, signUp, calls, close: async () => db.close() };
+  /** What the link in the confirmation message does. Test payments ask for it in production. */
+  const confirmEmail = () =>
+    db
+      .prepare("UPDATE users SET email_verified_at = ? WHERE email = ?")
+      .bind(new Date().toISOString(), "saspay@example.com")
+      .run();
+
+  return { request, signUp, confirmEmail, calls, close: async () => db.close() };
 }
 
 describe("SasPay test checkout", () => {
@@ -95,6 +102,7 @@ describe("SasPay test checkout", () => {
         ADMIN_EMAILS: admin,
       });
       const { cookie, workspaceId } = await harness.signUp();
+      await harness.confirmEmail();
       const methods = await harness.request(`/api/v1/checkout/methods?workspaceId=${workspaceId}`, {
         cookie,
       });

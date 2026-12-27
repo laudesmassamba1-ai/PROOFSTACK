@@ -9,6 +9,7 @@ import {
   ProofCoreError,
   type scanPage,
   seedRemediation,
+  sha256Hex,
   shortId,
   stableStringify,
   summarizeFindings,
@@ -297,6 +298,24 @@ function resolveProvider(
   }
   assertProviderBaseUrl(resolvedBase);
   return provider.baseUrl === resolvedBase ? provider : { ...provider, baseUrl: resolvedBase };
+}
+
+/**
+ * A saved key goes back only to the address it was saved for. Without this, whoever holds a
+ * session could name another address and receive the key there.
+ */
+function assertSameHost(
+  provider: ProviderDefinition,
+  existing: { providerBaseUrl: string } | null
+): void {
+  if (!existing || new URL(provider.baseUrl).origin === new URL(existing.providerBaseUrl).origin) {
+    return;
+  }
+  throw new HttpError(
+    400,
+    "api_key_required",
+    "This is another provider address: paste the API key that belongs to it."
+  );
 }
 
 /**
@@ -1869,6 +1888,7 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
     const fingerprint = body.apiKey
       ? await keyFingerprint(body.apiKey)
       : (existing?.keyFingerprint ?? "");
+    if (!body.apiKey) assertSameHost(provider, existing);
     const encrypted = body.apiKey
       ? await encryptApiKey(services.config, body.apiKey)
       : (existing?.apiKeyEncrypted ?? "");
@@ -1964,6 +1984,7 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
       if (!hasEncryptionSecret(services.config)) {
         throw new HttpError(503, "key_storage_unavailable", "The stored key cannot be read.");
       }
+      assertSameHost(provider, existing);
       apiKey = await decryptApiKey(services.config, existing.apiKeyEncrypted);
     }
 
@@ -1999,7 +2020,11 @@ export function aiRoutes(services: Services): Hono<AppEnv> {
 
     const wanted =
       typeof body.importId === "string" && body.importId.trim() ? body.importId : undefined;
-    const conversationId = wanted ? `local_${wanted}` : `conv_${shortId(20)}`;
+    // The caller's key is short and often the same for everyone ("hello" hashes alike): the id
+    // belongs to this person and this workspace, never to the key alone.
+    const conversationId = wanted
+      ? `local_${(await sha256Hex(`${user.id}|${workspace.id}|${wanted}`)).slice(0, 32)}`
+      : `conv_${shortId(20)}`;
 
     // Re-posting the same local session must not create duplicates: the id is derived from
     // the caller's stable key, and saving is an upsert.

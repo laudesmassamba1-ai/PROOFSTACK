@@ -14,7 +14,7 @@ import { deterministicId, iso, Money, ProofCoreError, sha256Hex, uuid } from "@p
 import { FREE_PLAN_KEY } from "./entitlements.js";
 import { KeyedLock } from "./keyed-lock.js";
 import { assertPaymentTransition, assertSubscriptionTransition } from "./machines.js";
-import { findPlan, findPrice, PLANS } from "./plans.js";
+import { findPlan, findPrice, PLANS, planRank } from "./plans.js";
 import { type ReuseDecision, reuseDecision } from "./purchase.js";
 import type { Customer, PaymentIntent, Subscription } from "./records.js";
 import type { BillingStore } from "./store.js";
@@ -202,6 +202,17 @@ export class CheckoutService {
 
     const subscription = await this.resolveSubscription(input, customer, plan, now);
 
+    // The smaller plan would start today and erase the days already paid on the larger one.
+    const paidUntil = largerPlanUntil(subscription, plan.key, now);
+    if (paidUntil) {
+      throw new ProofCoreError({
+        message: `${plan.name} can be paid once the current period ends, on ${paidUntil.slice(0, 10)}. Nothing was charged.`,
+        category: "VALIDATION",
+        code: "downgrade_before_period_end",
+        details: { planKey: plan.key, availableAt: paidUntil },
+      });
+    }
+
     // The idempotency key is derived from the *billing period*, not from a random id:
     // starting checkout twice for the same period reuses the same provider session
     // instead of opening a second charge.
@@ -233,8 +244,12 @@ export class CheckoutService {
       (existing.state === "FAILED" ||
         existing.currency !== input.currency ||
         existing.amountMinor !== String(amount.minor));
+    // Paid and used up: the plan was cancelled or replaced since. Handing the old payment back
+    // would refuse the customer the plan until the next month.
+    const spent = () => existing?.credited === true && !runningUntil(subscription, plan.key, now);
     const decide = (): ReuseDecision => {
-      if (existing && stale()) return { action: "release", from: existing.state, to: "CREATED" };
+      if (existing && (stale() || spent()))
+        return { action: "release", from: existing.state, to: "CREATED" };
       return reuseDecision({
         state: existing?.state ?? "CREATED",
         hasProviderReference: Boolean(existing?.providerReference),
@@ -604,14 +619,24 @@ export class CheckoutService {
     // Paying early for the same plan adds a period after the one already running: the days
     // already paid, or left on a trial, are never lost.
     const extended = runningUntil(subscription, paidPlan.key, now);
+    // A smaller plan paid while a larger one runs (two payments left open at once) must not take
+    // the larger one away: the money lengthens it, by what it is worth at that plan's price.
+    const larger = largerPlanUntil(subscription, paidPlan.key, now);
     const extension: Subscription = {
       ...subscription,
-      planKey: paidPlan.key,
-      currency: intent.currency,
-      period: intent.period,
+      ...(larger
+        ? { currentPeriodEnd: lengthened(subscription, intent, larger) }
+        : {
+            planKey: paidPlan.key,
+            currency: intent.currency,
+            period: intent.period,
+            currentPeriodStart: iso(periodStart),
+            currentPeriodEnd: periodEndFor(
+              intent.period,
+              extended ? new Date(extended) : periodStart
+            ),
+          }),
       state: nextState,
-      currentPeriodStart: iso(periodStart),
-      currentPeriodEnd: periodEndFor(intent.period, extended ? new Date(extended) : periodStart),
       cancelAtPeriodEnd: false,
       trialEndsAt: null,
       pendingPlanKey: null,
@@ -743,8 +768,14 @@ export class CheckoutService {
     const current = await this.store.liveSubscription(input.workspaceId);
     if (current && current.planKey === plan.key && current.period === input.period) return current;
 
+    const id = await deterministicId("sub", [`${input.workspaceId}:${plan.key}:${input.period}`]);
+    // Coming back to a plan that was closed: the row keeps its history. Writing over it would
+    // forget which payments it already counted, and only a verified payment may reopen it.
+    const closed = await this.store.getSubscription(id);
+    if (closed) return closed;
+
     const subscription: Subscription = {
-      id: await deterministicId("sub", [`${input.workspaceId}:${plan.key}:${input.period}`]),
+      id,
       workspaceId: input.workspaceId,
       customerId: customer.id,
       planKey: plan.key,
@@ -869,7 +900,27 @@ function periodEndFor(period: BillingPeriod, from: Date): string {
   const date = new Date(from);
   if (period === "monthly") date.setUTCMonth(date.getUTCMonth() + 1);
   else date.setUTCFullYear(date.getUTCFullYear() + 1);
+  // 31 January + 1 month is "31 February", which JavaScript reads as 3 March: step back to the
+  // last day of the month that was meant.
+  if (date.getUTCDate() !== from.getUTCDate()) date.setUTCDate(0);
   return date.toISOString();
+}
+
+/** The end of the period already paid on a plan larger than `planKey`. A trial cost nothing. */
+function largerPlanUntil(subscription: Subscription, planKey: string, now: Date): string | null {
+  if (subscription.state === "TRIALING") return null;
+  if (planRank(subscription.planKey) <= planRank(planKey)) return null;
+  return runningUntil(subscription, subscription.planKey, now);
+}
+
+/** `until`, plus the share of the running plan's period that this payment is worth. */
+function lengthened(subscription: Subscription, intent: PaymentIntent, until: string): string {
+  const price = findPrice(subscription.planKey, intent.currency, subscription.period);
+  if (!price || price.minor <= 0n) return until;
+  const from = new Date(until);
+  const period = Date.parse(periodEndFor(subscription.period, from)) - from.getTime();
+  const share = Number(intent.amountMinor) / Number(price.minor);
+  return new Date(from.getTime() + Math.round(period * share)).toISOString();
 }
 
 /** The end of the period this subscription is in, if it is still running on this plan. */

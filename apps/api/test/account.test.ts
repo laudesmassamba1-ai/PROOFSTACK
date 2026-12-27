@@ -22,6 +22,8 @@ interface Harness {
   close: () => Promise<void>;
   store: ReturnType<typeof createApp>["services"]["store"];
   outbox: () => Promise<{ status: string; kind: string; to: string }[]>;
+  /** What the link in the confirmation message does. The console asks for it. */
+  confirmEmail: (email: string) => Promise<unknown>;
 }
 
 async function bootstrap(env: Record<string, string | undefined> = {}): Promise<Harness> {
@@ -43,6 +45,11 @@ async function bootstrap(env: Record<string, string | undefined> = {}): Promise<
       await db.close();
     },
     store: built.services.store,
+    confirmEmail: (email) =>
+      db
+        .prepare("UPDATE users SET email_verified_at = ? WHERE email = ?")
+        .bind(new Date().toISOString(), email)
+        .run(),
     outbox: async () => {
       const rows = await db
         .prepare("SELECT status, kind, to_address FROM email_outbox ORDER BY created_at DESC")
@@ -323,6 +330,7 @@ describe("support status and reply", () => {
     });
     const { reference } = (await created.json()) as { reference: string };
     const cookie = await signUp(harness, "ops@example.com");
+    await harness.confirmEmail("ops@example.com");
     const replied = await harness.request(`/api/v1/admin/support/${reference}/reply`, {
       method: "POST",
       headers: { cookie },
@@ -351,6 +359,7 @@ describe("operator surface", () => {
 
   it("keeps the surface available to an explicit admin", async () => {
     const cookie = await signUp(harness, "ops@example.com");
+    await harness.confirmEmail("ops@example.com");
     const response = await harness.request("/api/account/delivery-status", {
       headers: { cookie },
     });

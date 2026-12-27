@@ -58,6 +58,13 @@ async function bootstrap(env: Record<string, string | undefined> = ENV): Promise
   return h;
 }
 
+/** What the link in the confirmation message does. The console asks for it. */
+const confirmEmail = (h: Harness, email: string) =>
+  h.services.db
+    .prepare("UPDATE users SET email_verified_at = ? WHERE email = ?")
+    .bind(new Date().toISOString(), email)
+    .run();
+
 describe("operations console", () => {
   let h: Harness;
   beforeEach(async () => {
@@ -66,6 +73,7 @@ describe("operations console", () => {
 
   it("requires a session and an allowlisted account", async () => {
     const owner = await h.signUp("owner@example.com");
+    await confirmEmail(h, "owner@example.com");
     const other = await h.signUp("other@example.com");
 
     const anonymous = await h.request("/api/v1/admin/overview");
@@ -93,6 +101,7 @@ describe("operations console", () => {
 
   it("reports the allowlist decision in the session payload without trusting the browser", async () => {
     const owner = await h.signUp("owner@example.com");
+    await confirmEmail(h, "owner@example.com");
     const other = await h.signUp("other@example.com");
 
     const ownerSession = (await (
@@ -117,6 +126,7 @@ describe("operations console", () => {
 
   it("shows credited payments and never selects credential hashes", async () => {
     const owner = await h.signUp("owner@example.com");
+    await confirmEmail(h, "owner@example.com");
     const project = await h.request(`/api/v1/projects?workspaceId=${owner.workspaceId}`, {
       method: "POST",
       cookie: owner.cookie,

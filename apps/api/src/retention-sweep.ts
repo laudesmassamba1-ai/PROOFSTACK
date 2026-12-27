@@ -49,10 +49,10 @@ export async function sweepExpired(services: Services): Promise<void> {
  * Ask the provider again about payments still open.
  *
  * A payer who closes the tab while the webhook is lost has paid and has nothing. This is
- * the pass that gives them their plan. It starts one minute after the checkout, so it
+ * the pass that gives them their plan. It starts `settleMs` after the checkout, so it
  * never races the page the payer is looking at.
  */
-export async function sweepOpenPayments(services: Services): Promise<number> {
+export async function sweepOpenPayments(services: Services, settleMs = 60_000): Promise<number> {
   const now = services.clock().getTime();
   const iso = (time: number) => new Date(time).toISOString();
   type Open = { id: string; workspace_id: string; plan_key: string; created_at: string };
@@ -67,7 +67,7 @@ export async function sweepOpenPayments(services: Services): Promise<number> {
       .bind(from, to, limit)
       .all<Open>();
 
-  const recent = await open(iso(now - RECENT_MS), iso(now - 60_000), RECENT_PER_PASS);
+  const recent = await open(iso(now - RECENT_MS), iso(now - settleMs), RECENT_PER_PASS);
   // Older ones take turns. Reading only the newest would never reach a payment that a
   // hundred abandoned checkouts came after.
   const oldest = iso(now - PAYMENT_WINDOW_MS);
@@ -122,7 +122,9 @@ export function requestPaymentSweep(services: Services): Promise<unknown> {
     }
     state.last = Date.now();
     state.next = null;
-    await sweepOpenPayments(services);
+    // The provider just said that somebody paid, maybe within the usual minute. Nobody pays in
+    // less than five seconds, so a checkout that has only just opened is still left alone.
+    await sweepOpenPayments(services, 5_000);
   };
   state.next = pass();
   return state.next;

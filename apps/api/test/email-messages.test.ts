@@ -47,6 +47,12 @@ async function signUp(email: string, headers: Record<string, string> = {}) {
     workspaceId: body.workspace.id,
   };
 }
+/** What the link in the confirmation message does. The console asks for it. */
+const confirmEmail = (email: string) =>
+  h.services.db
+    .prepare("UPDATE users SET email_verified_at = ? WHERE email = ?")
+    .bind(new Date().toISOString(), email)
+    .run();
 const signIn = (email: string, userAgent: string, password = PASSWORD) =>
   h.request("/api/auth/sign-in/email", {
     method: "POST",
@@ -295,6 +301,7 @@ describe("team and support", () => {
     expect(later.filter((mail) => mail.to === "client@example.test")).toHaveLength(3);
 
     const boss = await signUp("boss@example.test");
+    await confirmEmail("boss@example.test");
     await mails(9);
     const reply = await h.request(`/api/v1/admin/support/${reference}/reply`, {
       method: "POST",
@@ -326,6 +333,7 @@ describe("the console", () => {
   it("lists, filters, sends a failure again once, and sends a test to oneself", async () => {
     box.script.push("ok", "550 mailbox full");
     const boss = await signUp("boss@example.test");
+    await confirmEmail("boss@example.test");
     await mails(1);
     await h.services.email.send({
       to: "lost@example.test",
