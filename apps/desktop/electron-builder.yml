@@ -14,6 +14,7 @@ files:
   - main.cjs
   - preload.cjs
   - src/**/*.cjs
+  - src/fonts/*.woff2
   - package.json
   - build/icon.png
 

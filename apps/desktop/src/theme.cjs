@@ -1,51 +1,49 @@
 /**
- * The site's design language, for the pages the desktop renders itself.
+ * The look of the pages the desktop draws itself, before the interface is loaded.
  *
- * Single source: apps/cli packages these same tokens in app-page.ts. Kept as a tiny CJS
- * module because the desktop's pages are CommonJS; the values are copied verbatim from
- * apps/web/src/styles/global.css ([data-theme="dark"]), so the window and the site agree on
- * what a surface, a line and an accent look like. If one changes, change both — a test
- * asserts the palette markers stay in sync.
+ * Values copied from the workspace (`--ws-*` in apps/web/src/styles/studio.css), so opening
+ * the app does not look like passing through another product. A test keeps them in step.
  */
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
 
-const pageCss = `
+let font = "";
+try {
+  const data = readFileSync(join(__dirname, "fonts", "instrument-sans.woff2")).toString("base64");
+  font = `@font-face{font-family:"Instrument Sans";font-weight:400 700;src:url(data:font/woff2;base64,${data}) format("woff2")}`;
+} catch {
+  // The system font is a correct fallback.
+}
+
+const pageCss = `${font}
 :root{
-  /* The site's dark palette, verbatim. */
-  --paper:#0a0a0b;--paper-raised:#141412;--surface-alt:#1d1d1a;--ink:#f3f0e8;--ink-soft:#b8b3a8;
-  --rule:rgba(243,240,232,.14);--accent:#e4381f;--warning:#e9b45a;--danger:#f07884;
-  --font-sans:"Geist Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-display:"Bricolage Grotesque Variable","Geist Variable",ui-sans-serif,sans-serif;
-  --font-mono:"JetBrains Mono Variable",ui-monospace,"SFMono-Regular",Menlo,monospace;
-  /* Motion tokens: quick feedback, measured movement, one entrance curve. */
-  --m-fast:120ms;--m-base:220ms;--m-slow:420ms;--m-ease:cubic-bezier(.22,.61,.21,1);--m-rise:cubic-bezier(.16,1,.3,1);
-  --r-sm:6px;--r:10px;--r-lg:16px;
+  --bg:#0d0e0d;--raised:#151715;--control:#1d201d;--hover:#282c28;
+  --line:rgb(238 240 236 / 9%);--line-strong:rgb(238 240 236 / 20%);
+  --text:#f1f3ef;--soft:#b4bab1;--red:#b3120f;--hot:#ff7a64;--good:#7fd0a0;
+  --out:cubic-bezier(.23,1,.32,1);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 var(--font-sans);-webkit-font-smoothing:antialiased}
-::selection{background:rgba(228,56,31,.3)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
-button{cursor:pointer;font:inherit;color:var(--ink);background:var(--paper-raised);border:1px solid var(--rule);border-radius:var(--r);padding:8px 14px;
-  transition:background var(--m-fast) var(--m-ease),border-color var(--m-fast) var(--m-ease),transform var(--m-fast) var(--m-ease),box-shadow var(--m-base) var(--m-ease)}
-button:hover{background:var(--surface-alt);transform:translateY(-1px)}
-button:active{transform:translateY(0)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#f3f0e8;font-weight:600}
-button.primary:hover{box-shadow:0 6px 22px rgba(5,7,8,.5);background:#c72f19}
-button.ghost{background:transparent;border-color:transparent;color:var(--ink-soft)}
-button.ghost:hover{color:var(--ink);background:var(--surface-alt)}
-button.danger{border-color:rgba(240,120,132,.5);color:var(--danger)}
-button.danger:hover{background:rgba(240,120,132,.1)}
-textarea,input{font:inherit;color:var(--ink);background:var(--paper-raised);border:1px solid var(--rule);border-radius:var(--r);padding:12px 14px;
-  transition:border-color var(--m-base) var(--m-ease),box-shadow var(--m-base) var(--m-ease)}
-textarea:focus,input:focus{outline:none;border-color:rgba(228,56,31,.6);box-shadow:0 0 0 3px rgba(228,56,31,.16)}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:var(--surface-alt);border-radius:8px;border:2px solid var(--paper)}
-::-webkit-scrollbar-thumb:hover{background:rgba(243,240,232,.2)}
-@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Instrument Sans",ui-sans-serif,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0s !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
 `;
 
-module.exports = { pageCss };
+/** The five module shapes, as in apps/web/src/components/brand/ModuleShape.tsx. */
+const SHAPES = [
+  "M50 6a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z",
+  "M6 94V50a44 44 0 0 1 88 0v44H68V50a18 18 0 0 0-36 0v44Z",
+  "M8 92V8a84 84 0 0 1 84 84Z",
+  "M50 10 96 90H4Z",
+  "M4 34h92v32H4Z",
+];
+const shape = (index) =>
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SHAPES[index]}"/></svg>`;
+
+/** The word logo, as in apps/web/public/brand/word-dark.svg. */
+const WORD = `<svg class="word" viewBox="0 0 807 108" role="img" aria-label="PROOFCORE"><path d="M0 0h24v100h-24zM28 0h8a32 32 0 0 1 0 64h-8z"/><path transform="translate(77)" d="M0 0h24v100h-24zM28 0h8a32 32 0 0 1 0 64h-8zM28 68a42 32 0 0 1 42 32h-42z"/><path transform="translate(156)" d="M50 0a50 50 0 0 1 0 100a50 50 0 0 1 0 -100z"/><path transform="translate(265)" d="M50 0a50 50 0 0 1 0 100a50 50 0 0 1 0 -100z"/><path transform="translate(374)" d="M0 0h24v100h-24zM28 0h36v24h-36zM28 38h28v24h-28z"/><path transform="translate(447)" d="M50 0a50 50 0 0 0 0 100zM54 .16a50 50 0 0 1 37.5 22.1L54 40zM54 99.84a50 50 0 0 0 37.5 -22.1L54 60z"/><path transform="translate(547) scale(0.4808) translate(-16 -16)" d="M112 128V223.69A104 104 0 0 1 16.31 128ZM112 112V16.31A104 104 0 0 0 16.31 112ZM128 112V16.31A104 104 0 0 1 223.69 112ZM128 128L166 240L184 184L240 166Z"/><path transform="translate(664)" d="M0 0h24v100h-24zM28 0h8a32 32 0 0 1 0 64h-8zM28 68a42 32 0 0 1 42 32h-42z"/><path transform="translate(743)" d="M0 0h24v100h-24zM28 0h36v24h-36zM28 38h30v24h-30zM28 76h36v24h-36z"/></svg>`;
+
+module.exports = { pageCss, SHAPES, WORD, shape };

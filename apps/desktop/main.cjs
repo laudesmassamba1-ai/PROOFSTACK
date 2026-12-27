@@ -39,6 +39,8 @@ const { evaluateAccess, normalizeStoredSession } = require("./src/access.cjs");
 const { createStore } = require("./src/store.cjs");
 const { loginPageHtml } = require("./src/login-page.cjs");
 const { signInWithCredentials } = require("./src/sign-in.cjs");
+const { signInWithBrowser } = require("./src/browser-sign-in.cjs");
+const { isEngineUrl, isExternalUrl, sameServer } = require("./src/links.cjs");
 const { splashPageHtml } = require("./src/splash-page.cjs");
 const { createBrowserHost } = require("./src/browser.cjs");
 
@@ -50,17 +52,13 @@ const SMOKE = process.env.PROOFCORE_SMOKE === "1";
 // DevToolsActivePort, then handed to the sidecar through PROOFCORE_NATIVE_CDP_FILE.
 app.commandLine.appendSwitch("remote-debugging-port", "0");
 app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
-const SITE_API =
-  process.env.PROOFCORE_API_URL ?? "https://proofcore-api.laudesmassamba1.workers.dev";
+const SITE_API = process.env.PROOFCORE_API_URL ?? "https://proofcore.online";
 /**
  * The public web origin. It used to be hardcoded to the old Vercel deployment, so
  * "open site" kept sending people to a stale host after a rename. One env var, read at
  * startup, keeps every link in the window pointing at the same place.
  */
-const SITE_WEB = (process.env.PROOFCORE_WEB_URL ?? "https://proofstack-iota.vercel.app").replace(
-  /\/+$/,
-  ""
-);
+const SITE_WEB = (process.env.PROOFCORE_WEB_URL ?? "https://proofcore.online").replace(/\/+$/, "");
 
 /** One window, one sidecar: a second launch focuses the first instead of starting another. */
 if (!SMOKE && !app.requestSingleInstanceLock()) {
@@ -199,7 +197,7 @@ function showSplash() {
     show: false,
     center: true,
     skipTaskbar: true,
-    backgroundColor: "#0b0d10",
+    backgroundColor: "#0d0e0d",
     title: "PROOFCORE",
   });
   splashWindow = window;
@@ -237,13 +235,22 @@ function exitSmoke(code) {
   sidecar.kill();
 }
 
-/** A free port on the loopback interface, chosen by the OS rather than guessed. */
-function freePort() {
+/**
+ * The engine's port: always the same one when it is free.
+ *
+ * The browser keeps the theme, the consent and every preference per address, port included.
+ * A new port at each launch made the app forget them all every time.
+ */
+const USUAL_PORT = 47317;
+function freePort(wanted = USUAL_PORT) {
   return new Promise((resolve, reject) => {
     const server = createNetServer();
     server.unref();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.on("error", (error) => {
+      if (wanted === 0) reject(error);
+      else freePort(0).then(resolve, reject);
+    });
+    server.listen(wanted, "127.0.0.1", () => {
       const { port } = server.address();
       server.close(() => resolve(port));
     });
@@ -461,11 +468,20 @@ async function gate() {
   store = createStore({ dir: app.getPath("userData"), safeStorage });
   let session = store.load();
   let importedFromCli = false;
+  // A session belongs to the server that issued it. One kept from the previous address
+  // used to open the window on an engine that was signed out.
+  let movedServer = false;
+  if (session && !session.error && !sameServer(session.apiUrl ?? SITE_API, SITE_API)) {
+    movedServer = true;
+    session = null;
+  }
 
   if (!session || session.error) {
     const fromCli = readCliSession();
     const normalized = normalizeStoredSession(fromCli, SITE_API);
-    if (normalized) {
+    if (normalized && !sameServer(normalized.apiUrl, SITE_API)) {
+      movedServer = true;
+    } else if (normalized) {
       // Stored with the apiUrl the verification probe needs: a CLI session imported
       // without one could never be re-confirmed and would age out on the grace clock.
       store.save(normalized);
@@ -487,6 +503,7 @@ async function gate() {
       revoked: probe.revoked,
       graceDays: Number(process.env.PROOFCORE_OFFLINE_GRACE_DAYS ?? 7),
     }),
+    ...(movedServer && !session ? { reason: "server-changed" } : {}),
     source: importedFromCli ? "cli" : "vault",
     vault: store.mode,
     checkedAt: new Date().toISOString(),
@@ -501,8 +518,8 @@ function showLoginWindow(state) {
     return;
   }
   loginWindow = new BrowserWindow({
-    width: 600,
-    height: 620,
+    width: 820,
+    height: 600,
     resizable: false,
     maximizable: false,
     // This window can appear before the local engine exists, so it cannot use the app's
@@ -510,7 +527,7 @@ function showLoginWindow(state) {
     // here: it can always be moved and closed, even when the network is down.
     frame: true,
     center: true,
-    backgroundColor: "#0b0d10",
+    backgroundColor: "#0d0e0d",
     title: "PROOFCORE · connexion",
     icon: join(__dirname, "build", "icon.png"),
     autoHideMenuBar: true,
@@ -560,9 +577,41 @@ async function signIn(credentials = {}) {
   }
   const direct = await signInWithCredentials({ apiUrl: SITE_API, email, password });
   if (!direct.ok) return { allowed: false, detail: direct.detail };
-  saveCliSession(direct.session);
-  store?.save(direct.session);
-  log(`signed in as ${direct.session.email}`);
+  return openWithSession(direct.session);
+}
+
+/** The person's browser approves; a new attempt or "Annuler" ends the previous one. */
+let browserAttempt = 0;
+async function signInFromBrowser() {
+  browserAttempt += 1;
+  const attempt = browserAttempt;
+  const result = await signInWithBrowser({
+    apiUrl: SITE_API,
+    cancelled: () => attempt !== browserAttempt || !loginWindow,
+    onCode: (grant) => {
+      if (!loginWindow || loginWindow.isDestroyed()) return;
+      loginWindow.webContents.send("proofcore:login-code", grant);
+      if (isExternalUrl(grant.url)) shell.openExternal(grant.url);
+    },
+  });
+  if (!result.ok) return { allowed: false, detail: result.detail };
+  return openWithSession(result.session);
+}
+
+/** Everything the window needs, in the same order whether the person just signed in or not. */
+async function openWorkspace() {
+  await startBrowserBridge().catch((error) => {
+    log(`native bridge failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
+  const { port, url } = await startSidecar();
+  await createWindow(port, url);
+  setupAppUpdates();
+}
+
+async function openWithSession(session) {
+  saveCliSession(session);
+  store?.save(session);
+  log("signed in");
 
   const state = await gate();
   if (!state.allowed) return state;
@@ -571,8 +620,7 @@ async function signIn(credentials = {}) {
   // sign-in exit the process before the sidecar had started.
   if (!mainWindow) {
     try {
-      const { port, url } = await startSidecar();
-      await createWindow(port, url);
+      await openWorkspace();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       dialog.showErrorBox("PROOFCORE", message);
@@ -600,9 +648,10 @@ async function signIn(credentials = {}) {
  * Same host as the API the app already talks to. `PROOFCORE_API_URL` exists for a
  * self-hosted deployment; the default is the public one.
  */
-const UPDATE_FEED_BASE = (
-  process.env.PROOFCORE_API_URL ?? "https://proofcore-api.laudesmassamba1.workers.dev"
-).replace(/\/+$/, "");
+const UPDATE_FEED_BASE = (process.env.PROOFCORE_API_URL ?? "https://proofcore.online").replace(
+  /\/+$/,
+  ""
+);
 
 function setupAppUpdates() {
   if (!app.isPackaged || SMOKE || process.env.PROOFCORE_NO_UPDATE === "1") return;
@@ -709,7 +758,7 @@ async function createWindow(port, url) {
     height,
     minWidth: 820,
     minHeight: 600,
-    backgroundColor: "#f3f0e8",
+    backgroundColor: "#0d0e0d",
     show: false,
     center: true,
     frame: false,
@@ -738,19 +787,18 @@ async function createWindow(port, url) {
   // a documentation link, a payment page. Opening them inside the app would hide the URL
   // bar from someone who needs to check it.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(`http://127.0.0.1:${port}`)) return { action: "allow" };
-    shell.openExternal(url);
+    if (isEngineUrl(url, port)) return { action: "allow" };
+    if (isExternalUrl(url)) shell.openExternal(url);
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(`http://127.0.0.1:${port}`)) {
+    if (!isEngineUrl(url, port)) {
       event.preventDefault();
-      shell.openExternal(url);
+      if (isExternalUrl(url)) shell.openExternal(url);
     }
   });
 
-  // The local engine listens on a fresh port at every launch. The per-run cookie is
-  // scoped to 127.0.0.1 and *not* to the port, so Electron happily restores the token
+  // The engine's token is new at every launch. The per-run cookie is scoped to 127.0.0.1 and *not* to the port, so Electron happily restores the token
   // from the previous run; that token no longer matches the new sidecar and every API
   // call answers 401. Drop only our cookie before navigating, then let the one-time URL
   // set the current token.
@@ -785,6 +833,11 @@ async function createWindow(port, url) {
 /** Preferences that the window legitimately needs: where the engine listens, and versions. */
 ipcMain.handle("proofcore:state", () => accessState);
 ipcMain.handle("proofcore:login", (_event, credentials) => signIn(credentials));
+ipcMain.handle("proofcore:login-browser", () => signInFromBrowser());
+ipcMain.handle("proofcore:login-cancel", () => {
+  browserAttempt += 1;
+  return true;
+});
 ipcMain.handle("proofcore:session-updated", async () => {
   const normalized = normalizeStoredSession(readCliSession(), SITE_API);
   if (normalized) store.save(normalized);
@@ -936,12 +989,7 @@ app.whenReady().then(async () => {
       showLoginWindow(state);
       return;
     }
-    await startBrowserBridge().catch((error) => {
-      log(`native bridge failed: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    const { port, url } = await startSidecar();
-    await createWindow(port, url);
-    setupAppUpdates();
+    await openWorkspace();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (SMOKE) {
