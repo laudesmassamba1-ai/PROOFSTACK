@@ -464,6 +464,15 @@ export async function sendSmtp(config: SmtpConfig, message: SmtpMessage): Promis
   }
 }
 
+/**
+ * Who writes when no sender is configured: the mailbox that signs in, which its own server
+ * always accepts. `noreply@localhost` stood here, and every mail server refused it.
+ */
+function defaultSender(user: string | undefined): string {
+  const mailbox = user && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(user) ? user : undefined;
+  return `PROOFCORE <${mailbox ?? "support@proofcore.online"}>`;
+}
+
 /** Reads the SMTP settings a deployment provides, or null when it provides none. */
 export function smtpConfigFromEnv(env: {
   SMTP_HOST?: string;
@@ -479,12 +488,13 @@ export function smtpConfigFromEnv(env: {
   if (!host) return null;
   const port = Number(env.SMTP_PORT?.trim() || "587");
   const secure = env.SMTP_SECURE?.trim() === "true" || port === 465;
-  const from = (env.SMTP_FROM ?? env.MAIL_FROM)?.trim() || "PROOFCORE <noreply@localhost>";
+  const user = env.SMTP_USER?.trim();
+  const from = env.SMTP_FROM?.trim() || env.MAIL_FROM?.trim() || defaultSender(user);
   return {
     host,
     port: Number.isFinite(port) ? port : 587,
     secure,
-    ...(env.SMTP_USER?.trim() ? { user: env.SMTP_USER.trim() } : {}),
+    ...(user ? { user } : {}),
     ...(env.SMTP_PASS ? { pass: env.SMTP_PASS } : {}),
     ...(env.SMTP_HELO?.trim() ? { helo: env.SMTP_HELO.trim() } : {}),
     from,

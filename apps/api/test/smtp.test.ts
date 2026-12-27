@@ -323,6 +323,28 @@ describe("SMTP transport", () => {
     expect(parsed?.allowInsecure).toBe(false);
   });
 
+  it("writes from the mailbox that signs in when no sender is configured", () => {
+    // Production had both empty: every message left as noreply@localhost and was refused.
+    const settings = { SMTP_HOST: "mail.example.test", SMTP_FROM: "", MAIL_FROM: "" };
+    expect(smtpConfigFromEnv({ ...settings, SMTP_USER: "hello@example.test" })?.from).toBe(
+      "PROOFCORE <hello@example.test>"
+    );
+    // A login that is not an address cannot be a sender.
+    expect(smtpConfigFromEnv({ ...settings, SMTP_USER: "relay-login" })?.from).toBe(
+      "PROOFCORE <support@proofcore.online>"
+    );
+    expect(smtpConfigFromEnv(settings)?.from).toBe("PROOFCORE <support@proofcore.online>");
+  });
+
+  it("does not let an empty SMTP_FROM hide MAIL_FROM", () => {
+    const parsed = smtpConfigFromEnv({
+      SMTP_HOST: "mail.example.test",
+      SMTP_FROM: "",
+      MAIL_FROM: "PROOFCORE <hello@example.test>",
+    });
+    expect(parsed?.from).toBe("PROOFCORE <hello@example.test>");
+  });
+
   it("treats port 465 as implicit TLS even without SMTP_SECURE", () => {
     const parsed = smtpConfigFromEnv({ SMTP_HOST: "mail.example.test", SMTP_PORT: "465" });
     expect(parsed?.secure).toBe(true);
