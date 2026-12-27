@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { useI18n } from "../i18n/index.js";
-import { ApiError, apiFetch, clearApiCache, postJson } from "./api.js";
+import { ApiError, apiFetch, claimApiCache, clearApiCache, postJson } from "./api.js";
 import { setHapticsEnabled } from "./haptics.js";
 
 /**
@@ -77,6 +77,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   statusRef.current = status;
 
   const apply = useCallback((payload: SessionPayload) => {
+    claimApiCache(payload.user?.id ?? null, payload);
     setUser(payload.user);
     const list = payload.workspaces ?? [];
     setWorkspaces(list);

@@ -8,29 +8,22 @@
  */
 import { browsers } from "@proofcore/adapter-browser";
 import type { PageRenderer, VisitPage } from "@proofcore/core";
+import { adaptiveLimit, browserLimits } from "./browser-capacity.js";
+import { Places } from "./places.js";
 import { createSessionRenderer, reachable } from "./session-renderer.js";
 
 type LocalPage = Awaited<ReturnType<typeof browsers.open>>["page"];
 
 /**
- * How many customers' sessions this machine's Chromium serves at once. Each one is a tab
- * with its own memory; past this number a scan waits its turn instead of slowing them all.
+ * The customers' sessions this machine's Chromium serves at once. Each one is a few tabs with
+ * their own memory: past what the machine can carry, a scan waits its turn instead of slowing
+ * them all.
  */
-const MAX_SESSIONS = Math.max(1, Number(process.env.SCAN_BROWSER_SESSIONS ?? 3));
-let openSessions = 0;
-const waiting: (() => void)[] = [];
-
-async function takeSlot(): Promise<() => void> {
-  if (openSessions >= MAX_SESSIONS) await new Promise<void>((resolve) => waiting.push(resolve));
-  openSessions += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    openSessions -= 1;
-    waiting.shift()?.();
-  };
-}
+export const browserPlaces: Places & { limit: () => number } = (() => {
+  const limit: () => number = adaptiveLimit(browserLimits(), () => places.taken);
+  const places: Places = new Places(limit);
+  return Object.assign(places, { limit });
+})();
 
 /** The gestures of a visit, on this machine's Chromium. */
 async function visitPage(page: LocalPage, allowPrivate: boolean): Promise<VisitPage> {
@@ -111,24 +104,45 @@ const chromium = {
 export const localRenderer: PageRenderer = {
   ...createSessionRenderer(chromium),
   async session() {
-    let release: (() => void) | null = await takeSlot();
-    const own = createSessionRenderer(chromium);
+    let place: Promise<() => void> | null = null;
+    let returning = false;
+    const free = async () => {
+      const held = place;
+      place = null;
+      (await held?.catch(() => null))?.();
+    };
+    // The place is taken with the first tab, not with the session: a site that does not
+    // answer, or a page that needs no browser, never makes anyone wait for one.
+    const own = createSessionRenderer({
+      ...chromium,
+      async open(sessionOf?: string) {
+        place ??= browserPlaces.take({ returning });
+        try {
+          await place;
+        } catch (error) {
+          place = null;
+          throw error;
+        }
+        return chromium.open(sessionOf);
+      },
+    });
     return {
       ...own,
       async pause() {
         await own.close();
-        release?.();
-        release = null;
+        // Whoever was already being served does not start again at the end of the line.
+        returning = true;
+        await free();
       },
       async resume() {
-        release ??= await takeSlot();
+        place ??= browserPlaces.take({ returning });
+        await place;
       },
       async close() {
         try {
           await own.close();
         } finally {
-          release?.();
-          release = null;
+          await free();
         }
       },
     };

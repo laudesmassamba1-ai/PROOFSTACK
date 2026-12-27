@@ -62,3 +62,6 @@ anti-ai-design-main/
 
 # Local editor/agent config: contains machine-specific absolute paths, not source.
 .perch/
+
+# Fichiers de clients OAuth téléchargés chez Google : ils contiennent un secret.
+client_secret*.json

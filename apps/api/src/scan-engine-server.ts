@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { runLocalScenario } from "./local-browser.js";
 import { createLocalBrowserAgent } from "./local-browser-agent.js";
-import { localRenderer } from "./local-renderer.js";
+import { browserPlaces, localRenderer } from "./local-renderer.js";
 import { createPublicFetch, startPublicProxy } from "./public-network.js";
 import { scanEngine } from "./scan-engine.js";
 
@@ -19,6 +19,7 @@ async function main(): Promise<void> {
     secret,
     network: createPublicFetch(),
     renderer: localRenderer,
+    browsers: browserPlaces.limit,
     agent: createLocalBrowserAgent(),
     scenario: runLocalScenario,
   });

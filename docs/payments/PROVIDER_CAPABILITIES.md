@@ -5,7 +5,7 @@ This document describes the capabilities of the SasPay payment provider integrat
 1. Provider identity
 
 - Provider: saspay
-- Display name: SasPay (live) / SasPay (test) depending on API key used
+- Display name: SasPay (live) / SasPay (test), depending on the base URL in use
 - API version: 1.0.0 (live) / 1.0.0 (sandbox as applicable)
 
 2. Core capabilities
@@ -18,7 +18,7 @@ This document describes the capabilities of the SasPay payment provider integrat
 - payouts: true
 - webhooks: true
 - webhookSignatureScheme: saspay-hmac-sha256-v1
-- currencies: XOF, XAF
+- currencies: XOF, XAF (mobile money); USD (card only)
 - countries: BJ, CG, CI, SN, TG, ML, NE, CM, GA, CF
 - networks: [] (empty in live, may include networks in test environments)
 - rateLimitPerMinute: 300
@@ -45,6 +45,8 @@ This document describes the capabilities of the SasPay payment provider integrat
 
 - No refunds endpoint is exposed; refunds are not supported by the provider endpoints and should be handled via administrative processes if needed.
 - Recurring billing is not supported by the provider and is implemented at the application layer through prepaid periods and manual renewals.
-- For production deployments, replace the sandbox API key with a live key and switch base URLs accordingly.
+- The base URL decides whether money moves, not the key prefix (SasPay "Sandbox" page, read 2026-12-27): `sandbox-api.saspay.me/api/v1` is the test environment and `api.saspay.me/api/v1` charges for real, even with an `sk_test_` key. Leave `SASPAY_BASE_URL` empty: the adapter derives it from the key. An `sk_test_` key pointed at the live host is treated as live, so the sales gate applies to it.
+- For production, replace both the sandbox key and the sandbox webhook secret with the live ones. The two environments do not share them.
+- SasPay retries a webhook up to 5 times (at once, then +30 s, +5 min, +30 min, +2 h). An unpaid or lost event is recovered by the scheduled sweep, which reads `GET /payments/{payment_id}/verify/`.
 
 This document is intended to stay synchronized with the actual implementation in the repository. If the provider capabilities change, update this document accordingly.

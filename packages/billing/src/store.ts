@@ -8,6 +8,9 @@ import type {
   Subscription,
 } from "./records.js";
 
+/** A claim held longer than this belongs to a process that died: the event is free again. */
+export const WEBHOOK_CLAIM_MS = 2 * 60_000;
+
 /**
  * Persistence boundary for billing.
  *
@@ -174,7 +177,10 @@ export class MemoryBillingStore implements BillingStore {
       this.webhooks.set(key, structuredClone({ ...record, processingState: "RECEIVED" }));
       return true;
     }
-    if (existing.processingState !== "FAILED_RETRYABLE") return false;
+    const abandoned =
+      existing.processingState === "RECEIVED" &&
+      Date.parse(record.receivedAt) - Date.parse(existing.receivedAt) > WEBHOOK_CLAIM_MS;
+    if (existing.processingState !== "FAILED_RETRYABLE" && !abandoned) return false;
     this.webhooks.set(
       key,
       structuredClone({

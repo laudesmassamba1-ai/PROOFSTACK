@@ -119,10 +119,24 @@ async function main(): Promise<void> {
   });
   app.use("*", serveStatic({ root: relativeRoot, index: "index.html" }));
 
+  // The shell is part of the image: read once, then served from memory. Signed-in visitors
+  // bypass nginx's cache, so each of their pages reached the disk.
+  let shell: Uint8Array<ArrayBuffer> | null = null;
+  const readShell = async () => {
+    const index = join(STATIC_ROOT, "index.html");
+    if (!shell && existsSync(index)) shell = new Uint8Array(await readFile(index));
+    return shell;
+  };
+
   // History fallback + explicit misses.
   app.get("*", async (c) => {
     const url = new URL(c.req.url);
-    const pathname = normalize(decodeURIComponent(url.pathname));
+    let pathname: string;
+    try {
+      pathname = normalize(decodeURIComponent(url.pathname));
+    } catch {
+      return c.text("Adresse illisible.", 400);
+    }
 
     if (FORBIDDEN.some((needle) => pathname.includes(needle))) {
       return c.text("Interdit.", 403);
@@ -135,12 +149,9 @@ async function main(): Promise<void> {
     if (ASSET_PATTERN.test(pathname)) {
       return c.text("Ressource introuvable.", 404);
     }
-    const index = join(STATIC_ROOT, "index.html");
-    if (!existsSync(index)) {
-      return c.text("Interface absente — build du web manquant.", 503);
-    }
-    const html = await readFile(index);
-    return c.body(new Uint8Array(html), 200, {
+    const html = await readShell();
+    if (!html) return c.text("Interface absente — build du web manquant.", 503);
+    return c.body(html, 200, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-cache",
       "content-security-policy": WEB_CSP,

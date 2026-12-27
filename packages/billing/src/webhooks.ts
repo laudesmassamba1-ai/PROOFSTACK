@@ -18,6 +18,9 @@ import type { BillingStore } from "./store.js";
  * comes from verify, so a late PAID after an already-verified SUCCESS changes nothing.
  */
 
+/** Event families of the provider's catalogue that never concern a customer's payment. */
+const NOT_A_CUSTOMER_PAYMENT = /^(webhook|settlement|wallet_transfer)\./;
+
 export interface WebhookOutcome {
   status: 200 | 400 | 404 | 410;
   body: {
@@ -73,6 +76,20 @@ export class WebhookProcessor {
       return {
         status: 200,
         body: { ok: true, eventId: event.eventId, duplicate: true, result: "already_processed" },
+      };
+    }
+
+    if (NOT_A_CUSTOMER_PAYMENT.test(event.type)) {
+      // The dashboard's test event, our own payouts and wallet transfers. Nothing to credit,
+      // and any answer but 200 would make the provider retry them and report a broken URL.
+      await this.store.saveWebhook({
+        ...record,
+        processingState: "PROCESSED",
+        processedAt: iso(now),
+      });
+      return {
+        status: 200,
+        body: { ok: true, eventId: event.eventId, result: "ignored_event_type" },
       };
     }
 

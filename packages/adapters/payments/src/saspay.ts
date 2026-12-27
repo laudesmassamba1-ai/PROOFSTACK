@@ -36,6 +36,17 @@ import { verifyHmacWebhook } from "./sandbox.js";
 export const SASPAY_SANDBOX_BASE = "https://sandbox-api.saspay.me/api/v1";
 export const SASPAY_LIVE_BASE = "https://api.saspay.me/api/v1";
 
+/**
+ * SasPay decides between test and real money by the address called, not by the key: their
+ * documentation warns that a `sk_test_` key sent to `api.saspay.me` processes a real payment.
+ */
+function movesRealMoney(apiKey: string, baseUrl: string): boolean {
+  const host = new URL(baseUrl).host;
+  if (host === new URL(SASPAY_LIVE_BASE).host) return true;
+  if (host === new URL(SASPAY_SANDBOX_BASE).host) return false;
+  return !apiKey.startsWith("sk_test_");
+}
+
 export interface SasPayConfig {
   /** sk_test_… in development, sk_live_… in production. Read from the environment. */
   apiKey: string;
@@ -58,6 +69,12 @@ export const CARD_NETWORK = "card";
 export const CARD_COUNTRY = "XX";
 const CARD_PHONE = "+10000000000";
 
+/**
+ * Wallets confirmed with a code received after the push (`/confirm-otp/`). SasPay's own page
+ * asks for it, so these payments open there instead of waiting for a code nobody can enter.
+ */
+const CODE_AFTER_PUSH = /^(wizall|coris)_/;
+
 export class SasPayProvider implements PaymentProvider {
   private readonly apiKey: string;
   private readonly webhookSecret: string;
@@ -65,6 +82,7 @@ export class SasPayProvider implements PaymentProvider {
   private readonly fetchImpl: typeof fetch;
   private readonly feeChargeMode: "ADD_ON" | "DEDUCTED";
   private readonly timeoutMs: number;
+  private readonly live: boolean;
 
   constructor(config: SasPayConfig) {
     if (!config.apiKey) {
@@ -87,17 +105,18 @@ export class SasPayProvider implements PaymentProvider {
       config.baseUrl ??
       (config.apiKey.startsWith("sk_test_") ? SASPAY_SANDBOX_BASE : SASPAY_LIVE_BASE)
     ).replace(/\/+$/, "");
+    this.live = movesRealMoney(config.apiKey, this.baseUrl);
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.feeChargeMode = config.feeChargeMode ?? "ADD_ON";
     this.timeoutMs = config.requestTimeoutMs ?? 15_000;
   }
 
   getCapabilities(): PaymentCapabilities {
-    const key = this.apiKey.startsWith("sk_test_") ? "test" : "live";
+    const key = this.live ? "live" : "test";
     return {
       provider: "saspay",
       displayName: `SasPay (${key})`,
-      live: key === "live",
+      live: this.live,
       automatedRecurring: false,
       hostedCheckout: true,
       pushToPhone: true,
@@ -127,64 +146,76 @@ export class SasPayProvider implements PaymentProvider {
   async createCheckout(
     input: CheckoutInput & { flow: "hosted" | "push" }
   ): Promise<CheckoutResult> {
-    const amount = input.amount.toProviderDecimal();
-    if (input.flow === "push") {
-      if (!input.push) {
-        throw new ProofCoreError({
-          message: "softpay requires country and network",
-          category: "VALIDATION",
-          code: "saspay_push_incomplete",
-        });
+    if (input.flow === "push" && input.push && !CODE_AFTER_PUSH.test(input.push.network)) {
+      try {
+        return await this.pushPayment(input);
+      } catch (error) {
+        // Orange Money in Côte d'Ivoire and Burkina Faso wants a code typed before the
+        // payment. Nothing was opened: SasPay's page explains the code and collects it.
+        if (!(error instanceof PaymentProviderError) || error.code !== "prepayment_otp_missing")
+          throw error;
       }
-      const [firstName, ...rest] = input.customer.name.trim().split(/\s+/);
-      const body = {
-        amount,
-        currency: input.amount.currency,
-        country: input.push.country,
-        network: input.push.network,
-        description: input.description,
-        fee_charge_mode: this.feeChargeMode,
-        // Optional for a wallet, mandatory for a card (422 without it).
-        ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
-        customer: {
-          email: input.customer.email,
-          first_name: firstName ?? input.customer.name,
-          last_name: rest.join(" ") || firstName || "—",
-          phone: input.customer.phone ?? (input.push.network === CARD_NETWORK ? CARD_PHONE : ""),
-        },
-        metadata: input.metadata,
-      };
-      const data = (await this.request(
-        "POST",
-        "/payments/softpay/",
-        body,
-        input.idempotencyKey
-      )) as {
-        id: string;
-        status?: string;
-        checkout_url?: string | null;
-      };
-      return {
-        providerReference: data.id,
-        flow: "push",
-        state: mapPaymentStatus(data.status ?? "PENDING"),
-        ...(data.checkout_url ? { checkoutUrl: data.checkout_url } : {}),
-        ...(data.checkout_url
-          ? {
-              instructions:
-                "A payment page was returned: the payer must complete it before any charge happens.",
-            }
-          : { instructions: "A push was sent to the payer's phone. Confirm it on the device." }),
-        providerStatus: data.status ?? "PENDING",
-      };
     }
+    return input.flow === "push" && !input.push
+      ? this.pushPayment(input)
+      : this.hostedSession(input);
+  }
 
+  private async pushPayment(input: CheckoutInput): Promise<CheckoutResult> {
+    const amount = input.amount.toProviderDecimal();
+    if (!input.push) {
+      throw new ProofCoreError({
+        message: "softpay requires country and network",
+        category: "VALIDATION",
+        code: "saspay_push_incomplete",
+      });
+    }
+    const [firstName, ...rest] = input.customer.name.trim().split(/\s+/);
     const body = {
       amount,
+      currency: input.amount.currency,
+      country: input.push.country,
+      network: input.push.network,
+      description: input.description,
+      fee_charge_mode: this.feeChargeMode,
+      // Optional for a wallet, mandatory for a card (422 without it).
+      ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
+      customer: {
+        email: input.customer.email,
+        first_name: firstName ?? input.customer.name,
+        last_name: rest.join(" ") || firstName || "—",
+        phone: input.customer.phone ?? (input.push.network === CARD_NETWORK ? CARD_PHONE : ""),
+      },
+      metadata: input.metadata,
+    };
+    const data = (await this.request("POST", "/payments/softpay/", body, input.idempotencyKey)) as {
+      id: string;
+      status?: string;
+      checkout_url?: string | null;
+    };
+    return {
+      providerReference: data.id,
+      flow: "push",
+      state: mapPaymentStatus(data.status ?? "PENDING"),
+      ...(data.checkout_url ? { checkoutUrl: data.checkout_url } : {}),
+      ...(data.checkout_url
+        ? {
+            instructions:
+              "A payment page was returned: the payer must complete it before any charge happens.",
+          }
+        : { instructions: "A push was sent to the payer's phone. Confirm it on the device." }),
+      providerStatus: data.status ?? "PENDING",
+    };
+  }
+
+  private async hostedSession(input: CheckoutInput): Promise<CheckoutResult> {
+    const body = {
+      amount: input.amount.toProviderDecimal(),
       currency: input.amount.currency,
       description: input.description,
       customer_email: input.customer.email,
       customer_name: input.customer.name,
+      ...(input.push && input.push.network !== CARD_NETWORK ? { country: input.push.country } : {}),
       ...(input.customer.phone ? { customer_phone: input.customer.phone } : {}),
       ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
       ...(input.expiresAt ? { expires_at: input.expiresAt } : {}),
@@ -367,6 +398,7 @@ export class SasPayProvider implements PaymentProvider {
     if (idempotencyKey && method === "POST") headers["idempotency-key"] = idempotencyKey;
 
     let response: Response;
+    let text: string;
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
@@ -374,6 +406,8 @@ export class SasPayProvider implements PaymentProvider {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
       });
+      // Inside the deadline: a body that never ends would otherwise hold the caller forever.
+      text = await response.text();
     } catch (error) {
       throw new PaymentProviderError(
         `SasPay request failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -385,17 +419,19 @@ export class SasPayProvider implements PaymentProvider {
       clearTimeout(timer);
     }
 
-    const text = await response.text();
     if (!response.ok) {
       const parsed = safeParse(text);
       const code =
         typeof parsed?.error === "object" && parsed.error && "code" in parsed.error
           ? String((parsed.error as { code?: string }).code)
-          : `http_${response.status}`;
+          : typeof parsed?.code === "string"
+            ? parsed.code
+            : `http_${response.status}`;
       const message =
         typeof parsed?.error === "string"
           ? parsed.error
           : ((parsed?.error as { message?: string } | undefined)?.message ??
+            parsed?.message ??
             `HTTP ${response.status}`);
       throw new PaymentProviderError(
         message,
@@ -428,6 +464,9 @@ interface SasPayVerifyResponse {
 function safeParse(text: string): {
   data?: unknown;
   error?: unknown;
+  /** The examples of the OpenAPI document put these two at the top level. */
+  code?: unknown;
+  message?: string;
   field_errors?: Record<string, string[]>;
 } | null {
   try {

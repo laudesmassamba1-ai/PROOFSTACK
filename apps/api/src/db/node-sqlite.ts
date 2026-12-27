@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import type { Database, DbStatement } from "./types.js";
 
@@ -8,11 +8,31 @@ import type { Database, DbStatement } from "./types.js";
  * Node's built-in SQLite, wrapped in the D1 statement interface.
  *
  * `node:sqlite` is still flagged experimental in Node 22, so the API's dev script and
- * tests run with `--experimental-sqlite`. It is a development and test runtime only:
- * production is D1.
+ * tests run with `--experimental-sqlite`. The VPS deployment runs on it too.
+ *
+ * Compiled statements are kept: compiling the same SQL on every request cost more than
+ * running it. Sharing one is safe because node:sqlite is synchronous, so binding, running and
+ * reading a statement can never interleave with another caller.
  */
+const MAX_STATEMENTS = 500;
+
 export class NodeSqliteDatabase implements Database {
+  private readonly statements = new Map<string, StatementSync>();
+
   constructor(private readonly db: DatabaseSync) {}
+
+  private statement(sql: string): StatementSync {
+    const known = this.statements.get(sql);
+    if (known) return known;
+    const compiled = this.db.prepare(sql);
+    // Queries with a variable number of `?` make new texts: the oldest gives its place.
+    if (this.statements.size >= MAX_STATEMENTS) {
+      const oldest = this.statements.keys().next().value;
+      if (oldest !== undefined) this.statements.delete(oldest);
+    }
+    this.statements.set(sql, compiled);
+    return compiled;
+  }
 
   static open(path = ":memory:"): NodeSqliteDatabase {
     const db = new NodeSqliteDatabase(new DatabaseSync(path));
@@ -21,11 +41,15 @@ export class NodeSqliteDatabase implements Database {
     // fast-enough pairing for a single-writer process; FULL made 500k inserts crawl.
     db.db.exec("PRAGMA journal_mode = WAL");
     db.db.exec("PRAGMA synchronous = NORMAL");
+    // A backup reads the file from another process: wait for it instead of failing the request.
+    db.db.exec("PRAGMA busy_timeout = 5000");
+    // 64 MB of pages in memory instead of 2: the hot tables stop being read from disk.
+    db.db.exec("PRAGMA cache_size = -65536");
     return db;
   }
 
   prepare(sql: string): DbStatement {
-    const statement = this.db.prepare(sql);
+    const statement = this.statement(sql);
     let bound: readonly unknown[] = [];
     const api: DbStatement = {
       bind: (...values: readonly unknown[]) => {
@@ -43,10 +67,13 @@ export class NodeSqliteDatabase implements Database {
   }
 
   exec(sql: string): void {
+    // The schema may change here: nothing compiled before it is kept.
+    this.statements.clear();
     this.db.exec(sql);
   }
 
   close(): void {
+    this.statements.clear();
     this.db.close();
   }
 }
@@ -105,6 +132,7 @@ export function migrationFiles(): { id: string; sql: string }[] {
     "0050_email_delivery.sql",
     "0051_webhook_deliveries.sql",
     "0052_github.sql",
+    "0053_session_and_payment_cleanup.sql",
   ];
   return names.map((name) => ({ id: name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 }

@@ -62,10 +62,33 @@ function writeCached(path: string, text: string): void {
   }
 }
 
+const CACHE_OWNER = "proofcore.api-cache.owner";
+
+/**
+ * Ties the cached answers to one account.
+ *
+ * The keys only hold the path, so the next person on this machine would read the previous
+ * one's projects during an outage. Signing out clears them, but a session that expires or is
+ * replaced never went through that button.
+ */
+export function claimApiCache(userId: string | null, session: unknown): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (userId !== null && window.localStorage.getItem(CACHE_OWNER) === userId) return;
+    clearApiCache();
+    if (userId === null) return;
+    window.localStorage.setItem(CACHE_OWNER, userId);
+    writeCached("/api/auth/session", JSON.stringify(session));
+  } catch {
+    // Storage unavailable: nothing was cached either.
+  }
+}
+
 /** Removes account data from the machine when the user signs out. */
 export function clearApiCache(): void {
   if (typeof window === "undefined") return;
   try {
+    window.localStorage.removeItem(CACHE_OWNER);
     for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
       const key = window.localStorage.key(index);
       if (key?.startsWith(CACHE_PREFIX)) window.localStorage.removeItem(key);

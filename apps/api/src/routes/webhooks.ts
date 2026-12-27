@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { notifyPaymentEvent } from "../automation.js";
 import { HttpError } from "../http/errors.js";
 import type { AppEnv, Services } from "../http/services.js";
-import { sweepOpenPayments } from "../retention-sweep.js";
+import { requestPaymentSweep } from "../retention-sweep.js";
 import { afterResponse } from "./account.js";
 import { notifyFinalize } from "./billing.js";
 
@@ -22,7 +22,7 @@ const HANDSHAKE = {
   status: "ok",
   service: "proofcore-api",
   webhooks: "ready",
-  signatureScheme: "x-webhook-signature: sha256=HMAC-SHA256(secret, x-webhook-timestamp.body)",
+  signatureScheme: "x-webhook-signature: hex HMAC-SHA256(secret, x-webhook-timestamp.body)",
 };
 
 /**
@@ -121,7 +121,7 @@ export function webhookRoutes(services: Services): Hono<AppEnv> {
         // A hosted checkout is known here by its session id, while the event names the
         // transaction: they cannot be matched. The event is authentic, so ask the provider
         // about our open payments now instead of at the next quarter of an hour.
-        afterResponse(c, sweepOpenPayments(services));
+        afterResponse(c, requestPaymentSweep(services));
       }
       return c.json(outcome.body, outcome.status as 200);
     } catch (error) {

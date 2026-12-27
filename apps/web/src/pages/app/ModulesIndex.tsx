@@ -18,6 +18,8 @@ interface ModuleRecord {
   warnings: number;
   errors: number;
   lastRunAt?: string;
+  /** Run by a free analysis, which keeps its result for the full report. */
+  withheld?: boolean;
 }
 
 /** The checks, each one startable on its own. */
@@ -85,7 +87,13 @@ export function ModulesIndexPage() {
                 <p className="ws-muted">{info.body[locale]}</p>
               </div>
               <div className="ws-module-item-end">
-                <StatusMark verdict={verdict} locale={locale} />
+                {verdict === "untested" && record?.withheld ? (
+                  <Link to="/app/billing" className="ws-muted">
+                    {fr ? "Testé : voir le rapport complet" : "Tested: see the full report"}
+                  </Link>
+                ) : (
+                  <StatusMark verdict={verdict} locale={locale} />
+                )}
                 <Link
                   to={`/app/modules/${module}`}
                   className="app-btn"

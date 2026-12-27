@@ -222,10 +222,12 @@ async function open(page: Page, locale: "fr" | "en", filled: boolean): Promise<s
       });
       await send("/api/v1/flow/scenarios", {
         workspaceId,
-        name: long.site,
+        // The longest name the API takes. A refusal must stop the test: it used to be a
+        // warning, and the screen was then measured without any scenario on it.
+        name: long.site.slice(0, 80),
         target: long.url,
-        steps: [{ id: "open", kind: "open", label: long.site, url: long.url }],
-      }).catch((error) => console.warn(String(error)));
+        steps: [{ id: "open", kind: "navigate", label: long.site.slice(0, 80), value: long.url }],
+      });
       await send("/api/v1/audits", { workspaceId, url: fixture });
       return made.project.id as string;
     },

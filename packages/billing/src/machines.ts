@@ -34,7 +34,8 @@ export const SUBSCRIPTION_TRANSITIONS: Record<SubscriptionState, readonly Subscr
   PAST_DUE: ["ACTIVE", "GRACE_PERIOD", "CANCELLED", "SUSPENDED", "EXPIRED"],
   GRACE_PERIOD: ["ACTIVE", "SUSPENDED", "CANCELLED", "EXPIRED"],
   CANCEL_AT_PERIOD_END: ["ACTIVE", "CANCELLED", "EXPIRED"],
-  CANCELLED: [],
+  // Only a verified payment does this: money taken after a cancellation still buys its period.
+  CANCELLED: ["ACTIVE"],
   SUSPENDED: ["ACTIVE", "CANCELLED", "EXPIRED"],
   EXPIRED: ["ACTIVE", "CANCELLED"],
 };

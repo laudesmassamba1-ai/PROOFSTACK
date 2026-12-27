@@ -245,7 +245,8 @@ describe("generateRemediationPlan", () => {
     if (!result.ok) return;
     expect(result.complete).toBe(true);
     expect(result.code.candidates).toEqual([]);
-    expect(result.code.note).toContain("NEON_DATABASE_URL");
+    expect(result.code.note).toContain("SUPABASE_URL");
+    expect(result.code.note).toContain("SUPABASE_SERVICE_ROLE_KEY");
   });
 
   it("reports the remediation already tracking this finding", async () => {

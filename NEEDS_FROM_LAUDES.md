@@ -72,12 +72,26 @@ Ce que dit leur documentation officielle, relue le 15 décembre 2026 :
 - **Abonnement automatique : non.** Aucune route ne permet de débiter une carte à nouveau. Chaque période est un nouveau paiement. PROOFCORE écrit au client avant la fin, et il renouvelle lui-même.
 - **Remboursement par l'API : non.** Il se fait depuis leur tableau de bord.
 
-Un vrai paiement reste **NON VÉRIFIÉ**. Il me faut :
+**L'adresse décide si l'argent est réel, pas la clé** (leur page « Sandbox », relue le 27 décembre 2026) : `sandbox-api.saspay.me` est l'essai, `api.saspay.me` débite pour de vrai, même avec une clé `sk_test_`. Laissez donc `SASPAY_BASE_URL` **vide** : PROOFCORE choisit l'adresse d'essai pour une clé `sk_test_` et l'adresse réelle pour une clé `sk_live_`.
 
-1. **Clé de test** (`sk_test_...`, droit `PAYIN` ou `BOTH`) et **secret de webhook**, dans leur tableau de bord. Posez `SASPAY_API_KEY` et `SASPAY_WEBHOOK_SECRET` sur le serveur avec la commande de la section « Poser un secret sur le serveur », puis redémarrez le conteneur.
-2. Dans leur tableau de bord, le webhook `https://proofcore.online/api/webhooks/saspay` (adresse à comparer avec `docs/deployment/CONNECTIONS.md`).
-3. Demandez-leur si la carte est active sur votre compte, et si l'API de test est `sandbox-api.saspay.me` (leur spécification) ou `api.saspay.me` (`AGENTS.md`). Dans le second cas, posez `SASPAY_BASE_URL`.
-4. La clé réelle `sk_live_` attend l'identité du vendeur : voir `docs/launch/KICHUB-JURIDIQUE.md`.
+Un paiement par SasPay, même d'essai, reste **NON VÉRIFIÉ** tant qu'aucune clé n'est posée.
+
+### Essai, sans argent
+
+1. Sur `app.saspay.me`, passez le sélecteur sur **Sandbox**. Ce compte est séparé du compte réel et ne demande pas de pièces d'identité.
+2. Rubrique **Développeur** : créez une clé d'environnement **SANDBOX**, droit `PAYIN`. Elle commence par `sk_test_` et ne s'affiche qu'une fois.
+3. Rubrique **Webhooks** : ajoutez `https://proofcore.online/api/webhooks/saspay`, avec les événements `transaction.created`, `transaction.success`, `transaction.failed` et `transaction.cancelled`. Le secret ne s'affiche qu'une fois. S'il est perdu : « Changer le secret ».
+4. Posez `SASPAY_API_KEY`, puis `SASPAY_WEBHOOK_SECRET`, avec la commande de la section « Poser un secret sur le serveur », et redémarrez le conteneur.
+5. `curl -s https://proofcore.online/health` doit contenir `"provider":"saspay","configured":true`.
+6. Envoyez l'événement de test depuis leur page Webhooks : il doit recevoir une réponse 200.
+7. Connecté avec un compte listé dans `ADMIN_EMAILS` (en ligne, les autres comptes ne peuvent pas payer avec une clé d'essai : ce serait une offre gratuite pour tous), payez avec un numéro d'essai. Son dernier chiffre décide du résultat : `0` réussi, `1` refusé, `2` solde insuffisant, `9` reste en attente. Exemple : `+2290197234560`.
+
+### Argent réel
+
+1. Faites valider le compte réel chez SasPay (pièce d'identité, RCCM, IFU). Demandez-leur si la carte est active pour vous.
+2. Remplissez l'identité du vendeur, puis `salesOpen` : voir la section suivante. Sans cela, le serveur refuse tout paiement réel.
+3. Créez une clé **LIVE** (`sk_live_`) et un webhook dans l'espace **Live** : son secret est différent de celui d'essai. Remplacez les deux valeurs et redémarrez.
+4. Faites un petit achat réel et comparez la console PROOFCORE avec le tableau SasPay.
 
 ## Identité du vendeur
 
@@ -112,6 +126,18 @@ Pour vérifier, depuis n'importe quel terminal : `dig +short TXT _dmarc.proofcor
 Variable facultative : `MAIL_MAX_PER_MINUTE` (30 par défaut) limite les messages confiés au serveur SMTP par minute. Le reste attend son tour, sans se perdre.
 
 ## Poser un secret sur le serveur
+
+Le plus simple, depuis votre ordinateur, dans le dossier du projet. Rien ne s'affiche, l'ancien fichier est gardé, et les anciens réglages reviennent si le site ne confirme pas :
+
+```bash
+./deploy/poser-secrets.sh connexion ~/Téléchargements/client_secret_….json
+```
+
+```bash
+./deploy/poser-secrets.sh saspay
+```
+
+Pour toute autre variable, à la main :
 
 Connectez-vous au serveur comme d'habitude (`ssh`), puis lancez ceci, en remplaçant `NOM` par le nom de la variable (par exemple `GOOGLE_CLIENT_SECRET`). La valeur est demandée sans s'afficher, et n'entre ni dans l'historique ni dans le dépôt.
 

@@ -1092,6 +1092,22 @@ export class AppStore {
     await this.db.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
   }
 
+  /**
+   * Remove what sign-in leaves behind, for everybody.
+   *
+   * `deleteExpiredSessions` only runs when the same person signs in again. Sessions of people
+   * who never came back, attempts, used links and closed browser tabs stayed for good, with
+   * the address and the browser of each person.
+   */
+  async purgeSignInLeftovers(now: string): Promise<void> {
+    const ago = (days: number) => iso(new Date(Date.parse(now) - days * 86_400_000));
+    await this.db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
+    await this.db.prepare("DELETE FROM device_grants WHERE expires_at <= ?").bind(now).run();
+    await this.db.prepare("DELETE FROM auth_attempts WHERE at <= ?").bind(ago(1)).run();
+    await this.db.prepare("DELETE FROM auth_tokens WHERE expires_at <= ?").bind(ago(7)).run();
+    await this.db.prepare("DELETE FROM browser_sessions WHERE updated_at <= ?").bind(ago(1)).run();
+  }
+
   async deleteExpiredSessions(userId: string, now = this.clock()): Promise<void> {
     await this.db
       .prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?")
@@ -2456,6 +2472,23 @@ export class AppStore {
       .all<Row>();
   }
 
+  /**
+   * The modules whose results the last free analysis kept for the full report. They were
+   * run: a screen that calls them "not tested" would be wrong.
+   */
+  async withheldModules(workspaceId: string): Promise<string[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT DISTINCT json_extract(entry.value, '$.module') AS module
+         FROM (SELECT payload FROM page_audits WHERE workspace_id = ? AND free_preview = 1
+               ORDER BY created_at DESC LIMIT 1) AS audit,
+              json_each(audit.payload, '$.preview.locked') AS entry`
+      )
+      .bind(workspaceId)
+      .all<Row>();
+    return rows.map((row) => str(row, "module"));
+  }
+
   // --------------------------------------------------------------- scan queue
 
   /**
@@ -2614,6 +2647,18 @@ export class AppStore {
       .bind(leaseUntil, nowIso, nowIso)
       .first<Row>();
     return row ? scanJobFromRow(row) : null;
+  }
+
+  /** Say that a claimed job is still being worked on. False when it is no longer running. */
+  async renewScanJob(input: { id: string; leaseMs: number; now?: Date }): Promise<boolean> {
+    const now = input.now ?? this.clock();
+    const result = await this.db
+      .prepare(
+        "UPDATE scan_jobs SET lease_until = ?, updated_at = ? WHERE id = ? AND status = 'running'"
+      )
+      .bind(iso(new Date(now.getTime() + input.leaseMs)), iso(now), input.id)
+      .run();
+    return Number(result.changes ?? 0) > 0;
   }
 
   async completeScanJob(input: { id: string; auditId: string; now?: Date }): Promise<boolean> {

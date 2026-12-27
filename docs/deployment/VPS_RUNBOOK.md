@@ -206,37 +206,41 @@ ssh -i ~/.ssh/proofcore_vps root@104.237.11.45 '
   curl -s http://127.0.0.1:3000/health'
 ```
 
-#### 3.9.1 L'API publique tourne sur un Worker Cloudflare, pas dans ce conteneur
+#### 3.9.1 L'API publique tourne dans ce conteneur
 
-C'est le piège de ce déploiement : nginx ne sert à Node que le SPA et les assets.
-Les emplacements `/api/`, `/v1/` et `/health` sont proxifiés vers
-`https://proofcore-api.laudesmassamba1.workers.dev` (`apps/api/wrangler.toml`, base D1
-`proofcore`). Le conteneur `proofcore-app` répond bien sur `127.0.0.1:3000`, mais ce
-n'est pas cette instance qui sert le public pour l'API.
+Depuis le commit `14213f6`, nginx envoie `/api/`, `/v1/` et `/health` au conteneur
+`proofcore-app` (`127.0.0.1:3000`). Vérifié le 27 décembre 2026 : `https://proofcore.online/health`
+répond depuis nginx, et sa réponse diffère de celle de l'ancien Worker. Déployer l'image déploie
+donc aussi l'API, et ses secrets (SasPay compris) vivent dans `/opt/proofcore/secrets.env`.
 
-Conséquence : **déployer l'image ne déploie pas l'API publique.** Toute modification de
-serveur, de tarifs ou de schéma D1 exige aussi :
-
-```bash
-pnpm --filter @proofcore/api run deploy        # wrangler deploy, liaisons D1/BROWSER
-curl -fsS https://proofcore.online/api/v1/plans | head -c 400   # vérifier la réponse réelle
-```
-
-Le Worker n'a pas de job CI pour l'instant : son déploiement est manuel et doit être
-consigné. Vérifier les secrets Worker avec `wrangler secret list` (SasPay, n8n, admin) —
-ils ne sont ni dans le dépôt ni dans `/opt/proofcore/secrets.env`.
+L'ancien Worker `proofcore-api.laudesmassamba1.workers.dev` répond encore, avec sa propre base :
+n'y posez aucune clé de paiement.
 
 Retour arrière : `docker tag proofcore/app:pre-<sha> proofcore/app:latest`, puis
 `docker compose --env-file /opt/proofcore/secrets.env up -d --no-build`. Les migrations
 SQL se rejouent au démarrage ; sauvegarder la base avant tout déploiement qui en ajoute
-une (voir 3.10). Pour l'API, `wrangler rollback` revient à la version précédente du
-Worker.
+une (voir 3.10).
 
 #### 3.9.2 Débit de la file de scans et durabilité SQLite
 
-La file de scans ne tourne que dans le conteneur Node : tant que `/api/` pointe vers le
-Worker, `POST /audits/jobs` répond `503 scan_queue_unavailable`. Une fois les scans
-basculés sur Node, mesurer avant d'ouvrir :
+Le conteneur `scan` tient deux files séparées :
+
+| Scans                              | Lus en même temps                              | Réglage                                     |
+| ---------------------------------- | ---------------------------------------------- | ------------------------------------------- |
+| Sans navigateur (aperçus gratuits) | 24                                             | `SCAN_ENGINE_ACTIVE`                        |
+| Avec navigateur                    | 5 toujours, jusqu'à 12 si la machine le permet | `SCAN_BROWSER_SESSIONS`, `SCAN_BROWSER_MAX` |
+
+Le nombre de navigateurs suit la machine (`apps/api/src/browser-capacity.ts`) : il monte d'un
+toutes les quatre secondes tant que la mémoire reste sous 70 % et le processeur sous 80 %, et
+il descend, sans couper un scan, quand la mémoire passe 88 %. Les scans qu'une personne regarde
+passent avant les lots, qui gardent une place sur quatre. Pour voir l'état :
+`docker exec proofcore-scan node -e "fetch('http://127.0.0.1:3001/engine/health').then(r=>r.json()).then(console.log)"`.
+
+Mesuré le 27 décembre 2026 sur un poste de développement chargé, avec une page de 400 lignes :
+490 Mo pour Chromium, puis 140 Mo et 60 fils par session. La tenue de 12 sessions sur le VPS
+est **NON VÉRIFIÉE**.
+
+Pour mesurer la file des lots :
 
 ```bash
 cd /opt/proofcore/app/apps/api

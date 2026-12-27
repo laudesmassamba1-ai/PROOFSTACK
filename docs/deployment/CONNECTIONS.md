@@ -53,9 +53,9 @@ la clé après.
 
 ### 1. Paiements SasPay
 
-| Ce qu'il faut           | Où le trouver                                                                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SASPAY_API_KEY`        | Dashboard SasPay → **API keys** → la clé `sk_live_…` (ou `sk_test_…` pour tester sans encaisser)                                                      |
+| Ce qu'il faut           | Où le trouver                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `SASPAY_API_KEY`        | Dashboard SasPay → **API keys** → la clé `sk_live_…` (ou `sk_test_…` pour tester sans encaisser)                             |
 | `SASPAY_WEBHOOK_SECRET` | Dashboard SasPay → **Webhooks** → créer `https://proofcore.online/api/webhooks/saspay` → le secret n'est affiché qu'une fois |
 
 Format : `sk_live_` + 32+ caractères ; le secret webhook est une chaîne opaque.
@@ -65,6 +65,9 @@ serveur » de `NEEDS_FROM_LAUDES.md`, puis redémarrez le conteneur.
 
 Vérification : `curl -s https://proofcore.online/health` doit
 répondre `"payments":{"provider":"saspay","configured":true}`.
+
+Laissez `SASPAY_BASE_URL` vide : avec `api.saspay.me`, même une clé `sk_test_` débite pour de
+vrai. La marche complète (essai, puis argent réel) est dans `NEEDS_FROM_LAUDES.md`.
 
 Sans ces deux valeurs : fournisseur `sandbox`, affiché comme tel dans `/app/billing`, aucun
 débit réel. Les boutons fonctionnent, l'argent ne circule pas.

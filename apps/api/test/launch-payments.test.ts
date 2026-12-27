@@ -179,7 +179,8 @@ describe("opening payments", () => {
     if (!intent?.providerReference) throw new Error("no provider reference");
     intent.providerReference = provider.settle(intent.providerReference, "success");
     await c.h.services.billing.saveIntent(intent);
-    c.at(new Date(Date.now() + 20 * 60_000));
+    // The harness clock, not the machine's: a week after NOW the payment left the window.
+    c.at(new Date(NOW.getTime() + 20 * 60_000));
     expect(await sweepOpenPayments(c.h.services)).toBe(1);
     expect((await c.h.services.billing.getIntent(intentId))?.credited).toBe(true);
     expect(await c.mails("payment_receipt")).toHaveLength(1);

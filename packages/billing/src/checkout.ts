@@ -1,4 +1,8 @@
-import { CARD_NETWORK, type PaymentProvider } from "@proofcore/adapter-payments";
+import {
+  CARD_NETWORK,
+  type PaymentProvider,
+  PaymentProviderError,
+} from "@proofcore/adapter-payments";
 import type {
   BillingPeriod,
   Invoice,
@@ -8,9 +12,10 @@ import type {
 } from "@proofcore/contracts";
 import { deterministicId, iso, Money, ProofCoreError, sha256Hex, uuid } from "@proofcore/core";
 import { FREE_PLAN_KEY } from "./entitlements.js";
+import { KeyedLock } from "./keyed-lock.js";
 import { assertPaymentTransition, assertSubscriptionTransition } from "./machines.js";
-import { findPlan, findPrice } from "./plans.js";
-import { reuseDecision } from "./purchase.js";
+import { findPlan, findPrice, PLANS } from "./plans.js";
+import { type ReuseDecision, reuseDecision } from "./purchase.js";
 import type { Customer, PaymentIntent, Subscription } from "./records.js";
 import type { BillingStore } from "./store.js";
 
@@ -85,6 +90,11 @@ export interface StartCheckoutResult {
 }
 
 export class CheckoutService {
+  private readonly starts = new KeyedLock();
+  private readonly settlements = new KeyedLock();
+  /** Verifications under way: everyone asking about one payment shares one answer. */
+  private readonly verifying = new Map<string, Promise<FinalizeResult>>();
+
   constructor(
     private readonly store: BillingStore,
     private readonly provider: PaymentProvider,
@@ -112,7 +122,15 @@ export class CheckoutService {
     return Money.of(price.currency, price.minor);
   }
 
+  /**
+   * One checkout at a time per workspace: a double click finds the attempt the first click
+   * opened, instead of opening a second one or failing on the unique key.
+   */
   async start(input: StartCheckoutInput): Promise<StartCheckoutResult> {
+    return this.starts.run(input.workspaceId, () => this.open(input));
+  }
+
+  private async open(input: StartCheckoutInput): Promise<StartCheckoutResult> {
     const now = input.now ?? this.clock();
     const plan = findPlan(input.planKey);
     if (!plan) {
@@ -203,12 +221,23 @@ export class CheckoutService {
     let idempotencyKey = baseKey;
     let existing = await this.store.findIntentByIdempotencyKey(idempotencyKey);
     let released: PaymentIntent | null = null;
-    const decide = () =>
-      reuseDecision({
+    // An attempt the provider refused to open, or one opened for another amount, is never
+    // recycled: its row keeps the old price, so the new payment would look like a mismatch
+    // and be quarantined, and its key would replay the old request at the provider.
+    const stale = () =>
+      existing !== null &&
+      !existing.providerReference &&
+      (existing.state === "FAILED" ||
+        existing.currency !== input.currency ||
+        existing.amountMinor !== String(amount.minor));
+    const decide = (): ReuseDecision => {
+      if (existing && stale()) return { action: "release", from: existing.state, to: "CREATED" };
+      return reuseDecision({
         state: existing?.state ?? "CREATED",
         hasProviderReference: Boolean(existing?.providerReference),
         createdInThisCall: existing === null,
       });
+    };
     let decision = decide();
     if (existing?.state === "FAILED" && existing.providerReference) {
       // A declined payment must not lock the payer out until the next period. The provider
@@ -279,7 +308,7 @@ export class CheckoutService {
     };
     await this.store.saveIntent(intent);
 
-    const checkout = await this.provider.createCheckout({
+    const request: Parameters<PaymentProvider["createCheckout"]>[0] = {
       idempotencyKey,
       amount,
       description: `PROOFCORE ${plan.name} (${input.period}) — workspace ${input.workspaceId}`,
@@ -301,7 +330,23 @@ export class CheckoutService {
         : {}),
       ...(input.push ? { push: input.push } : {}),
       flow: input.flow ?? "hosted",
-    });
+    };
+    let checkout: Awaited<ReturnType<PaymentProvider["createCheckout"]>>;
+    try {
+      checkout = await this.provider.createCheckout(request);
+    } catch (error) {
+      // A clear refusal opened nothing: the attempt ends here, and correcting the phone or the
+      // method starts a new one. A timeout says nothing, so the key is kept and a retry finds
+      // the payment that may already exist.
+      if (error instanceof PaymentProviderError && error.status >= 400 && !error.retryable) {
+        assertPaymentTransition(intent.state, "FAILED");
+        intent.state = "FAILED";
+        intent.failureReason = error.code;
+        intent.updatedAt = iso(now);
+        await this.store.saveIntent(intent);
+      }
+      throw error;
+    }
 
     assertPaymentTransition("CREATED", checkout.state);
     intent.providerReference = checkout.providerReference;
@@ -341,10 +386,33 @@ export class CheckoutService {
   /**
    * Steps 9–17. Safe to call from the return route, a webhook, or a reconciliation
    * job: every branch re-reads the provider, and the credited flag makes repeats inert.
+   *
+   * Callers asking about the same payment at the same time share one verification: the
+   * provider allows 300 calls a minute for the whole account.
    */
   async finalize(
     intentId: string,
-    options: { source: "return" | "webhook" | "reconciliation" } = { source: "reconciliation" }
+    options: { source: FinalizeSource } = { source: "reconciliation" }
+  ): Promise<FinalizeResult> {
+    let running = this.verifying.get(intentId);
+    if (running && options.source === "webhook") {
+      // The event is newer than the question already asked: its answer may still say
+      // "pending". Only a credited payment makes a second question useless.
+      const earlier = await running.catch(() => null);
+      if (earlier?.intent.credited) return earlier;
+      running = this.verifying.get(intentId);
+    }
+    if (running) return running;
+    const task = this.verifyAndSettle(intentId, options).finally(() => {
+      this.verifying.delete(intentId);
+    });
+    this.verifying.set(intentId, task);
+    return task;
+  }
+
+  private async verifyAndSettle(
+    intentId: string,
+    options: { source: FinalizeSource }
   ): Promise<FinalizeResult> {
     const now = this.clock();
     const intent = await this.store.getIntent(intentId);
@@ -382,6 +450,30 @@ export class CheckoutService {
         at: iso(now),
       });
       return { intent, subscription, outcome: "verification_unavailable", invoice: null };
+    }
+    return this.settlements.run(intent.subscriptionId, () =>
+      this.settle(intentId, verified, options)
+    );
+  }
+
+  /** Apply a verified answer. Rows are read again here: they may have moved while we waited. */
+  private async settle(
+    intentId: string,
+    verified: Awaited<ReturnType<PaymentProvider["verifyTransaction"]>>,
+    options: { source: FinalizeSource }
+  ): Promise<FinalizeResult> {
+    const now = this.clock();
+    const intent = await this.store.getIntent(intentId);
+    if (!intent) {
+      throw new ProofCoreError({
+        message: `Unknown payment intent ${intentId}`,
+        category: "NOT_FOUND",
+        code: "intent_not_found",
+      });
+    }
+    const subscription = await this.store.getSubscription(intent.subscriptionId);
+    if (intent.credited) {
+      return { intent, subscription, outcome: "already_credited", invoice: null };
     }
 
     const expected = Money.of(intent.currency, BigInt(intent.amountMinor));
@@ -449,12 +541,11 @@ export class CheckoutService {
       //                "past due" would imply a debt that does not exist.
       //   live       → PAST_DUE. The customer keeps the period they already bought;
       //                the resolver decides access from the period boundary.
-      const nextState =
-        subscription.state === "INCOMPLETE"
-          ? "INCOMPLETE"
-          : subscription.state === "CANCELLED" || subscription.state === "EXPIRED"
-            ? subscription.state
-            : "PAST_DUE";
+      //   ending, suspended or closed → unchanged. A declined attempt says nothing new
+      //                about a subscription that was already stopping.
+      const nextState = ["TRIALING", "ACTIVE", "PAST_DUE"].includes(subscription.state)
+        ? "PAST_DUE"
+        : subscription.state;
       if (nextState !== subscription.state) {
         assertSubscriptionTransition(subscription.state, nextState);
         await this.store.saveSubscription({
@@ -490,21 +581,18 @@ export class CheckoutService {
       });
     }
 
-    const nextState =
-      subscription.state === "TRIALING" ||
-      subscription.state === "INCOMPLETE" ||
-      subscription.state === "PAST_DUE" ||
-      subscription.state === "GRACE_PERIOD" ||
-      subscription.state === "SUSPENDED" ||
-      subscription.state === "EXPIRED"
-        ? "ACTIVE"
-        : subscription.state;
+    // Every state leads to ACTIVE, a cancelled one included: the payer was charged, so the
+    // payment gives what it bought and takes back an earlier request to stop.
+    const nextState = "ACTIVE" as const;
 
+    // A crash between the two writes below leaves a subscription already extended by this
+    // payment. The retry finishes the work without adding a second period.
+    const alreadyApplied = subscription.fundedByIntentIds.includes(intent.id);
     const periodStart = now;
     // Paying early for the same plan adds a period after the one already running: the days
     // already paid, or left on a trial, are never lost.
     const extended = runningUntil(subscription, paidPlan.key, now);
-    const next: Subscription = {
+    const extension: Subscription = {
       ...subscription,
       planKey: paidPlan.key,
       currency: intent.currency,
@@ -512,13 +600,15 @@ export class CheckoutService {
       state: nextState,
       currentPeriodStart: iso(periodStart),
       currentPeriodEnd: periodEndFor(intent.period, extended ? new Date(extended) : periodStart),
+      cancelAtPeriodEnd: false,
       trialEndsAt: null,
       pendingPlanKey: null,
       fundedByIntentIds: [...new Set([...subscription.fundedByIntentIds, intent.id])],
       updatedAt: iso(now),
     };
+    const next = alreadyApplied ? subscription : extension;
     assertSubscriptionTransition(subscription.state, next.state);
-    await this.store.saveSubscription(next);
+    if (!alreadyApplied) await this.store.saveSubscription(next);
 
     intent.credited = true;
     await this.store.saveIntent(intent);
@@ -686,7 +776,11 @@ export class CheckoutService {
 
     const existing = await this.store.listSubscriptions(input.workspaceId);
     // One trial per workspace, ever. A cancelled trial is still a used trial.
-    if (existing.some((s) => s.trialEndsAt !== null)) return null;
+    // Paying clears `trialEndsAt`, so a converted trial is recognised by its id.
+    const trialIds = new Set(
+      await Promise.all(PLANS.map((entry) => trialSubscriptionId(input.workspaceId, entry.key)))
+    );
+    if (existing.some((s) => s.trialEndsAt !== null || trialIds.has(s.id))) return null;
     if (existing.some((s) => s.state === "ACTIVE" || s.state === "TRIALING")) return null;
 
     const emailNormalized = normalizeEmail(input.customer.email);
@@ -705,7 +799,7 @@ export class CheckoutService {
 
     const trialEnd = new Date(now.getTime() + plan.trialDays * 86_400_000);
     const subscription: Subscription = {
-      id: await deterministicId("sub", [`${input.workspaceId}:${plan.key}:trial`]),
+      id: await trialSubscriptionId(input.workspaceId, plan.key),
       workspaceId: input.workspaceId,
       customerId: customer.id,
       planKey: plan.key,
@@ -739,6 +833,8 @@ export class CheckoutService {
   }
 }
 
+export type FinalizeSource = "return" | "webhook" | "reconciliation";
+
 export interface FinalizeResult {
   intent: PaymentIntent;
   subscription: Subscription | null;
@@ -753,6 +849,10 @@ export interface FinalizeResult {
   invoice: Invoice | null;
 }
 
+function trialSubscriptionId(workspaceId: string, planKey: string): Promise<string> {
+  return deterministicId("sub", [`${workspaceId}:${planKey}:trial`]);
+}
+
 function periodEndFor(period: BillingPeriod, from: Date): string {
   const date = new Date(from);
   if (period === "monthly") date.setUTCMonth(date.getUTCMonth() + 1);
@@ -763,7 +863,13 @@ function periodEndFor(period: BillingPeriod, from: Date): string {
 /** The end of the period this subscription is in, if it is still running on this plan. */
 function runningUntil(subscription: Subscription, planKey: string, now: Date): string | null {
   if (subscription.planKey !== planKey) return null;
-  if (!["ACTIVE", "TRIALING", "CANCEL_AT_PERIOD_END"].includes(subscription.state)) return null;
+  // PAST_DUE counts: a declined renewal does not take back the days already paid.
+  if (
+    !["ACTIVE", "TRIALING", "CANCEL_AT_PERIOD_END", "PAST_DUE", "GRACE_PERIOD"].includes(
+      subscription.state
+    )
+  )
+    return null;
   const end =
     subscription.state === "TRIALING"
       ? (subscription.trialEndsAt ?? subscription.currentPeriodEnd)

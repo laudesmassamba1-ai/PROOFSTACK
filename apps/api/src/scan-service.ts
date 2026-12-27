@@ -75,7 +75,13 @@ export async function runScan(
   body: ScanBody,
   target: URL,
   onProgress:
-    | ((event: { step: string; message: string; done?: number; total?: number }) => void)
+    | ((event: {
+        step: string;
+        message: string;
+        done?: number;
+        total?: number;
+        ok?: boolean;
+      }) => void)
     | undefined,
   shared: Services["renderer"],
   /** How the browser visit reports and plans. The visit itself always takes place. */
@@ -83,7 +89,9 @@ export async function runScan(
   /** Asks the person for an account once the public pages are read. */
   askLogin?: AskLogin,
   /** Where the addresses are opened from. Absent means this process's own `fetch`. */
-  network?: typeof fetch
+  network?: typeof fetch,
+  /** How it queues on the scan engine. Without one there is no line, and it changes nothing. */
+  _queued?: { background?: boolean }
 ): Promise<{
   result: Awaited<ReturnType<typeof scanPage>>;
   site: Awaited<ReturnType<typeof auditSite>> | null;
@@ -281,6 +289,8 @@ export interface ExecuteScanInput {
   body: ScanBody;
   source: "WEB" | "API";
   isFree: boolean;
+  /** Nobody is watching it: it queues behind the scans people are waiting for. */
+  background?: boolean;
   /** A caller that already owns an id (the queue does) reuses it across retries. */
   auditId?: string;
   /**
@@ -351,7 +361,10 @@ export async function executeScan(
       target,
       undefined,
       services.renderer,
-      plan === undefined ? {} : { plan }
+      plan === undefined ? {} : { plan },
+      undefined,
+      undefined,
+      { background: input.background === true }
     );
     result = run.result;
     site = run.site;

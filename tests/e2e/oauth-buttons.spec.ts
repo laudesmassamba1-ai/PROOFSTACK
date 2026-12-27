@@ -182,6 +182,25 @@ test.describe("with both providers", () => {
     });
   }
 
+  test("a click before the server has answered waits for it, instead of saying no", async ({
+    page,
+  }) => {
+    await speak(page, "fr");
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route(`${API}/api/auth/providers`, async (route) => {
+      await answered;
+      await route.continue({ url: route.request().url().replace(API, OAUTH_API) });
+    });
+    await page.goto("/signin");
+    await page.getByRole("button", { name: "Continuer avec Google", exact: true }).click();
+    await expect(page.getByText(/pas encore ouverte/)).toHaveCount(0);
+    answer();
+    await expect(page.getByRole("link", { name: "Allow" })).toBeVisible();
+  });
+
   test("declining brings back to sign-in with a sentence and no session", async ({
     page,
     context,

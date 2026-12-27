@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/index.js";
 import { API_BASE } from "../../lib/api.js";
 import "./OAuthButtons.css";
@@ -49,6 +49,20 @@ const MARKS: Record<Provider, ReactNode> = {
 };
 
 /**
+ * Not `apiFetch`: it would serve yesterday's answer during an outage, hence a button that
+ * cannot work.
+ */
+async function askProviders(): Promise<ProvidersAnswer | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/auth/providers`);
+    const value = response.ok ? ((await response.json()) as ProvidersAnswer) : null;
+    return value?.providers && value.callbackOrigin ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * "Continuer avec Google" and "Continuer avec GitHub".
  *
  * Both are always there. A configured provider is a link, because the provider has to take
@@ -59,25 +73,46 @@ const MARKS: Record<Provider, ReactNode> = {
 export function OAuthButtons({ next }: { next?: string }) {
   const { locale } = useI18n();
   const [answer, setAnswer] = useState<ProvidersAnswer | null>(null);
-  const [unavailable, setUnavailable] = useState<Provider | null>(null);
+  const [unavailable, setUnavailable] = useState<{ provider: Provider; silent: boolean } | null>(
+    null
+  );
+  const [opening, setOpening] = useState<Provider | null>(null);
+  const asked = useRef<Promise<ProvidersAnswer | null> | null>(null);
 
   useEffect(() => {
     if (window.proofcoreDesktop) return;
-    const controller = new AbortController();
-    // Not `apiFetch`: it would serve yesterday's answer during an outage, hence a button
-    // that cannot work.
-    fetch(`${API_BASE}/api/auth/providers`, { signal: controller.signal })
-      .then((response) => (response.ok ? (response.json() as Promise<ProvidersAnswer>) : null))
-      .then((value) => {
-        if (value?.providers && value.callbackOrigin) setAnswer(value);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
+    let here = true;
+    asked.current = askProviders();
+    void asked.current.then((value) => {
+      if (here && value) setAnswer(value);
+    });
+    return () => {
+      here = false;
+    };
   }, []);
 
   if (typeof window !== "undefined" && window.proofcoreDesktop) return null;
   const fr = locale === "fr";
   const query = `?${new URLSearchParams({ lang: locale, ...(next ? { next } : {}) })}`;
+  const startOf = (from: ProvidersAnswer, provider: Provider) =>
+    `${from.callbackOrigin}/api/auth/oauth/${provider}/start${query}`;
+
+  /** On a slow line the click comes before the answer: wait for it instead of saying no. */
+  const choose = async (provider: Provider) => {
+    if (opening) return;
+    setUnavailable(null);
+    setOpening(provider);
+    // A first question that got no answer is asked again: the line may be back.
+    const known = answer ?? (await asked.current) ?? (await askProviders());
+    if (known) setAnswer(known);
+    if (known?.providers[provider] === true) {
+      window.location.assign(startOf(known, provider));
+      return;
+    }
+    setOpening(null);
+    setUnavailable({ provider, silent: known === null });
+  };
+  const named = unavailable?.provider === "google" ? "Google" : "GitHub";
 
   return (
     <div className="oauth">
@@ -86,7 +121,7 @@ export function OAuthButtons({ next }: { next?: string }) {
           <a
             key={provider}
             className="v2-btn v2-btn-quiet oauth-btn"
-            href={`${answer.callbackOrigin}/api/auth/oauth/${provider}/start${query}`}
+            href={startOf(answer, provider)}
           >
             {MARKS[provider]}
             <span>{LABELS[provider][fr ? "fr" : "en"]}</span>
@@ -96,8 +131,9 @@ export function OAuthButtons({ next }: { next?: string }) {
             key={provider}
             type="button"
             className="v2-btn v2-btn-quiet oauth-btn"
-            aria-describedby={unavailable === provider ? "oauth-unavailable" : undefined}
-            onClick={() => setUnavailable(provider)}
+            aria-busy={opening === provider}
+            aria-describedby={unavailable?.provider === provider ? "oauth-unavailable" : undefined}
+            onClick={() => void choose(provider)}
           >
             {MARKS[provider]}
             <span>{LABELS[provider][fr ? "fr" : "en"]}</span>
@@ -106,9 +142,13 @@ export function OAuthButtons({ next }: { next?: string }) {
       )}
       {unavailable ? (
         <p id="oauth-unavailable" className="oauth-unavailable" role="status">
-          {fr
-            ? `La connexion avec ${unavailable === "google" ? "Google" : "GitHub"} n'est pas encore ouverte. Utilisez votre e-mail en attendant.`
-            : `Signing in with ${unavailable === "google" ? "Google" : "GitHub"} is not open yet. Use your email for now.`}
+          {unavailable.silent
+            ? fr
+              ? "PROOFCORE ne répond pas. Vérifiez votre connexion, puis réessayez."
+              : "PROOFCORE is not answering. Check your connection, then try again."
+            : fr
+              ? `La connexion avec ${named} n'est pas encore ouverte. Utilisez votre e-mail en attendant.`
+              : `Signing in with ${named} is not open yet. Use your email for now.`}
         </p>
       ) : null}
       <p className="oauth-or">{locale === "fr" ? "ou avec votre e-mail" : "or with your email"}</p>

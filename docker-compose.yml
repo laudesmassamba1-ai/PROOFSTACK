@@ -27,6 +27,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      # Mots de passe, DNS et lectures de fichiers se partagent ces fils. À 4 (le défaut), une
+      # vague de connexions faisait attendre tout le reste.
+      UV_THREADPOOL_SIZE: ${UV_THREADPOOL_SIZE:-16}
       # L'origine qui parle à l'API : les mêmes URLs que le visiteur utilise.
       WEB_ORIGIN: ${WEB_ORIGIN:-https://proofcore.online}
       API_ORIGIN: ${API_ORIGIN:-https://proofcore.online}
@@ -37,10 +40,15 @@ services:
       SASPAY_WEBHOOK_SECRET: ${SASPAY_WEBHOOK_SECRET:-}
       # Vide : l'adresse suit la clé (sk_test_ ou sk_live_).
       SASPAY_BASE_URL: ${SASPAY_BASE_URL:-}
+      # ADD_ON (défaut) : les frais s'ajoutent pour le client. DEDUCTED : ils sont pour vous.
+      SASPAY_FEE_CHARGE_MODE: ${SASPAY_FEE_CHARGE_MODE:-}
       # Opérations et analyse de fichiers. Vides : la console d'administration reste fermée,
       # l'analyse de fichiers répond 503 au lieu de faire semblant.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       NEON_DATABASE_URL: ${NEON_DATABASE_URL:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      PROOFCORE_HUB_TOKEN: ${PROOFCORE_HUB_TOKEN:-}
       # Connexion Google et GitHub. Un bouton n'apparaît que si ses deux valeurs sont posées.
       # L'adresse de retour enregistrée chez eux commence par cette origine (une seule, même
       # si WEB_ORIGIN en liste plusieurs).
@@ -49,11 +57,20 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # IA incluse dans les offres. Vides : elle reste fermée.
+      MANAGED_AI_PROVIDER: ${MANAGED_AI_PROVIDER:-}
+      MANAGED_AI_API_KEY: ${MANAGED_AI_API_KEY:-}
+      MANAGED_AI_MODEL: ${MANAGED_AI_MODEL:-}
+      MANAGED_AI_BASE_URL: ${MANAGED_AI_BASE_URL:-}
       AI_RATE_LIMIT_PER_HOUR: ${AI_RATE_LIMIT_PER_HOUR:-5000}
       # Scans gratuits : la file du moteur et le partage tiennent la foule, pas un plafond bas.
       PUBLIC_SCANS_IN_FLIGHT: ${PUBLIC_SCANS_IN_FLIGHT:-30000}
       PUBLIC_SCANS_PER_HOUR: ${PUBLIC_SCANS_PER_HOUR:-200000}
       # Les pages des autres s'ouvrent dans le conteneur `scan`, jamais ici.
+      # Si le moteur ne répond pas, l'API lit elle-même les pages : trois navigateurs, pas plus,
+      # pour que les comptes et les paiements restent servis.
+      SCAN_BROWSER_SESSIONS: "3"
+      SCAN_BROWSER_MAX: "3"
       SCAN_ENGINE_URL: http://scan:3001
       SCAN_ENGINE_SECRET: ${SCAN_ENGINE_SECRET:?SCAN_ENGINE_SECRET manque}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
@@ -106,8 +123,12 @@ services:
       NODE_ENV: production
       PORT: "3001"
       SCAN_ENGINE_SECRET: ${SCAN_ENGINE_SECRET:?SCAN_ENGINE_SECRET manque}
+      # Scans sans navigateur lus en même temps ; ils ont leur propre file.
       SCAN_ENGINE_ACTIVE: ${SCAN_ENGINE_ACTIVE:-24}
+      # Navigateurs : 5 toujours offerts, jusqu'à 12 quand la mémoire et le processeur le
+      # permettent, moins si la mémoire manque. Voir `apps/api/src/browser-capacity.ts`.
       SCAN_BROWSER_SESSIONS: ${SCAN_BROWSER_SESSIONS:-5}
+      SCAN_BROWSER_MAX: ${SCAN_BROWSER_MAX:-12}
     networks: [scan]
     cap_drop: [ALL]
     security_opt:
@@ -117,7 +138,9 @@ services:
     tmpfs:
       - /tmp:size=1g,mode=1777
       - /home/node:size=64m,uid=1000,gid=1000
-    pids_limit: 600
+    # Mesuré : environ 160 fils pour Chromium, puis 60 par session et 15 par onglet de plus.
+    # À 600, la septième session ne pouvait plus ouvrir de page.
+    pids_limit: 2000
     mem_limit: 3g
     memswap_limit: 3g
     healthcheck:

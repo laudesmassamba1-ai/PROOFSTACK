@@ -260,6 +260,23 @@ export function sitePhase(event: {
   detailEn?: string;
 } | null {
   const path = event.page === undefined ? "" : safePath(event.page);
+  if (event.step === "queue") {
+    const ahead = event.done ?? 0;
+    return {
+      id: "queue",
+      label: "Attend son tour",
+      labelEn: "Waits for its turn",
+      status: event.ok ? "done" : "running",
+      ...(event.ok
+        ? {}
+        : ahead === 0
+          ? { detail: "Votre scan est le prochain", detailEn: "Your scan is next" }
+          : {
+              detail: `${plural(ahead, "scan", "scans")} avant le vôtre`,
+              detailEn: `${ahead} ${ahead === 1 ? "scan" : "scans"} ahead of yours`,
+            }),
+    };
+  }
   // A sign-in step has its own line in the trail; the phase stays "signing in".
   if (event.step === "login" && event.stage !== undefined) return null;
   if (event.step === "login") {

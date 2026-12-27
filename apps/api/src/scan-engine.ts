@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { stream } from "hono/streaming";
 import type { BrowserAgent } from "./browser-agent.js";
 import type { LocalScenarioInput } from "./http/services.js";
+import { Places } from "./places.js";
 import type { AskLogin, RunScan, ScanBody } from "./scan-service.js";
 import { runScan, scannable } from "./scan-service.js";
 import type { ScenarioReport } from "./scenario.js";
@@ -44,14 +45,16 @@ export interface EngineRequest {
   plan: boolean;
   /** False for a reading without a browser: what a crowd of free previews asks for. */
   render?: boolean;
+  /** A scan of a queued batch: it lets the people who are watching theirs go first. */
+  background?: boolean;
 }
 
 const PULSE_MS = 15_000;
 /** Longer than the person's own delay (180 s): the API always closes the question first. */
 const ANSWER_MS = 200_000;
 /**
- * Scans read at once. Most of a scan waits for the network, so this is not the number of
- * browsers (those are counted in `local-renderer.ts`); the others wait their turn in line.
+ * Scans read at once without a browser. Most of such a scan waits for the network. The others
+ * have a line of their own, as long as there are browsers (counted in `local-renderer.ts`).
  */
 const MAX_SCANS = Math.max(1, Number(process.env.SCAN_ENGINE_ACTIVE ?? 24));
 /** A line this long is a machine in trouble: past it the engine says it is busy. */
@@ -62,7 +65,8 @@ const MAX_KEPT = 100;
 /** Lines a late viewer is replayed; pictures beyond the last few are not worth the memory. */
 const REPLAY_LINES = 400;
 const REPLAY_VIEWS = 4;
-const POSITION_MS = 5_000;
+/** Scans that may fetch their first page while every browser is taken: they save it that time. */
+const READING_AHEAD = 2;
 
 export class EngineBusy extends Error {
   constructor() {
@@ -91,11 +95,15 @@ export function shareKey(request: EngineRequest): string | null {
     crawl ?? null,
     modules ? [...modules].sort() : null,
     request.render !== false,
+    // Somebody watching must not find themselves waiting in the batches' line.
+    request.background === true,
   ]);
 }
 
 interface SharedRun {
   lines: Line[];
+  /** Its place in line while it waits: what somebody who joins now has to know. */
+  queued: Line | null;
   listeners: Set<(line: Line) => void>;
   viewers: number;
   done: Promise<void>;
@@ -115,6 +123,8 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
 export interface EngineOptions {
   secret: string;
   renderer?: PageRenderer;
+  /** How many of the renderer's sessions may be open right now. Absent means no limit. */
+  browsers?: () => number;
   /** The browser an assistant or a person drives, and the one FLOW replays a journey in. */
   agent?: BrowserAgent;
   scenario?: (input: LocalScenarioInput) => Promise<ScenarioReport>;
@@ -128,46 +138,78 @@ export function scanEngine(options: EngineOptions): Hono {
     throw new Error("The scan engine needs a secret of 32 characters.");
   const app = new Hono();
   const waiting = new Map<string, (value: unknown) => void>();
-  let running = 0;
-  const queue: (() => void)[] = [];
   const shared = new Map<string, SharedRun>();
 
-  /** A place among the scans being read, after those that came first. */
-  async function turn(position: (ahead: number) => void, signal: AbortSignal): Promise<() => void> {
-    if (running >= MAX_SCANS) {
-      if (queue.length >= MAX_WAITING) throw new EngineBusy();
-      await new Promise<void>((resolve, reject) => {
-        const go = () => {
-          clearInterval(timer);
-          signal.removeEventListener("abort", leave);
-          resolve();
-        };
-        const leave = () => {
-          clearInterval(timer);
-          const at = queue.indexOf(go);
-          if (at >= 0) queue.splice(at, 1);
-          reject(signal.reason);
-        };
-        queue.push(go);
-        position(queue.length);
-        const timer = setInterval(() => position(queue.indexOf(go) + 1), POSITION_MS);
-        signal.addEventListener("abort", leave, { once: true });
-      });
-    }
-    running += 1;
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      running -= 1;
-      queue.shift()?.();
+  // Two lines, because they wait for different things. In a single one, the scans waiting for
+  // a browser took every place and no free preview, which needs none, could start.
+  const reading = new Places(() => MAX_SCANS);
+  const browsing = new Places(() =>
+    options.browsers ? Math.min(MAX_SCANS, options.browsers() + READING_AHEAD) : MAX_SCANS
+  );
+  const lineOf = (request: EngineRequest) =>
+    request.render === false || !options.renderer ? reading : browsing;
+  const busy = (request: EngineRequest) => lineOf(request).waiting >= MAX_WAITING;
+
+  /** Run a scan in its line. The place goes back while the person is asked for an account. */
+  async function inTurn<T>(
+    request: EngineRequest,
+    say: (line: Line) => void,
+    signal: AbortSignal,
+    work: (renderer: PageRenderer | undefined) => Promise<T>
+  ): Promise<T> {
+    if (busy(request)) throw new EngineBusy();
+    const line = lineOf(request);
+    const background = request.background === true;
+    const take = async (returning: boolean) => {
+      let waited = false;
+      const onWait = (ahead: number) => {
+        waited = true;
+        say(inLine(ahead));
+      };
+      const given = await line.take({ signal, onWait, background, returning });
+      if (waited) say(itsTurn);
+      return given;
     };
+    let release: (() => void) | null = await take(false);
+    const { renderer } = options;
+    const open = renderer?.session;
+    const session: PageRenderer["session"] =
+      renderer && open
+        ? async () => {
+            const own = await open.call(renderer);
+            return {
+              ...own,
+              async pause() {
+                await own.pause?.();
+                release?.();
+                release = null;
+              },
+              async resume() {
+                release ??= await take(true);
+                await own.resume?.();
+              },
+            };
+          }
+        : undefined;
+    try {
+      return await work(
+        request.render === false || !renderer
+          ? undefined
+          : { ...renderer, ...(session === undefined ? {} : { session }) }
+      );
+    } finally {
+      release?.();
+    }
   }
 
   const inLine = (ahead: number): Line => ({
     type: "progress",
-    event: { step: "scan", message: `waiting for its turn: ${ahead} scan(s) ahead` },
+    event: { step: "queue", message: `waiting for its turn: ${ahead} scan(s) ahead`, done: ahead },
   });
+  const itsTurn: Line = {
+    type: "progress",
+    event: { step: "queue", message: "its turn has come", ok: true },
+  };
 
   function forget(): void {
     const now = Date.now();
@@ -182,6 +224,7 @@ export function scanEngine(options: EngineOptions): Hono {
   function startShared(key: string, request: EngineRequest, target: URL): SharedRun {
     const run: SharedRun = {
       lines: [],
+      queued: null,
       listeners: new Set(),
       viewers: 0,
       done: Promise.resolve(),
@@ -202,20 +245,28 @@ export function scanEngine(options: EngineOptions): Hono {
       return options.network(input, init);
     };
     run.done = (async () => {
-      let release: (() => void) | null = null;
       try {
-        release = await turn((ahead) => broadcast(inLine(ahead), false), run.stop.signal);
-        const outcome = await runScan(
-          request.body,
-          target,
-          (event) => broadcast({ type: "progress", event }),
-          request.render === false ? undefined : options.renderer,
-          {
-            onStep: (step) => broadcast({ type: "step", step }),
-            onView: (view) => broadcast({ type: "view", view }),
+        const outcome = await inTurn(
+          request,
+          // Not kept with the rest: a place in line is only true at the moment it is said.
+          (line) => {
+            run.queued = line === itsTurn ? null : line;
+            broadcast(line, false);
           },
-          undefined,
-          network
+          run.stop.signal,
+          (renderer) =>
+            runScan(
+              request.body,
+              target,
+              (event) => broadcast({ type: "progress", event }),
+              renderer,
+              {
+                onStep: (step) => broadcast({ type: "step", step }),
+                onView: (view) => broadcast({ type: "view", view }),
+              },
+              undefined,
+              network
+            )
         );
         broadcast({ type: "result", outcome });
         run.finishedAt = Date.now();
@@ -225,8 +276,6 @@ export function scanEngine(options: EngineOptions): Hono {
           type: "error",
           message: error instanceof Error ? error.message : "unknown error",
         });
-      } finally {
-        release?.();
       }
     })();
     shared.set(key, run);
@@ -241,6 +290,7 @@ export function scanEngine(options: EngineOptions): Hono {
     signal: AbortSignal
   ): Promise<void> {
     for (const line of run.lines) send(line);
+    if (run.queued) send(run.queued);
     if (run.finishedAt !== null) return;
     run.viewers += 1;
     run.listeners.add(send);
@@ -259,7 +309,13 @@ export function scanEngine(options: EngineOptions): Hono {
   }
 
   app.get("/engine/health", (c) =>
-    c.json({ status: "ok", running, waiting: queue.length, shared: shared.size })
+    c.json({
+      status: "ok",
+      running: reading.taken + browsing.taken,
+      waiting: reading.waiting + browsing.waiting,
+      browsers: options.browsers?.() ?? null,
+      shared: shared.size,
+    })
   );
 
   app.use("/engine/*", async (c, next) => {
@@ -325,7 +381,7 @@ export function scanEngine(options: EngineOptions): Hono {
     forget();
     const key = shareKey(request);
     const joins = key !== null && shared.has(key);
-    if (!joins && running >= MAX_SCANS && queue.length >= MAX_WAITING) {
+    if (!joins && busy(request)) {
       return c.json({ error: "busy" }, 503);
     }
     c.header("content-type", "application/x-ndjson");
@@ -362,7 +418,6 @@ export function scanEngine(options: EngineOptions): Hono {
         return options.network(input, init);
       };
 
-      let release: (() => void) | null = null;
       try {
         if (key !== null) {
           // In order, and all of it written before the stream closes.
@@ -375,21 +430,24 @@ export function scanEngine(options: EngineOptions): Hono {
           await written;
           return;
         }
-        release = await turn((ahead) => tell(inLine(ahead)), gone.signal);
-        const outcome = await runScan(
-          request.body,
-          target,
-          (event) => tell({ type: "progress", event }),
-          request.render === false ? undefined : options.renderer,
-          {
-            onStep: (step) => tell({ type: "step", step }),
-            onView: (view) => tell({ type: "view", view }),
-            ...(request.plan
-              ? { plan: (input: PlanInput) => ask((id) => ({ type: "plan", id, input })) }
-              : {}),
-          },
-          request.login ? (question) => ask((id) => ({ type: "login", id, question })) : undefined,
-          network
+        const outcome = await inTurn(request, tell, gone.signal, (renderer) =>
+          runScan(
+            request.body,
+            target,
+            (event) => tell({ type: "progress", event }),
+            renderer,
+            {
+              onStep: (step) => tell({ type: "step", step }),
+              onView: (view) => tell({ type: "view", view }),
+              ...(request.plan
+                ? { plan: (input: PlanInput) => ask((id) => ({ type: "plan", id, input })) }
+                : {}),
+            },
+            request.login
+              ? (question) => ask((id) => ({ type: "login", id, question }))
+              : undefined,
+            network
+          )
         );
         await send({ type: "result", outcome });
       } catch (error) {
@@ -397,7 +455,6 @@ export function scanEngine(options: EngineOptions): Hono {
         await send({ type: "error", message }).catch(() => undefined);
       } finally {
         clearInterval(pulse);
-        release?.();
       }
     });
   });
@@ -480,12 +537,13 @@ export function remoteBrowser(engine: Engine): {
 export function remoteScan(engine: Engine): RunScan {
   const post = caller(engine);
 
-  return async (body, target, onProgress, shared, visit = {}, askLogin) => {
+  return async (body, target, onProgress, shared, visit = {}, askLogin, _network, queued) => {
     const request: EngineRequest = {
       body: { ...body, url: target.toString() },
       login: askLogin !== undefined,
       plan: visit.plan !== undefined,
       render: shared !== undefined,
+      ...(queued?.background ? { background: true } : {}),
     };
     const response = await post("/engine/scan", request).catch(() => null);
     if (!response?.ok || !response.body) {

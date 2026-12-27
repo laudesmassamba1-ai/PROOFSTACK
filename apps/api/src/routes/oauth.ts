@@ -12,6 +12,7 @@ import {
 import { emailMessages, headerLocale, mailLocale } from "../email-messages.js";
 import type { Env } from "../env.js";
 import { clientAddress } from "../http/errors.js";
+import { closeReplacedSession } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
 import {
   authorizationUrl,
@@ -251,6 +252,7 @@ export function oauthRoutes(services: Services, env: Env): Hono<AppEnv> {
     const address = clientAddress({ get: (name) => c.req.header(name) });
     const userAgent = c.req.header("user-agent");
     await services.store.deleteExpiredSessions(user.id, services.clock());
+    await closeReplacedSession(c, services);
     const { token, tokenHash } = await createSessionToken();
     await services.store.createSession({
       userId: user.id,

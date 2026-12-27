@@ -21,12 +21,14 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createApiKeyToken } from "../auth.js";
 import { sendPaymentFailedEmail, sendReceiptEmail } from "../billing-emails.js";
+import { isAdminEmail } from "../env.js";
 import { entitlementMap, subscriptionView, usageCounters } from "../http/dto.js";
-import { HttpError } from "../http/errors.js";
+import { HttpError, RateLimiter } from "../http/errors.js";
 import { readBody, requireUser, requireWorkspace } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { notifyAudit } from "../notifications.js";
 import { isSandbox } from "../providers.js";
+import { afterResponse } from "./account.js";
 
 const startCheckoutSchema = z
   .object({
@@ -88,6 +90,11 @@ const apiKeySchema = z
 
 export function billingRoutes(services: Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  // SasPay allows 300 calls a minute for the whole account, and one check can take two. The
+  // waiting pages get at most half of it, so webhooks and new payments always go through.
+  // Past the budget a page shows the last known state; the webhook still credits it.
+  const pollBudget = new RateLimiter(75, 60_000);
+  const pollPerPayment = new RateLimiter(20, 60_000);
 
   app.use("*", async (c, next) => {
     await requireUser(c, services);
@@ -148,6 +155,12 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
         "sales_not_open",
         "Payments are not open yet: the seller's identity must be published first."
       );
+    }
+
+    // A test key takes no money but opens the plan all the same: left to everybody online,
+    // it would hand out paid plans to whoever types a test phone number.
+    if (!paymentsOpen(services, user.email)) {
+      throw new HttpError(503, "sales_not_open", "Payments are not open yet.");
     }
 
     const currency = chooseCurrency(
@@ -312,7 +325,7 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       provider: capability.provider,
       providerName: capability.displayName,
       sandbox,
-      paymentAvailable: paymentsOpen(services),
+      paymentAvailable: paymentsOpen(services, c.get("user").email),
       currencies: capability.currencies,
       card: {
         available: capability.card && capability.hostedCheckout,
@@ -339,9 +352,19 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       throw new HttpError(404, "intent_not_found", "Payment attempt not found.");
     }
 
-    if (!intent.credited && intent.providerReference) {
+    const mayAsk =
+      isSandbox(services.provider) ||
+      (pollPerPayment.check(intent.id).allowed && pollBudget.check("all").allowed);
+    if (!intent.credited && intent.providerReference && mayAsk) {
       try {
-        await services.checkout.finalize(intent.id, { source: "return" });
+        const { outcome } = await services.checkout.finalize(intent.id, { source: "return" });
+        // Often the first to know: without this the receipt waited for the daily pass.
+        if (outcome === "credited" || outcome === "failed") {
+          afterResponse(
+            c,
+            notifyFinalize(services, workspace.id, outcome, intent.planKey, intent.id)
+          );
+        }
       } catch {
         // Provider unreachable: report pending and let the webhook/reconciliation finish.
       }
@@ -839,10 +862,14 @@ async function networksFor(services: Services): Promise<PaymentNetwork[]> {
   return networks;
 }
 
-function paymentsOpen(services: Services): boolean {
+/** `email`: who is asking. In production, only an administrator may pay with test money. */
+function paymentsOpen(services: Services, email?: string): boolean {
   const capability = services.provider.getCapabilities();
-  if (capability.provider === "sandbox") return sandboxBillingAllowed(services);
-  return !capability.live || mayTakeMoney(services.operator);
+  if (capability.live) return mayTakeMoney(services.operator);
+  if (sandboxBillingAllowed(services)) return true;
+  return (
+    capability.provider !== "sandbox" && email !== undefined && isAdminEmail(services.config, email)
+  );
 }
 
 function sandboxBillingAllowed(services: Services): boolean {

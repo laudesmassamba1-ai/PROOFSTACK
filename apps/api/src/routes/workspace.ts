@@ -822,6 +822,8 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
     const snapshot = await services.meter.snapshot(workspace.id, services.clock());
     const subscription = await subscriptionView(services, workspace.id, snapshot.entitlements);
 
+    const withheld = await services.store.withheldModules(workspace.id);
+
     // Every family that can appear in a run, not only the engine's three: a web scan
     // records FAIL, CLEAN and OFFENSE, and a card that ignored them would say "nothing
     // verified" about the very checks the person just ran.
@@ -838,6 +840,7 @@ export function workspaceRoutes(services: Services): Hono<AppEnv> {
             failed: 0,
             warnings: 0,
             errors: 0,
+            ...(withheld.includes(module) ? { withheld: true } : {}),
           };
         }
         const status =

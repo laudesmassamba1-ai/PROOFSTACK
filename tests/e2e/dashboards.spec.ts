@@ -68,14 +68,18 @@ test.describe("a scan is counted where the customer looks", () => {
     expect(measured.analyses).toBe(1);
     expect(measured.runCounter).toBeGreaterThanOrEqual(1);
 
-    // The module index: the object the scan measured stops saying "not tested"
-    // and carries the status of that run.
+    // The module index: every check the scan made stops saying "not tested". One it shows
+    // carries its status; one a free analysis keeps for the full report says exactly that.
     await page.goto("/app/modules");
     const cards = page.locator(".ws-module-item");
     await expect(cards.first()).toBeVisible();
     const world = cards.filter({ hasText: "WORLD" }).first();
     await expect(world).not.toContainText(/non testé|not tested/i);
-    await expect(world).toContainText(/failed|warning|passed|réussi|alerte|échec/i);
+    await expect(world).toContainText(
+      /tested: see the full report|testé : voir le rapport complet/i
+    );
+    const shown = cards.filter({ hasText: "FAIL" }).first();
+    await expect(shown).toHaveAttribute("data-verdict", /^(pass|warn|fail)$/);
 
     // The analyses screen: the scan is one row, and it names the address.
     await page.goto("/app/analyses");

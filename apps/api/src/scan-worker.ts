@@ -81,6 +81,21 @@ export function startScanWorker(services: Services, options: ScanWorkerOptions =
     }
   }
 
+  /**
+   * Keep the lease while the job runs. A scan may read a slow site, or wait minutes for a
+   * browser: without this its lease ended half-way, and a second slot started it again.
+   */
+  async function holding(job: ScanJobRecord, work: () => Promise<void>): Promise<void> {
+    const beat = setInterval(() => {
+      services.store.renewScanJob({ id: job.id, leaseMs }).catch((error) => onError(error, job));
+    }, leaseMs / 3);
+    try {
+      await work();
+    } finally {
+      clearInterval(beat);
+    }
+  }
+
   async function runJob(job: ScanJobRecord): Promise<void> {
     const auditId = auditIdFor(job);
     // A previous attempt may have written the report before dying. Never scan the same
@@ -123,6 +138,7 @@ export function startScanWorker(services: Services, options: ScanWorkerOptions =
             ...(job.projectId === null ? {} : { projectId: job.projectId }),
           },
           source: "API",
+          background: true,
           isFree: false,
           auditId,
           onStored: async (storedId) => {
@@ -162,7 +178,7 @@ export function startScanWorker(services: Services, options: ScanWorkerOptions =
           await sleep(pollMs);
           continue;
         }
-        await runJob(job);
+        await holding(job, () => runJob(job as ScanJobRecord));
       } catch (error) {
         // A claim/storage failure must not kill the loop: log it and poll again.
         onError(error, job);

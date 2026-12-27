@@ -199,6 +199,46 @@ describe("free analysis mask", () => {
     );
   });
 
+  it("says which checks it kept, instead of calling them not tested", async () => {
+    const auth = await harness.signUp("mask-overview@example.com");
+    const modules = async () => {
+      const response = await harness.request(`/api/v1/overview?workspaceId=${auth.workspaceId}`, {
+        cookie: auth.cookie,
+      });
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { modules: { module: string; withheld?: true }[] };
+      return body.modules.filter((item) => item.withheld).map((item) => item.module);
+    };
+    expect(await modules()).toEqual([]);
+    await harness.services.store.createPageAudit({
+      id: "aud_overview",
+      workspaceId: auth.workspaceId,
+      createdBy: auth.userId,
+      url: "https://example.com/",
+      finalUrl: "https://example.com/",
+      status: 200,
+      durationMs: 10,
+      worstVerdict: "pass",
+      failed: 0,
+      warnings: 0,
+      payload: JSON.stringify({
+        findings: [],
+        preview: {
+          locked: [
+            { module: "world", id: "lang" },
+            { module: "world", id: "dates" },
+            { module: "exit", id: "export" },
+          ],
+        },
+      }),
+      ownership: "unverified",
+      redacted: false,
+      projectId: null,
+      freePreview: true,
+    });
+    expect(await modules()).toEqual(["world", "exit"]);
+  });
+
   it("does not hand a free analysis to another workspace", async () => {
     const owner = await harness.signUp("mask-owner@example.com");
     const stranger = await harness.signUp("mask-stranger@example.com");

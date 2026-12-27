@@ -8,6 +8,7 @@ import type {
   StoredWebhookRecord,
   Subscription,
 } from "@proofcore/billing";
+import { WEBHOOK_CLAIM_MS } from "@proofcore/billing";
 import { iso } from "@proofcore/core";
 import {
   bool,
@@ -224,10 +225,18 @@ export class SqlBillingStore implements BillingStore {
     const reclaimed = await this.db
       .prepare(
         `UPDATE webhook_events
-            SET processing_state = 'RECEIVED', processed_at = NULL, error = NULL
-          WHERE provider = ? AND provider_event_id = ? AND processing_state = 'FAILED_RETRYABLE'`
+            SET processing_state = 'RECEIVED', processed_at = NULL, error = NULL, received_at = ?
+          WHERE provider = ? AND provider_event_id = ?
+            AND (processing_state = 'FAILED_RETRYABLE'
+                 OR (processing_state = 'RECEIVED' AND received_at < ?))`
       )
-      .bind(record.provider, record.providerEventId)
+      .bind(
+        record.receivedAt,
+        record.provider,
+        record.providerEventId,
+        // A process that died mid-way left its claim behind.
+        new Date(Date.parse(record.receivedAt) - WEBHOOK_CLAIM_MS).toISOString()
+      )
       .run();
     if (reclaimed.changes > 0) return true;
 

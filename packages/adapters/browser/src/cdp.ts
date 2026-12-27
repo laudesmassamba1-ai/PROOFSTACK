@@ -58,6 +58,47 @@ export class CdpError extends Error {
   }
 }
 
+interface Dispatcher {
+  dispatch(options: { headers?: unknown }, handler: unknown): boolean;
+}
+
+/**
+ * Open the browser's socket without compression when the browser is on this machine.
+ *
+ * Node offers compression on every WebSocket and Chromium accepts it, so each message of a
+ * scan (documents, pictures, network events) was compressed and expanded only to cross the
+ * same computer: up to a second of processor per scan. Node has no option for it, hence the
+ * header taken off on the way out. Without the dispatcher Node keeps under that name, the
+ * socket opens as usual.
+ */
+function openSocket(url: string): WebSocket {
+  const { hostname, protocol } = new URL(url);
+  const local = protocol === "ws:" && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(hostname);
+  // Naming the class first makes Node load it, and its dispatcher with it.
+  const Socket = WebSocket as unknown as new (
+    url: string,
+    options?: { dispatcher: Dispatcher }
+  ) => WebSocket;
+  const known = (globalThis as Record<symbol, unknown>)[Symbol.for("undici.globalDispatcher.1")] as
+    | Dispatcher
+    | undefined;
+  if (!local || typeof known?.dispatch !== "function") return new Socket(url);
+  return new Socket(url, {
+    dispatcher: {
+      dispatch(options, handler) {
+        const given = options.headers;
+        if (!given || typeof given !== "object" || Array.isArray(given)) {
+          return known.dispatch(options, handler);
+        }
+        const headers = Object.fromEntries(
+          Object.entries(given).filter(([name]) => !/^sec-websocket-extensions$/i.test(name))
+        );
+        return known.dispatch({ ...options, headers }, handler);
+      },
+    },
+  });
+}
+
 const CONNECT_TIMEOUT_MS = 15_000;
 const CALL_TIMEOUT_MS = 30_000;
 
@@ -93,7 +134,7 @@ export class CdpConnection {
       );
     }
     return new Promise<CdpConnection>((resolve, reject) => {
-      const socket = new WebSocket(url);
+      const socket = openSocket(url);
       const timer = setTimeout(() => {
         socket.close();
         reject(

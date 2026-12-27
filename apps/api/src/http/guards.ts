@@ -42,6 +42,19 @@ export async function requireUser(c: Context<AppEnv>, services: Services): Promi
   return found.user;
 }
 
+/**
+ * Close the session this browser is about to replace.
+ *
+ * Signing in overwrites the cookie: the previous session could no longer be used or signed
+ * out from here, yet it stayed valid for a week for anyone holding a copy of it.
+ */
+export async function closeReplacedSession(c: Context<AppEnv>, services: Services): Promise<void> {
+  const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
+  if (!token) return;
+  const found = await services.store.findSessionByTokenHash(await hashToken(token));
+  if (found) await services.store.deleteSession(found.session.id);
+}
+
 export interface WorkspaceAccess {
   workspace: WorkspaceRecord;
   role: Role;

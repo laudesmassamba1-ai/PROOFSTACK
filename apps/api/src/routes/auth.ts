@@ -20,7 +20,7 @@ import {
 import { headerLocale } from "../email-messages.js";
 import { isAdminEmail } from "../env.js";
 import { clientAddress, HttpError, RateLimiter } from "../http/errors.js";
-import { readBody } from "../http/guards.js";
+import { closeReplacedSession, readBody } from "../http/guards.js";
 import type { AppEnv, Services } from "../http/services.js";
 import { afterResponse, noticeDevice, sendWelcomeEmail } from "./account.js";
 
@@ -112,6 +112,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
       userId: user.id,
     });
 
+    await closeReplacedSession(c, services);
     const { token, tokenHash } = await createSessionToken();
     const expiresAt = sessionExpiry(services.clock());
     await services.store.createSession({
@@ -203,6 +204,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
     await services.store.clearAuthAttempts(`signin:email:${email}`);
 
     await services.store.deleteExpiredSessions(user.id, services.clock());
+    await closeReplacedSession(c, services);
     const { token, tokenHash } = await createSessionToken();
     const expiresAt = sessionExpiry(services.clock());
     await services.store.createSession({
@@ -229,11 +231,7 @@ export function authRoutes(services: Services): Hono<AppEnv> {
   });
 
   app.post("/sign-out", async (c) => {
-    const token = readCookie(c.req.header("cookie"), SESSION_COOKIE);
-    if (token) {
-      const found = await services.store.findSessionByTokenHash(await hashToken(token));
-      if (found) await services.store.deleteSession(found.session.id);
-    }
+    await closeReplacedSession(c, services);
     c.header("Set-Cookie", clearSessionCookie(services.config.secureCookies));
     c.header("Set-Cookie", clearCsrfCookie(services.config.secureCookies), { append: true });
     return c.json({ ok: true });

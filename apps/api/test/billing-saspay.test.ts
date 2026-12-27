@@ -21,7 +21,7 @@ interface Call {
   authorization: string;
 }
 
-async function deployment() {
+async function deployment(env: Record<string, string> = {}) {
   const db = NodeSqliteDatabase.open(":memory:");
   await migrate(db, migrationFiles());
 
@@ -47,7 +47,7 @@ async function deployment() {
     }) as typeof fetch,
   });
 
-  const { app } = createApp({ db, env: { NODE_ENV: "test", WEB_ORIGIN }, provider });
+  const { app } = createApp({ db, env: { NODE_ENV: "test", WEB_ORIGIN, ...env }, provider });
 
   const request = (path: string, init: RequestInit & { cookie?: string } = {}) => {
     const headers = new Headers(init.headers);
@@ -82,6 +82,38 @@ describe("SasPay test checkout", () => {
   let harness: Awaited<ReturnType<typeof deployment>>;
   afterEach(async () => {
     await harness.close();
+  });
+
+  it("keeps test money to an administrator once the site is public", async () => {
+    // Otherwise a test phone number is a free paid plan for every visitor.
+    for (const [admin, expected] of [
+      ["owner@example.com", 503],
+      ["saspay@example.com", 201],
+    ] as const) {
+      harness = await deployment({
+        NODE_ENV: "production",
+        ADMIN_EMAILS: admin,
+      });
+      const { cookie, workspaceId } = await harness.signUp();
+      const methods = await harness.request(`/api/v1/checkout/methods?workspaceId=${workspaceId}`, {
+        cookie,
+      });
+      expect(await methods.json()).toMatchObject({ paymentAvailable: expected === 201 });
+      const response = await harness.request("/api/v1/checkout/start", {
+        method: "POST",
+        cookie,
+        body: JSON.stringify({
+          workspaceId,
+          planKey: "developer",
+          period: "monthly",
+          currency: "XOF",
+        }),
+      });
+      expect(response.status).toBe(expected);
+      const paid = harness.calls.filter((call) => call.path.includes("checkout-sessions"));
+      expect(paid).toHaveLength(expected === 201 ? 1 : 0);
+      if (expected === 503) await harness.close();
+    }
   });
 
   it("charges the XOF catalogue price and returns the hosted checkout URL", async () => {
