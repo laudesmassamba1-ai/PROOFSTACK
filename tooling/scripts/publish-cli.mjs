@@ -44,8 +44,11 @@ let token = process.env.NPM_TOKEN ?? "";
 if (token) {
   console.log("npm token: (from NPM_TOKEN environment variable, not echoed)");
 } else {
+  // Written before the echo is muted: the muted output swallows the question too, and the
+  // command then looked frozen while it was waiting for the token.
+  process.stdout.write("npm token (npm_…, input hidden), then Enter: ");
   echoMuted = true;
-  token = (await new Promise((res) => rl.question("npm token (npm_…, input hidden): ", res))) ?? "";
+  token = (await new Promise((res) => rl.question("", res))) ?? "";
   echoMuted = false;
   process.stdout.write("\n");
 }
@@ -69,6 +72,7 @@ if (otp && !/^\d{6}$/.test(otp)) {
 }
 
 const npmrcPath = join(releaseDir, ".npmrc");
+let failed = 0;
 await writeFile(npmrcPath, `//registry.npmjs.org/:_authToken=${token.trim()}\n`, { mode: 0o600 });
 try {
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -87,11 +91,13 @@ try {
       );
       console.error("  pnpm cli:publish -- --otp=CODE");
     }
-    process.exit(result.status ?? 1);
+    failed = result.status ?? 1;
   }
 } finally {
+  // Exiting inside the `try` skipped this line and left the token on disk.
   await rm(npmrcPath, { force: true });
 }
+if (failed) process.exit(failed);
 
 console.log(`\nPublished ${packageJson.name}@${packageJson.version}`);
 console.log("Verify: npm view proofcore version");
