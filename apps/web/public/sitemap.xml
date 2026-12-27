@@ -2,28 +2,199 @@
 <!--
   PROOFCORE — sitemap.
   Le domaine canonique est proofcore.online. Cette liste ne contient que des pages
-  indexables ; l'application (/app), les formulaires d'identité et l'API en sont exclus
+  indexables, chacune en anglais et en français (/fr) ; l'application (/app), les formulaires d'identité et l'API en sont exclus
   et portent `noindex` ou sont interdits dans robots.txt.
   Un test (apps/web/src/lib/seo.test.ts) échoue si cette liste diverge du site.
 -->
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://proofcore.online/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://proofcore.online/product</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/world</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/flow</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/exit</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/fail</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/clean</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/offense</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://proofcore.online/pricing</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://proofcore.online/download</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://proofcore.online/docs</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://proofcore.online/changelog</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://proofcore.online/security</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://proofcore.online/support</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://proofcore.online/legal/terms</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://proofcore.online/legal/notice</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://proofcore.online/legal/sales</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://proofcore.online/legal/privacy</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://proofcore.online/legal/cookies</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://proofcore.online/</loc><changefreq>weekly</changefreq><priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/"/>
+  </url>
+  <url><loc>https://proofcore.online/fr</loc><changefreq>weekly</changefreq><priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/"/>
+  </url>
+  <url><loc>https://proofcore.online/product</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/product"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/product"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/product"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/product</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/product"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/product"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/product"/>
+  </url>
+  <url><loc>https://proofcore.online/world</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/world"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/world"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/world"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/world</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/world"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/world"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/world"/>
+  </url>
+  <url><loc>https://proofcore.online/flow</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/flow"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/flow"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/flow"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/flow</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/flow"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/flow"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/flow"/>
+  </url>
+  <url><loc>https://proofcore.online/exit</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/exit"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/exit"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/exit"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/exit</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/exit"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/exit"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/exit"/>
+  </url>
+  <url><loc>https://proofcore.online/fail</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/fail"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/fail"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/fail"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/fail</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/fail"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/fail"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/fail"/>
+  </url>
+  <url><loc>https://proofcore.online/clean</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/clean"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/clean"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/clean"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/clean</loc><changefreq>monthly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/clean"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/clean"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/clean"/>
+  </url>
+  <url><loc>https://proofcore.online/offense</loc><changefreq>monthly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/offense"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/offense"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/offense"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/offense</loc><changefreq>monthly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/offense"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/offense"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/offense"/>
+  </url>
+  <url><loc>https://proofcore.online/pricing</loc><changefreq>weekly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/pricing"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/pricing</loc><changefreq>weekly</changefreq><priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/pricing"/>
+  </url>
+  <url><loc>https://proofcore.online/download</loc><changefreq>monthly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/download"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/download"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/download"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/download</loc><changefreq>monthly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/download"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/download"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/download"/>
+  </url>
+  <url><loc>https://proofcore.online/docs</loc><changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/docs"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/docs"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/docs"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/docs</loc><changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/docs"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/docs"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/docs"/>
+  </url>
+  <url><loc>https://proofcore.online/changelog</loc><changefreq>weekly</changefreq><priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/changelog"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/changelog"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/changelog"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/changelog</loc><changefreq>weekly</changefreq><priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/changelog"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/changelog"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/changelog"/>
+  </url>
+  <url><loc>https://proofcore.online/security</loc><changefreq>monthly</changefreq><priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/security"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/security"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/security"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/security</loc><changefreq>monthly</changefreq><priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/security"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/security"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/security"/>
+  </url>
+  <url><loc>https://proofcore.online/support</loc><changefreq>monthly</changefreq><priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/support"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/support"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/support</loc><changefreq>monthly</changefreq><priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/support"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/support"/>
+  </url>
+  <url><loc>https://proofcore.online/legal/terms</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/terms"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/terms"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/legal/terms</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/terms"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/terms"/>
+  </url>
+  <url><loc>https://proofcore.online/legal/notice</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/notice"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/notice"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/notice"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/legal/notice</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/notice"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/notice"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/notice"/>
+  </url>
+  <url><loc>https://proofcore.online/legal/sales</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/sales"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/sales"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/sales"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/legal/sales</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/sales"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/sales"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/sales"/>
+  </url>
+  <url><loc>https://proofcore.online/legal/privacy</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/privacy"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/privacy"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/legal/privacy</loc><changefreq>yearly</changefreq><priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/privacy"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/privacy"/>
+  </url>
+  <url><loc>https://proofcore.online/legal/cookies</loc><changefreq>yearly</changefreq><priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/cookies"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/cookies"/>
+  </url>
+  <url><loc>https://proofcore.online/fr/legal/cookies</loc><changefreq>yearly</changefreq><priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://proofcore.online/legal/cookies"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://proofcore.online/fr/legal/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://proofcore.online/legal/cookies"/>
+  </url>
 </urlset>

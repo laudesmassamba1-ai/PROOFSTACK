@@ -27,8 +27,12 @@ const lucideAlias = fileURLToPath(
  */
 const apiPort = Number(process.env.API_PORT ?? process.env.PORT ?? 8787);
 
-export default defineConfig(() => ({
+export default defineConfig(({ isSsrBuild }) => ({
+  // The page renderer needs none of the public files.
+  publicDir: isSsrBuild ? false : "public",
   build: {
+    // Read by scripts/prerender.js, which then removes it from what is published.
+    manifest: true,
     rollupOptions: {
       output: {
         // React ships CJS only. Without this, the CJS module is duplicated: one

@@ -1,11 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import { App } from "./App.js";
+import { App, preloadPage } from "./App.js";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.js";
 import { I18nProvider } from "./i18n/index.js";
 import { initCaretFollower } from "./lib/caret-follower.js";
 import { SessionProvider } from "./lib/session.js";
+import { FRENCH_BASE, isFrenchPath, withoutLocale } from "./lib/site-locale.js";
 import { ThemeProvider } from "./lib/theme.js";
 import "./styles/global.css";
 import "./styles/v2.css";
@@ -25,12 +26,17 @@ if (!container) throw new Error("root element missing");
 // DOM helper, not a hook: calling useEffect outside a component throws at render.
 initCaretFollower();
 
+const { pathname } = window.location;
+// The page is already written in the HTML: keep it on screen until its code is here. A chunk
+// that fails to load is reported by the page itself, as it always was.
+if (container.hasChildNodes()) await preloadPage(withoutLocale(pathname)).catch(() => undefined);
+
 createRoot(container).render(
   <StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
         <I18nProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={isFrenchPath(pathname) ? FRENCH_BASE : "/"}>
             <SessionProvider>
               <App />
             </SessionProvider>
@@ -40,3 +46,6 @@ createRoot(container).render(
     </ErrorBoundary>
   </StrictMode>
 );
+
+// `/lang.js` hides a page written in the other language: ours is about to replace it.
+requestAnimationFrame(() => delete document.documentElement.dataset.wait);

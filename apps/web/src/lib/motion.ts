@@ -221,10 +221,13 @@ function ensureScrollLoop(): void {
   if (!scrollRaf) scrollRaf = requestAnimationFrame(scrollLoop);
 }
 
-window.addEventListener("scroll", ensureScrollLoop, { passive: true });
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") ensureScrollLoop();
-});
+// The build renders the public pages without a browser.
+if (typeof window !== "undefined") {
+  window.addEventListener("scroll", ensureScrollLoop, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") ensureScrollLoop();
+  });
+}
 
 /* ---------------------------------------------------------------- arming */
 

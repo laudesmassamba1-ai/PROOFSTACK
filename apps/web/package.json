@@ -6,7 +6,7 @@
   "description": "PROOFCORE web application: brand site, product pages, pricing and the SaaS dashboard.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build && node --import tsx scripts/prerender.js",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && vite build --ssr src/entry-prerender.tsx --outDir node_modules/.prerender --emptyOutDir && node --import tsx scripts/prerender.js",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

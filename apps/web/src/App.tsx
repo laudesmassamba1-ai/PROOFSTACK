@@ -6,22 +6,19 @@ import { BrandLayout } from "./layouts/BrandLayout.js";
 import { installHapticDelegation } from "./lib/haptics.js";
 import { type PageMeta, usePageMeta } from "./lib/page-meta.js";
 import { INDEXABLE, PAGES } from "./lib/pages.js";
+import { routeChunk } from "./lib/route-chunk.js";
 
 /** Route-level splitting keeps marketing, docs, the workspace and admin apart. */
-const Home = lazy(() => import("./pages/Home.js").then((m) => ({ default: m.Home })));
-const Product = lazy(() => import("./pages/Product.js").then((m) => ({ default: m.Product })));
-const MarketingModulePage = lazy(() =>
-  import("./pages/ModulePage.js").then((m) => ({ default: m.ModulePage }))
+const Home = routeChunk(() => import("./pages/Home.js").then((m) => m.Home));
+const Product = routeChunk(() => import("./pages/Product.js").then((m) => m.Product));
+const MarketingModulePage = routeChunk(() =>
+  import("./pages/ModulePage.js").then((m) => m.ModulePage)
 );
-const Pricing = lazy(() => import("./pages/Pricing.js").then((m) => ({ default: m.Pricing })));
-const DownloadPage = lazy(() =>
-  import("./pages/Download.js").then((m) => ({ default: m.DownloadPage }))
-);
-const Docs = lazy(() => import("./pages/Docs.js").then((m) => ({ default: m.Docs })));
-const Changelog = lazy(() =>
-  import("./pages/Changelog.js").then((m) => ({ default: m.Changelog }))
-);
-const Security = lazy(() => import("./pages/Security.js").then((m) => ({ default: m.Security })));
+const Pricing = routeChunk(() => import("./pages/Pricing.js").then((m) => m.Pricing));
+const DownloadPage = routeChunk(() => import("./pages/Download.js").then((m) => m.DownloadPage));
+const Docs = routeChunk(() => import("./pages/Docs.js").then((m) => m.Docs));
+const Changelog = routeChunk(() => import("./pages/Changelog.js").then((m) => m.Changelog));
+const Security = routeChunk(() => import("./pages/Security.js").then((m) => m.Security));
 const ForgotPassword = lazy(() =>
   import("./pages/Account.js").then((m) => ({ default: m.ForgotPassword }))
 );
@@ -31,17 +28,17 @@ const ResetPassword = lazy(() =>
 const VerifyEmail = lazy(() =>
   import("./pages/Account.js").then((m) => ({ default: m.VerifyEmail }))
 );
-const Support = lazy(() => import("./pages/Account.js").then((m) => ({ default: m.Support })));
-const Notice = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Notice })));
-const Sales = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Sales })));
-const Terms = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Terms })));
-const Privacy = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Privacy })));
-const Cookies = lazy(() => import("./pages/Legal.js").then((m) => ({ default: m.Cookies })));
+const Support = routeChunk(() => import("./pages/Account.js").then((m) => m.Support));
+const Notice = routeChunk(() => import("./pages/Legal.js").then((m) => m.Notice));
+const Sales = routeChunk(() => import("./pages/Legal.js").then((m) => m.Sales));
+const Terms = routeChunk(() => import("./pages/Legal.js").then((m) => m.Terms));
+const Privacy = routeChunk(() => import("./pages/Legal.js").then((m) => m.Privacy));
+const Cookies = routeChunk(() => import("./pages/Legal.js").then((m) => m.Cookies));
 const Auth = lazy(() => import("./pages/Auth.js").then((m) => ({ default: m.Auth })));
 const DeviceApproval = lazy(() =>
   import("./pages/DeviceApproval.js").then((m) => ({ default: m.DeviceApproval }))
 );
-const NotFound = lazy(() => import("./pages/NotFound.js").then((m) => ({ default: m.NotFound })));
+const NotFound = routeChunk(() => import("./pages/NotFound.js").then((m) => m.NotFound));
 const AppNotFound = lazy(() =>
   import("./pages/NotFound.js").then((m) => ({ default: m.AppNotFound }))
 );
@@ -126,6 +123,34 @@ const AnalysesPage = lazy(() =>
 const LocalAgent = lazy(() =>
   import("./pages/app/LocalAgent.js").then((m) => ({ default: m.LocalAgentPage }))
 );
+
+/** The page behind each public address, so the browser can fetch it before taking over. */
+const PUBLIC_CHUNKS: Record<string, { preload: () => Promise<void> }> = {
+  [PAGES.home.path]: Home,
+  [PAGES.product.path]: Product,
+  [PAGES.world.path]: MarketingModulePage,
+  [PAGES.flow.path]: MarketingModulePage,
+  [PAGES.exit.path]: MarketingModulePage,
+  [PAGES.fail.path]: MarketingModulePage,
+  [PAGES.clean.path]: MarketingModulePage,
+  [PAGES.offense.path]: MarketingModulePage,
+  [PAGES.pricing.path]: Pricing,
+  [PAGES.download.path]: DownloadPage,
+  [PAGES.docs.path]: Docs,
+  [PAGES.changelog.path]: Changelog,
+  [PAGES.security.path]: Security,
+  [PAGES.support.path]: Support,
+  [PAGES.terms.path]: Terms,
+  [PAGES.notice.path]: Notice,
+  [PAGES.sales.path]: Sales,
+  [PAGES.privacy.path]: Privacy,
+  [PAGES.cookies.path]: Cookies,
+};
+
+/** For a page already written in the HTML. `path`: language-neutral. */
+export async function preloadPage(path: string): Promise<void> {
+  await (PUBLIC_CHUNKS[path] ?? NotFound).preload();
+}
 
 function RouteFallback() {
   const { locale } = useI18n();

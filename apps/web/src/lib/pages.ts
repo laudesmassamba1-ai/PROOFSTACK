@@ -110,8 +110,8 @@ export const PAGES = {
   home: page(
     "/",
     [
-      `PROOFCORE — software quality suite: WORLD, FLOW, EXIT, FAIL, CLEAN`,
-      "Check that your software works everywhere: global formats (WORLD), critical journeys (FLOW), data export (EXIT), HTTP security (FAIL), content structure (CLEAN). One engine, one CLI, one dashboard.",
+      "PROOFCORE — test your website and find what breaks",
+      "Give the address of your site: PROOFCORE visits it, finds the bugs, the security settings to fix and the journeys that break, and shows the proof of each problem. Two free scans.",
       [
         ...SHARED_EN,
         "test app before launch",
@@ -122,8 +122,8 @@ export const PAGES = {
       ],
     ],
     [
-      `PROOFCORE — suite de qualité logicielle : WORLD, FLOW, EXIT, FAIL, CLEAN`,
-      "Vérifiez que votre logiciel fonctionne partout : formats internationaux (WORLD), parcours critiques (FLOW), export des données (EXIT), sécurité HTTP (FAIL), structure du contenu (CLEAN).",
+      "PROOFCORE — testez votre site web et trouvez ce qui casse",
+      "Donnez l'adresse de votre site : PROOFCORE le visite, trouve les bugs, les réglages de sécurité à corriger et les parcours qui cassent, avec la preuve de chaque problème. Deux analyses gratuites.",
       [
         ...SHARED_FR,
         "tester mon app avant lancement",

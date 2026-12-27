@@ -19,36 +19,48 @@
  * `build`). tsx is needed because the sources it imports are TypeScript — the point is
  * to read them, not to restate them. The callback keeps `.js` specifiers working.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { en } from "../src/i18n/dictionaries.js";
-import { BRAND, SITE, shareImage, structuredData } from "../src/lib/page-meta.js";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { en, fr } from "../src/i18n/dictionaries.js";
+import {
+  alternatesOf,
+  BRAND,
+  resolveMeta,
+  shareImage,
+  structuredData,
+} from "../src/lib/page-meta.js";
 import { INDEXABLE, PAGES } from "../src/lib/pages.js";
+import { localizedPath } from "../src/lib/site-locale.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
-/** The navigation labels, read from the same dictionary the interface uses. */
-const NAV = {
-  "nav.home": { to: "/", label: en["nav.home"] },
-  "nav.product": { to: "/product", label: en["nav.product"] },
-  "nav.world": { to: "/world", label: en["nav.world"] },
-  "nav.flow": { to: "/flow", label: en["nav.flow"] },
-  "nav.exit": { to: "/exit", label: en["nav.exit"] },
-  "nav.fail": { to: "/fail", label: en["nav.fail"] },
-  "nav.clean": { to: "/clean", label: en["nav.clean"] },
-  "nav.offense": { to: "/offense", label: en["nav.offense"] },
-  "nav.pricing": { to: "/pricing", label: en["nav.pricing"] },
-  "nav.docs": { to: "/docs", label: en["nav.docs"] },
-  "nav.download": { to: "/download", label: en["nav.download"] },
-  "nav.changelog": { to: "/changelog", label: en["nav.changelog"] },
-  "nav.security": { to: "/security", label: en["nav.security"] },
-  "nav.support": { to: "/support", label: en["nav.support"] },
-  "nav.terms": { to: "/legal/terms", label: en["nav.terms"] },
-  "nav.notice": { to: "/legal/notice", label: en["nav.notice"] },
-  "nav.sales": { to: "/legal/sales", label: en["nav.sales"] },
-  "nav.privacy": { to: "/legal/privacy", label: en["nav.privacy"] },
-  "nav.cookies": { to: "/legal/cookies", label: en["nav.cookies"] },
+/** Where `vite build --ssr` puts the renderer, next to the bare shell and the manifest. */
+const RENDERER = join(ROOT, "node_modules/.prerender");
+const LABELS = { en, fr };
+
+/** The source of each public page, to link the stylesheets its own chunk would bring late. */
+const SOURCES = {
+  "/": "Home",
+  "/product": "Product",
+  "/world": "ModulePage",
+  "/flow": "ModulePage",
+  "/exit": "ModulePage",
+  "/fail": "ModulePage",
+  "/clean": "ModulePage",
+  "/offense": "ModulePage",
+  "/pricing": "Pricing",
+  "/download": "Download",
+  "/docs": "Docs",
+  "/changelog": "Changelog",
+  "/security": "Security",
+  "/support": "Account",
+  "/legal/terms": "Legal",
+  "/legal/notice": "Legal",
+  "/legal/sales": "Legal",
+  "/legal/privacy": "Legal",
+  "/legal/cookies": "Legal",
+  "/404": "NotFound",
 };
 
 /** Renders a value as HTML text: the titles and descriptions contain `&`, `—` and quotes. */
@@ -62,52 +74,52 @@ function setTag(html, pattern, tag) {
     : html.replace("</head>", `    ${tag}\n  </head>`);
 }
 
-/**
- * The visible fallback: what a reader without JavaScript sees, and what the crawler that
- * does not execute the bundle reads as body text.
- *
- * It is the page's own title, description and search terms — the same words the app
- * renders. It is not a copy of the interface, and it never claims the app's statuses:
- * a static "everything passed" would be a lie about a site nobody checked. The title is
- * deliberately not an `<h1>`: the real heading is rendered by the app, and two of them
- * would be a heading structure no reader should meet. The app clears this block on mount.
- */
-function fallback(meta, copy) {
-  const topics = copy.keywords.filter((word) => !/^PROOFCORE|^ProofCore$/i.test(word));
-  return `    <div id="root">
-      <main>
-        <p>${escapeHtml(copy.title)}</p>
-        <p>${escapeHtml(copy.description)}</p>
-        <h2>${escapeHtml(meta.path === "/" ? "Sections" : "PROOFCORE")}</h2>
-        <ul>
-${Object.values(NAV)
-  .map((entry) => `          <li><a href="${entry.to}">${escapeHtml(entry.label)}</a></li>`)
-  .join("\n")}
-        </ul>
-        <h2>${escapeHtml("Topics")}</h2>
-        <p>${topics.map(escapeHtml).join(" · ")}</p>
-        <p><a href="${SITE}${meta.path}">${escapeHtml(BRAND)}</a></p>
-      </main>
-    </div>`;
+/** Stylesheets and scripts of one page's chunk that the shell does not already load. */
+function headLinks(path, manifest, template) {
+  const styles = new Set();
+  const scripts = new Set();
+  const visit = (key) => {
+    const chunk = manifest[key];
+    if (!chunk || scripts.has(chunk.file)) return;
+    scripts.add(chunk.file);
+    for (const file of chunk.css ?? []) styles.add(file);
+    for (const child of chunk.imports ?? []) visit(child);
+  };
+  visit(`src/pages/${SOURCES[path]}.tsx`);
+  if (scripts.size === 0) throw new Error(`${path}: no built chunk for ${SOURCES[path]}`);
+  const missing = (file) => !template.includes(`/${file}"`);
+  return [
+    ...[...styles].filter(missing).map((file) => `<link rel="stylesheet" href="/${file}">`),
+    ...[...scripts].filter(missing).map((file) => `<link rel="modulepreload" href="/${file}">`),
+  ].join("\n    ");
 }
 
-function render(template, meta) {
-  const resolved = {
-    title: meta.en.title,
-    description: meta.en.description,
-    keywords: meta.en.keywords,
-    url: meta.path === "/" ? `${SITE}/` : `${SITE}${meta.path}`,
-    noindex: meta.noindex === true,
-  };
-  const nav = [...new Set(INDEXABLE.map((page) => page.navKey).filter(Boolean))].map(
-    (key) => NAV[key] ?? { to: "/", label: BRAND }
-  );
-  const jsonLd = JSON.stringify(structuredData(resolved, "en", nav));
+/** `body`: the page as the app draws it, or nothing for a screen that needs a session. */
+function render(template, meta, locale, body, links = "") {
+  const resolved = resolveMeta(meta, locale);
+  const nav = INDEXABLE.map((page) => ({ to: page.path, label: LABELS[locale][page.navKey] }));
+  const jsonLd = JSON.stringify(structuredData(resolved, locale, nav)).replace(/</g, "\\u003c");
   const robots = resolved.noindex
     ? "noindex, nofollow"
     : "index, follow, max-image-preview:large, max-snippet:-1";
 
-  let html = template;
+  let html = template.replace(/<html lang="[^"]*"/, `<html lang="${locale}"`);
+  html = html.replace(/\s*<link rel="alternate" hreflang[^>]*>/g, "");
+  const alternates = alternatesOf(meta).map(
+    ({ hreflang, url }) => `<link rel="alternate" hreflang="${hreflang}" href="${url}" />`
+  );
+  html = html.replace("</head>", `    ${[...alternates, links].join("\n    ")}\n  </head>`);
+  const [here, other] = locale === "fr" ? ["fr_FR", "en_US"] : ["en_US", "fr_FR"];
+  html = setTag(
+    html,
+    /<meta property="og:locale"[^>]*>/,
+    `<meta property="og:locale" content="${here}" />`
+  );
+  html = setTag(
+    html,
+    /<meta property="og:locale:alternate"[^>]*>/,
+    `<meta property="og:locale:alternate" content="${other}" />`
+  );
   html = setTag(html, /<title>[^<]*<\/title>/, `<title>${escapeHtml(resolved.title)}</title>`);
   html = setTag(
     html,
@@ -145,7 +157,7 @@ function render(template, meta) {
     /<meta name="twitter:description"[^>]*>/,
     `<meta name="twitter:description" content="${escapeHtml(resolved.description)}" />`
   );
-  const image = shareImage(resolved.url, "en");
+  const image = shareImage(resolved.url, locale);
   html = setTag(
     html,
     /<meta property="og:image"[^>]*>/,
@@ -168,7 +180,7 @@ function render(template, meta) {
     "</head>",
     `    <script type="application/ld+json" data-purpose="page">${jsonLd}</script>\n  </head>`
   );
-  html = html.replace(/<div id="root"><\/div>/, () => fallback(meta, meta.en));
+  html = html.replace(/<div id="root"><\/div>/, () => `<div id="root">${body}</div>`);
   return html;
 }
 
@@ -178,15 +190,49 @@ function targetOf(path, dist) {
     : join(dist, `${path.replace(/^\//, "")}/index.html`);
 }
 
-export function prerender({ dist = DIST } = {}) {
-  const template = readFileSync(join(dist, "index.html"), "utf8");
-  const written = [];
-  for (const meta of Object.values(PAGES)) {
-    const target = targetOf(meta.path, dist);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, render(template, meta));
-    written.push(target);
+/** Every file to write: a public page once per language, a session screen once. */
+function outputs() {
+  return Object.values(PAGES).flatMap((meta) =>
+    meta.noindex === true && meta !== PAGES.notFound
+      ? [{ meta, locale: "en", path: meta.path, drawn: false }]
+      : ["en", "fr"].map((locale) => ({
+          meta,
+          locale,
+          path: localizedPath(meta.path, locale),
+          drawn: true,
+        }))
+  );
+}
+
+export async function prerender({ dist = DIST, renderer = RENDERER } = {}) {
+  const built = join(dist, ".vite/manifest.json");
+  if (existsSync(built)) {
+    // Fresh from `vite build`: keep the bare shell and the manifest out of what is published.
+    writeFileSync(join(renderer, "manifest.json"), readFileSync(built));
+    writeFileSync(join(renderer, "shell.html"), readFileSync(join(dist, "index.html")));
+    rmSync(join(dist, ".vite"), { recursive: true });
   }
+  const template = readFileSync(join(renderer, "shell.html"), "utf8");
+  const manifest = JSON.parse(readFileSync(join(renderer, "manifest.json"), "utf8"));
+  // Vite writes modules, and a folder under node_modules is read as CommonJS by default.
+  writeFileSync(join(renderer, "package.json"), '{"type":"module"}\n');
+  const { renderPage } = await import(pathToFileURL(join(renderer, "entry-prerender.js")).href);
+
+  const written = [];
+  const write = (target, html) => {
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, html);
+    written.push(target);
+  };
+  for (const { meta, locale, path, drawn } of outputs()) {
+    const body = drawn ? await renderPage(meta.path, locale) : "";
+    const links = drawn ? headLinks(meta.path, manifest, template) : "";
+    write(targetOf(path, dist), render(template, meta, locale, body, links));
+  }
+  // What an authenticated address answers. The home page used to stand in for it, and would
+  // now flash before the workspace.
+  const app = { ...PAGES.signin, path: "/app", en: { ...PAGES.signin.en, title: BRAND } };
+  write(join(dist, "shell.html"), render(template, app, "en", ""));
   return written;
 }
 
@@ -198,35 +244,44 @@ export function prerender({ dist = DIST } = {}) {
  */
 export function verify({ dist = DIST } = {}) {
   const problems = [];
-  for (const meta of Object.values(PAGES)) {
+  const expected = outputs();
+  const bodies = new Map();
+  for (const { meta, locale, path, drawn } of expected) {
     let html;
     try {
-      html = readFileSync(targetOf(meta.path, dist), "utf8");
+      html = readFileSync(targetOf(path, dist), "utf8");
     } catch {
-      problems.push(`${meta.path}: no prerendered file`);
+      problems.push(`${path}: no prerendered file`);
       continue;
     }
+    const resolved = resolveMeta(meta, locale);
     const title = (html.match(/<title>([^<]*)<\/title>/) ?? [])[1] ?? "";
-    if (title !== escapeHtml(meta.en.title).replace(/&quot;/g, '"'))
-      problems.push(`${meta.path}: title is « ${title} », expected the page's own`);
-    if (!html.includes('type="application/ld+json"'))
-      problems.push(`${meta.path}: no structured data`);
-    if (meta.path !== "/" && !html.includes(`href="${SITE}${meta.path}"`))
-      problems.push(`${meta.path}: no canonical pointing at itself`);
+    if (title !== escapeHtml(resolved.title))
+      problems.push(`${path}: title is « ${title} », expected the page's own`);
+    if (!html.includes('type="application/ld+json"')) problems.push(`${path}: no structured data`);
+    if (!html.includes(`<link rel="canonical" href="${resolved.url}"`))
+      problems.push(`${path}: no canonical pointing at itself`);
+    if (!html.includes(`<html lang="${locale}"`)) problems.push(`${path}: wrong language`);
+    if (!drawn) continue;
+    const body = html.slice(html.indexOf('<div id="root">'));
+    const headings = (body.match(/<h1[\s>]/g) ?? []).length;
+    if (headings !== 1) problems.push(`${path}: ${headings} <h1>, expected one`);
+    // React writes these when part of a page did not finish: the text would be missing.
+    if (/<script|<template|<!--\$[?!]-->/.test(body)) problems.push(`${path}: unfinished content`);
+    const twin = bodies.get(body);
+    if (twin) problems.push(`${path}: same content as ${twin}`);
+    bodies.set(body, path);
   }
-  const stray = readdirSync(dist, { recursive: true })
-    .map(String)
-    .filter((path) => path.endsWith("index.html") && path !== "index.html");
-  const known = new Set(Object.values(PAGES).map((meta) => targetOf(meta.path, dist)));
-  for (const path of stray) {
-    if (!known.has(join(dist, path)))
+  const known = new Set(expected.map(({ path }) => targetOf(path, dist)));
+  for (const path of readdirSync(dist, { recursive: true }).map(String)) {
+    if (path.endsWith("index.html") && !known.has(join(dist, path)))
       problems.push(`${path}: prerendered but not in the catalogue`);
   }
   return problems;
 }
 
 if (!process.env.PRERENDER_LIBRARY) {
-  const files = prerender({ dist: process.env.PRERENDER_DIST ?? DIST });
+  const files = await prerender({ dist: process.env.PRERENDER_DIST ?? DIST });
   process.stdout.write(`prerender: ${files.length} pages\n`);
   const problems = verify({ dist: process.env.PRERENDER_DIST ?? DIST });
   if (problems.length > 0) {

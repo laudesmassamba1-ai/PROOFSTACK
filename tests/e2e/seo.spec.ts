@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { dismissConsent } from "./consent";
 
 /**
  * What a crawler reads on every indexed page, in a real browser.
@@ -53,7 +52,6 @@ test.beforeEach(async ({ page }) => {
 for (const path of INDEXED) {
   test(`${path} presents one complete, distinct page to a crawler`, async ({ page }) => {
     await page.goto(path, { waitUntil: "domcontentloaded" });
-    await dismissConsent(page);
     // The metadata is applied in an effect: wait for this route's title, not the shell's.
     await page.waitForFunction((shell) => document.title !== shell, DEFAULT_TITLE);
 
@@ -170,6 +168,49 @@ test("no two indexed pages announce the same title", async ({ page }) => {
     titles.add(await page.title());
   }
   expect(titles.size).toBe(INDEXED.length);
+});
+
+test("a French address is French for everybody, until the visitor leaves it", async ({ page }) => {
+  // The stored language is English (see above): the address wins, as a search result promised.
+  await page.goto("/fr/pricing", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveTitle(/^Tarifs/);
+  const head = () =>
+    page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      canonical: document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href,
+      alternates: [
+        ...document.head.querySelectorAll<HTMLLinkElement>('link[rel="alternate"][hreflang]'),
+      ].map((link) => `${link.hreflang} ${link.href}`),
+    }));
+  const alternates = [
+    "en https://proofcore.online/pricing",
+    "fr https://proofcore.online/fr/pricing",
+    "x-default https://proofcore.online/pricing",
+  ];
+  expect(await head()).toEqual({
+    lang: "fr",
+    canonical: "https://proofcore.online/fr/pricing",
+    alternates,
+  });
+
+  // Its links stay in French.
+  await page.locator('a[href="/fr/docs"]').first().click();
+  await expect(page).toHaveURL(/\/fr\/docs$/);
+  await page.goBack();
+  await expect(page).toHaveTitle(/^Tarifs/);
+
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^(FR|EN)$|langu/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/:\d+\/pricing$/);
+  await expect(page).toHaveTitle(/^Pricing/);
+  expect(await head()).toEqual({
+    lang: "en",
+    canonical: "https://proofcore.online/pricing",
+    alternates,
+  });
 });
 
 test("the app shell keeps crawlers, and its page, out of the index", async ({ page }) => {

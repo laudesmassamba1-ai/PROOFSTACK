@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { localizedPath, withoutLocale } from "./site-locale.js";
 
 /** The app's two languages, spelled out so this module never loads a runtime package. */
 type UiLocale = "en" | "fr";
@@ -18,6 +19,17 @@ type UiLocale = "en" | "fr";
 
 export const SITE = "https://proofcore.online";
 export const BRAND = "PROOFCORE";
+
+/** The same page in each language, for `hreflang`. A session page has no translation. */
+export function alternatesOf(meta: PageMeta): { hreflang: string; url: string }[] {
+  if (meta.noindex === true) return [];
+  const en = resolveMeta(meta, "en").url;
+  return [
+    { hreflang: "en", url: en },
+    { hreflang: "fr", url: resolveMeta(meta, "fr").url },
+    { hreflang: "x-default", url: en },
+  ];
+}
 
 export interface PageCopy {
   title: string;
@@ -49,7 +61,9 @@ export interface ResolvedMeta {
 
 export function resolveMeta(meta: PageMeta, locale: UiLocale): ResolvedMeta {
   const copy = meta[locale] ?? meta.en;
-  const path = meta.path === "/" ? "/" : meta.path.replace(/\/+$/, "");
+  const page = meta.path === "/" ? "/" : meta.path.replace(/\/+$/, "");
+  // Only an indexable page has a French address; a session page keeps its only one.
+  const path = meta.noindex === true ? page : localizedPath(page, locale);
   return {
     title: copy.title,
     description: copy.description,
@@ -88,7 +102,7 @@ export function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: Na
       hasPart: nav.map((entry) => ({
         "@type": "WebPage",
         name: entry.label,
-        url: `${SITE}${entry.to === "/" ? "/" : entry.to}`,
+        url: `${SITE}${localizedPath(entry.to, locale)}`,
       })),
     },
     {
@@ -105,7 +119,7 @@ export function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: Na
     },
     {
       "@type": "BreadcrumbList",
-      itemListElement: breadcrumb(resolved),
+      itemListElement: breadcrumb(resolved, locale),
     },
     {
       "@type": "ItemList",
@@ -114,7 +128,7 @@ export function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: Na
         "@type": "SiteNavigationElement",
         position: index + 1,
         name: entry.label,
-        url: `${SITE}${entry.to}`,
+        url: `${SITE}${localizedPath(entry.to, locale)}`,
       })),
     },
     {
@@ -133,9 +147,11 @@ export function structuredData(resolved: ResolvedMeta, locale: UiLocale, nav: Na
 }
 
 /** Home → section, for every page below the root. */
-function breadcrumb(resolved: ResolvedMeta): object[] {
-  const items: object[] = [{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` }];
-  if (resolved.url !== `${SITE}/`) {
+function breadcrumb(resolved: ResolvedMeta, locale: UiLocale): object[] {
+  const home = `${SITE}${localizedPath("/", locale)}`;
+  const name = locale === "fr" ? "Accueil" : "Home";
+  const items: object[] = [{ "@type": "ListItem", position: 1, name, item: home }];
+  if (resolved.url !== home) {
     items.push({ "@type": "ListItem", position: 2, name: resolved.title, item: resolved.url });
   }
   return items;
@@ -227,7 +243,7 @@ function keywordsMeta(keywords: readonly string[]) {
 /** The picture a shared link shows. Two pages have their own; every other one shares the claim. */
 export function shareImage(url: string, locale: UiLocale): { url: string; alt: string } {
   const lang = locale === "fr" ? "fr" : "en";
-  const path = url.replace(SITE, "").replace(/\/$/, "");
+  const path = withoutLocale(url.replace(SITE, "").replace(/\/$/, ""));
   const name = path === "/product" ? "product" : path === "/pricing" ? "pricing" : "default";
   const alt = {
     default: { fr: "Il marche. Prouvez-le.", en: "It works. Prove it." },
@@ -256,11 +272,12 @@ export function applyMeta(meta: PageMeta, locale: UiLocale, nav: NavEntry[] = []
   if (resolved.noindex) keywordsMeta([]);
   else keywordsMeta(resolved.keywords);
   linkTag("canonical", resolved.url);
-  // The app serves both languages from the same address; declaring both is what tells a
-  // crawler these are translations of one page rather than two competing pages.
-  linkTag("alternate", resolved.url, "en");
-  linkTag("alternate", resolved.url, "fr");
-  linkTag("alternate", resolved.url, "x-default");
+  // Declaring both addresses is what tells a crawler these are translations of one page
+  // rather than two competing pages.
+  for (const link of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
+    if (meta.noindex === true) link.remove();
+  }
+  for (const { hreflang, url } of alternatesOf(meta)) linkTag("alternate", url, hreflang);
   propertyTag("og:title", resolved.title);
   propertyTag("og:description", resolved.description);
   propertyTag("og:url", resolved.url);

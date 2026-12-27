@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { setFormatLocale } from "../lib/format.js";
+import { isFrenchPath, withoutLocale } from "../lib/site-locale.js";
 import { type MessageKey as BaseKey, en, fr } from "./dictionaries.js";
 import { type MarketingKey, marketingEn, marketingFr } from "./marketing.js";
 import { type WorkspaceKey, workspaceEn, workspaceFr } from "./workspace.js";
@@ -34,6 +35,8 @@ const I18nContext = createContext<I18nValue | null>(null);
 
 function readStoredLocale(): UiLocale {
   if (typeof window === "undefined") return "en";
+  // A French address is French for everybody: that is what a search result promised.
+  if (isFrenchPath(window.location.pathname)) return "fr";
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored) return normalizeUiLocale(stored);
@@ -45,8 +48,15 @@ function readStoredLocale(): UiLocale {
   }
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<UiLocale>(() => readStoredLocale());
+export function I18nProvider({
+  children,
+  initialLocale,
+}: {
+  children: ReactNode;
+  /** Given by the build, which writes each page once per language. */
+  initialLocale?: UiLocale;
+}) {
+  const [locale, setLocaleState] = useState<UiLocale>(() => initialLocale ?? readStoredLocale());
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -58,7 +68,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, [locale]);
 
-  const setLocale = useCallback((next: UiLocale) => setLocaleState(next), []);
+  const setLocale = useCallback((next: UiLocale) => {
+    const { pathname, search, hash } = window.location;
+    if (next !== "fr" && isFrenchPath(pathname)) {
+      // Leaving French means leaving the French address, or a reload would bring it back.
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* private mode: the browser's own language decides */
+      }
+      window.location.assign(`${withoutLocale(pathname)}${search}${hash}`);
+      return;
+    }
+    setLocaleState(next);
+  }, []);
 
   const value = useMemo<I18nValue>(() => {
     const messages = DICTIONARIES[locale];

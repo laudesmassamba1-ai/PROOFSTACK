@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { resolveMeta, SITE } from "./page-meta.js";
+import { alternatesOf, resolveMeta, SITE } from "./page-meta.js";
 import { INDEXABLE, PAGES } from "./pages.js";
 
 /**
@@ -64,15 +64,31 @@ describe("robots.txt", () => {
 });
 
 describe("sitemap.xml", () => {
-  it("lists exactly the indexable pages, once each", () => {
-    const expected = INDEXABLE.map((page) => `${SITE}${page.path === "/" ? "/" : page.path}`);
+  it("lists exactly the indexable pages, once per language", () => {
+    const expected = INDEXABLE.flatMap((page) => [
+      resolveMeta(page, "en").url,
+      resolveMeta(page, "fr").url,
+    ]);
     expect(new Set(sitemapLocations).size).toBe(sitemapLocations.length);
     expect(sitemapLocations).toEqual(expected);
   });
 
+  it("ties the two languages of a page together, from both sides", () => {
+    const entries = [...sitemap.matchAll(/<url>[\s\S]*?<\/url>/g)].map((m) => m[0]);
+    for (const [index, page] of INDEXABLE.entries()) {
+      const links = alternatesOf(page).map(
+        ({ hreflang, url }) => `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${url}"/>`
+      );
+      expect(new Set(links).size).toBe(3);
+      for (const entry of entries.slice(index * 2, index * 2 + 2)) {
+        for (const link of links) expect(entry).toContain(link);
+      }
+    }
+  });
+
   it("is well formed", () => {
     expect(sitemap).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>/);
-    expect(sitemap).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(sitemap).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"');
     expect((sitemap.match(/<url>/g) ?? []).length).toBe(sitemapLocations.length);
   });
 });
@@ -121,7 +137,10 @@ describe("page metadata", () => {
 
   it("resolves to absolute URLs on the canonical origin", () => {
     expect(resolveMeta(PAGES.home, "en").url).toBe(`${SITE}/`);
-    expect(resolveMeta(PAGES.world, "fr").url).toBe(`${SITE}/world`);
+    expect(resolveMeta(PAGES.home, "fr").url).toBe(`${SITE}/fr`);
+    expect(resolveMeta(PAGES.world, "fr").url).toBe(`${SITE}/fr/world`);
+    // A session screen has one address, whatever the language.
+    expect(resolveMeta(PAGES.signin, "fr").url).toBe(`${SITE}/signin`);
     expect(resolveMeta(PAGES.terms, "en").url).toBe(`${SITE}/legal/terms`);
   });
 });

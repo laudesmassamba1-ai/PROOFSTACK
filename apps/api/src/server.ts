@@ -1,8 +1,6 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { dirname, join, normalize, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { serveStatic } from "@hono/node-server/serve-static";
 import { Agent, setGlobalDispatcher, fetch as undiciFetch } from "undici";
 import { createApp } from "./app.js";
 import { migrate } from "./db/d1.js";
@@ -13,12 +11,13 @@ import { publicAgent } from "./public-network.js";
 import { startRetentionSweep } from "./retention-sweep.js";
 import { remoteBrowser, remoteScan } from "./scan-engine.js";
 import { startScanWorker } from "./scan-worker.js";
+import { mountStaticSite } from "./static-site.js";
 
 /**
  * Production server: one process, one port.
  *
  * The API lives under `/api/*` exactly as on Cloudflare; everything else
- * serves the built SPA from `apps/web/dist` with a history fallback, so
+ * serves the built site from `apps/web/dist` (see `static-site.ts`), so
  * nginx (or any edge) only needs one upstream. FLOW keeps the machine's
  * Chromium: the discovery accepts `PROOFCORE_CHROMIUM` / `CHROME_PATH` or
  * finds `/usr/bin/chromium` on its own.
@@ -37,36 +36,6 @@ import { startScanWorker } from "./scan-worker.js";
 setGlobalDispatcher(publicAgent());
 
 const STATIC_ROOT = resolve(process.env.WEB_DIST ?? "apps/web/dist");
-
-/**
- * Files that must never be served, even if a build copy stray into dist.
- * Defence in depth: `.env*` and key material are rejected by name.
- */
-const FORBIDDEN = ["/.env", "/.git", "/id_rsa", ".pem", "credentials"];
-
-/**
- * The policy the SPA is served under.
- *
- * `app.ts` scopes its `default-src 'none'` to `/api/*` because that one is for JSON. A
- * page needs more: its own bundle, its inline styles, its fonts and images, and one
- * cross-origin Worker for the places that still call it directly. Kept identical to the
- * edge (nginx, `vercel.json`) so no layer disagrees with another.
- */
-const WEB_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-ancestors 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
-
-/** Extension-only request = asset. A missing asset is a 404, not the shell. */
-const ASSET_PATTERN = /\.(js|css|json|svg|png|jpg|jpeg|webp|ico|woff|woff2|txt|webmanifest|map)$/i;
 
 async function main(): Promise<void> {
   const requested = process.env.DATA_PATH ?? "/data/proofcore.db";
@@ -104,62 +73,7 @@ async function main(): Promise<void> {
     services.localScenario = browser.scenario;
   }
 
-  // Static SPA. `serveStatic` resolves `root` relative to the working
-  // directory — the container runs from the repo root, so pass the same
-  // relative path we resolved above.
-  const relativeRoot = STATIC_ROOT.startsWith(`${process.cwd()}/`)
-    ? `.${STATIC_ROOT.slice(process.cwd().length)}`
-    : (process.env.WEB_DIST ?? "apps/web/dist");
-
-  // Hashed assets are immutable; the shell is revalidated so a new deploy
-  // is picked up on the next visit.
-  app.use("/assets/*", async (c, next) => {
-    c.header("Cache-Control", "public, max-age=31536000, immutable");
-    await next();
-  });
-  app.use("*", serveStatic({ root: relativeRoot, index: "index.html" }));
-
-  // The shell is part of the image: read once, then served from memory. Signed-in visitors
-  // bypass nginx's cache, so each of their pages reached the disk.
-  let shell: Uint8Array<ArrayBuffer> | null = null;
-  const readShell = async () => {
-    const index = join(STATIC_ROOT, "index.html");
-    if (!shell && existsSync(index)) shell = new Uint8Array(await readFile(index));
-    return shell;
-  };
-
-  // History fallback + explicit misses.
-  app.get("*", async (c) => {
-    const url = new URL(c.req.url);
-    let pathname: string;
-    try {
-      pathname = normalize(decodeURIComponent(url.pathname));
-    } catch {
-      return c.text("Adresse illisible.", 400);
-    }
-
-    if (FORBIDDEN.some((needle) => pathname.includes(needle))) {
-      return c.text("Interdit.", 403);
-    }
-    if (pathname.startsWith("/api/")) {
-      return c.json({ error: { code: "not_found", message: "Route inconnue." } }, 404);
-    }
-    // A hashed asset that missed is a broken reference: say so instead of
-    // serving the shell (a JS file served as HTML fails in confusing ways).
-    if (ASSET_PATTERN.test(pathname)) {
-      return c.text("Ressource introuvable.", 404);
-    }
-    const html = await readShell();
-    if (!html) return c.text("Interface absente — build du web manquant.", 503);
-    return c.body(html, 200, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-cache",
-      "content-security-policy": WEB_CSP,
-      "x-content-type-options": "nosniff",
-      "x-frame-options": "SAMEORIGIN",
-      "referrer-policy": "strict-origin-when-cross-origin",
-    });
-  });
+  mountStaticSite(app, STATIC_ROOT);
 
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "0.0.0.0";
