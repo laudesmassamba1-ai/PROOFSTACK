@@ -261,8 +261,14 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   // Same reason as the release feed: the catalogue is public by design, so it has to be
   // mounted before the workspace router that guards `/api/v1/*`.
   app.route("/api/v1", controlRoutes());
-  // Lecture seule pour le hub KICHUB, protégée par PROOFCORE_HUB_TOKEN.
-  app.route("/api/v1", hubRoutes(services, { token: env.PROOFCORE_HUB_TOKEN }));
+  // Hub KICHUB : statistiques (PROOFCORE_HUB_TOKEN) et administration (PROOFCORE_ADMIN_TOKEN).
+  app.route(
+    "/api/v1",
+    hubRoutes(services, {
+      token: env.PROOFCORE_HUB_TOKEN,
+      adminToken: env.PROOFCORE_ADMIN_TOKEN,
+    })
+  );
   app.route("/api/v1", workspaceRoutes(services));
   app.route("/api/v1", notificationRoutes(services));
   app.route("/api/v1", projectIntelligenceRoutes(services));

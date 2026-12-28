@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { Database } from "../db/types.js";
 import { nullableStr, num, parseJson, type Row, str } from "../db/types.js";
@@ -16,6 +16,11 @@ import type { AppEnv, Services } from "../http/services.js";
  * send oneself a test. Every request
  * re-resolves the session and re-checks the `ADMIN_EMAILS` allowlist; the `isAdmin`
  * flag in the browser session is only a navigation hint.
+ *
+ * The same console is served to the KICHUB hub under `/api/v1/hub/admin`, with a server
+ * secret instead of a session (see `hub.ts`). There is no signed-in person there, so the
+ * self-addressed test does not exist, no administrator address is returned, and the body
+ * of a message, which can hold a password link, stays out of reach.
  *
  * No row selected here contains a password hash, a session token hash or an API key.
  * Revenue is reported from verified/credited payment intents, never from a browser
@@ -61,10 +66,16 @@ async function latestMigrationRow(db: Services["db"]): Promise<Row | null> {
   return db.prepare(query).first<Row>();
 }
 
-export function adminRoutes(services: Services): Hono<AppEnv> {
-  const app = new Hono<AppEnv>();
+interface AdminOptions {
+  viaHub: boolean;
+  /** Throws when the caller may not read the console. */
+  autoriser: (c: Context<AppEnv>) => Promise<void>;
+}
 
-  app.use("*", async (c, next) => {
+/** The default door: a session, then the `ADMIN_EMAILS` allowlist. */
+const sessionDoor = (services: Services): AdminOptions => ({
+  viaHub: false,
+  autoriser: async (c) => {
     const user = await requireUser(c, services);
     if (services.config.adminEmails.length === 0) {
       throw new HttpError(
@@ -80,6 +91,18 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
         "This account is not allowed to read the operations console."
       );
     }
+  },
+});
+
+export function adminRoutes(
+  services: Services,
+  options: AdminOptions = sessionDoor(services)
+): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  const operatorEmail = (c: Context<AppEnv>) => (options.viaHub ? null : c.get("user").email);
+
+  app.use("*", async (c, next) => {
+    await options.autoriser(c);
     await next();
   });
 
@@ -211,7 +234,7 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
 
     return c.json({
       generatedAt: now.toISOString(),
-      admin: { email: c.get("user").email },
+      admin: { email: operatorEmail(c) },
       provider: {
         slug: capabilities.provider,
         displayName: capabilities.displayName,
@@ -390,7 +413,7 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
     return c.json({
       configured: services.email.configured,
       provider: services.email.provider,
-      sendsTo: c.get("user").email,
+      sendsTo: operatorEmail(c),
       total,
       counts: {
         sent: Number(counts?.sent ?? 0),
@@ -423,12 +446,6 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
     });
   });
 
-  app.get("/emails/:id", async (c) => {
-    const entry = await services.store.getEmailOutboxEntry(c.req.param("id"));
-    if (!entry) throw new HttpError(404, "email_not_found", "No message with this id.");
-    return c.json({ id: entry.id, body: entry.body, erased: entry.body === ERASED_BODY });
-  });
-
   app.post("/emails/:id/resend", async (c) => {
     if (!services.email.configured) {
       throw new HttpError(409, "email_not_configured", "No e-mail provider is configured.");
@@ -442,6 +459,20 @@ export function adminRoutes(services: Services): Hono<AppEnv> {
       );
     }
     return c.json({ delivered: delivery.delivered, willRetry: delivery.willRetry });
+  });
+
+  if (options.viaHub) {
+    app.all("*", () => {
+      throw new HttpError(404, "not_found", "No such operation from the hub.");
+    });
+    return app;
+  }
+
+  /** A body can hold a sign-in or password link: only a confirmed administrator reads it. */
+  app.get("/emails/:id", async (c) => {
+    const entry = await services.store.getEmailOutboxEntry(c.req.param("id"));
+    if (!entry) throw new HttpError(404, "email_not_found", "No message with this id.");
+    return c.json({ id: entry.id, body: entry.body, erased: entry.body === ERASED_BODY });
   });
 
   /** A test goes to the administrator who asks, never to an address typed in the page. */

@@ -49,6 +49,7 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       PROOFCORE_HUB_TOKEN: ${PROOFCORE_HUB_TOKEN:-}
+      PROOFCORE_ADMIN_TOKEN: ${PROOFCORE_ADMIN_TOKEN:-}
       # Connexion Google et GitHub. Un bouton n'apparaît que si ses deux valeurs sont posées.
       # L'adresse de retour enregistrée chez eux commence par cette origine (une seule, même
       # si WEB_ORIGIN en liste plusieurs).

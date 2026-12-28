@@ -20,6 +20,7 @@ describe("docker-compose.yml", () => {
     "SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
     "PROOFCORE_HUB_TOKEN",
+    "PROOFCORE_ADMIN_TOKEN",
     "MANAGED_AI_PROVIDER",
     "MANAGED_AI_API_KEY",
     "MANAGED_AI_MODEL",
