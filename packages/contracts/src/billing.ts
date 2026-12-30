@@ -58,6 +58,7 @@ export const PROVIDER_KINDS = [
   "flutterwave",
   "fedapay",
   "cinetpay",
+  "paddle",
 ] as const;
 export const providerKindSchema = z.enum(PROVIDER_KINDS);
 export type ProviderKind = z.infer<typeof providerKindSchema>;

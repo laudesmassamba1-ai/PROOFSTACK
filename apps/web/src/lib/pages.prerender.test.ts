@@ -94,8 +94,8 @@ describe.skipIf(!hasBuild)("prerendered pages", () => {
         expect(text).not.toContain("ethical hacking · penetration testing");
       }
     }
-    expect(textOf(page("/fr/pricing"))).toContain("à la taille de votre équipe");
-    expect(textOf(page("/pricing"))).toContain("sized to your team");
+    expect(textOf(page("/fr/pricing"))).toContain("Quatre offres, un seul moteur");
+    expect(textOf(page("/pricing"))).toContain("Four plans, one engine");
   });
 
   it("links the pages of one language together", () => {

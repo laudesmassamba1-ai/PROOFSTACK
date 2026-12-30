@@ -66,7 +66,7 @@ function headersFor(path: string): Map<string, string> {
 }
 
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://proofcore-api.laudesmassamba1.workers.dev; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
+  "default-src 'self'; script-src 'self' https://cdn.paddle.com https://public.profitwell.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; img-src 'self' data: blob: https://cdn.paddle.com https://app.agentaos.ai; font-src 'self' data:; connect-src 'self' https://proofcore-api.laudesmassamba1.workers.dev https://api.paddle.com https://checkout-service.paddle.com https://www2.profitwell.com https://retain-api.profitwell.com https://api.profitwell-events.com https://retain-widgets-api.paddle.com; frame-src 'self' https://buy.paddle.com https://checkout.paddle.com https://retain-widgets.paddle.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
 describe("static site cache headers (_headers)", () => {
   it("revalidates every page, including client-side routes and prerendered pages", () => {

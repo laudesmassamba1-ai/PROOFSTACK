@@ -1,5 +1,5 @@
 import { type Invoice, SALES_TERMS_VERSION } from "@proofcore/contracts";
-import { CreditCard, ExternalLink, Loader2, Lock, Smartphone } from "lucide-react";
+import { ExternalLink, Loader2, Smartphone } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -15,15 +15,16 @@ import { useSession } from "../../lib/session.js";
 import "../../styles/checkout.css";
 
 /**
- * Paying for a plan.
+ * Paying for a plan by Mobile Money through SasPay.
  *
- * There is no card field here, and there must never be one. The card number, its expiry
- * date and its security code are typed on SasPay's own page; PROOFCORE sends the person
- * there and then asks SasPay, from the server, whether the payment succeeded. Mobile money
- * needs a phone number and a network, which are not card data, so those are asked here.
+ * Card payments do not go through SasPay: they open Paddle's checkout overlay from the
+ * Billing page, where the card number is typed in Paddle's frame and never reaches this
+ * page or this API. This page therefore asks only for what mobile money needs: a phone
+ * number and a network, which are not card data. The server still asks SasPay whether
+ * the payment succeeded before showing it as paid.
  */
 
-type Method = "card" | "mobile_money";
+type Method = "mobile_money";
 type Period = "monthly" | "yearly";
 type Outcome = "success" | "declined" | "cancelled" | "expired";
 
@@ -134,7 +135,6 @@ export function Checkout() {
   const [current, setCurrent] = useState<CurrentSubscription | null>(null);
   const [loadError, setLoadError] = useState<ApiError | Error | null>(null);
 
-  const [method, setMethod] = useState<Method>("card");
   const [accepted, setAccepted] = useState(false);
   const [country, setCountry] = useState("");
   const [network, setNetwork] = useState("");
@@ -162,7 +162,6 @@ export function Checkout() {
       setPlans(catalogue.items);
       setCurrent(billing.subscription);
       setCountry(available.mobileMoney.countries[0] ?? "");
-      if (!available.card.available && available.mobileMoney.available) setMethod("mobile_money");
     } catch (caught) {
       setLoadError(caught as ApiError);
     }
@@ -193,10 +192,8 @@ export function Checkout() {
   const networks = methods.mobileMoney.networks.filter((entry) => entry.country === country);
   const chosenNetwork = networks.find((entry) => entry.code === network) ?? networks[0];
 
-  // Mobile money is charged in the currency of the wallet's country. A card takes the
-  // currency the link asked for when a card can be charged in it, else the first it can.
-  const currencies =
-    method === "card" ? (methods.card.currencies ?? methods.currencies) : methods.currencies;
+  // Mobile money is charged in the currency of the wallet's country.
+  const currencies = methods.currencies;
   const priceIn = (currency: string | undefined, wanted: Period) =>
     plan?.prices.find(
       (price) =>
@@ -204,12 +201,11 @@ export function Checkout() {
         price.amount.currency === currency &&
         currencies.includes(currency)
     );
-  const currency =
-    method === "mobile_money" && chosenNetwork?.currency
-      ? chosenNetwork.currency
-      : [search.get("currency")?.toUpperCase(), ...currencies].find(
-          (code) => code && priceIn(code, period)
-        );
+  const currency = chosenNetwork?.currency
+    ? chosenNetwork.currency
+    : [search.get("currency")?.toUpperCase(), ...currencies].find(
+        (code) => code && priceIn(code, period)
+      );
   const price = priceIn(currency, period);
 
   if (!plan || BigInt(plan.prices[0]?.amount.minor ?? "0") <= 0n) {
@@ -237,23 +233,27 @@ export function Checkout() {
     ? fr
       ? "Cette offre ouvre prochainement. Rien n'est débité."
       : "This plan opens soon. Nothing is charged."
-    : role !== "owner" && role !== "admin"
+    : !methods.mobileMoney.available
       ? fr
-        ? "Seul un propriétaire ou un administrateur de l'espace peut payer une offre."
-        : "Only an owner or an admin of the workspace can pay for a plan."
-      : current.entitled && current.planKey === plan.key && !current.renewable
+        ? "Le paiement Mobile Money n'est pas disponible ici pour le moment. Pour payer par carte bancaire ou PayPal, utilisez le bouton « Carte / PayPal » du tableau des offres de la page Facturation."
+        : "Mobile Money payment is not available here right now. To pay by bank card or PayPal, use the “Card / PayPal” button in the plan table on the Billing page."
+      : role !== "owner" && role !== "admin"
         ? fr
-          ? `Cet espace a déjà l'offre ${plan.name}. Vous n'avez rien à payer.`
-          : `This workspace is already on ${plan.name}. You have nothing to pay.`
-        : current.entitled && plan.rank < currentRank
+          ? "Seul un propriétaire ou un administrateur de l'espace peut payer une offre."
+          : "Only an owner or an admin of the workspace can pay for a plan."
+        : current.entitled && current.planKey === plan.key && !current.renewable
           ? fr
-            ? "Votre offre actuelle est supérieure. Pour en changer, passez par la page Abonnement : elle attend la fin de la période déjà payée."
-            : "Your current plan is higher. To switch down, use the Billing page: it waits for the period you already paid."
-          : !price
+            ? `Cet espace a déjà l'offre ${plan.name}. Vous n'avez rien à payer.`
+            : `This workspace is already on ${plan.name}. You have nothing to pay.`
+          : current.entitled && plan.rank < currentRank
             ? fr
-              ? "Cette offre n'a pas de tarif dans une devise acceptée pour ce moyen de paiement."
-              : "This plan has no price in a currency accepted for this payment method."
-            : null;
+              ? "Votre offre actuelle est supérieure. Pour en changer, passez par la page Abonnement : elle attend la fin de la période déjà payée."
+              : "Your current plan is higher. To switch down, use the Billing page: it waits for the period you already paid."
+            : !price
+              ? fr
+                ? "Cette offre n'a pas de tarif dans une devise acceptée pour ce moyen de paiement."
+                : "This plan has no price in a currency accepted for this payment method."
+              : null;
 
   const fieldText = (key: string): string | undefined => {
     const code = fields[key];
@@ -280,10 +280,8 @@ export function Checkout() {
     if (busy || blocked || !price) return;
     setProblem(null);
     setFields({});
-    if (method === "mobile_money") {
-      const wrong = phoneProblem(phone);
-      if (wrong) return showFieldErrors({ phone: wrong });
-    }
+    const wrong = phoneProblem(phone);
+    if (wrong) return showFieldErrors({ phone: wrong });
     setBusy(true);
     try {
       const start = await postJson<StartResponse>(
@@ -293,12 +291,12 @@ export function Checkout() {
           planKey: plan.key,
           period,
           currency: price.amount.currency,
-          method,
+          method: "mobile_money",
           returnTo: "checkout",
           acceptedTerms: SALES_TERMS_VERSION,
-          ...(method === "mobile_money"
-            ? { phone: phone.trim(), country, network: chosenNetwork?.code }
-            : {}),
+          phone: phone.trim(),
+          country,
+          network: chosenNetwork?.code,
         },
         // The provider gets 15 s to answer: giving up earlier would hide a payment it opened.
         25_000
@@ -311,10 +309,6 @@ export function Checkout() {
       navigate(returnPath(start.intent.id));
     } catch (caught) {
       setBusy(false);
-      if (caught instanceof ApiError && caught.code === "card_not_available") {
-        setMethods({ ...methods, card: { ...methods.card, available: false } });
-        if (methods.mobileMoney.available) setMethod("mobile_money");
-      }
       const details = caught instanceof ApiError ? caught.details : undefined;
       const named = (details as { fields?: Record<string, string> } | undefined)?.fields;
       if (named) return showFieldErrors(named);
@@ -347,8 +341,8 @@ export function Checkout() {
         title={fr ? `Payer l'offre ${plan.name}` : `Pay for ${plan.name}`}
         description={
           fr
-            ? "Vérifiez le montant, choisissez votre moyen de paiement. L'offre s'active quand SasPay confirme le paiement à notre serveur."
-            : "Check the amount and choose how to pay. The plan starts when SasPay confirms the payment to our server."
+            ? "Vérifiez le montant, puis payez par Mobile Money via SasPay. L'offre s'active quand SasPay confirme le paiement à notre serveur. Pour payer par carte bancaire ou PayPal, utilisez le bouton « Carte / PayPal » du tableau des offres de la page Facturation."
+            : "Check the amount, then pay by Mobile Money through SasPay. The plan starts when SasPay confirms the payment to our server. To pay by bank card or PayPal, use the “Card / PayPal” button in the plan table on the Billing page."
         }
       />
       {methods.sandbox && methods.paymentAvailable ? <TestNotice fr={fr} /> : null}
@@ -403,29 +397,12 @@ export function Checkout() {
 
         <section className="ws-panel pay-method" aria-labelledby="pay-method-title">
           <h2 id="pay-method-title">{fr ? "Moyen de paiement" : "Payment method"}</h2>
-          <div className="pay-options" role="radiogroup" aria-labelledby="pay-method-title">
-            <MethodCard
-              value="card"
-              checked={method === "card"}
-              disabled={busy || !methods.card.available}
-              onSelect={setMethod}
-              icon={<CreditCard size={20} aria-hidden />}
-              title={fr ? "Carte bancaire" : "Bank card"}
-              body={
-                methods.card.available
-                  ? fr
-                    ? "Vous saisissez votre carte sur la page sécurisée de SasPay."
-                    : "You type your card on SasPay's secure page."
-                  : fr
-                    ? "Bientôt disponible. Payez par Mobile Money en attendant."
-                    : "Coming soon. Pay with mobile money for now."
-              }
-            />
+          <div className="pay-options">
             <MethodCard
               value="mobile_money"
-              checked={method === "mobile_money"}
+              checked
               disabled={busy || !methods.mobileMoney.available}
-              onSelect={setMethod}
+              onSelect={() => undefined}
               icon={<Smartphone size={20} aria-hidden />}
               title="Mobile Money"
               body={
@@ -439,95 +416,103 @@ export function Checkout() {
               }
             />
           </div>
+          <p className="scr-note" role="note">
+            {fr ? (
+              <>
+                Paiement par carte bancaire ou PayPal : il passe par Paddle, dans la section{" "}
+                <Link className="ws-link" to="/app/billing#paddle-card">
+                  Paiement par carte ou PayPal (Paddle)
+                </Link>{" "}
+                de la page Facturation.
+              </>
+            ) : (
+              <>
+                Bank card or PayPal payment goes through Paddle, in the{" "}
+                <Link className="ws-link" to="/app/billing#paddle-card">
+                  Card or PayPal payment (Paddle)
+                </Link>{" "}
+                section of the Billing page.
+              </>
+            )}
+          </p>
 
-          {method === "card" ? (
-            <p key="card" className="pay-panel pay-safe">
-              <Lock size={18} aria-hidden />
-              <span>
-                {fr
-                  ? "Le numéro, la date et le code de votre carte se saisissent uniquement sur la page sécurisée de SasPay. PROOFCORE ne les voit jamais et ne les enregistre pas. Le débit se fait en dollars : votre banque applique son taux de change."
-                  : "Your card number, date and security code are typed only on SasPay's secure page. PROOFCORE never sees or stores them. The charge is in US dollars: your bank applies its exchange rate."}
-              </span>
-            </p>
-          ) : (
-            <div key="mobile" className="pay-panel pay-fields">
-              <Field
-                label={fr ? "Pays" : "Country"}
-                htmlFor="pay-country"
-                error={fieldText("country")}
+          <div className="pay-panel pay-fields">
+            <Field
+              label={fr ? "Pays" : "Country"}
+              htmlFor="pay-country"
+              error={fieldText("country")}
+            >
+              <select
+                id="pay-country"
+                className="app-select"
+                value={country}
+                disabled={busy}
+                onChange={(event) => {
+                  setCountry(event.target.value);
+                  setNetwork("");
+                }}
               >
-                <select
-                  id="pay-country"
-                  className="app-select"
-                  value={country}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setCountry(event.target.value);
-                    setNetwork("");
-                  }}
-                >
-                  {methods.mobileMoney.countries.map((code) => (
-                    <option key={code} value={code}>
-                      {countryName(code, locale)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field
-                label={fr ? "Réseau" : "Network"}
-                htmlFor="pay-network"
-                error={fieldText("network")}
+                {methods.mobileMoney.countries.map((code) => (
+                  <option key={code} value={code}>
+                    {countryName(code, locale)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label={fr ? "Réseau" : "Network"}
+              htmlFor="pay-network"
+              error={fieldText("network")}
+            >
+              <select
+                id="pay-network"
+                ref={networkRef}
+                className="app-select"
+                value={chosenNetwork?.code ?? ""}
+                disabled={busy}
+                onChange={(event) => setNetwork(event.target.value)}
               >
-                <select
-                  id="pay-network"
-                  ref={networkRef}
-                  className="app-select"
-                  value={chosenNetwork?.code ?? ""}
-                  disabled={busy}
-                  onChange={(event) => setNetwork(event.target.value)}
-                >
-                  {networks.map((entry) => (
-                    <option key={entry.code} value={entry.code}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <div className="pay-phone">
-                <label className="app-label" htmlFor="pay-phone">
-                  {fr ? "Numéro de téléphone" : "Phone number"}
-                </label>
-                <input
-                  id="pay-phone"
-                  ref={phoneRef}
-                  className="app-input"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  maxLength={24}
-                  placeholder={country === "CG" ? "+242 06 000 00 00" : "+229 01 00 00 00 00"}
-                  value={phone}
-                  disabled={busy}
-                  aria-invalid={fields.phone ? true : undefined}
-                  aria-describedby="pay-phone-help"
-                  onChange={(event) => {
-                    setPhone(event.target.value);
-                    if (fields.phone) setFields({});
-                  }}
-                />
-                <p
-                  id="pay-phone-help"
-                  className={fields.phone ? "ws-field-error" : "ws-hint"}
-                  role={fields.phone ? "alert" : undefined}
-                >
-                  {fieldText("phone") ??
-                    (fr
-                      ? "Avec l'indicatif du pays. Une demande de confirmation y sera envoyée."
-                      : "With the country code. A confirmation request will be sent to it.")}
-                </p>
-              </div>
+                {networks.map((entry) => (
+                  <option key={entry.code} value={entry.code}>
+                    {entry.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="pay-phone">
+              <label className="app-label" htmlFor="pay-phone">
+                {fr ? "Numéro de téléphone" : "Phone number"}
+              </label>
+              <input
+                id="pay-phone"
+                ref={phoneRef}
+                className="app-input"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={24}
+                placeholder={country === "CG" ? "+242 06 000 00 00" : "+229 01 00 00 00 00"}
+                value={phone}
+                disabled={busy}
+                aria-invalid={fields.phone ? true : undefined}
+                aria-describedby="pay-phone-help"
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  if (fields.phone) setFields({});
+                }}
+              />
+              <p
+                id="pay-phone-help"
+                className={fields.phone ? "ws-field-error" : "ws-hint"}
+                role={fields.phone ? "alert" : undefined}
+              >
+                {fieldText("phone") ??
+                  (fr
+                    ? "Avec l'indicatif du pays. Une demande de confirmation y sera envoyée."
+                    : "With the country code. A confirmation request will be sent to it.")}
+              </p>
             </div>
-          )}
+          </div>
 
           {blocked ? (
             <p className="scr-note" role="note">
@@ -572,13 +557,7 @@ export function Checkout() {
               aria-busy={busy}
             >
               {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-              {method === "card"
-                ? fr
-                  ? "Payer par carte sur la page sécurisée"
-                  : "Pay by card on the secure page"
-                : fr
-                  ? "Envoyer la demande sur mon téléphone"
-                  : "Send the request to my phone"}
+              {fr ? "Envoyer la demande sur mon téléphone" : "Send the request to my phone"}
             </button>
             <Link className="scr-quiet" to="/app/billing">
               {fr ? "Revenir aux offres" : "Back to plans"}

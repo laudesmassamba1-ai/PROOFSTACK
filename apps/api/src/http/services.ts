@@ -7,6 +7,7 @@ import type { Database } from "../db/types.js";
 import type { EmailSender } from "../email.js";
 import { createEmailSender } from "../email.js";
 import type { AppConfig } from "../env.js";
+import { createPaddleGateway, type PaddleGateway } from "../paddle.js";
 import { createProjectKnowledge, type ProjectKnowledge } from "../project-knowledge.js";
 import type { ScenarioReport, ScenarioStep } from "../scenario.js";
 import {
@@ -16,6 +17,7 @@ import {
   type UserRecord,
 } from "../store/app-store.js";
 import { SqlBillingStore } from "../store/billing-store.js";
+import { PaddleStore } from "../store/paddle-store.js";
 import { refuseBlockedHost } from "./blocked-hosts.js";
 
 /**
@@ -41,6 +43,18 @@ export interface Services {
   provider: PaymentProvider;
   checkout: CheckoutService;
   webhooks: WebhookProcessor;
+  /**
+   * Paddle's mirror: customer, subscription and delivery-ledger rows fed by webhooks.
+   * Always present (the tables exist whether or not Paddle is configured); it only
+   * becomes reachable through the Paddle routes when `paddle` is configured.
+   */
+  paddleStore: PaddleStore;
+  /**
+   * Paddle's network surface, or null when this deployment does not sell through Paddle.
+   * Routes answer 503 when null instead of guessing an environment. Injected in tests
+   * so a portal test never reaches the network.
+   */
+  paddle: PaddleGateway | null;
   meter: UsageMeter;
   email: EmailSender;
   /** Who sells. Live payments stay closed while a buyer could not read who that is. */
@@ -107,6 +121,8 @@ export function createServices(input: {
   clock?: () => Date;
   scan?: typeof scanPage;
   siteAudit?: typeof auditSite;
+  /** Paddle gateway override: a test passes a stub; production falls back to the SDK. */
+  paddle?: PaddleGateway | null;
 }): Services {
   const clock = input.clock ?? (() => new Date());
   const store = new AppStore(input.db, clock);
@@ -152,6 +168,16 @@ export function createServices(input: {
     iso: () => clock().toISOString(),
   });
   const webhooks = new WebhookProcessor(billing, input.provider, checkout, clock);
+  const paddleStore = new PaddleStore(input.db, clock);
+  // `undefined` means "build it from configuration"; an explicit `null` (a test, or a
+  // deployment that has not configured Paddle) means "there is none", and the Paddle
+  // routes then answer 503 rather than inventing an environment.
+  const paddle =
+    input.paddle !== undefined
+      ? input.paddle
+      : input.config.paddle
+        ? createPaddleGateway(input.config.paddle)
+        : null;
   const services: Services = {
     db: input.db,
     config: input.config,
@@ -160,6 +186,8 @@ export function createServices(input: {
     provider: input.provider,
     checkout,
     webhooks,
+    paddleStore,
+    paddle,
     meter,
     email,
     operator: OPERATOR,

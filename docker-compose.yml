@@ -13,7 +13,12 @@ name: proofcore
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        # Public, compiled into the web bundle. Runtime secrets stay in secrets.env.
+        VITE_PADDLE_ENVIRONMENT: ${VITE_PADDLE_ENVIRONMENT:-}
+        VITE_PADDLE_CLIENT_TOKEN: ${VITE_PADDLE_CLIENT_TOKEN:-}
     image: proofcore/app:latest
     container_name: proofcore-app
     # Une foule tient des dizaines de milliers de connexions ouvertes.
@@ -42,6 +47,11 @@ services:
       SASPAY_BASE_URL: ${SASPAY_BASE_URL:-}
       # ADD_ON (défaut) : les frais s'ajoutent pour le client. DEDUCTED : ils sont pour vous.
       SASPAY_FEE_CHARGE_MODE: ${SASPAY_FEE_CHARGE_MODE:-}
+      # Paddle (carte et PayPal). Les secrets restent dans /opt/proofcore/secrets.env.
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      # sandbox ou production ; doit correspondre à la clé et au secret du webhook.
+      PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:-}
       # Opérations et analyse de fichiers. Vides : la console d'administration reste fermée,
       # l'analyse de fichiers répond 503 au lieu de faire semblant.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}

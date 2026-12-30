@@ -126,6 +126,14 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     }
 
     const effective = await resolveEntitlements(services.billing, workspace.id, services.clock());
+    const live = await services.billing.liveSubscription(workspace.id);
+    if (live?.provider === "paddle") {
+      throw new HttpError(
+        409,
+        "paddle_managed",
+        "This subscription is billed by Paddle (card / PayPal). Manage it from the Paddle customer portal."
+      );
+    }
     if (
       effective.entitled &&
       effective.planKey === plan.key &&
@@ -565,6 +573,14 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
       );
     }
 
+    const live = await services.billing.liveSubscription(workspace.id);
+    if (live?.provider === "paddle") {
+      throw new HttpError(
+        409,
+        "paddle_managed",
+        "This subscription is billed by Paddle (card / PayPal). Manage it from the Paddle customer portal."
+      );
+    }
     const existing = await resolveEntitlements(services.billing, workspace.id, services.clock());
     if (existing.entitled) {
       throw new HttpError(
@@ -611,6 +627,13 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     const subscription = await services.billing.liveSubscription(workspace.id);
     if (!subscription)
       throw new HttpError(409, "no_subscription", "There is no paid subscription to cancel.");
+    if (subscription.provider === "paddle") {
+      throw new HttpError(
+        409,
+        "paddle_managed",
+        "This subscription is billed by Paddle (card / PayPal). Cancel it from the Paddle customer portal."
+      );
+    }
 
     const now = services.clock();
     // Without a running period there is nothing to keep until its end: it stops now.
@@ -663,6 +686,13 @@ export function billingRoutes(services: Services): Hono<AppEnv> {
     const subscription = await services.billing.liveSubscription(workspace.id);
     if (!subscription)
       throw new HttpError(409, "no_subscription", "There is no subscription to change.");
+    if (subscription.provider === "paddle") {
+      throw new HttpError(
+        409,
+        "paddle_managed",
+        "This subscription is billed by Paddle (card / PayPal). Change it from the Paddle customer portal."
+      );
+    }
     if (subscription.planKey === target.key) {
       return c.json({ mode: "none", message: `Already on ${target.name}.` });
     }

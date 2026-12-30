@@ -71,6 +71,12 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          # Build-time Paddle.js configuration. Set repository variables
+          # VITE_PADDLE_ENVIRONMENT=production and VITE_PADDLE_CLIENT_TOKEN=live_… :
+          # without them the pricing page refuses to initialise checkout (fail-loud).
+          build-args: |
+            VITE_PADDLE_ENVIRONMENT=${{ vars.VITE_PADDLE_ENVIRONMENT }}
+            VITE_PADDLE_CLIENT_TOKEN=${{ vars.VITE_PADDLE_CLIENT_TOKEN }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

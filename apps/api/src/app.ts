@@ -8,6 +8,7 @@ import { type Env, originAllowed, readConfig } from "./env.js";
 import { HttpError, toErrorResponse } from "./http/errors.js";
 import { type AppEnv, createServices, type Services } from "./http/services.js";
 import { runModule } from "./module-copilot.js";
+import type { PaddleGateway } from "./paddle.js";
 import { createPaymentProvider } from "./providers.js";
 import { accountRoutes } from "./routes/account.js";
 import { adminRoutes } from "./routes/admin.js";
@@ -27,6 +28,8 @@ import { machineRoutes } from "./routes/machine.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { oauthRoutes } from "./routes/oauth.js";
 import { onboardingRoutes } from "./routes/onboarding.js";
+import { paddleRoutes } from "./routes/paddle.js";
+import { paddleWebhookRoutes } from "./routes/paddle-webhooks.js";
 import { projectIntelligenceRoutes } from "./routes/project-intelligence.js";
 import { publicScanRoutes } from "./routes/public-scan.js";
 import { releaseRoutes } from "./routes/releases.js";
@@ -45,6 +48,11 @@ export interface CreateAppOptions {
   siteAudit?: typeof auditSite;
   /** Injected FLOW re-run, so a verification test does not need the engine. */
   runFlow?: Services["runFlow"];
+  /**
+   * Paddle gateway override. Omitted: built from configuration when Paddle variables
+   * are set. `null`: explicitly none. Tests inject a stub so no request leaves the box.
+   */
+  paddle?: PaddleGateway | null;
 }
 
 /**
@@ -65,6 +73,7 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
     ...(options.clock ? { clock: options.clock } : {}),
     ...(options.scan ? { scan: options.scan } : {}),
     ...(options.siteAudit ? { siteAudit: options.siteAudit } : {}),
+    ...(options.paddle !== undefined ? { paddle: options.paddle } : {}),
   });
   services.runFlow =
     options.runFlow ?? ((input) => runModule(services, input.workspaceId, input.projectId, "flow"));
@@ -261,6 +270,9 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   // Same reason as the release feed: the catalogue is public by design, so it has to be
   // mounted before the workspace router that guards `/api/v1/*`.
   app.route("/api/v1", controlRoutes());
+  // Paddle is user-scoped and authenticates itself in each handler, so it is mounted
+  // before the workspace router whose guard requires a session on every `/api/v1/*` path.
+  app.route("/api/v1", paddleRoutes(services));
   // Hub KICHUB : statistiques (PROOFCORE_HUB_TOKEN) et administration (PROOFCORE_ADMIN_TOKEN).
   app.route(
     "/api/v1",
@@ -284,6 +296,9 @@ export function createApp(options: CreateAppOptions): { app: Hono<AppEnv>; servi
   app.route("/api/v1", billingRoutes(services));
   app.route("/api/v1/admin", adminRoutes(services));
   app.route("/v1", machineRoutes(services));
+  // Registered before the `/:provider` catch-all below: Hono matches in registration
+  // order, and the legacy router would otherwise swallow POST /api/webhooks/paddle.
+  app.route("/api/webhooks", paddleWebhookRoutes(services));
   app.route("/api/webhooks", webhookRoutes(services));
 
   app.notFound((c) =>

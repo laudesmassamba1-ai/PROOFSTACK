@@ -17,6 +17,13 @@ FROM node:22-bookworm-slim AS build
 RUN corepack enable
 WORKDIR /app
 COPY . .
+# Paddle.js is configured at build time: `paddleConfig` refuses to guess the environment
+# from the token, so the live environment and public client-side token must be injected
+# here. The API key and webhook secret are runtime-only secrets and never build args.
+ARG VITE_PADDLE_ENVIRONMENT
+ARG VITE_PADDLE_CLIENT_TOKEN
+ENV VITE_PADDLE_ENVIRONMENT=${VITE_PADDLE_ENVIRONMENT} \
+    VITE_PADDLE_CLIENT_TOKEN=${VITE_PADDLE_CLIENT_TOKEN}
 # Le lockfile fait foi : --frozen-lockfile refuse toute dérive silencieuse.
 RUN pnpm install --frozen-lockfile \
   && pnpm build:packages \

@@ -15,6 +15,7 @@ const MarketingModulePage = routeChunk(() =>
   import("./pages/ModulePage.js").then((m) => m.ModulePage)
 );
 const Pricing = routeChunk(() => import("./pages/Pricing.js").then((m) => m.Pricing));
+const Welcome = routeChunk(() => import("./pages/Welcome.js").then((m) => m.Welcome));
 const DownloadPage = routeChunk(() => import("./pages/Download.js").then((m) => m.DownloadPage));
 const Docs = routeChunk(() => import("./pages/Docs.js").then((m) => m.Docs));
 const Changelog = routeChunk(() => import("./pages/Changelog.js").then((m) => m.Changelog));
@@ -240,6 +241,7 @@ export function App() {
           <Route path="clean" element={<ModuleGate name="clean" />} />
           <Route path="offense" element={<ModuleGate name="offense" />} />
           <Route path="pricing" element={gated(PAGES.pricing, <Pricing />)} />
+          <Route path="welcome" element={<Welcome />} />
           <Route path="download" element={gated(PAGES.download, <DownloadPage />)} />
           <Route path="docs" element={gated(PAGES.docs, <Docs />)} />
           <Route path="changelog" element={gated(PAGES.changelog, <Changelog />)} />

@@ -15,6 +15,14 @@ SASPAY_WEBHOOK_SECRET=
 # SASPAY_BASE_URL=https://sandbox-api.saspay.me/api/v1
 # SASPAY_FEE_CHARGE_MODE=ADD_ON
 
+# --- Paddle Billing (optional in development) --------------------------------
+# Fulfillment mirror: webhooks + customer portal. All three are required together,
+# or none. PADDLE_API_KEY talks to Paddle; PADDLE_WEBHOOK_SECRET is the notification
+# destination's signing secret (shown once in Paddle), not the API key.
+PADDLE_API_KEY=
+PADDLE_WEBHOOK_SECRET=
+PADDLE_ENVIRONMENT=sandbox
+
 # --- Project intelligence (optional) ---------------------------------------
 # Pooled PostgreSQL URL from Neon. Stores imported source files and AI code audits.
 # Auth, billing and runs stay in D1. Never commit the real value.

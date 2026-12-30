@@ -1251,6 +1251,36 @@
   }
 }
 
+/* Four-plan Paddle pricing grid. */
+.st-plans.st-plans-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+.st-plans.st-plans-4 > li,
+.st-plans.st-plans-4 > li:is(:first-child, :last-child) {
+  border: 1px solid var(--st-line);
+  border-radius: 16px;
+}
+.st-plans.st-plans-4 > li[data-featured] article {
+  padding-block: 2rem;
+}
+.st-plans.st-plans-4 article li svg {
+  display: inline;
+  margin-right: 0.35rem;
+  vertical-align: -2px;
+}
+@media (max-width: 1099px) {
+  .st-plans.st-plans-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .st-plans.st-plans-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- reading pages: module, documentation, security, legal, releases, files ---- */
 .st .st-title-sm {
   font-size: clamp(1.9rem, 3.2vw, 3rem);
@@ -1656,6 +1686,16 @@
   font-weight: 620;
   text-decoration: underline;
   text-underline-offset: 0.25em;
+}
+
+.home-badge {
+  margin-top: 1.5rem;
+}
+
+.home-badge a {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
 }
 
 /* ---- motion of the public site ----

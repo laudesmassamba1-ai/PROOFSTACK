@@ -17,6 +17,7 @@
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",
     "@neondatabase/serverless": "^1.2.2",
+    "@paddle/paddle-node-sdk": "^3.13.0",
     "@proofcore/adapter-browser": "workspace:*",
     "@proofcore/adapter-payments": "workspace:*",
     "@proofcore/adapter-reporting": "workspace:*",

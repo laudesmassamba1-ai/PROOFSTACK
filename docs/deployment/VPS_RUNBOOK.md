@@ -216,6 +216,22 @@ donc aussi l'API, et ses secrets (SasPay compris) vivent dans `/opt/proofcore/se
 L'ancien Worker `proofcore-api.laudesmassamba1.workers.dev` répond encore, avec sa propre base :
 n'y posez aucune clé de paiement.
 
+#### 3.9.1.1 Paddle (carte et PayPal)
+
+Avant de déployer une image avec Paddle en production :
+
+- dans `/opt/proofcore/secrets.env` : `PADDLE_API_KEY` (clé live), `PADDLE_WEBHOOK_SECRET`
+  (secret de la destination `https://proofcore.online/api/webhooks/paddle`) et
+  `PADDLE_ENVIRONMENT=production` ;
+- dans les variables GitHub du dépôt : `VITE_PADDLE_ENVIRONMENT=production` et
+  `VITE_PADDLE_CLIENT_TOKEN` (jeton public `live_…`). Sans elles, le build CI compile une
+  page tarifaire sans configuration Paddle et le paiement refuse de s'initialiser ;
+- sur le VPS, la snippet nginx `deploy/nginx/snippets/proofcore-ops.conf` doit être à jour
+  (CSP Paddle.js/Retain) puis rechargée : `nginx -t && systemctl reload nginx`.
+
+Build manuel d'urgence : passer `--build-arg VITE_PADDLE_ENVIRONMENT=production
+--build-arg VITE_PADDLE_CLIENT_TOKEN=live_…`.
+
 Retour arrière : `docker tag proofcore/app:pre-<sha> proofcore/app:latest`, puis
 `docker compose --env-file /opt/proofcore/secrets.env up -d --no-build`. Les migrations
 SQL se rejouent au démarrage ; sauvegarder la base avant tout déploiement qui en ajoute

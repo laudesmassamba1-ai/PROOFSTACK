@@ -133,6 +133,7 @@ export function migrationFiles(): { id: string; sql: string }[] {
     "0051_webhook_deliveries.sql",
     "0052_github.sql",
     "0053_session_and_payment_cleanup.sql",
+    "0054_paddle_billing.sql",
   ];
   return names.map((name) => ({ id: name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 }

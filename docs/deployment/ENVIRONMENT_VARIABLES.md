@@ -51,6 +51,9 @@ real values live in the host's secret store (Worker secrets) or a local, ignored
 | `SASPAY_WEBHOOK_SECRET`                    | optional     | Signing secret shown once when the webhook is created in the SasPay dashboard. Required together with the key.                                                                                                                                   |
 | `SASPAY_BASE_URL`                          | optional     | Leave empty: the sandbox URL is used for `sk_test_` keys and the live URL otherwise. The URL decides whether money moves: `api.saspay.me` charges for real, even with an `sk_test_` key.                                                         |
 | `SASPAY_FEE_CHARGE_MODE`                   | optional     | `ADD_ON` (payer covers fees) or `DEDUCTED` (fees taken from the net). Default `ADD_ON`.                                                                                                                                                          |
+| `PADDLE_API_KEY`                           | Paddle       | Secret API key from Paddle (`pdl_live_apikey_…` in production, `pdl_sdbx_apikey_…` in sandbox). Required together with `PADDLE_WEBHOOK_SECRET` and `PADDLE_ENVIRONMENT`; without all three, Paddle checkout and portal return `503`.             |
+| `PADDLE_WEBHOOK_SECRET`                    | Paddle       | Signing secret of the notification destination `https://proofcore.online/api/webhooks/paddle` (shown once in Paddle). Different from the API key.                                                                                                |
+| `PADDLE_ENVIRONMENT`                       | Paddle       | `production` or `sandbox`; must match the API key, the webhook destination and the web client token. Never inferred from the key prefix.                                                                                                         |
 | `SCAN_ENGINE_ACTIVE`                       | optional     | Scans without a browser read at once by the scan engine. Default `24`.                                                                                                                                                                           |
 | `SCAN_BROWSER_SESSIONS`                    | optional     | Browser sessions always offered, unless memory is nearly full. Default `5` in Docker, `3` otherwise.                                                                                                                                             |
 | `SCAN_BROWSER_MAX`                         | optional     | Most sessions the engine opens when memory and processor allow it. Default `12` in Docker, three per core otherwise.                                                                                                                             |
@@ -86,24 +89,30 @@ database_id = "…"
 Set secrets with `wrangler secret put SASPAY_API_KEY` and
 `wrangler secret put SASPAY_WEBHOOK_SECRET`. Never put them in `wrangler.toml`.
 
+On the VPS (`/opt/proofcore/secrets.env`), also set `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` and `PADDLE_ENVIRONMENT=production`; `docker-compose.yml` forwards them to the container. Never commit any of these values.
+
 ## Web (`apps/web`)
 
-| Variable       | Required   | Purpose                                                                                                                                        |
-| -------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_URL` | production | API origin, e.g. `https://api.example.com`. Default `http://localhost:8787`. This is compiled into the bundle: it is an address, not a secret. |
+| Variable                   | Required            | Purpose                                                                                                                                                                                                                                           |
+| -------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_URL`             | production          | API origin, e.g. `https://api.example.com`. Default `http://localhost:8787`. This is compiled into the bundle: it is an address, not a secret.                                                                                                    |
+| `VITE_PADDLE_ENVIRONMENT`  | production (Paddle) | `production` or `sandbox`; compiled at build time and must match the API side.                                                                                                                                                                    |
+| `VITE_PADDLE_CLIENT_TOKEN` | production (Paddle) | Public client-side token (`live_…` or `test_…`), compiled into the bundle. Never put an API key here. The Docker build receives both values as build args (GitHub repository variables `VITE_PADDLE_ENVIRONMENT` and `VITE_PADDLE_CLIENT_TOKEN`). |
 
 ## CLI and CI
 
-| Variable                   | Purpose                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------- |
-| `PROOFCORE_PROJECT_TOKEN`  | `psk_…` project token created in the dashboard. Read at call time; never written to a report. |
-| `PROOFCORE_WORLD_TOKEN`    | Bearer token for the application under test (WORLD/EXIT targets).                             |
-| `PROOFCORE_FLOW_TOKEN`     | Bearer token for the FLOW target.                                                             |
-| `PROOFCORE_WEBHOOK_SECRET` | Secret used to sign webhooks the FLOW harness sends to the app under test.                    |
-| `PROOFCORE_API_URL`        | API origin for `login`, `ui` and `status`. Defaults to the live Vercel deployment.            |
-| `PROOFCORE_SESSION_COOKIE` | Full `ps_session=…` cookie for headless/CI use. Treat it as a secret; never commit it.        |
-| `PROOFCORE_SESSION_FILE`   | Override the session file path. Defaults to `~/.config/proofcore/session.json` (mode `0600`). |
-| `PROOFCORE_CONFIG_HOME`    | Override the config directory used when `XDG_CONFIG_HOME` is not set.                         |
+| Variable                        | Purpose                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `PROOFCORE_PROJECT_TOKEN`       | `psk_…` project token created in the dashboard. Read at call time; never written to a report. |
+| `PROOFCORE_WORLD_TOKEN`         | Bearer token for the application under test (WORLD/EXIT targets).                             |
+| `PROOFCORE_FLOW_TOKEN`          | Bearer token for the FLOW target.                                                             |
+| `PROOFCORE_WEBHOOK_SECRET`      | Secret used to sign webhooks the FLOW harness sends to the app under test.                    |
+| `PROOFCORE_API_URL`             | API origin for `login`, `ui` and `status`. Defaults to the live Vercel deployment.            |
+| `PROOFCORE_SESSION_COOKIE`      | Full `ps_session=…` cookie for headless/CI use. Treat it as a secret; never commit it.        |
+| `PROOFCORE_SESSION_FILE`        | Override the session file path. Defaults to `~/.config/proofcore/session.json` (mode `0600`). |
+| `PROOFCORE_CONFIG_HOME`         | Override the config directory used when `XDG_CONFIG_HOME` is not set.                         |
+| `vars.VITE_PADDLE_ENVIRONMENT`  | GitHub repository variable passed as a Docker build arg (`production` for the live image).    |
+| `vars.VITE_PADDLE_CLIENT_TOKEN` | GitHub repository variable passed as a Docker build arg (public `live_…` client token).       |
 
 `proofcore login` is interactive and stores only the HttpOnly session cookie, with
 mode `0600`; the password is never persisted. `proofcore logout` removes it.

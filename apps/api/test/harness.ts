@@ -4,6 +4,7 @@ import { createApp } from "../src/app.js";
 import { migrate } from "../src/db/d1.js";
 import { migrationFiles, NodeSqliteDatabase } from "../src/db/node-sqlite.js";
 import type { Services } from "../src/http/services.js";
+import type { PaddleGateway } from "../src/paddle.js";
 
 /**
  * Shared integration harness.
@@ -29,9 +30,21 @@ export interface Harness {
   ) => Promise<{ cookie: string; workspaceId: string; userId: string }>;
 }
 
-export function harness(overrides: Record<string, string> = {}): Harness {
+export interface HarnessOptions {
+  /** Paddle gateway override: a stub keeps portal tests off the network. */
+  paddle?: PaddleGateway | null;
+}
+
+export function harness(
+  overrides: Record<string, string> = {},
+  options: HarnessOptions = {}
+): Harness {
   const db = NodeSqliteDatabase.open(":memory:");
-  const built = createApp({ db, env: { ...ENV, ...overrides } });
+  const built = createApp({
+    db,
+    env: { ...ENV, ...overrides },
+    ...(options.paddle !== undefined ? { paddle: options.paddle } : {}),
+  });
   const request: Harness["request"] = async (path, init = {}) => {
     const headers = new Headers(init.headers);
     if (init.cookie) headers.set("cookie", init.cookie);
@@ -59,8 +72,11 @@ export function harness(overrides: Record<string, string> = {}): Harness {
   return { services: built.services, request, signUp };
 }
 
-export async function bootstrap(overrides: Record<string, string> = {}): Promise<Harness> {
-  const h = harness(overrides);
+export async function bootstrap(
+  overrides: Record<string, string> = {},
+  options: HarnessOptions = {}
+): Promise<Harness> {
+  const h = harness(overrides, options);
   await migrate(h.services.db, migrationFiles());
   return h;
 }

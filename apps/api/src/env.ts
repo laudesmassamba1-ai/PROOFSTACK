@@ -5,6 +5,21 @@ import { findProvider } from "./ai-providers.js";
 import { createPaymentProvider, hasSasPayCredentials } from "./providers.js";
 
 /**
+ * Paddle Billing credentials.
+ *
+ * `apiKey` talks to Paddle (portal sessions), `webhookSecret` is the notification
+ * destination's signing secret (a different value, shown once when the destination is
+ * created), and `environment` selects sandbox or live. The environment has no default
+ * on purpose: a sandbox key sent to production, or a live key pointed at sandbox, fails
+ * in a way that looks like a wrong price rather than a configuration error.
+ */
+export interface PaddleConfig {
+  apiKey: string;
+  webhookSecret: string;
+  environment: "sandbox" | "production";
+}
+
+/**
  * Runtime configuration. Values arrive from the environment on Node and from Worker
  * secrets/bindings on Cloudflare; nothing is read at module scope, so a missing
  * variable is a startup error with a message instead of a mystery 500 later.
@@ -138,6 +153,8 @@ export interface AppConfig {
    * Read-only use; never sent to the browser.
    */
   githubToken: string | undefined;
+  /** Paddle Billing, or null when this deployment does not sell through Paddle. */
+  paddle: PaddleConfig | null;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -178,6 +195,31 @@ function readManagedAi(env: Env): AppConfig["managedAi"] {
     apiKey,
     callsPerMonth: positiveInt(env.MANAGED_AI_CALLS_PER_MONTH, 300),
   };
+}
+
+/**
+ * Paddle, or null when the deployment does not sell through Paddle.
+ *
+ * All three variables are required together. A half-configured Paddle is a startup error
+ * rather than a silent 503: the alternative is a checkout that charges cards while the
+ * webhook route cannot prove who sent the event, or the reverse.
+ */
+function readPaddle(env: Env): AppConfig["paddle"] {
+  const apiKey = env.PADDLE_API_KEY?.trim() ?? "";
+  const webhookSecret = env.PADDLE_WEBHOOK_SECRET?.trim() ?? "";
+  const environment = env.PADDLE_ENVIRONMENT?.trim().toLowerCase() ?? "";
+  if (!apiKey && !webhookSecret && !environment) return null;
+  if (!apiKey || !webhookSecret || !environment) {
+    throw new Error(
+      "Paddle is partly configured: set PADDLE_API_KEY, PADDLE_WEBHOOK_SECRET and PADDLE_ENVIRONMENT together, or none of them."
+    );
+  }
+  if (environment !== "sandbox" && environment !== "production") {
+    throw new Error(
+      `PADDLE_ENVIRONMENT must be "sandbox" or "production" (received ${JSON.stringify(environment)}).`
+    );
+  }
+  return { apiKey, webhookSecret, environment };
 }
 
 export function readConfig(env: Env): AppConfig {
@@ -237,6 +279,7 @@ export function readConfig(env: Env): AppConfig {
     managedAi: readManagedAi(env),
     cfBrowserToken: env.CF_BROWSER_TOKEN?.trim() || undefined,
     githubToken: env.GITHUB_TOKEN?.trim() || undefined,
+    paddle: readPaddle(env),
   };
 }
 

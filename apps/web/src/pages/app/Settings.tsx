@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { EmailConfirmation } from "../../components/app/EmailConfirmation.js";
 import { GitHubConnection } from "../../components/app/GitHubConnection.js";
+import { PaddleBillingPortal } from "../../components/app/PaddleBillingPortal.js";
 import { Empty, ErrorState, Loading } from "../../components/app/ui.js";
 import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
@@ -521,6 +522,7 @@ export function Settings() {
                   {fr ? "Gérer" : "Manage"}
                 </Link>
               </div>
+              <PaddleBillingPortal />
             </div>
             <p className="scr-foot-note">
               {fr

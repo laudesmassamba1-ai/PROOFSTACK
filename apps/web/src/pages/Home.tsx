@@ -11,6 +11,9 @@ import { LEAD_MODULES, MODULE_COPY } from "../lib/modules.js";
 import { observedText, verdictOf } from "../lib/publicScan.js";
 import { revealOnScroll } from "../motion/scroll.js";
 
+const CHECKOUT_BADGE =
+  '<a href="https://agentaos.ai/?ref=badge&m=3d176baca5423fd7" data-agentaos-badge="3d176baca5423fd7"><img src="https://app.agentaos.ai/badge/secure-checkout-cards-light.svg" alt="Secure checkout by AgentaOS" width="320" height="36" style="border:0;max-width:100%;height:auto"></a>';
+
 const ScanDialog = lazy(() =>
   import("../components/landing/ScanDialog.js").then((m) => ({ default: m.ScanDialog }))
 );
@@ -87,6 +90,8 @@ export function Home() {
               <strong>{AI_NOTE[locale].lead}</strong> {AI_NOTE[locale].body}{" "}
               <Link to="/docs#ai">{AI_NOTE[locale].link}</Link>
             </p>
+            {/* biome-ignore lint/security/noDangerouslySetInnerHtml: fixed AgentaOS badge HTML must be emitted verbatim */}
+            <div className="home-badge" dangerouslySetInnerHTML={{ __html: CHECKOUT_BADGE }} />
           </div>
         </div>
       </section>

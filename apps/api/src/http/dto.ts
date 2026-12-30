@@ -6,6 +6,7 @@ import {
   resolveEntitlements,
 } from "@proofcore/billing";
 import type { EntitlementKey } from "@proofcore/contracts";
+import { paddlePriceById } from "../paddle-catalog.js";
 import type { ProjectRecord, RunRecord } from "../store/app-store.js";
 import type { Services } from "./services.js";
 
@@ -86,9 +87,25 @@ export async function subscriptionView(
     effective ?? (await resolveEntitlements(services.billing, workspaceId, services.clock()));
   const subscription = await services.billing.liveSubscription(workspaceId);
   const plan = findPlan(entitlements.planKey);
+  const paddleManaged = subscription?.provider === "paddle";
+  const paddlePrice =
+    paddleManaged && subscription
+      ? paddlePriceById(
+          (await services.paddleStore.getSubscription(subscription.id))?.priceId ?? ""
+        )
+      : null;
   const price =
     subscription && plan
-      ? findPrice(plan.key, subscription.currency, subscription.period)
+      ? paddleManaged
+        ? paddlePrice?.amountMinor &&
+          paddlePrice.currency === subscription.currency &&
+          paddlePrice.period === subscription.period
+          ? {
+              currency: paddlePrice.currency,
+              minor: BigInt(paddlePrice.amountMinor),
+            }
+          : undefined
+        : findPrice(plan.key, subscription.currency, subscription.period)
       : undefined;
 
   return {
@@ -107,13 +124,15 @@ export async function subscriptionView(
       accessEndsAt: entitlements.accessEndsAt,
       cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
       pendingPlanKey: subscription?.pendingPlanKey ?? null,
-      recurringSupported: entitlements.recurringSupported,
+      // Paddle renews card and PayPal subscriptions itself; SasPay plans are prepaid.
+      recurringSupported: paddleManaged ? true : entitlements.recurringSupported,
       // Only set when the deployment cannot auto-charge: the customer must renew.
-      renewalDueAt: entitlements.recurringSupported
-        ? null
-        : (subscription?.currentPeriodEnd ?? null),
-      renewable: renewalOpen(entitlements, services.clock()),
-      provider: services.provider.getCapabilities().provider,
+      renewalDueAt:
+        paddleManaged || entitlements.recurringSupported
+          ? null
+          : (subscription?.currentPeriodEnd ?? null),
+      renewable: paddleManaged ? false : renewalOpen(entitlements, services.clock()),
+      provider: paddleManaged ? "paddle" : services.provider.getCapabilities().provider,
     },
   };
 }

@@ -6,8 +6,12 @@ import { useI18n } from "../../i18n/index.js";
 import { PageHeader } from "../../layouts/AppLayout.js";
 import { type ApiError, apiFetch, postJson } from "../../lib/api.js";
 import { periodLabel, planLabel, providerNote } from "../../lib/appLabels.js";
+import { errorText } from "../../lib/errorText.js";
 import { formatDate, formatDay, formatMinor } from "../../lib/format.js";
+import { hasPaddleConfig, loadPaddle, onPaddleEvent } from "../../lib/paddle.js";
 import { useSession } from "../../lib/session.js";
+
+type BillingPeriod = "monthly" | "yearly";
 
 /**
  * Billing.
@@ -80,6 +84,37 @@ interface BillingData {
   }[];
 }
 
+/**
+ * Paddle, when this deployment sells through Paddle. Read from the local
+ * mirror via /api/v1/paddle/access; the portal URL is minted per click, never
+ * stored. When Paddle is not configured, `configured` is false and the section
+ * stays out of the page entirely.
+ */
+interface PaddleWorkspaceAccess {
+  entitled: boolean;
+  status: string;
+  customerId: string | null;
+  subscriptionId: string | null;
+  planKey: string | null;
+  period: BillingPeriod | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+interface PaddleAccess {
+  configured: boolean;
+  entitled: boolean;
+  status: string;
+  customerId: string | null;
+  subscriptionId: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  prices: Record<string, Record<BillingPeriod, string>>;
+  environment: "sandbox" | "production" | null;
+  userId: string | null;
+  workspace?: PaddleWorkspaceAccess;
+}
+
 interface PlanOption {
   key: string;
   name: string;
@@ -148,18 +183,20 @@ function usageCopy(
 }
 
 /**
- * The monthly price the configured provider can actually charge.
+ * The price for a period in a currency the configured provider can actually charge.
  *
  * SasPay declares XOF/XAF only; the catalogue also carries USD and EUR for display.
  * Sending the first catalogue price (USD) made every test/live SasPay checkout fail with
- * `no_chargeable_currency` before the provider was even called.
+ * `no_chargeable_currency` before the provider was even called. Card and PayPal through
+ * Paddle always sell the USD price of the same plan and period.
  */
-function monthlyPriceFor(
+function priceFor(
   plan: PlanOption,
-  currencies: readonly string[]
+  currencies: readonly string[],
+  period: BillingPeriod
 ): PlanOption["prices"][number] | undefined {
   return plan.prices.find(
-    (price) => price.period === "monthly" && currencies.includes(price.amount.currency)
+    (price) => price.period === period && currencies.includes(price.amount.currency)
   );
 }
 
@@ -201,10 +238,20 @@ const PLAN_COPY_FR: Record<string, string> = {
 };
 
 export function Billing() {
-  const { workspaceId } = useSession();
+  const { workspaceId, user } = useSession();
   const navigate = useNavigate();
   const { locale, t } = useI18n();
   const fr = locale === "fr";
+  const [paddleAccess, setPaddleAccess] = useState<PaddleAccess | null>(null);
+  const [portalBusy, setPortalBusy] = useState(false);
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("monthly");
+  const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
+  const [cardCompleted, setCardCompleted] = useState(false);
+  const [checkoutNote, setCheckoutNote] = useState<{
+    tone: "ok" | "bad" | "info";
+    text: string;
+  } | null>(null);
+  const cardConfigured = hasPaddleConfig(import.meta.env);
   const [data, setData] = useState<BillingData | null>(null);
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [error, setError] = useState<ApiError | Error | null>(null);
@@ -215,12 +262,18 @@ export function Billing() {
     if (!workspaceId) return;
     setError(null);
     try {
-      const [billing, planList] = await Promise.all([
+      const [billing, planList, paddle] = await Promise.all([
         apiFetch<BillingData>(`/api/v1/billing?workspaceId=${workspaceId}`),
         apiFetch<{ items: PlanOption[] }>("/api/v1/plans"),
+        // Best-effort: an unconfigured Paddle answers 200 with configured:false,
+        // and a failed mirror read must not take the whole billing page down.
+        apiFetch<PaddleAccess>(
+          `/api/v1/paddle/access?workspaceId=${encodeURIComponent(workspaceId)}`
+        ).catch(() => null),
       ]);
       setData(billing);
       setPlans(planList.items);
+      setPaddleAccess(paddle);
     } catch (caught) {
       setError(caught as ApiError);
     }
@@ -264,6 +317,139 @@ export function Billing() {
     },
     [load]
   );
+
+  /**
+   * Open the Paddle-hosted customer portal. The server resolves the Paddle
+   * customer from the session, mints a fresh session URL, and returns only
+   * that URL; this page never passes a customer ID of its own.
+   */
+  const openPortal = async () => {
+    setPortalBusy(true);
+    setNotice(null);
+    try {
+      const { url } = await postJson<{ url: string }>("/api/v1/paddle/portal", {});
+      window.location.href = url;
+    } catch (caught) {
+      const code = (caught as ApiError)?.code;
+      setNotice({
+        tone: "bad",
+        text:
+          code === "paddle_customer_missing"
+            ? fr
+              ? "Aucun client Paddle n'est lié à ce compte pour le moment. Abonnez-vous d'abord via la page de paiement."
+              : "No Paddle customer is linked to this account yet. Start a subscription through checkout first."
+            : code === "paddle_not_configured"
+              ? fr
+                ? "Paddle n'est pas configuré sur cette installation."
+                : "Paddle is not configured on this deployment."
+              : errorText(caught, fr),
+      });
+    } finally {
+      setPortalBusy(false);
+    }
+  };
+
+  /**
+   * Paddle.js card checkout. Nothing is fetched from Paddle until the person clicks.
+   * The overlay carries the signed-in user id in custom data so the webhook can link
+   * the subscription to this account even if the billing email differs. On
+   * `checkout.completed` the page polls /api/v1/paddle/access because the webhook
+   * that grants access may arrive a moment after Paddle reports success.
+   */
+  useEffect(() => {
+    onPaddleEvent((event) => {
+      if (event.name === "checkout.completed") {
+        setCardCompleted(true);
+        setCheckoutNote({
+          tone: "info",
+          text: fr
+            ? "Paiement accepté. Activation de l'abonnement en cours…"
+            : "Payment accepted. Activating the subscription…",
+        });
+      }
+    });
+    return () => onPaddleEvent(null);
+  }, [fr]);
+
+  useEffect(() => {
+    if (!cardCompleted || !workspaceId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const poll = async () => {
+      attempts += 1;
+      const next = await apiFetch<PaddleAccess>(
+        `/api/v1/paddle/access?workspaceId=${encodeURIComponent(workspaceId)}`
+      ).catch(() => null);
+      if (cancelled) return;
+      if (next) setPaddleAccess(next);
+      if (next?.workspace?.entitled ?? next?.entitled) {
+        setCardCompleted(false);
+        setCheckoutNote({
+          tone: "ok",
+          text: fr
+            ? "Paiement confirmé : l'abonnement Paddle est actif."
+            : "Payment confirmed: the Paddle subscription is active.",
+        });
+        await load();
+        return;
+      }
+      if (attempts >= 20) {
+        setCardCompleted(false);
+        setCheckoutNote({
+          tone: "info",
+          text: fr
+            ? "Paiement accepté ; l'activation prend plus de temps que prévu. Rechargez la page dans un instant."
+            : "Payment accepted; activation is taking longer than expected. Reload the page shortly.",
+        });
+        return;
+      }
+      timer = setTimeout(() => void poll(), 1500);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [cardCompleted, fr, load, workspaceId]);
+
+  const startCardCheckout = async (plan: PlanOption) => {
+    if (!user || !workspaceId) return;
+    const priceId = paddleAccess?.prices?.[plan.key]?.[billingPeriod];
+    if (!priceId) {
+      setCheckoutNote({
+        tone: "bad",
+        text: fr
+          ? "Aucun tarif Paddle n'est configuré pour cette offre et cette période."
+          : "No Paddle price is configured for this plan and period.",
+      });
+      return;
+    }
+    setCheckoutBusy(plan.key);
+    setCheckoutNote(null);
+    try {
+      const paddle = await loadPaddle(paddleCustomerId);
+      paddle.Checkout.open({
+        items: [{ priceId, quantity: 1 }],
+        customData: {
+          userId: user.id,
+          workspaceId,
+          planKey: plan.key,
+          period: billingPeriod,
+        },
+        customer: { email: user.email },
+        settings: {
+          displayMode: "overlay",
+          theme: "light",
+          locale: locale === "fr" ? "fr" : "en",
+        },
+      });
+    } catch (caught) {
+      setCheckoutNote({ tone: "bad", text: errorText(caught, fr) });
+    } finally {
+      setCheckoutBusy(null);
+    }
+  };
 
   /**
    * The trial, started for real.
@@ -317,13 +503,27 @@ export function Billing() {
    */
   const choosePlan = async (plan: PlanOption) => {
     if (!workspaceId) return;
-    const price = monthlyPriceFor(plan, data?.provider.currencies ?? []);
-    if (!price) {
+    if (data?.subscription.provider === "paddle") {
       setNotice({
         tone: "bad",
         text: fr
-          ? "Aucun tarif mensuel n'est configuré dans une devise acceptée par le fournisseur de paiement."
-          : "No monthly price is configured in a currency the payment provider accepts.",
+          ? "Cet abonnement est géré par Paddle (carte / PayPal). Utilisez « Gérer mon abonnement Paddle » pour le modifier."
+          : "This subscription is managed by Paddle (card / PayPal). Use “Manage my Paddle subscription” to change it.",
+      });
+      return;
+    }
+    const price = priceFor(plan, data?.provider.currencies ?? [], billingPeriod);
+    if (!price) {
+      setNotice({
+        tone: "bad",
+        text:
+          billingPeriod === "yearly"
+            ? fr
+              ? "Aucun tarif annuel n'est configuré dans une devise acceptée par le fournisseur de paiement."
+              : "No yearly price is configured in a currency the payment provider accepts."
+            : fr
+              ? "Aucun tarif mensuel n'est configuré dans une devise acceptée par le fournisseur de paiement."
+              : "No monthly price is configured in a currency the payment provider accepts.",
       });
       return;
     }
@@ -338,7 +538,7 @@ export function Billing() {
       );
       return;
     }
-    navigate(`/app/billing/checkout?plan=${plan.key}&period=monthly`);
+    navigate(`/app/billing/checkout?plan=${plan.key}&period=${billingPeriod}`);
   };
 
   // No workspace means no request was made. A spinner would be a lie the user cannot
@@ -360,6 +560,54 @@ export function Billing() {
   if (!data) return <Loading label={fr ? "Chargement de la facturation…" : "Loading billing…"} />;
 
   const sub = data.subscription;
+  const paddleManaged = sub.provider === "paddle";
+  const wsPaddle = paddleAccess?.workspace ?? null;
+  const paddleStatus = wsPaddle ? wsPaddle.status : (paddleAccess?.status ?? "none");
+  const paddlePeriodEnd = wsPaddle
+    ? wsPaddle.currentPeriodEnd
+    : (paddleAccess?.currentPeriodEnd ?? null);
+  const paddleCancelScheduled = wsPaddle
+    ? wsPaddle.cancelAtPeriodEnd
+    : (paddleAccess?.cancelAtPeriodEnd ?? false);
+  const paddleCustomerId = wsPaddle?.customerId ?? paddleAccess?.customerId ?? null;
+  const paddlePlanKey = wsPaddle?.planKey ?? null;
+  const paddlePlanName = paddlePlanKey
+    ? (plans.find((plan) => plan.key === paddlePlanKey)?.name ?? paddlePlanKey)
+    : null;
+  const paddleStatusText =
+    paddleStatus === "active"
+      ? fr
+        ? "Abonnement Paddle actif"
+        : "Active Paddle subscription"
+      : paddleStatus === "trialing"
+        ? fr
+          ? "Essai Paddle en cours"
+          : "Paddle trial in progress"
+        : paddleStatus === "past_due"
+          ? fr
+            ? "Paiement Paddle en retard"
+            : "Paddle payment past due"
+          : paddleStatus === "paused"
+            ? fr
+              ? "Abonnement Paddle suspendu"
+              : "Paddle subscription suspended"
+            : paddleStatus === "canceled"
+              ? fr
+                ? "Abonnement Paddle annulé"
+                : "Paddle subscription cancelled"
+              : fr
+                ? "Aucun abonnement Paddle actif"
+                : "No active Paddle subscription";
+  const cardPurchasable =
+    paddleAccess?.configured === true && cardConfigured && !sub.entitled && !paddleManaged;
+  const cardUnavailableReason =
+    paddleAccess?.configured === true && !cardConfigured ? (
+      <p className="ws-muted" role="status">
+        {fr
+          ? "Paiement par carte / PayPal indisponible : jeton client Paddle absent ou incohérent avec l'environnement."
+          : "Card / PayPal payment is unavailable: Paddle client token is missing or does not match the environment."}
+      </p>
+    ) : null;
   const currentRank = plans.find((plan) => plan.key === sub.planKey)?.rank ?? 0;
 
   const offers = plans.filter(
@@ -369,7 +617,7 @@ export function Billing() {
     .filter(
       (plan) =>
         plan.rank > currentRank &&
-        monthlyPriceFor(plan, data.provider.currencies ?? []) !== undefined
+        priceFor(plan, data.provider.currencies ?? [], billingPeriod) !== undefined
     )
     .sort((a, b) => a.rank - b.rank);
   // One red button on the page. It goes to the offer a paywall just recommended, or else to
@@ -463,6 +711,18 @@ export function Billing() {
                   </dd>
                 </div>
               ) : null}
+              {sub.entitled || sub.state !== "NONE" ? (
+                <div>
+                  <dt>{fr ? "Paiement" : "Payment"}</dt>
+                  <dd>
+                    {paddleManaged
+                      ? fr
+                        ? "Paddle (carte / PayPal)"
+                        : "Paddle (card / PayPal)"
+                      : data.provider.name}
+                  </dd>
+                </div>
+              ) : null}
               {sub.cancelAtPeriodEnd || sub.pendingPlanKey ? (
                 <div>
                   <dt>{fr ? "Ensuite" : "Next"}</dt>
@@ -532,26 +792,73 @@ export function Billing() {
       </section>
 
       <section className="scr-section" aria-labelledby="plans-title">
-        <header className="scr-head">
-          <h2 id="plans-title">{fr ? "Changer d'offre" : "Change plan"}</h2>
-          <p>
-            {sub.recurringSupported
-              ? fr
-                ? "Une offre supérieure s'applique dès le paiement vérifié. Une offre inférieure attend la fin de la période."
-                : "An upgrade applies once the payment is verified. A downgrade waits for the period to end."
-              : fr
-                ? "Vous payez une période à l'avance. Rien ne se renouvelle seul : aucun débit sans votre accord."
-                : "You pay for one period up front. Nothing renews by itself: no charge without your say."}
-          </p>
+        <header className="scr-head scr-head-row">
+          <div>
+            <h2 id="plans-title">{fr ? "Offres et tarifs" : "Plans and pricing"}</h2>
+            <p>
+              {sub.recurringSupported
+                ? fr
+                  ? "Une offre supérieure s'applique dès le paiement vérifié. Une offre inférieure attend la fin de la période."
+                  : "An upgrade applies once the payment is verified. A downgrade waits for the period to end."
+                : fr
+                  ? "Vous payez une période à l'avance. Rien ne se renouvelle seul : aucun débit sans votre accord."
+                  : "You pay for one period up front. Nothing renews by itself: no charge without your say."}{" "}
+              {fr
+                ? "Chaque offre se règle par Mobile Money via SasPay, ou par carte bancaire / PayPal via Paddle (mêmes offres, montants en dollars américains)."
+                : "Each plan can be paid by Mobile Money through SasPay, or by card / PayPal through Paddle (same plans, US-dollar amounts)."}
+            </p>
+          </div>
+          <fieldset
+            className="ws-segment"
+            aria-label={fr ? "Période de facturation" : "Billing period"}
+          >
+            {(["monthly", "yearly"] as BillingPeriod[]).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={billingPeriod === option}
+                data-haptic="selection"
+                onClick={() => setBillingPeriod(option)}
+              >
+                {option === "monthly" ? (fr ? "Mensuel" : "Monthly") : fr ? "Annuel" : "Yearly"}
+              </button>
+            ))}
+          </fieldset>
         </header>
+
+        {paddleManaged ? (
+          <p className="scr-note" role="status">
+            {fr
+              ? "Votre abonnement est facturé par Paddle (carte / PayPal). Les offres ci-dessous restent consultables, mais les changements et l'annulation se font depuis le portail Paddle."
+              : "Your subscription is billed by Paddle (card / PayPal). The plans below remain visible, but changes and cancellation happen in the Paddle portal."}
+          </p>
+        ) : sub.entitled && paddleAccess?.configured ? (
+          <p className="ws-muted">
+            {fr
+              ? "Votre abonnement actif est réglé par Mobile Money via SasPay. Le paiement par carte / PayPal sera proposé lorsque la période en cours sera terminée."
+              : "Your active subscription is paid by Mobile Money through SasPay. Card / PayPal payment will be offered once the current period ends."}
+          </p>
+        ) : null}
+        {checkoutNote ? (
+          <p
+            className="scr-note"
+            data-tone={checkoutNote.tone}
+            role={checkoutNote.tone === "bad" ? "alert" : "status"}
+          >
+            {checkoutNote.text}
+          </p>
+        ) : null}
 
         <div className="ws-panel scr-plans" data-count={offers.length}>
           {offers.map((plan) => {
-            const monthly = monthlyPriceFor(plan, data.provider.currencies ?? []);
+            const moneyPrice = priceFor(plan, data.provider.currencies ?? [], billingPeriod);
+            const cardPrice = priceFor(plan, ["USD"], billingPeriod);
+            const cardPriceId = paddleAccess?.prices?.[plan.key]?.[billingPeriod];
             const isCurrent = plan.key === sub.planKey;
             const isUpgrade = plan.rank > currentRank;
             const isWanted = plan.key === wantedPlan && !isCurrent;
             const isAdvised = plan.key === advised?.key && !isCurrent;
+            const canCard = cardPurchasable && !!cardPriceId && !!cardPrice;
             return (
               <div
                 key={plan.key}
@@ -580,8 +887,18 @@ export function Billing() {
                   ) : null}
                 </p>
                 <p className="scr-plan-price">
-                  {monthly ? formatMinor(monthly.amount.minor, monthly.amount.currency) : "—"}
-                  <small>{fr ? "par mois" : "per month"}</small>
+                  {moneyPrice
+                    ? formatMinor(moneyPrice.amount.minor, moneyPrice.amount.currency)
+                    : "—"}
+                  <small>
+                    {billingPeriod === "monthly"
+                      ? fr
+                        ? "par mois"
+                        : "per month"
+                      : fr
+                        ? "par an"
+                        : "per year"}
+                  </small>
                 </p>
                 <p className="scr-plan-body">
                   {fr ? (PLAN_COPY_FR[plan.key] ?? plan.description) : plan.description}
@@ -591,7 +908,18 @@ export function Billing() {
                     type="button"
                     className={`app-btn ${isAdvised ? "app-btn-primary" : ""}`}
                     data-haptic="selection"
-                    disabled={(isCurrent && !sub.renewable) || busy !== null || !monthly}
+                    title={
+                      paddleManaged
+                        ? fr
+                          ? "Abonnement facturé par Paddle"
+                          : "Subscription billed by Paddle"
+                        : fr
+                          ? "Paiement Mobile Money via SasPay"
+                          : "Mobile Money payment through SasPay"
+                    }
+                    disabled={
+                      paddleManaged || (isCurrent && !sub.renewable) || busy !== null || !moneyPrice
+                    }
                     onClick={() =>
                       isCurrent
                         ? navigate(
@@ -603,31 +931,51 @@ export function Billing() {
                     {busy === plan.key ? (
                       <Loader2 size={16} className="animate-spin" aria-hidden />
                     ) : null}
-                    {isCurrent
-                      ? sub.renewable
-                        ? sub.state === "TRIALING"
-                          ? fr
-                            ? `Payer ${plan.name}`
-                            : `Pay for ${plan.name}`
+                    {paddleManaged
+                      ? fr
+                        ? "Géré via Paddle"
+                        : "Managed via Paddle"
+                      : isCurrent
+                        ? sub.renewable
+                          ? sub.state === "TRIALING"
+                            ? fr
+                              ? `Payer ${plan.name}`
+                              : `Pay for ${plan.name}`
+                            : fr
+                              ? `Renouveler ${plan.name}`
+                              : `Renew ${plan.name}`
                           : fr
-                            ? `Renouveler ${plan.name}`
-                            : `Renew ${plan.name}`
-                        : fr
-                          ? "Offre actuelle"
-                          : "Current plan"
-                      : isUpgrade
-                        ? fr
-                          ? `Passer à ${plan.name}`
-                          : `Upgrade to ${plan.name}`
-                        : fr
-                          ? `Choisir ${plan.name}`
-                          : `Switch to ${plan.name}`}
+                            ? "Offre actuelle"
+                            : "Current plan"
+                        : isUpgrade
+                          ? fr
+                            ? `Passer à ${plan.name}`
+                            : `Upgrade to ${plan.name}`
+                          : fr
+                            ? `Choisir ${plan.name}`
+                            : `Switch to ${plan.name}`}
                   </button>
+                  {canCard ? (
+                    <button
+                      type="button"
+                      className="app-btn"
+                      data-haptic="selection"
+                      disabled={checkoutBusy !== null || cardCompleted}
+                      onClick={() => void startCardCheckout(plan)}
+                    >
+                      {checkoutBusy === plan.key ? (
+                        <Loader2 size={16} className="animate-spin" aria-hidden />
+                      ) : null}
+                      {fr ? "Carte/PayPal" : "Card/PayPal"} ·{" "}
+                      {formatMinor(cardPrice.amount.minor, cardPrice.amount.currency)}
+                      {billingPeriod === "monthly" ? (fr ? "/mois" : "/mo") : fr ? "/an" : "/yr"}
+                    </button>
+                  ) : null}
                   {/* The trial is offered only where it can actually be granted: the
-                      workspace has no access yet, and the catalogue says this plan
-                      carries trial days. Showing it on an entitled workspace would
-                      be a button the server refuses. */}
-                  {!sub.entitled && (plan.trialDays ?? 0) > 0 ? (
+                      workspace has no access yet, is not billed by Paddle, and the
+                      catalogue says this plan carries trial days. Showing it on an
+                      entitled workspace would be a button the server refuses. */}
+                  {!sub.entitled && !paddleManaged && (plan.trialDays ?? 0) > 0 ? (
                     <button
                       type="button"
                       className="scr-quiet"
@@ -669,6 +1017,84 @@ export function Billing() {
           })}
         </div>
       </section>
+
+      {paddleAccess?.configured ? (
+        <section id="paddle-card" className="scr-section" aria-labelledby="paddle-title">
+          <header className="scr-head">
+            <h2 id="paddle-title">
+              {fr ? "Paiement par carte ou PayPal (Paddle)" : "Card or PayPal payment (Paddle)"}
+            </h2>
+            <p>
+              {fr
+                ? "Le paiement par carte bancaire ou PayPal passe par Paddle, aux mêmes offres et aux mêmes montants en dollars américains que le tableau ci-dessus (SasPay ne prend pas les cartes). Mobile Money reste traité par SasPay."
+                : "Card and PayPal payments go through Paddle, for the same plans and the same US-dollar amounts as the table above (SasPay does not take cards). Mobile Money remains handled by SasPay."}
+            </p>
+          </header>
+          <div className="app-card">
+            <div className="scr-line">
+              <div>
+                <p>
+                  {paddleStatusText}
+                  {paddlePlanKey && paddlePlanName ? (
+                    <span className="ws-muted">
+                      {" "}
+                      · {planLabel(paddlePlanKey, paddlePlanName, fr)}
+                    </span>
+                  ) : null}
+                </p>
+                <small>
+                  {paddleCancelScheduled && paddlePeriodEnd
+                    ? fr
+                      ? `Annulation programmée : l'accès continue jusqu'au ${formatDay(paddlePeriodEnd)}.`
+                      : `Cancellation scheduled: access continues until ${formatDay(paddlePeriodEnd)}.`
+                    : paddlePeriodEnd
+                      ? fr
+                        ? `Période actuelle jusqu'au ${formatDay(paddlePeriodEnd)}.`
+                        : `Current period ends on ${formatDay(paddlePeriodEnd)}.`
+                      : fr
+                        ? "Aucune période Paddle n'est enregistrée pour ce compte."
+                        : "No Paddle period is recorded for this account."}
+                </small>
+              </div>
+              {paddleCustomerId ? (
+                <button
+                  type="button"
+                  className="app-btn"
+                  data-haptic="light"
+                  disabled={portalBusy}
+                  onClick={() => void openPortal()}
+                >
+                  {portalBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+                  {fr ? "Gérer mon abonnement Paddle" : "Manage my Paddle subscription"}
+                </button>
+              ) : null}
+            </div>
+            {paddleManaged ? (
+              <p className="ws-muted">
+                {fr
+                  ? "Le portail Paddle vous permet de changer d'offre, de mettre à jour le moyen de paiement, d'annuler et de consulter vos factures."
+                  : "The Paddle portal lets you change plans, update your payment method, cancel, and view your invoices."}
+              </p>
+            ) : null}
+            {paddleAccess.environment === "sandbox" && cardConfigured ? (
+              <p className="scr-note" data-tone="info" role="note">
+                {fr
+                  ? "Mode bac à sable Paddle : aucun débit réel. Utilisez une carte de test (Visa 4242 4242 4242 4242 ou Mastercard 5555 5555 5555 4444, date future et CVC au choix) ; une carte réelle est refusée en bac à sable."
+                  : "Paddle sandbox mode: no real charge. Use a test card (Visa 4242 4242 4242 4242 or Mastercard 5555 5555 5555 4444, any future date and CVC); real cards are declined in sandbox."}
+              </p>
+            ) : null}
+            {paddleManaged ? null : cardConfigured ? (
+              <p className="ws-muted">
+                {fr
+                  ? "Les boutons « Carte / PayPal » du tableau ci-dessus ouvrent le paiement Paddle : montants en dollars américains, essai de 14 jours avec carte requise, taxes calculées au paiement selon votre pays."
+                  : "The “Card / PayPal” buttons in the table above open Paddle checkout: US-dollar amounts, 14-day trial with card required, tax calculated at checkout based on your country."}
+              </p>
+            ) : (
+              cardUnavailableReason
+            )}
+          </div>
+        </section>
+      ) : null}
 
       <section className="scr-section" aria-labelledby="payments-title">
         <header className="scr-head">
@@ -865,7 +1291,30 @@ export function Billing() {
           </ul>
         </details>
 
-        {sub.entitled || sub.state !== "NONE" ? (
+        {paddleManaged ? (
+          <div className="scr-line">
+            <div>
+              <p>{fr ? "Annuler l'abonnement" : "Cancel the subscription"}</p>
+              <small>
+                {fr
+                  ? "Cet abonnement est géré par Paddle (carte / PayPal). L'annulation et les changements d'offre se font depuis le portail Paddle, dans la section Paiement par carte ou PayPal."
+                  : "This subscription is managed by Paddle (card / PayPal). Cancellation and plan changes happen in the Paddle portal, in the Card or PayPal payment section."}
+              </small>
+            </div>
+            {paddleCustomerId ? (
+              <button
+                type="button"
+                className="app-btn"
+                data-haptic="light"
+                disabled={portalBusy}
+                onClick={() => void openPortal()}
+              >
+                {portalBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+                {fr ? "Gérer mon abonnement Paddle" : "Manage my Paddle subscription"}
+              </button>
+            ) : null}
+          </div>
+        ) : sub.entitled || sub.state !== "NONE" ? (
           <div className="scr-line">
             <div>
               <p>{fr ? "Annuler l'abonnement" : "Cancel the subscription"}</p>

@@ -376,8 +376,9 @@ export function Privacy() {
                 "Vos paiements",
                 <p key="b">
                   Nous gardons le montant, la date, l'offre, la référence du paiement et vos reçus.
-                  Le numéro de carte se saisit chez le prestataire de paiement : il ne passe jamais
-                  par nos serveurs. Les reçus sont conservés aussi longtemps que la loi l'impose.
+                  Le numéro de carte se saisit chez le prestataire de paiement (SasPay pour le
+                  Mobile Money, Paddle pour la carte et PayPal) : il ne passe jamais par nos
+                  serveurs. Les reçus sont conservés aussi longtemps que la loi l'impose.
                 </p>,
               ],
               [
@@ -386,8 +387,13 @@ export function Privacy() {
                   <li>Cloudflare : serveur de l'application, base de données et navigateur.</li>
                   <li>NODNET (Nodisto IT) : hébergement du site.</li>
                   <li>
-                    SasPay : paiements. Pour une carte, SasPay s'appuie sur Stripe. Ils reçoivent
-                    votre nom, votre e-mail et, en Mobile Money, votre numéro.
+                    SasPay : paiements Mobile Money. Ils reçoivent votre nom, votre e-mail et votre
+                    numéro Mobile Money.
+                  </li>
+                  <li>
+                    Paddle : paiements par carte bancaire et PayPal. Paddle reçoit votre nom, votre
+                    e-mail, votre pays et les données de votre moyen de paiement. Le numéro de carte
+                    est saisi chez Paddle et ne passe jamais par nos serveurs.
                   </li>
                   <li>SpaceMail : envoi et réception des e-mails.</li>
                   <li>
@@ -466,8 +472,9 @@ export function Privacy() {
                 "Your payments",
                 <p key="b">
                   We keep the amount, the date, the plan, the payment reference and your receipts.
-                  The card number is typed at the payment provider: it never passes through our
-                  servers. Receipts are kept for as long as the law requires.
+                  The card number is typed at the payment provider (SasPay for Mobile Money, Paddle
+                  for card and PayPal): it never passes through our servers. Receipts are kept for
+                  as long as the law requires.
                 </p>,
               ],
               [
@@ -476,8 +483,13 @@ export function Privacy() {
                   <li>Cloudflare: application server, database and browser.</li>
                   <li>NODNET (Nodisto IT): site hosting.</li>
                   <li>
-                    SasPay: payments. For a card, SasPay relies on Stripe. They receive your name,
-                    your email and, for mobile money, your number.
+                    SasPay: Mobile Money payments. They receive your name, your email and your
+                    mobile money number.
+                  </li>
+                  <li>
+                    Paddle: card and PayPal payments. Paddle receives your name, email, country and
+                    payment method details. The card number is typed at Paddle and never passes
+                    through our servers.
                   </li>
                   <li>SpaceMail: sending and receiving emails.</li>
                   <li>
@@ -720,12 +732,18 @@ export function Sales() {
         fr
           ? [
               ["Un prix, une période", "Vous payez un mois ou un an, à l'avance."],
-              ["Aucun débit automatique", "Rien ne se renouvelle sans vous."],
+              [
+                "Renouvellement maîtrisé",
+                "Mobile Money : sans prélèvement automatique. Carte et PayPal : résiliables à tout moment.",
+              ],
               ["Un reçu à chaque fois", "Il arrive par e-mail et reste dans votre espace."],
             ]
           : [
               ["One price, one period", "You pay for a month or a year, up front."],
-              ["No automatic charge", "Nothing renews without you."],
+              [
+                "Clear renewal",
+                "Mobile Money: no automatic charge. Card and PayPal: cancel anytime.",
+              ],
               ["A receipt every time", "It comes by email and stays in your workspace."],
             ]
       }
@@ -753,17 +771,22 @@ export function Sales() {
               [
                 "Le paiement",
                 <p key="b">
-                  Les paiements passent par SasPay, par carte ou Mobile Money. L'offre s'ouvre dès
-                  que SasPay confirme le paiement à notre serveur. Un paiement refusé n'ouvre rien,
-                  et vous pouvez réessayer.
+                  Les paiements Mobile Money passent par SasPay ; les paiements par carte bancaire
+                  et PayPal passent par Paddle. L'offre s'ouvre dès que le prestataire confirme le
+                  paiement à notre serveur. Un paiement refusé n'ouvre rien, et vous pouvez
+                  réessayer.
                 </p>,
               ],
               [
-                "Aucun débit automatique",
+                "Renouvellement",
                 <p key="b">
-                  Vous payez une période à l'avance. Rien ne se renouvelle seul. Nous vous écrivons
-                  avant la fin. Si vous renouvelez la même offre plus tôt, la nouvelle durée
-                  s'ajoute aux jours restants. Sinon, votre espace revient à l'offre gratuite.
+                  En Mobile Money (SasPay), vous payez une période à l'avance : rien ne se
+                  renouvelle seul, nous vous écrivons avant la fin, et si vous renouvelez la même
+                  offre plus tôt la nouvelle durée s'ajoute aux jours restants. Par carte ou PayPal
+                  (Paddle), l'abonnement se renouvelle automatiquement à la fin de chaque période
+                  tant que vous ne l'annulez pas depuis le portail Paddle ; une annulation prend
+                  effet à la fin de la période déjà payée. Sans renouvellement, votre espace revient
+                  à l'offre gratuite.
                 </p>,
               ],
               [
@@ -819,17 +842,20 @@ export function Sales() {
               [
                 "Paying",
                 <p key="b">
-                  Payments go through SasPay, by card or mobile money. The plan opens as soon as
-                  SasPay confirms the payment to our server. A declined payment opens nothing, and
-                  you can try again.
+                  Mobile money payments go through SasPay; card and PayPal payments go through
+                  Paddle. The plan opens as soon as the provider confirms the payment to our server.
+                  A declined payment opens nothing, and you can try again.
                 </p>,
               ],
               [
-                "No automatic charge",
+                "Renewal",
                 <p key="b">
-                  You pay for one period up front. Nothing renews by itself. We write to you before
-                  the end. If you renew the same plan early, the new period is added to the days
-                  left. Otherwise your workspace goes back to the free plan.
+                  With mobile money (SasPay), you pay for one period up front: nothing renews by
+                  itself, we write to you before the end, and if you renew the same plan early the
+                  new period is added to the days left. With card or PayPal (Paddle), the
+                  subscription renews automatically at the end of each period until you cancel it in
+                  the Paddle portal; a cancellation takes effect at the end of the period already
+                  paid. Without renewal, your workspace goes back to the free plan.
                 </p>,
               ],
               [
