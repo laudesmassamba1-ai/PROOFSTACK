@@ -238,6 +238,7 @@ describe("opening payments", () => {
     await c.settle(await c.buy(), "success");
     const expected = new Date(first);
     expected.setUTCMonth(expected.getUTCMonth() + 1);
+    if (expected.getUTCDate() !== first.getUTCDate()) expected.setUTCDate(0);
     expect(await ends()).toEqual(expected);
   });
 });
